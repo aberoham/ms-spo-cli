@@ -109,6 +109,13 @@ impl ListTarget {
     pub async fn open(&self, env: &mut Env, session: &Session) -> Result<(Place, List)> {
         let place = super::site::place(session, &self.site)?;
         let list = rest::list(&session.transport, &place, &self.list, &mut env.stderr).await?;
+        let answered = list.reference()?;
+        if matches!(self.list, ListRef::Id(_)) && self.list != answered {
+            return Err(SpoError::message(
+                "SharePoint answered about another list; run the command again with --trace to \
+                 record it",
+            ));
+        }
         Ok((place, list))
     }
 }

@@ -183,8 +183,7 @@ async fn get(
         &mut env.stderr,
     )
     .await?;
-    let answered = row.get("Id").or_else(|| row.get("ID"));
-    if answered.and_then(Value::as_u64) != Some(u64::from(id)) {
+    if row.get("Id").and_then(Value::as_u64) != Some(u64::from(id)) {
         return Err(SpoError::message(format!(
             "SharePoint's answer is not row {id}; run the command again with --trace to record it"
         )));
@@ -192,7 +191,7 @@ async fn get(
     let names: Vec<String> = if fields.is_empty() {
         let sent = row.as_object().into_iter().flat_map(|row| row.keys());
         // The id is sent twice, as `Id` and `ID`.
-        sent.filter(|name| *name != "ID" || row.get("Id").is_none())
+        sent.filter(|name| *name != "ID" || row.get("ID") != row.get("Id"))
             .cloned()
             .collect()
     } else {

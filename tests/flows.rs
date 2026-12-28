@@ -1073,10 +1073,35 @@ async fn one_list_and_one_row() {
     assert_eq!(run.stdout(), "Id\t7\nAuthor/Title\tSam Rivera\n");
 
     // Another row, or none, is not the one asked for.
-    for (asked, answer) in [("8", json!({"Id": 7})), ("9", json!({"Title": "x"}))] {
+    for (asked, answer) in [
+        ("8", json!({"Id": 7})),
+        ("9", json!({"Title": "x"})),
+        ("10", json!({"ID": 10})),
+    ] {
         let target = format!("{rows}({asked})?$select=*,FileLeafRef,FileRef");
         harness.json(TENANT, &target, answer).await;
         harness.run(&[&get[..], &[asked]].concat()).await.expect(1);
+    }
+}
+
+#[tokio::test]
+async fn an_answer_about_another_list_is_refused() {
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let asked = "00000000-0000-4000-8000-000000000071";
+    for answer in [
+        json!({"value": []}),
+        json!({"Id": "00000000-0000-4000-8000-000000000072", "Title": "Other"}),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let target = format!("{SITE}/_api/web/lists(guid'{asked}')?{query}");
+        harness.json(TENANT, &target, answer).await;
+        for args in [
+            &["list", "get", SITE, asked][..],
+            &["item", "get", SITE, asked, "7"],
+        ] {
+            harness.run(args).await.expect(1);
+        }
     }
 }
 
