@@ -54,8 +54,8 @@ browser. Quote it. Type a path as people see it, without `%20`.
    `--dry-run`. The digest makes sure that what is sent is what the person saw.
 
 - It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
-- `results.check` is `verified` only when a look afterwards showed the change. `rewritten-by-service` is a
-  success too: SharePoint changes Office files when they arrive. Exit code 3 means that nothing was
+- `results.check` is `verified` only when a look afterwards showed the change. `rewritten-by-service` exits 0
+  too: the Office file is there, but SharePoint changed it on arrival, so its content was not verified. Say so. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
 - A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
   said to replace that file.

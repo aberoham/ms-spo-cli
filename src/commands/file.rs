@@ -101,7 +101,10 @@ command changes nothing and fails, unless --replace is given. An empty file is \
 refused.
 
 SharePoint rewrites Office files when they arrive. Their size and hash then \
-differ, and the check says rewritten-by-service.",
+differ, and the check says rewritten-by-service, with exit code 0. That means \
+that the file is there and not empty. It does not mean that the content was \
+verified: spo cannot tell a rewrite from damage. Download the file if you \
+have to be sure.",
         after_help = "\
 Examples:
   spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --dry-run
