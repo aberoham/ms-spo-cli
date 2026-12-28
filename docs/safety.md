@@ -1,9 +1,10 @@
 # What `spo` can and cannot do
 
-## It changes two things, and asks first
+## It changes a few things, and asks first
 
-`spo folder create` creates a folder, and `spo file upload` uploads a file. No other command changes
-anything in a tenant.
+`folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
+one to the recycle bin, and `recycle-bin restore` puts one back. No other command changes anything in a
+tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -13,12 +14,25 @@ anything in a tenant.
 - **It reads the result back**, unless SharePoint plainly refused. Anything but `verified`, or
   `rewritten-by-service` for an Office file, exits 4 and
   says what was found. So does a change whose outcome could not be printed.
-- **It does nothing more than the plan says.** It creates no missing parent folders, and replaces a file
+- **It does nothing more than the plan says.** It creates no missing parent folders, apart
+  from the one that SharePoint makes for a restore, and replaces a file
   only with `--replace`.
 - **A sign-in at level `read` or `admin-read` cannot run it.** `--no-write`, or `SPO_NO_WRITE=true`,
   refuses it for any sign-in. Both are safety catches inside `spo`, not limits on the token.
 
 If you press Ctrl-C after the request was sent, `spo` says that the change may have been made.
+
+**Deleting.** What `spo` deletes goes to the recycle bin of the site, where it stays for 93 days unless
+somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a library.
+
+- A delete names the version in the plan, and SharePoint refuses it if the file or folder has changed.
+  **What is added to a folder in the meantime may not count as such a change**, and is then deleted with
+  it. The plan says how many files and folders are directly in the folder.
+- Only a "not found" answer afterwards counts as gone.
+- A restore looks at the old place when it makes the plan and again just before it sends the request, and
+  stops if something with the same name is there. **What SharePoint does if the name is taken in the
+  moment after that is not documented.** SharePoint makes the folder that held it again, if that was
+  deleted too.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

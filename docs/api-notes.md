@@ -18,6 +18,9 @@ labels are those of [the specification](SPEC.md).
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
 | Start an upload | Graph `POST …/items/{id}:/{name}:/createUploadSession`, or `…/items/{id}/createUploadSession` with `If-Match` for a new version | Docs |
 | Send a part, ask what is expected, cancel | `PUT`, `GET` and `DELETE` on the session's own address, without a token | Docs |
+| One item, to see whether it is gone | Graph `GET /drives/{id}/items/{id}` | Docs |
+| Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match`: 204, or 412 if it has changed. It goes to the recycle bin | Docs |
+| One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Community |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
@@ -112,7 +115,11 @@ All Observed:
 - `ItemState` is 1 for the first stage and 2 for the second. The numbers of `ItemType` are in the CSOM
   reference too (Docs). `$filter=ItemState eq 1` works (Community).
 - `Size` comes as text in one published sample and as a number in one client's types. Both are read.
-- The restore of phase 5 takes the same `Id` (Community): `POST …/site/RecycleBin/RestoreByIds`.
+- `recycle-bin restore` takes the same `Id`: `POST …/RecycleBin('{id}')/restore()`, on the site
+  collection's bin or the web's. A client library sends this (Community), and Microsoft documents the
+  method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
+  sites in v1.0 (Docs).
+- Entries stay 93 days. If the folder that held a file is gone, a restore makes it again (Docs).
 - Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
 
 ## Site users and SharePoint groups
@@ -148,6 +155,11 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | Whether SharePoint checks `If-Match` again when an upload ends is not documented | Reads the file's ETag again just before each attempt at the last part | An error and a cancelled upload, or `unverified` if an earlier attempt may have arrived |
 | Opening a session may change the ETag of the file (Assumption: it does not) | Stops, and changes nothing | `--replace` always says that the file has changed |
 | SharePoint may give an Office file a later version by itself after an upload (unknown) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
+| Whether adding a file to a folder changes the folder's ETag is not documented | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
+| The ETag of a file holds its document id (Assumption) | `file delete` refuses the address of an open document if the id is not in the ETag | The error. A path works |
+| What a recycle bin answers about an entry that has left it is not known | Only a 404 counts as gone; anything else is `unverified` | `outcome.reasons` in `--json` |
+| A restore answers 200, with or without a body (Assumption) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
+| What a restore does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is | `AlreadyExists` |
 | The upload address is on one of the tenant's own hosts (Assumption) | Refuses any other | `ForeignOrigin` |
 | No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
@@ -178,3 +190,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one: not seen |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
 | Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | |
+| Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | |

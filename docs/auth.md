@@ -83,7 +83,7 @@ spo doctor --for "file download"
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
-Only `folder create` and `file upload` need `write`, and no command needs `admin` yet. That `-admin`
+Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
 
 **The level is a safety catch, not a security boundary.** Microsoft's sign-in service gives a token
@@ -106,7 +106,9 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `file versions` | `read` | `Files.Read.All` | – | – | yes |
 | `file download` | `read` | `Files.Read.All` | – | – | yes |
 | `file upload` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `file delete` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `folder create` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `folder delete` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `list list` | `read` | – | `AllSites.Read` | – | yes |
 | `list get` | `read` | – | `AllSites.Read` | – | yes |
 | `list fields` | `read` | – | `AllSites.Read` | – | yes |
@@ -114,6 +116,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `item get` | `read` | – | `AllSites.Read` | – | yes |
 | `search` | `read` | `Sites.Read.All` | – | – | – |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
+| `recycle-bin restore` | `write` | `Files.ReadWrite.All` | `AllSites.Write` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |

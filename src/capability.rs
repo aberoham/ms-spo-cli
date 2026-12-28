@@ -62,6 +62,8 @@ pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.Manage",
     "AllSites.FullControl",
 ];
+pub const SHAREPOINT_WRITE: &[&str] =
+    &["AllSites.Write", "AllSites.Manage", "AllSites.FullControl"];
 
 /// What `admin-read` asks for on the `-admin` host. Whether less would do is
 /// not known (`docs/SPEC.md` Q4).

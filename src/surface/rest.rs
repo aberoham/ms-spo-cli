@@ -273,6 +273,25 @@ pub async fn recycle_bin(
     transport.list(&route, &query, None, log).await
 }
 
+/// One entry of a recycle bin.
+pub async fn deleted(
+    transport: &Transport,
+    place: &Place,
+    whole: bool,
+    id: Uuid,
+    log: Log<'_>,
+) -> Result<Deleted> {
+    let route = ReadRoute::RecycleBinEntry {
+        web: place.clone(),
+        whole,
+        id,
+    };
+    transport
+        .get(&route, &[("$select", Deleted::SELECT)], log)
+        .await
+        .map(|value| Deleted::read(&value))
+}
+
 /// Whether something has permissions of its own.
 pub async fn inheritance(
     transport: &Transport,

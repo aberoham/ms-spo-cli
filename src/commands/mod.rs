@@ -4,6 +4,7 @@
 pub mod access;
 pub mod admin;
 pub mod auth;
+pub mod delete;
 pub mod doctor;
 pub mod file;
 pub mod folder;
@@ -13,6 +14,7 @@ pub mod link;
 pub mod list;
 pub mod new_place;
 pub mod recycle_bin;
+pub mod restore;
 pub mod search;
 pub mod site;
 pub mod upload;

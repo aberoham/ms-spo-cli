@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
+use super::delete;
 use super::upload::{self, FileUpload};
 use super::{cell, deliver, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES};
@@ -41,6 +42,7 @@ pub const NEEDS: &[Need] = &[
     need("file versions"),
     need("file download"),
     upload::NEED,
+    delete::FILE,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -107,6 +109,22 @@ Examples:
   spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --replace"
     )]
     Upload(FileUpload),
+    #[command(
+        about = "Delete a file",
+        long_about = "\
+Delete one file, which moves it to the recycle bin of its site. Without --yes, \
+the command shows its plan and asks first. It sends the request once, then \
+looks whether the file is gone.
+
+If the file has changed since the plan was made, nothing is deleted. \
+'spo recycle-bin restore' brings a file back. spo cannot delete anything for \
+good.",
+        after_help = "\
+Examples:
+  spo file delete '/sites/finance/Shared Documents/2027/draft.docx' --dry-run
+  spo file delete '/sites/finance/Shared Documents/2027/draft.docx'"
+    )]
+    Delete(FileOne),
 }
 
 /// What a command acts on: one address, or a site, a library and a path.
@@ -237,11 +255,12 @@ impl FileCommand {
             Self::Versions(_) => "file versions",
             Self::Download(_) => "file download",
             Self::Upload(_) => upload::NEED.command,
+            Self::Delete(_) => delete::FILE.command,
         }
     }
 
     pub fn changes_tenant(&self) -> bool {
-        matches!(self, Self::Upload(_))
+        matches!(self, Self::Upload(_) | Self::Delete(_))
     }
 }
 
@@ -260,6 +279,7 @@ pub enum Ready {
         force: bool,
     },
     Upload(upload::Ready),
+    Delete(Target),
 }
 
 impl FileCommand {
@@ -272,6 +292,7 @@ impl FileCommand {
                 jsonl: list.jsonl,
             },
             Self::Upload(upload) => Ready::Upload(upload.check()?),
+            Self::Delete(one) => Ready::Delete(one.target.check()?),
             Self::Get(one) => Ready::Get(one.target.check()?),
             Self::Versions(one) => Ready::Versions(one.target.check()?),
             Self::Download(download) => {
@@ -304,6 +325,9 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::Upload(upload) => upload.run(env, options, session, approval).await,
+            Self::Delete(target) => {
+                delete::run(env, options, session, approval, &target, ItemKind::File).await
+            }
             Self::List {
                 target,
                 recursive,

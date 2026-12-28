@@ -3,7 +3,8 @@
 use clap::{Args, Subcommand};
 use serde_json::json;
 
-use super::file::ids;
+use super::delete;
+use super::file::{ids, Target, TargetArgs};
 use super::new_place::{holder, name_warnings, NewPlace};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE};
@@ -21,15 +22,18 @@ use crate::token::Access;
 
 const CREATE: &str = "folder create";
 
-pub const NEEDS: &[Need] = &[Need {
-    command: CREATE,
-    access: Access::Write,
-    resources: &[Resource::Graph],
-    graph: GRAPH_FILES_WRITE,
-    sharepoint: &[],
-    role: None,
-    per_site: true,
-}];
+pub const NEEDS: &[Need] = &[
+    Need {
+        command: CREATE,
+        access: Access::Write,
+        resources: &[Resource::Graph],
+        graph: GRAPH_FILES_WRITE,
+        sharepoint: &[],
+        role: None,
+        per_site: true,
+    },
+    delete::FOLDER,
+];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum FolderCommand {
@@ -48,6 +52,29 @@ Examples:
   spo folder create '/sites/finance/Shared Documents/2027' --yes --json"
     )]
     Create(FolderCreate),
+    #[command(
+        about = "Delete a folder and everything in it",
+        long_about = "\
+Delete one folder with everything in it, which moves it to the recycle bin of \
+its site. Without --yes, the command shows its plan, which says how much is \
+directly in the folder, and asks first. It sends the request once, then looks \
+whether the folder is gone.
+
+What somebody adds to the folder after the plan was made may be deleted with \
+it. 'spo recycle-bin restore' brings a folder back. spo cannot delete anything \
+for good, and does not delete libraries.",
+        after_help = "\
+Examples:
+  spo folder delete '/sites/finance/Shared Documents/2027' --dry-run
+  spo folder delete '/sites/finance/Shared Documents/2027'"
+    )]
+    Delete(FolderDelete),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct FolderDelete {
+    #[command(flatten)]
+    target: TargetArgs,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -60,19 +87,25 @@ its address"
     path: String,
 }
 
-/// A new folder's place, read before any sign-in.
-pub struct Ready(NewPlace);
+/// What a command acts on, read before any sign-in.
+pub enum Ready {
+    Create(NewPlace),
+    Delete(Target),
+}
 
 impl FolderCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Create(_) => CREATE,
+            Self::Delete(_) => delete::FOLDER.command,
         }
     }
 
     pub fn check(self) -> Result<Ready> {
-        let Self::Create(create) = self;
-        NewPlace::parse(&create.path, "folder").map(Ready)
+        match self {
+            Self::Create(create) => NewPlace::parse(&create.path, "folder").map(Ready::Create),
+            Self::Delete(delete) => delete.target.check().map(Ready::Delete),
+        }
     }
 }
 
@@ -84,7 +117,13 @@ impl Ready {
         session: &Session,
         approval: &Approval,
     ) -> Result<Outcome> {
-        let NewPlace { parent, name } = self.0;
+        let NewPlace { parent, name } = match self {
+            Self::Create(place) => place,
+            Self::Delete(target) => {
+                return delete::run(env, options, session, approval, &target, ItemKind::Folder)
+                    .await
+            }
+        };
         let parent = holder(env, session, parent, "folder").await?;
         let (drive, folder) = ids(&parent)?;
         let transport = &session.transport;

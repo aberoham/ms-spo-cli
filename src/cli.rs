@@ -204,7 +204,7 @@ enum Command {
         after_help = commands::search::EXAMPLES
     )]
     Search(commands::search::SearchArgs),
-    #[command(about = "Look into the recycle bin of a site")]
+    #[command(about = "List and restore what is in the recycle bin of a site")]
     RecycleBin {
         #[command(subcommand)]
         command: commands::recycle_bin::RecycleBinCommand,
@@ -848,6 +848,7 @@ async fn run(
     let changes_tenant = match &command {
         Command::Folder { .. } => true,
         Command::File { command } => command.changes_tenant(),
+        Command::RecycleBin { command } => command.changes_tenant(),
         _ => false,
     };
     if changes_tenant && globals.no_write {
@@ -901,7 +902,7 @@ async fn run(
         Ready::List(ready) => ready.run(env, options, &session).await,
         Ready::Item(ready) => ready.run(env, options, &session).await,
         Ready::Search(search) => search.run(env, options, &session).await,
-        Ready::RecycleBin(ready) => ready.run(env, options, &session).await,
+        Ready::RecycleBin(ready) => ready.run(env, options, &session, approval).await,
         Ready::Group(ready) => ready.run(env, options, &session).await,
         Ready::Links(target) => commands::link::list(env, options, &session, &target).await,
         Ready::Access(ready) => ready.run(env, options, &session).await,

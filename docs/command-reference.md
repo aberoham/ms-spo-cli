@@ -281,6 +281,31 @@ Needs:
 'spo doctor --for "file upload"' checks these for your sign-in.
 ```
 
+## `spo file delete`
+
+Delete one file, which moves it to the recycle bin of its site. Without --yes, the command shows its plan and asks first. It sends the request once, then looks whether the file is gone.
+
+If the file has changed since the plan was made, nothing is deleted. 'spo recycle-bin restore' brings a file back. spo cannot delete anything for good.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo file delete '/sites/finance/Shared Documents/2027/draft.docx' --dry-run
+  spo file delete '/sites/finance/Shared Documents/2027/draft.docx'
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "file delete"' checks these for your sign-in.
+```
+
 ## `spo folder create`
 
 Create one folder. Without --yes, the command shows its plan and asks first. It sends the request once, then reads the folder back.
@@ -302,6 +327,31 @@ Needs:
   Graph          Files.ReadWrite.All
   and permission on the site or file itself
 'spo doctor --for "folder create"' checks these for your sign-in.
+```
+
+## `spo folder delete`
+
+Delete one folder with everything in it, which moves it to the recycle bin of its site. Without --yes, the command shows its plan, which says how much is directly in the folder, and asks first. It sends the request once, then looks whether the folder is gone.
+
+What somebody adds to the folder after the plan was made may be deleted with it. 'spo recycle-bin restore' brings a folder back. spo cannot delete anything for good, and does not delete libraries.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo folder delete '/sites/finance/Shared Documents/2027' --dry-run
+  spo folder delete '/sites/finance/Shared Documents/2027'
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "folder delete"' checks these for your sign-in.
 ```
 
 ## `spo list list`
@@ -470,6 +520,30 @@ Needs:
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "recycle-bin list"' checks these for your sign-in.
+```
+
+## `spo recycle-bin restore`
+
+Put one deleted file or folder back where it was. 'spo recycle-bin list' shows the ids. Without --yes, the command shows its plan and asks first. It sends the request once, then reads what is in the old place.
+
+If something with the same name is there again, the command changes nothing and fails. It looks just before it sends the request. What SharePoint does if the name is taken in the moment after that is not documented. It restores only files and folders, not rows, lists or old versions.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of the site or subsite |
+| `<ID>` | Id of what to restore, as 'spo recycle-bin list' shows it |
+
+```text
+Examples:
+  spo recycle-bin restore /sites/finance 00000000-0000-4000-8000-000000000031 --dry-run
+  spo recycle-bin restore /sites/finance 00000000-0000-4000-8000-000000000031
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  SharePoint     AllSites.Write
+  and permission on the site or file itself
+'spo doctor --for "recycle-bin restore"' checks these for your sign-in.
 ```
 
 ## `spo group list`

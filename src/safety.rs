@@ -28,6 +28,7 @@ pub struct PlanInput {
     /// The command as typed after `spo`.
     pub command: &'static str,
     pub route: WriteRoute,
+    /// `null` for a request without one.
     pub body: Value,
     /// The version it may replace: sent as `If-Match`.
     pub if_match: Option<String>,
@@ -64,7 +65,11 @@ impl WritePlan {
         let url = input.route.url(session.transport.hosts())?;
         let host = url.host_str().unwrap_or_default().to_owned();
         let path = url.path().to_owned();
-        let body = serde_json::to_vec(&input.body)?;
+        let body = if input.body.is_null() {
+            Vec::new()
+        } else {
+            serde_json::to_vec(&input.body)?
+        };
         let account = session.account.email.clone();
         let tenant = session.account.tenant_id.clone();
         if input
@@ -171,7 +176,7 @@ impl WritePlan {
             ),
             (
                 "body",
-                Some(String::from_utf8_lossy(&self.body).into_owned()),
+                (!self.body.is_empty()).then(|| String::from_utf8_lossy(&self.body).into_owned()),
             ),
             ("version", self.if_match.clone()),
             (
@@ -373,10 +378,24 @@ pub async fn begin(
     approval: &Approval,
     plan: WritePlan,
 ) -> Result<Progress> {
+    begin_after(env, options, session, approval, plan, async |_| Ok(())).await
+}
+
+/// `begin` for a write that cannot name a version. `look` checks again, after
+/// the approval and just before the request, and its error stops the write.
+pub async fn begin_after(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    approval: &Approval,
+    plan: WritePlan,
+    look: impl AsyncFnOnce(&mut Env) -> Result<()>,
+) -> Result<Progress> {
     let write = match approve(env, options, approval, plan).await? {
         Approved::No(outcome) => return Ok(Progress::Done(outcome)),
         Approved::Yes(write) => write,
     };
+    look(env).await?;
     // From here on, whatever stops the command must say that the change may
     // have been made.
     env.sent_write = true;

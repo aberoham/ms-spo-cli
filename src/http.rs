@@ -565,22 +565,30 @@ impl Transport {
             attempts: 1,
         };
         let token = self.token(route.resource(), &host, &mut *log).await?;
-        let body: Value = serde_json::from_slice(plan.body())?;
+        // A delete and a restore have none.
+        let body: Option<Value> = match plan.body() {
+            [] => None,
+            bytes => Some(serde_json::from_slice(bytes)?),
+        };
         let method = route.method();
         self.log(&mut *log, &format!("{method} {}", self.shown(&url)));
         let Some(wire) = self.wire(&url) else {
             return Err(unreachable("the connection failed".to_owned()));
         };
         let started = self.clock.elapsed();
-        let mut request = self
-            .http
-            .0
-            .post(wire)
+        let request = if method == "DELETE" {
+            self.http.0.delete(wire)
+        } else {
+            self.http.0.post(wire)
+        };
+        let mut request = request
             .timeout(self.settings.timeout)
             .header(ACCEPT, accept_for(&url))
-            .header(CONTENT_TYPE, "application/json")
             .bearer_auth(token.expose())
             .body(plan.body().to_vec());
+        if body.is_some() {
+            request = request.header(CONTENT_TYPE, "application/json");
+        }
         if let Some(e_tag) = plan.if_match() {
             request = request.header(IF_MATCH, e_tag);
         }
@@ -588,7 +596,7 @@ impl Transport {
         drop(token);
         let failed = |reason: &str, log: Log<'_>| {
             self.log(&mut *log, reason);
-            self.record_exchange(method, &url, Some(&body), None, Some(reason), log);
+            self.record_exchange(method, &url, body.as_ref(), None, Some(reason), log);
         };
         let response = match sent {
             Ok(response) => response,
@@ -628,7 +636,7 @@ impl Transport {
         self.record_exchange(
             method,
             &url,
-            Some(&body),
+            body.as_ref(),
             Some(TracedResponse {
                 status,
                 headers: &reply.headers,
@@ -644,6 +652,10 @@ impl Transport {
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
                 let expected = route.success();
+                let nothing = reply.body.is_empty() && route.may_say_nothing();
+                if cut.is_none() && status == expected && nothing {
+                    return Ok((plan, WriteAnswer::Accepted(Value::Null)));
+                }
                 let read = if route.is_the_change() {
                     self.json(&url, reply)
                 } else {

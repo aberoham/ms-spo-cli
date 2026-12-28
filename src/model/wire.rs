@@ -112,6 +112,8 @@ pub struct Item {
     pub drive: Option<String>,
     pub name: Option<String>,
     pub kind: ItemKind,
+    /// It is known to be in a folder, and so is not a library itself.
+    pub in_folder: bool,
     pub size: Option<u64>,
     pub children: Option<u64>,
     pub mime_type: Option<String>,
@@ -148,6 +150,8 @@ eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
             } else {
                 ItemKind::Other
             },
+            in_folder: value.get("root").is_none_or(Value::is_null)
+                && text(value, &["parentReference", "id"]).is_some(),
             size: value.get("size").and_then(Value::as_u64),
             children: at(value, &["folder", "childCount"]).and_then(Value::as_u64),
             mime_type: text(value, &["file", "mimeType"]),

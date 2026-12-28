@@ -604,6 +604,14 @@ impl SpoError {
         }
     }
 
+    /// The server's own word that something is missing, or hidden: a 404 that
+    /// does not speak of a refusal.
+    pub fn is_absent(&self) -> bool {
+        self.api().is_some_and(|refusal| {
+            refusal.status == 404 && refusal.kind == ErrorKind::NotFoundOrHidden
+        })
+    }
+
     /// The server's own refusal, through any context.
     pub fn api(&self) -> Option<&ApiError> {
         match self {

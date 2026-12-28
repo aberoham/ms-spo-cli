@@ -65,8 +65,9 @@ fn only_the_transport_sends_http() {
         ["surface/admin.rs", "surface/graph.rs"]
     );
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
-    // The one `.delete(` is on the credential store.
-    assert_eq!(files_with(".delete("), ["secrets.rs"]);
+    // One is the approved write, and one is on the credential store.
+    assert_eq!(files_with(".delete("), ["http.rs", "secrets.rs"]);
+    assert_eq!(http.matches(".delete(").count(), 1);
     // The three requests to an upload session, which take no token.
     assert_eq!(files_with("Method::"), ["http.rs"]);
     assert_eq!(http.matches(".request(").count(), 2);
@@ -194,6 +195,15 @@ fn the_routes_are_exactly_these() {
         },
         ReadRoute::SiteRecycleBin(web()),
         ReadRoute::WebRecycleBin(web()),
+        ReadRoute::RecycleBinEntry {
+            web: web(),
+            whole: true,
+            id: uuid::Uuid::nil(),
+        },
+        ReadRoute::Item {
+            drive: drive(),
+            item: id(),
+        },
         ReadRoute::SiteUsers(web()),
         ReadRoute::Groups(web()),
         ReadRoute::Group {
@@ -219,6 +229,8 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::ItemByAddress { .. }
             | ReadRoute::ItemByPath { .. }
             | ReadRoute::ChildByName { .. }
+            | ReadRoute::Item { .. }
+            | ReadRoute::RecycleBinEntry { .. }
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
             | ReadRoute::ItemPermissions { .. }
@@ -292,6 +304,8 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "contoso /sites/a/_api/site/RecycleBin",
             "contoso /sites/a/_api/web/RecycleBin",
+            "contoso /sites/a/_api/site/RecycleBin('00000000-0000-0000-0000-000000000000')",
+            "graph /v1.0/drives/D/items/I",
             "contoso /sites/a/_api/web/siteusers",
             "contoso /sites/a/_api/web/sitegroups",
             "contoso /sites/a/_api/web/sitegroups/getbyname('it%27%27s%20a%2Fb')",
@@ -363,6 +377,15 @@ fn the_reads_that_are_posts_are_exactly_these() {
 
 #[test]
 fn the_writes_are_exactly_these() {
+    let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+    let restore = |whole| WriteRoute::Restore {
+        web: Place {
+            resource: Resource::Tenant,
+            path: ServerRelativePath::from_decoded("/sites/a b").unwrap(),
+        },
+        whole,
+        id: uuid::Uuid::parse_str("00000000-0000-4000-8000-000000000031").unwrap(),
+    };
     let routes = [
         WriteRoute::CreateChild {
             drive: "D".into(),
@@ -377,22 +400,34 @@ fn the_writes_are_exactly_these() {
             drive: "D".into(),
             item: "I".into(),
         },
+        WriteRoute::DeleteItem {
+            drive: "D".into(),
+            item: "I".into(),
+        },
+        restore(true),
+        restore(false),
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
         match route {
             WriteRoute::CreateChild { .. }
             | WriteRoute::UploadNew { .. }
-            | WriteRoute::UploadVersion { .. } => {}
+            | WriteRoute::UploadVersion { .. }
+            | WriteRoute::DeleteItem { .. }
+            | WriteRoute::Restore { .. } => {}
         }
     }
-    let shown = routes.map(|route| format!("{} {}", route.method(), route.url(None).unwrap()));
+    let shown =
+        routes.map(|route| format!("{} {}", route.method(), route.url(Some(&hosts)).unwrap()));
     assert_eq!(
         shown,
         [
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I/children",
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I:/a%20b.pdf:/createUploadSession",
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I/createUploadSession",
+            "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/site/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
         ]
     );
 }
@@ -403,7 +438,15 @@ fn the_writes_are_exactly_these() {
 fn only_an_approved_plan_can_be_sent() {
     assert_eq!(files_with("ApprovedWrite("), ["safety.rs"]);
     let naming = files_with("WriteRoute::");
-    assert_eq!(naming, ["commands/folder.rs", "commands/upload.rs"]);
+    assert_eq!(
+        naming,
+        [
+            "commands/delete.rs",
+            "commands/folder.rs",
+            "commands/restore.rs",
+            "commands/upload.rs"
+        ]
+    );
     assert_eq!(files_with(".send(*write"), ["safety.rs"]);
     // Bytes go only to a session that an approved write opened.
     assert_eq!(files_with("upload_session("), ["http.rs", "safety.rs"]);

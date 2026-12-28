@@ -141,6 +141,10 @@ pub enum ReadRoute {
         drive: String,
         parts: Vec<String>,
     },
+    Item {
+        drive: String,
+        item: String,
+    },
     /// What a folder holds under this name.
     ChildByName {
         drive: String,
@@ -213,6 +217,12 @@ pub enum ReadRoute {
     SiteRecycleBin(Place),
     /// The recycle bin of one web.
     WebRecycleBin(Place),
+    /// One entry of either.
+    RecycleBinEntry {
+        web: Place,
+        whole: bool,
+        id: Uuid,
+    },
     /// Everybody whom a site collection knows, groups included.
     SiteUsers(Place),
     /// The SharePoint groups of a site collection.
@@ -240,6 +250,7 @@ impl ReadRoute {
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
             | Self::ItemByPath { .. }
+            | Self::Item { .. }
             | Self::ChildByName { .. }
             | Self::Children { .. }
             | Self::Versions { .. }
@@ -263,7 +274,8 @@ impl ReadRoute {
             | Self::Rows { web, .. }
             | Self::Row { web, .. }
             | Self::Group { web, .. }
-            | Self::Members { web, .. } => web.resource,
+            | Self::Members { web, .. }
+            | Self::RecycleBinEntry { web, .. } => web.resource,
         }
     }
 
@@ -275,12 +287,6 @@ impl ReadRoute {
                 id(drive)?,
                 id(item)?
             ))
-        };
-        // `/sites/a/_api/web`, or `/_api/web` for the root web.
-        let api = |web: &Place, rest: &str| {
-            format!("{}/_api/{rest}", web.path.encoded())
-                .trim_start_matches('/')
-                .to_owned()
         };
         Ok(match self {
             Self::RootSite => "v1.0/sites/root".to_owned(),
@@ -305,6 +311,9 @@ impl ReadRoute {
                 } else {
                     format!("v1.0/drives/{}/root:/{}", id(drive)?, parts.join("/"))
                 }
+            }
+            Self::Item { drive, item } => {
+                format!("v1.0/drives/{}/items/{}", id(drive)?, id(item)?)
             }
             Self::ChildByName {
                 drive,
@@ -332,6 +341,7 @@ impl ReadRoute {
             Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
             Self::SiteRecycleBin(place) => api(place, "site/RecycleBin"),
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
+            Self::RecycleBinEntry { web, whole, id } => api(web, &bin_entry(*whole, *id)),
             Self::SiteUsers(place) => api(place, "web/siteusers"),
             Self::Groups(place) => api(place, "web/sitegroups"),
             Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
@@ -519,7 +529,21 @@ impl ReadPost {
     }
 }
 
-/// A request that changes the tenant. All of them are `POST`s so far.
+/// `/sites/a/_api/web`, or `/_api/web` for the root web, without the first
+/// slash.
+fn api(web: &Place, rest: &str) -> String {
+    format!("{}/_api/{rest}", web.path.encoded())
+        .trim_start_matches('/')
+        .to_owned()
+}
+
+/// An entry in the recycle bin of the site collection, or of the web alone.
+fn bin_entry(whole: bool, id: Uuid) -> String {
+    let of = if whole { "site" } else { "web" };
+    format!("{of}/RecycleBin('{id}')")
+}
+
+/// A request that changes the tenant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteRoute {
     /// Makes one thing in a folder: its body says what, and what to do when
@@ -534,36 +558,51 @@ pub enum WriteRoute {
     },
     /// Opens an upload session for a new version of a file.
     UploadVersion { drive: String, item: String },
+    /// Moves a file, or a folder with all it holds, to the recycle bin.
+    DeleteItem { drive: String, item: String },
+    /// Puts an entry of a recycle bin back where it was.
+    Restore { web: Place, whole: bool, id: Uuid },
 }
 
 impl WriteRoute {
     pub fn method(&self) -> &'static str {
         match self {
-            Self::CreateChild { .. } | Self::UploadNew { .. } | Self::UploadVersion { .. } => {
-                "POST"
-            }
+            Self::CreateChild { .. }
+            | Self::UploadNew { .. }
+            | Self::UploadVersion { .. }
+            | Self::Restore { .. } => "POST",
+            Self::DeleteItem { .. } => "DELETE",
         }
     }
 
-    /// The one status that says it was done (Docs).
+    /// The one status that says it was done (Docs; for a restore it is an
+    /// Assumption).
     pub fn success(&self) -> u16 {
         match self {
             Self::CreateChild { .. } => 201,
-            Self::UploadNew { .. } | Self::UploadVersion { .. } => 200,
+            Self::UploadNew { .. } | Self::UploadVersion { .. } | Self::Restore { .. } => 200,
+            Self::DeleteItem { .. } => 204,
         }
+    }
+
+    /// Whether its success may come without a body.
+    pub fn may_say_nothing(&self) -> bool {
+        matches!(self, Self::DeleteItem { .. } | Self::Restore { .. })
     }
 
     /// Whether the request itself changes something, or only opens a session
     /// for what does.
     pub fn is_the_change(&self) -> bool {
-        matches!(self, Self::CreateChild { .. })
+        !matches!(self, Self::UploadNew { .. } | Self::UploadVersion { .. })
     }
 
     pub fn resource(&self) -> Resource {
         match self {
-            Self::CreateChild { .. } | Self::UploadNew { .. } | Self::UploadVersion { .. } => {
-                Resource::Graph
-            }
+            Self::CreateChild { .. }
+            | Self::UploadNew { .. }
+            | Self::UploadVersion { .. }
+            | Self::DeleteItem { .. } => Resource::Graph,
+            Self::Restore { web, .. } => web.resource,
         }
     }
 
@@ -587,6 +626,12 @@ impl WriteRoute {
                 id(drive)?,
                 id(item)?
             ),
+            Self::DeleteItem { drive, item } => {
+                format!("v1.0/drives/{}/items/{}", id(drive)?, id(item)?)
+            }
+            Self::Restore { web, whole, id } => {
+                api(web, &format!("{}/restore()", bin_entry(*whole, *id)))
+            }
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
