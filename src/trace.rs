@@ -344,21 +344,12 @@ pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
                 .collect(),
         ),
         Value::Object(map) => {
-            // Two keys can redact to one (the same link with different
-            // signatures): the later ones get " (2)", " (3)" and so on, so
-            // no value is lost from what a person reads.
-            let mut out = serde_json::Map::new();
-            for (key, item) in map {
-                let shown = redact::urls_in_text(key, redactor);
-                let mut unique = shown.clone();
-                let mut copy = 1;
-                while out.contains_key(&unique) {
-                    copy += 1;
-                    unique = format!("{shown} ({copy})");
-                }
-                out.insert(unique, redact_urls(item, redactor));
-            }
-            Value::Object(out)
+            Value::Object(redact::with_distinct_keys(map.iter().map(|(key, item)| {
+                (
+                    redact::urls_in_text(key, redactor),
+                    redact_urls(item, redactor),
+                )
+            })))
         }
         other => other.clone(),
     }

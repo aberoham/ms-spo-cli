@@ -940,3 +940,168 @@ async fn refusals_come_before_effects() {
         .unwrap()
         .is_empty());
 }
+
+#[tokio::test]
+async fn lists_and_their_columns() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let id = "00000000-0000-4000-8000-000000000071";
+    let list = json!({"Id": id, "Title": "Audit/Breach Log", "BaseType": 1, "BaseTemplate": 101,
+                      "ItemCount": 3, "Hidden": false,
+                      "RootFolder": {"ServerRelativeUrl": "/sites/finance/Log"}});
+    for (extra, filter) in [
+        (&[][..], "&$filter=Hidden%20eq%20false"),
+        (&["--include-hidden"][..], ""),
+    ] {
+        harness
+            .json(
+                TENANT,
+                &format!("{SITE}/_api/web/lists?{query}{filter}"),
+                json!({ "value": [list] }),
+            )
+            .await;
+        let run = harness
+            .run(&[&["list", "list", SITE, "--json"], extra].concat())
+            .await
+            .expect(0);
+        assert_eq!(run.json()["results"][0]["type"], "library");
+        assert_eq!(run.json()["results"][0]["path"], "/sites/finance/Log");
+        assert_eq!(run.json()["results"][0]["itemCount"], 3);
+    }
+
+    // By title, with a slash in it, and by id, in braces or not.
+    for (typed, segment) in [
+        (
+            "Audit/Breach Log",
+            "/getbytitle('Audit%2FBreach%20Log')".to_owned(),
+        ),
+        (id, format!("(guid'{id}')")),
+        (&format!("{{{id}}}"), format!("(guid'{id}')")),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .json(
+                TENANT,
+                &format!("{SITE}/_api/web/lists{segment}?{query}"),
+                list.clone(),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{SITE}/_api/web/lists(guid'{id}')/fields?$select=Id,InternalName,Title,\
+                     TypeAsString,Required,ReadOnlyField,Hidden,Choices\
+                     &$filter=Hidden%20eq%20false"
+                ),
+                json!({"value": [{"Id": id, "InternalName": "State", "Title": "Status",
+                                  "TypeAsString": "Choice", "Required": true,
+                                  "ReadOnlyField": false, "Choices": ["Open", "Closed"]}]}),
+            )
+            .await;
+        let args = ["list", "fields", SITE, typed];
+        let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
+        assert_eq!(run.expect(0).stdout(), "State\tStatus\tChoice\tyes\tno\n");
+        let run = harness
+            .run(&[&args[..], &["--json", "--wrap-untrusted"]].concat())
+            .await
+            .expect(0);
+        let choice = run.json()["results"][0]["choices"][0].to_string();
+        assert!(choice.contains("UNTRUSTED"), "{choice}");
+    }
+}
+
+/// Results are data and keep their addresses; a registered secret still
+/// never gets out, which every run checks.
+#[tokio::test]
+async fn an_address_in_a_row_is_printed_as_stored() {
+    let id = "00000000-0000-4000-8000-000000000071";
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let stored =
+        "see https://contoso.sharepoint.com/:b:/s/a/E1?e=Ab%2C1&x=(2). Or https://Contoso.example";
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .json(
+            TENANT,
+            &format!("{SITE}/_api/web/lists(guid'{id}')?{query}"),
+            json!({"Id": id, "Title": "Links", "ItemCount": 1}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!("{SITE}/_api/web/lists(guid'{id}')/items?$top=500&$select=Id,Link"),
+            json!({"value": [{"Id": 1, "Link": stored}]}),
+        )
+        .await;
+    let args = ["item", "list", SITE, id, "--field", "Link"];
+    let run = harness
+        .run(&[&args[..], &["--json"]].concat())
+        .await
+        .expect(0);
+    assert_eq!(run.json()["results"][0]["fields"]["Link"], stored);
+    let run = harness
+        .run(&[&args[..], &["--plain"]].concat())
+        .await
+        .expect(0);
+    assert_eq!(run.stdout(), format!("1\t{stored}\n"));
+}
+
+#[tokio::test]
+async fn the_default_account_can_be_chosen() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let sam = "sam@contoso.example";
+    let mut other: ms_spo_cli::token::Credential = ms_spo_cli::token::Credential::load(
+        harness.store.as_ref(),
+        ALEX,
+        &ms_spo_cli::redact::Redactor::new(),
+    )
+    .unwrap()
+    .unwrap();
+    other.email = sam.into();
+    other.oid = "00000000-0000-4000-8000-000000000012".into();
+    // Storing an account in the harness makes it the default.
+    harness.store_credential(&other);
+    assert_eq!(harness.config()["default_account"], sam);
+
+    let run = harness
+        .run(&["auth", "default", "ALEX.wilber@contoso.example", "--json"])
+        .await
+        .expect(0);
+    assert_eq!(run.json()["results"]["account"], ALEX);
+    assert_eq!(harness.config()["default_account"], ALEX);
+
+    // A name that is not signed in changes nothing.
+    for wanted in ["nobody@contoso.example", " "] {
+        harness.run(&["auth", "default", wanted]).await.expect(1);
+        assert_eq!(harness.config()["default_account"], ALEX);
+    }
+    // An override would hide the choice, so it is mentioned, also when the
+    // name in it is recorded for both accounts: the exact address wins.
+    let path = harness.account_file(ALEX);
+    let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["upn"] = sam.into();
+    std::fs::write(&path, record.to_string()).unwrap();
+    let run = harness
+        .run(&["auth", "default", ALEX, "--account", sam])
+        .await
+        .expect(0);
+    assert!(run.stderr().contains("SPO_ACCOUNT"), "{}", run.stderr());
+
+    // A name recorded for both accounts chooses neither, and the message
+    // does not blame an option that was not given.
+    for account in [ALEX, sam] {
+        let path = harness.account_file(account);
+        let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        record["upn"] = "shared@contoso.example".into();
+        std::fs::write(&path, record.to_string()).unwrap();
+    }
+    let run = harness
+        .run(&["auth", "default", "shared@contoso.example"])
+        .await
+        .expect(1);
+    assert!(run.stderr().contains("matches several"), "{}", run.stderr());
+    assert!(!run.stderr().contains("--account"), "{}", run.stderr());
+}

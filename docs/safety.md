@@ -30,6 +30,8 @@ Writes are planned. Each will show its plan, need approval, be sent once and be 
   tenant's own hosts and is followed without a token.
 - A download address works for anyone who has it for a short time, so it is treated as a secret.
 - Everything printed or recorded passes through a filter that removes known secrets.
+- Results show the addresses in your lists and files whole. **A sharing link among them can work for
+  anyone who has it**, so take care where you save or send output.
 - No option turns certificate checking off. `--ca-bundle` adds a certificate for a proxy that
   inspects traffic.
 

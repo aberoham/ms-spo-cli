@@ -5,6 +5,7 @@
 //! from that. `tests/routes.rs` asserts the exact set.
 
 use url::Url;
+use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
 use crate::hosts::{self, Resource, TenantHosts};
@@ -19,6 +20,39 @@ pub enum Securable {
     Folder,
     /// A library or a list, by the path of its root folder.
     List,
+}
+
+/// A list by its title or its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListRef {
+    Title(String),
+    Id(Uuid),
+}
+
+impl ListRef {
+    /// A GUID, in braces or not, is an id; anything else is a title.
+    pub fn parse(text: &str) -> Result<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(SpoError::message(
+                "LIST is empty; give the title or id of a list",
+            ));
+        }
+        let bare = text.trim_matches(['{', '}']);
+        Ok(match Uuid::parse_str(bare) {
+            Ok(id) if bare.len() == 36 => Self::Id(id),
+            _ => Self::Title(text.to_owned()),
+        })
+    }
+
+    fn segment(&self) -> String {
+        match self {
+            Self::Title(title) => {
+                format!("lists/getbytitle({})", ODataLiteral::new(title).encoded())
+            }
+            Self::Id(id) => format!("lists(guid'{id}')"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,13 +99,27 @@ pub enum ReadRoute {
     /// Where a document id leads.
     DocumentPath {
         web: Place,
-        id: uuid::Uuid,
+        id: Uuid,
     },
     /// The caller's own permissions on something in a web.
     MyPermissions {
         web: Place,
         on: Securable,
         path: ServerRelativePath,
+    },
+    /// The lists and libraries of a web. SharePoint sends them all at once.
+    Lists(Place),
+    List {
+        web: Place,
+        list: ListRef,
+    },
+    Columns {
+        web: Place,
+        list: ListRef,
+    },
+    Rows {
+        web: Place,
+        list: ListRef,
     },
 }
 
@@ -95,8 +143,13 @@ impl ReadRoute {
             Self::WebOf(place)
             | Self::Web(place)
             | Self::SiteCollection(place)
-            | Self::CurrentUser(place) => place.resource,
-            Self::DocumentPath { web, .. } | Self::MyPermissions { web, .. } => web.resource,
+            | Self::CurrentUser(place)
+            | Self::Lists(place) => place.resource,
+            Self::DocumentPath { web, .. }
+            | Self::MyPermissions { web, .. }
+            | Self::List { web, .. }
+            | Self::Columns { web, .. }
+            | Self::Rows { web, .. } => web.resource,
         }
     }
 
@@ -155,6 +208,10 @@ impl ReadRoute {
             Self::Web(place) => api(place, "web"),
             Self::SiteCollection(place) => api(place, "site"),
             Self::CurrentUser(place) => api(place, "web/currentuser"),
+            Self::Lists(place) => api(place, "web/lists"),
+            Self::List { web, list } => api(web, &format!("web/{}", list.segment())),
+            Self::Columns { web, list } => api(web, &format!("web/{}/fields", list.segment())),
+            Self::Rows { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
             Self::MyPermissions { web, on, path } => {
                 let at = ODataLiteral::new(path.as_str()).encoded();
@@ -213,25 +270,29 @@ impl ReadRoute {
     /// Whether `next`, a paging link, is a page of the collection at `own`:
     /// the same path, in Graph's plain or key form (`drives('x')`).
     /// Letter case is ignored, as Graph's own links may differ in it, except
-    /// in an id that is not a GUID, where it can matter.
+    /// in an id that is not a GUID, where it can matter. SharePoint has no such
+    /// ids, and spells the site in a link its own way, however it was typed.
     pub fn same_collection(own: &Url, next: &Url) -> bool {
+        let sharepoint = own.path().contains("/_api/");
         let parts = |url: &Url| -> Option<Vec<String>> {
-            let decoded = crate::path::decode(url.path())?
-                .replace("('", "/")
-                .replace("')", "");
+            let mut decoded = crate::path::decode(url.path())?;
+            if !sharepoint {
+                decoded = decoded.replace("('", "/").replace("')", "");
+            }
             Some(
                 decoded
                     .split('/')
                     .filter(|part| !part.is_empty())
                     .map(|part| {
-                        let opaque = part.contains('!')
-                            || (part.len() > 20
-                                && !part.contains(',')
-                                && uuid::Uuid::parse_str(part).is_err());
+                        let opaque = !sharepoint
+                            && (part.contains('!')
+                                || (part.len() > 20
+                                    && !part.contains(',')
+                                    && Uuid::parse_str(part).is_err()));
                         if opaque {
                             part.to_owned()
                         } else {
-                            part.to_ascii_lowercase()
+                            part.to_lowercase()
                         }
                     })
                     .collect(),
@@ -270,6 +331,32 @@ mod tests {
             "sites",
         ] {
             assert!(!same(own, next), "{next}");
+        }
+    }
+
+    #[test]
+    fn sharepoint_may_spell_a_site_its_own_way_in_a_paging_link() {
+        let id = "00000000-0000-4000-8000-0000000000ab";
+        let url = |site: &str, id: &str| {
+            let host = "https://contoso.sharepoint.com";
+            Url::parse(&format!(
+                "{host}/sites/{site}/_api/web/lists(guid'{id}')/items"
+            ))
+            .unwrap()
+        };
+        let own = url("a-site-with-a-long-name", id);
+        let next = url("A-Site-With-A-Long-Name", &id.to_uppercase());
+        assert!(ReadRoute::same_collection(&own, &next));
+        let accented = (url("%C3%A9quipe", id), url("%C3%89quipe", id));
+        assert!(ReadRoute::same_collection(&accented.0, &accented.1));
+        // Graph's key form means nothing here.
+        let keyed = (url("finance/team", id), url("finance('team')", id));
+        assert!(!ReadRoute::same_collection(&keyed.0, &keyed.1));
+        for other in [
+            url("a-site-with-a-long-nam", id),
+            url("a-site-with-a-long-name", &id.replace("ab", "ac")),
+        ] {
+            assert!(!ReadRoute::same_collection(&own, &other), "{other}");
         }
     }
 

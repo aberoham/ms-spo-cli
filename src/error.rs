@@ -113,7 +113,7 @@ pub enum SpoError {
     /// Refused before any network call.
     #[error(
         "'spo {command}' needs access level {needed}, and this sign-in's level is {held}; sign in \
-         again with 'spo auth login --access {needed}'"
+         again with 'spo auth login --access {needed}', or choose another account with --account"
     )]
     AccessLevelTooLow {
         command: &'static str,
@@ -219,6 +219,9 @@ pub mod hresult {
     pub const FILE_NOT_FOUND: i64 = -2147024894;
     pub const PATH_NOT_FOUND: i64 = -2147024893;
     pub const INVALID_ARGUMENT: i64 = -2147024809;
+    /// `SPException` without a code of its own, such as a filter on a column
+    /// that does not exist (Observed, as HTTP 500).
+    pub const GENERAL: i64 = -2146232832;
     /// Checked out by someone, as opposed to locked by an open editor.
     pub const CHECKED_OUT: i64 = -2130575306;
 }
@@ -261,6 +264,12 @@ impl ErrorKind {
     pub fn is_permanent(status: u16, code: &str) -> bool {
         Self::classify(status, code, false) != Self::Other
             || hresult_of(code) == Some(hresult::INVALID_ARGUMENT)
+    }
+
+    /// Whether SharePoint gave only its general code, which says nothing
+    /// about the cause.
+    pub fn is_general(code: &str) -> bool {
+        hresult_of(code) == Some(hresult::GENERAL)
     }
 
     fn name(self) -> Option<&'static str> {

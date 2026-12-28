@@ -158,6 +158,16 @@ enum Command {
         #[command(subcommand)]
         command: commands::file::FileCommand,
     },
+    #[command(about = "Show the lists of a site and their columns")]
+    List {
+        #[command(subcommand)]
+        command: commands::list::ListCommand,
+    },
+    #[command(about = "Read the rows of a list")]
+    Item {
+        #[command(subcommand)]
+        command: commands::item::ItemCommand,
+    },
     #[command(about = "Show who may do what")]
     Access {
         #[command(subcommand)]
@@ -707,6 +717,8 @@ async fn run(
     enum Ready {
         Site(commands::site::Ready),
         File(commands::file::Ready),
+        List(commands::list::Ready),
+        Item(commands::item::Ready),
         AccessMine(commands::file::Target),
         AdminSettings,
     }
@@ -723,6 +735,8 @@ async fn run(
         }
         Command::Site { command } => (command.name(), Ready::Site(command.check()?)),
         Command::File { command } => (command.name(), Ready::File(command.check()?)),
+        Command::List { command } => (command.name(), Ready::List(command.check()?)),
+        Command::Item { command } => (command.name(), Ready::Item(command.check()?)),
         Command::Access { command } => (command.name(), Ready::AccessMine(command.check()?)),
         Command::Admin { command } => (command.name(), Ready::AdminSettings),
     };
@@ -740,6 +754,8 @@ async fn run(
     let mut result = match ready {
         Ready::Site(ready) => ready.run(env, options, &session).await,
         Ready::File(ready) => ready.run(env, options, &session).await,
+        Ready::List(ready) => ready.run(env, options, &session).await,
+        Ready::Item(ready) => ready.run(env, options, &session).await,
         Ready::AccessMine(target) => commands::access::mine(env, options, &session, &target).await,
         Ready::AdminSettings => commands::admin::settings_get(env, options, &session).await,
     };

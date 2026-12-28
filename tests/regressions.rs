@@ -1429,6 +1429,8 @@ async fn r31_verbose_and_trace_hold_no_secret() {
     // Graph may add this, although it is not asked for.
     item["@microsoft.graph.downloadUrl"] =
         json!(format!("https://{TENANT}/x?tempauth=canary-tempauth-0002"));
+    // The whole address is the secret, also where nothing marks it as one.
+    item["description"] = json!(format!("//{TENANT}/x?tempauth=canary-tempauth-0002"));
     mount_download(
         &harness,
         item,
@@ -1795,4 +1797,287 @@ async fn r15_a_refused_download_is_judged_by_its_code() {
         assert!(harness.asked(TENANT).await.len() <= 1);
         assert!(!out.exists());
     }
+}
+
+const LIST_ID: &str = "00000000-0000-4000-8000-000000000071";
+const LIST_QUERY: &str = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+
+/// The list `Invoices` of `/sites/finance`, by its title.
+async fn mount_list(harness: &Harness, count: u64) {
+    harness
+        .json(
+            TENANT,
+            &list_target(),
+            json!({"Id": LIST_ID, "Title": "Invoices", "BaseType": 0, "ItemCount": count}),
+        )
+        .await;
+}
+
+/// The same list by its id, which is how its count is read again.
+async fn mount_count(harness: &Harness, count: Value) {
+    let target = format!("/sites/finance/_api/web/lists(guid'{LIST_ID}')?{LIST_QUERY}");
+    let list = json!({"Id": LIST_ID, "Title": "Invoices", "ItemCount": count});
+    harness.json(TENANT, &target, list).await;
+}
+
+fn list_target() -> String {
+    format!("/sites/finance/_api/web/lists/getbytitle('Invoices')?{LIST_QUERY}")
+}
+
+fn rows_target(query: &str) -> String {
+    format!("/sites/finance/_api/web/lists(guid'{LIST_ID}')/items?{query}")
+}
+
+const ROWS: &[&str] = &["item", "list", "/sites/finance", "Invoices"];
+
+#[tokio::test]
+async fn r14_rows_are_read_across_pages_and_compared_with_the_count() {
+    // The link as SharePoint writes it: quotes and dollar signs encoded.
+    let next = format!(
+        "/sites/finance/_api/web/lists(guid%27{LIST_ID}%27)/items?%24skiptoken=Paged%3dTRUE%26p_ID%3d1&%24top=500"
+    );
+    for (count, exit) in [(2, 0), (3, 4)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, count).await;
+        mount_count(&harness, json!(count)).await;
+        harness
+            .json(
+                TENANT,
+                &rows_target("$top=500"),
+                json!({"value": [{"Id": 1, "ID": 1, "Title": "007"}],
+                       "odata.nextLink": format!("https://{TENANT}{next}")}),
+            )
+            .await;
+        harness
+            .json(TENANT, &next, json!({"value": [{"Id": 2, "Title": null}]}))
+            .await;
+        let run = harness
+            .run(&[ROWS, &["--json"]].concat())
+            .await
+            .expect(exit);
+        assert_eq!(run.json()["count"], 2);
+        assert_eq!(run.json()["results"][0]["id"], 1);
+        assert_eq!(run.json()["results"][0]["fields"]["Title"], "007");
+        assert_eq!(run.json()["outcome"]["complete"], exit == 0);
+        let reasons = run.json()["outcome"]["reasons"].to_string();
+        assert_eq!(reasons.contains("holds 3 rows"), exit == 4, "{reasons}");
+    }
+
+    // A list whose rows are all hidden from the account is not empty.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 9).await;
+    mount_count(&harness, json!(9)).await;
+    harness
+        .json(TENANT, &rows_target("$top=500"), json!({"value": []}))
+        .await;
+    let run = harness.run(ROWS).await.expect(4);
+    assert!(run.stderr().contains("holds 9 rows"), "{}", run.stderr());
+
+    // A row sent twice does not make up for one that is missing.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 2).await;
+    let twice = json!({"value": [{"Id": 1}, {"Id": 1}]});
+    harness.json(TENANT, &rows_target("$top=500"), twice).await;
+    harness.run(ROWS).await.expect(4);
+
+    // Without a count, nothing would show that rows are hidden.
+    let harness = Harness::signed_in(Access::Read).await;
+    let list = json!({"Id": LIST_ID, "Title": "Invoices"});
+    harness.json(TENANT, &list_target(), list).await;
+    let rows = json!({"value": [{"Id": 1}]});
+    harness.json(TENANT, &rows_target("$top=500"), rows).await;
+    harness.run(ROWS).await.expect(4);
+
+    // A row deleted during the read is not a hidden one. If the count cannot
+    // be read again, nobody knows which it was.
+    for (again, exit) in [(json!(1), 0), (Value::Null, 4)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 2).await;
+        mount_count(&harness, again).await;
+        let rows = json!({"value": [{"Id": 1}]});
+        harness.json(TENANT, &rows_target("$top=500"), rows).await;
+        let run = harness.run(ROWS).await.expect(exit);
+        assert_eq!(
+            run.stderr().contains("could not be read again"),
+            exit == 4,
+            "{}",
+            run.stderr()
+        );
+    }
+
+    // The same when SharePoint refuses the second reading.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 2).await;
+    let again = format!("/sites/finance/_api/web/lists(guid'{LIST_ID}')?{LIST_QUERY}");
+    let refusal = sharepoint_error(404, "-2130575322, Microsoft.SharePoint.SPException");
+    harness.on(TENANT, &again, refusal).await;
+    let rows = json!({"value": [{"Id": 1}]});
+    harness.json(TENANT, &rows_target("$top=500"), rows).await;
+    let run = harness.run(ROWS).await.expect(4);
+    assert!(run.stderr().contains("could not be read again"));
+}
+
+#[tokio::test]
+async fn r27_a_page_link_that_drops_the_filter_is_not_followed() {
+    let args = [ROWS, &["--filter", "State eq 'a+b'", "--json"]].concat();
+    let filter = "&%24filter=State+eq+%27a%2Bb%27";
+    let second = format!("{filter}&%24filter=Id+gt+0");
+    for (kept, exit, count) in [(filter, 0, 2), ("", 4, 1), (second.as_str(), 4, 1)] {
+        let next = format!(
+            "/sites/finance/_api/web/lists(guid%27{LIST_ID}%27)/items?%24skiptoken=2{kept}"
+        );
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 9).await;
+        harness
+            .json(
+                TENANT,
+                &rows_target("$top=500&$filter=State%20eq%20%27a%2Bb%27"),
+                json!({"value": [{"Id": 1}],
+                       "odata.nextLink": format!("https://{TENANT}{next}")}),
+            )
+            .await;
+        harness
+            .json(TENANT, &next, json!({"value": [{"Id": 2}]}))
+            .await;
+        let run = harness.run(&args).await.expect(exit);
+        assert_eq!(run.json()["count"], count);
+    }
+}
+
+#[tokio::test]
+async fn a_general_sharepoint_error_is_tried_again_unless_a_filter_caused_it() {
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .first(
+            TENANT,
+            &list_target(),
+            1,
+            sharepoint_error(500, "-2146232832, Microsoft.SharePoint.SPException"),
+        )
+        .await;
+    mount_list(&harness, 1).await;
+    let rows = json!({"value": [{"Id": 1}]});
+    harness.json(TENANT, &rows_target("$top=500"), rows).await;
+    harness.run(ROWS).await.expect(0);
+}
+
+/// Graph names its ids `id`. An entry with another key has none.
+#[tokio::test]
+async fn r14_an_id_under_sharepoints_name_does_not_count_for_graph() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let sites = json!({"value": [{"Id": 7, "displayName": "Finance"}]});
+    harness.json(GRAPH, "/v1.0/sites?search=*", sites).await;
+    harness.run(&["site", "list"]).await.expect(4);
+}
+
+#[tokio::test]
+async fn a_column_named_like_a_download_address_is_ordinary_data() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 1).await;
+    let rows = json!({"value": [{"Id": 1, "DownloadUrl": "1"}]});
+    harness.json(TENANT, &rows_target("$top=500"), rows).await;
+    let run = harness.run(&[ROWS, &["--json"]].concat()).await.expect(0);
+    assert_eq!(run.json()["results"][0]["fields"]["DownloadUrl"], "1");
+}
+
+/// `Run` is checked for the plain form of every secret; this is the other.
+#[tokio::test]
+async fn r31_an_encoded_secret_in_a_row_is_not_printed() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 1).await;
+    let text =
+        "https://contoso.example/r?key=canary%2Drefresh-0001 and /r?key=canary%2Drefresh-0001";
+    let rows = json!({"value": [{"Id": 1, "Title": text}]});
+    let target = rows_target("$top=500&$select=Id,Title");
+    harness.json(TENANT, &target, rows).await;
+    for format in ["--json", "--plain", "--verbose"] {
+        let run = harness
+            .run(&[ROWS, &["--field", "Title", format]].concat())
+            .await
+            .expect(0);
+        assert!(!run.stdout().contains("%2Drefresh"), "{}", run.stdout());
+        let shown = "https://contoso.example/r?key=[redacted] and /r?key=[redacted]";
+        assert!(run.stdout().contains(shown), "{}", run.stdout());
+    }
+}
+
+#[tokio::test]
+async fn r27_a_filter_or_field_mistake_cannot_widen_the_rows() {
+    // Refused before anything is sent.
+    let harness = Harness::signed_in(Access::Read).await;
+    for extra in [
+        ["--filter", " "],
+        ["--field", ""],
+        ["--field", "*"],
+        ["--field", "Title&$top=1"],
+        ["--field", "Title,,Status"],
+    ] {
+        harness.run(&[ROWS, &extra].concat()).await.expect(1);
+    }
+    harness
+        .run(&["item", "list", "/sites/finance", " "])
+        .await
+        .expect(1);
+    assert!(harness.asked(TENANT).await.is_empty());
+
+    // The whole filter is one value; it cannot add an option. A filtered
+    // list may be shorter than the list's own count.
+    mount_list(&harness, 9).await;
+    harness
+        .json(
+            TENANT,
+            &rows_target(
+                "$top=5&$select=Id,Title,Author%2FTitle&$expand=Author\
+                 &$filter=Title%20eq%20%27a%26%24top%3D1%23%27",
+            ),
+            json!({"value": [{"Id": 4, "Title": "x", "Author": {"Title": "Sam Rivera"}}]}),
+        )
+        .await;
+    let run = harness
+        .run(
+            &[
+                ROWS,
+                &["--field", "Id,Title,Author/Title", "--limit", "5"],
+                &["--filter", "Title eq 'a&$top=1#'", "--plain"],
+            ]
+            .concat(),
+        )
+        .await
+        .expect(0);
+    assert_eq!(run.stdout(), "4\tx\tSam Rivera\n");
+
+    // A column of several people is an array. The id is shown once, although
+    // SharePoint calls it `ID` as well.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 1).await;
+    let people = json!([{"Title": "Sam Rivera"}, {"Title": "Alex Kim"}]);
+    harness
+        .json(
+            TENANT,
+            &rows_target("$top=500&$select=Id,ID,Team%2FTitle&$expand=Team"),
+            json!({"value": [{"Id": 4, "ID": 4, "Team": people}]}),
+        )
+        .await;
+    let fields = ["--field", "ID,Team/Title,Team/Title", "--plain"];
+    let run = harness.run(&[ROWS, &fields].concat()).await.expect(0);
+    assert_eq!(run.stdout(), "4\tSam Rivera, Alex Kim\n");
+
+    // SharePoint answers 500 to a column that does not exist. It would only
+    // do so again.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 9).await;
+    harness
+        .on(
+            TENANT,
+            &rows_target("$top=500&$filter=Nothing%20eq%201"),
+            sharepoint_error(500, "-2146232832, Microsoft.SharePoint.SPException"),
+        )
+        .await;
+    harness
+        .run(&[ROWS, &["--filter", "Nothing eq 1"]].concat())
+        .await
+        .expect(1);
+    assert_eq!(harness.asked(TENANT).await.len(), 2);
+    assert!(harness.clock.sleeps().is_empty());
 }

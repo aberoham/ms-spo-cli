@@ -305,7 +305,7 @@ impl Transport {
                     sent += items.len();
                     odd += items
                         .iter()
-                        .filter(|item| text(item, &["id"]).is_none())
+                        .filter(|item| !has_id(route.resource(), item))
                         .count();
                     listing
                         .items
@@ -350,6 +350,10 @@ impl Transport {
                 Some(next) if !ReadRoute::same_collection(&own, &next) => {
                     Some("the link to the next page leads to another list".to_owned())
                 }
+                Some(next) if filters_of(&own) != filters_of(&next) => Some(
+                    "the link to the next page does not keep the filter, so it was not followed"
+                        .to_owned(),
+                ),
                 Some(next) if seen.contains(next.as_str()) => {
                     Some("the server repeated a page link before the list ended".to_owned())
                 }
@@ -447,7 +451,9 @@ impl Transport {
             }
             let again = match reply.status {
                 429 | 502 | 503 | 504 => true,
-                500 => !ErrorKind::is_permanent(500, &error.code),
+                500 => {
+                    !ErrorKind::is_permanent(500, &error.code) && !refuses_filter(url, &error.code)
+                }
                 _ => false,
             };
             if !again {
@@ -677,7 +683,8 @@ impl Transport {
                 )))
             }
         };
-        self.register_secrets(&headers, &body);
+        let from_graph = url.host_str() == Some(hosts::GRAPH_HOST);
+        self.register_secrets(&headers, if from_graph { &body } else { &[] });
         Attempt::Reply(Reply {
             status,
             headers,
@@ -687,7 +694,8 @@ impl Transport {
 
     /// Registers every pre-authenticated address in an answer, before
     /// anything is logged or traced: a redirect's `Location`, and the
-    /// `@microsoft.graph.downloadUrl` that Graph adds to files.
+    /// `@microsoft.graph.downloadUrl` that Graph adds to files. `body` is
+    /// empty for SharePoint, where such a key is a column someone named.
     fn register_secrets(&self, headers: &HeaderMap, body: &[u8]) {
         fn walk(value: &Value, found: &mut Vec<String>) {
             match value {
@@ -963,6 +971,31 @@ pub fn register_address(address: &str, redactor: &Redactor) {
             redactor.register(value);
         }
     }
+}
+
+/// Whether an entry carries an id: Graph's `id`, or SharePoint's `Id`, which
+/// is a number on a row of a list.
+fn has_id(resource: Resource, entry: &Value) -> bool {
+    if resource == Resource::Graph {
+        return text(entry, &["id"]).is_some();
+    }
+    text(entry, &["Id"]).is_some() || entry.get("Id").is_some_and(Value::is_number)
+}
+
+/// Every filter in a request's address, decoded. A request of `spo` has one
+/// at most.
+fn filters_of(url: &Url) -> Vec<String> {
+    url.query_pairs()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("$filter"))
+        .map(|(_, filter)| filter.into_owned())
+        .collect()
+}
+
+/// Whether a 500 is SharePoint's way to say that the filter on a list's rows
+/// names a column that does not exist (Observed). The code is a general one,
+/// so on any other request it may pass.
+fn refuses_filter(url: &Url, code: &str) -> bool {
+    url.path().ends_with("/items") && !filters_of(url).is_empty() && ErrorKind::is_general(code)
 }
 
 /// The `Accept` header for a JSON request. SharePoint adds metadata to every

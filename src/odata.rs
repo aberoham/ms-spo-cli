@@ -1,5 +1,6 @@
 //! OData text in a request URL (`docs/SPEC.md` section 4.7).
 
+use crate::error::{Result, SpoError};
 use crate::path::encode;
 
 /// A string value in an OData expression. It holds the plain value; the
@@ -20,9 +21,74 @@ impl ODataLiteral {
     }
 }
 
+/// A filter that the user wrote. It is sent as the value of one query
+/// option, so nothing in it can add another option.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ODataExpr(String);
+
+impl ODataExpr {
+    /// An empty filter is refused: it would match every row.
+    pub fn parse(text: &str) -> Result<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(SpoError::message(
+                "the filter is empty; leave --filter out to read every row",
+            ));
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A column by its internal name, or one part of a person or lookup column
+/// (`Author/Title`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ODataField(String);
+
+impl ODataField {
+    pub fn parse(text: &str) -> Result<Self> {
+        let text = text.trim();
+        let name =
+            |part: &str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
+        if text.split('/').count() > 2 || !text.split('/').all(name) {
+            return Err(SpoError::message(
+                "--field takes a column's internal name, such as Title or Author/Title; \
+                 'spo list fields' shows the names",
+            ));
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The column that has to be expanded to read this part of it.
+    pub fn expanded(&self) -> Option<&str> {
+        self.0.split_once('/').map(|(column, _)| column)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_is_a_name_and_nothing_else() {
+        for text in ["Title", "Due_x0020_Date", " Author/Title ", "OData__x00dc_"] {
+            assert!(ODataField::parse(text).is_ok(), "{text:?}");
+        }
+        for text in ["", "*", "a b", "a,b", "a/b/c", "/a", "a/", "a&$top=1", "a'"] {
+            assert!(ODataField::parse(text).is_err(), "{text:?}");
+        }
+        assert_eq!(
+            ODataField::parse("Author/Title").unwrap().expanded(),
+            Some("Author")
+        );
+    }
 
     #[test]
     fn apostrophes_are_doubled_once_and_everything_else_is_only_encoded() {

@@ -2,7 +2,8 @@
 
 `spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
-settings. Live checks have begun: `docs/api-notes.md` says what has been seen.
+settings. So are the first commands of phase 2, which read lists. Live checks have begun:
+`docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
 
@@ -21,7 +22,7 @@ settings. Live checks have begun: `docs/api-notes.md` says what has been seen.
 8. **`Unknown` is not `Missing`.** A check that could not run is `Unknown`.
 9. **Never send `Prefer: redeemSharingLink`,** and never retry the list-view threshold error, which
    arrives as HTTP 500.
-10. **Every command declares a `Need`** beside its definition. `doctor`, `--help`, the causes in a
+10. **Every command that reads the tenant declares a `Need`** beside its definition. `doctor`, `--help`, the causes in a
     403 and the table in `docs/auth.md` come from it.
 11. **Secrets** are `SecretString` and are registered with the redactor when they arrive.
 

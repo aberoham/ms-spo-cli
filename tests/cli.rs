@@ -293,14 +293,14 @@ fn help_is_success_and_lists_exactly_the_shipped_commands() {
         .collect();
     assert_eq!(
         commands,
-        ["auth", "doctor", "site", "file", "access", "admin", "version", "help"],
+        ["auth", "doctor", "site", "file", "list", "item", "access", "admin", "version", "help"],
         "{text}"
     );
 }
 
 #[test]
 fn command_groups_list_exactly_their_shipped_commands() {
-    for group in ["site", "file", "access", "admin"] {
+    for group in ["site", "file", "list", "item", "access", "admin"] {
         let output = spo()
             .args([group, "--help"])
             .assert()
@@ -319,6 +319,8 @@ fn command_groups_list_exactly_their_shipped_commands() {
         let expected: &[&str] = match group {
             "site" => &["list", "get", "help"],
             "file" => &["list", "get", "versions", "download", "help"],
+            "list" => &["list", "fields", "help"],
+            "item" => &["list", "help"],
             "access" => &["mine", "help"],
             _ => &["settings", "help"],
         };
@@ -345,7 +347,7 @@ fn auth_help_lists_exactly_the_shipped_auth_commands() {
         .collect();
     assert_eq!(
         commands,
-        ["login", "refresh", "status", "list", "logout", "help"],
+        ["login", "refresh", "status", "list", "default", "logout", "help"],
         "{text}"
     );
 }

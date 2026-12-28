@@ -39,6 +39,19 @@ Check the account's Graph token with one read, and show its access level, hosts,
 
 List the signed-in accounts; * marks the default
 
+## `spo auth default`
+
+Choose the account that commands use without --account
+
+| Option | |
+|---|---|
+| `<EMAIL>` | A signed-in account, by its address or the upn recorded at sign-in |
+
+```text
+Examples:
+  spo auth default alex@contoso.example
+```
+
 ## `spo auth logout`
 
 Remove an account's stored tokens and account file
@@ -214,6 +227,76 @@ Needs:
   Graph          Files.Read.All
   and permission on the site or file itself
 'spo doctor --for "file download"' checks these for your sign-in.
+```
+
+## `spo list list`
+
+Show the lists and libraries of a site
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--include-hidden` | Show hidden lists as well |
+
+```text
+Examples:
+  spo list list /sites/finance
+  spo list list /sites/finance --include-hidden --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "list list"' checks these for your sign-in.
+```
+
+## `spo list fields`
+
+Show the columns of a list, with the names that 'item list' takes
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `--include-hidden` | Show hidden columns as well |
+
+```text
+Examples:
+  spo list fields /sites/finance Invoices
+  spo list fields /sites/finance Invoices --plain --select NAME,TYPE
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "list fields"' checks these for your sign-in.
+```
+
+## `spo item list`
+
+Read the rows of a list or library, to the end. If the command cannot reach the end, it prints what it has, says why, and exits 4. It does the same when SharePoint shows fewer rows than the list says it holds, which can be told only without --filter, and when --limit did not end the read.
+
+Columns go by their internal names, which 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `--field <NAME>` | Column to read, by internal name; repeat it or separate names with commas (default: every column) |
+| `--filter <EXPR>` | OData filter that SharePoint applies, such as "Status eq 'Open'" |
+| `--limit <N>` | Stop after N rows |
+
+```text
+Examples:
+  spo item list /sites/finance Invoices --json
+  spo item list /sites/finance Invoices --field Title,Status,Author/Title
+  spo item list /sites/finance Invoices --filter "Modified ge datetime'2026-01-31T00:00:00Z'"
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "item list"' checks these for your sign-in.
 ```
 
 ## `spo access mine`

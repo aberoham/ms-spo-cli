@@ -6,11 +6,13 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
-use crate::http::{Log, Transport};
+use crate::http::{Listing, Log, Transport};
+use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
 use crate::model::wire::{says_something, text};
+use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{ReadRoute, Securable};
+use crate::routes::{ListRef, ReadRoute, Securable};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -131,4 +133,108 @@ pub fn mask(answer: &Value) -> Option<PermissionMask> {
             .iter()
             .find_map(|key| PermissionMask::from_value(answer.get(key)?))
     })
+}
+
+/// Rows in one page. With every column, a larger page of a wide list could
+/// pass the limit on the size of an answer.
+const PAGE: usize = 500;
+
+/// The lists of a web. No `$top`: SharePoint would send that many and no
+/// link to the rest (Observed).
+pub async fn lists(
+    transport: &Transport,
+    web: &Place,
+    hidden: bool,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let mut query = vec![("$select", List::SELECT), ("$expand", "RootFolder")];
+    if !hidden {
+        query.push(("$filter", "Hidden eq false"));
+    }
+    transport
+        .list(&ReadRoute::Lists(web.clone()), &query, None, log)
+        .await
+}
+
+pub async fn list(
+    transport: &Transport,
+    web: &Place,
+    list: &ListRef,
+    log: Log<'_>,
+) -> Result<List> {
+    transport
+        .get(
+            &ReadRoute::List {
+                web: web.clone(),
+                list: list.clone(),
+            },
+            &[("$select", List::SELECT), ("$expand", "RootFolder")],
+            log,
+        )
+        .await
+        .and_then(|answer| filled(answer, "the list"))
+        .map(|answer| List::read(&answer))
+}
+
+pub async fn columns(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    hidden: bool,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let mut query = vec![("$select", Column::SELECT)];
+    if !hidden {
+        query.push(("$filter", "Hidden eq false"));
+    }
+    let route = ReadRoute::Columns {
+        web: web.clone(),
+        list,
+    };
+    transport.list(&route, &query, None, log).await
+}
+
+/// Which rows to read, and what of them.
+pub struct RowQuery<'a> {
+    /// Every column when empty.
+    pub fields: &'a [ODataField],
+    pub filter: Option<&'a ODataExpr>,
+    pub limit: Option<usize>,
+}
+
+/// The id is always asked for, so that every row can be told from another.
+pub async fn rows(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    wanted: &RowQuery<'_>,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let top = wanted.limit.unwrap_or(PAGE).min(PAGE).to_string();
+    let mut names = vec!["Id"];
+    let mut expanded: Vec<&str> = Vec::new();
+    for field in wanted.fields {
+        if !names.contains(&field.as_str()) {
+            names.push(field.as_str());
+        }
+        if let Some(column) = field.expanded().filter(|column| !expanded.contains(column)) {
+            expanded.push(column);
+        }
+    }
+    let (names, expanded) = (names.join(","), expanded.join(","));
+    let mut query = vec![("$top", top.as_str())];
+    if !wanted.fields.is_empty() {
+        query.push(("$select", &names));
+    }
+    if !expanded.is_empty() {
+        query.push(("$expand", &expanded));
+    }
+    if let Some(filter) = wanted.filter {
+        query.push(("$filter", filter.as_str()));
+    }
+    let route = ReadRoute::Rows {
+        web: web.clone(),
+        list,
+    };
+    transport.list(&route, &query, wanted.limit, log).await
 }

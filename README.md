@@ -5,9 +5,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
 
-> **Early days.** `spo` is built and tested against mock servers, and checks against a live tenant have
-> only begun. Where it relies on something nobody has confirmed, [the specification](docs/SPEC.md)
-> labels it an Assumption.
+> **Early days.** `spo` has had its first runs against a live tenant, and
+> [some questions are still open](docs/api-notes.md#recording-a-live-session). Where it relies on
+> something nobody has confirmed, [the specification](docs/SPEC.md) labels it an Assumption.
 
 `spo` is one Rust binary for people who work with SharePoint and OneDrive through Microsoft 365,
 and for the coding agents that work for them. It signs in as you, with your own organisation's app
@@ -108,6 +108,9 @@ spo site get /sites/finance
 spo file list '/sites/finance/Shared Documents' --recursive
 spo file versions '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
+spo list list /sites/finance                            # lists and libraries
+spo list fields /sites/finance Invoices                 # the column names 'item list' takes
+spo item list /sites/finance Invoices --field Title,Author/Title --filter "Status eq 'Open'"
 spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo admin settings get                                  # needs --access admin-read and a role
 ```
