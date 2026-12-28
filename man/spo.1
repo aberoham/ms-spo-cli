@@ -1,0 +1,788 @@
+.Dd December 28, 2026
+.Dt SPO 1
+.Os
+.Sh NAME
+.Nm spo
+.Nd command-line client for SharePoint Online
+.Sh SYNOPSIS
+.Nm
+.Op Ar global\-options
+.Ar command
+.Op Ar subcommand
+.Op Ar arguments ...
+.Nm
+.Fl h | Fl Fl help
+.Nm
+.Fl V | Fl Fl version
+.Sh DESCRIPTION
+.Nm
+is a command-line client for SharePoint Online and OneDrive through Microsoft 365, written in Rust for users, site owners, SharePoint administrators, scripts and coding agents.
+It answers four questions in order: what the signed-in identity can do, what is in the tenant, who can reach it, and how to change it one planned and approved write at a time.
+.Pp
+.Nm
+is being built in stages, so some commands and options described here are not in every version.
+Run
+.Nm
+.Fl Fl help
+to list the commands present in this copy, and add
+.Fl Fl help
+to a command for its options.
+.Pp
+.Nm
+does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing, bulk writes or file synchronization.
+It sends no telemetry.
+It does not offer permanent deletion, emptying a recycle bin, purging a deleted site, version trimming, or checking in or discarding another user's check-out.
+.Sh COMMANDS
+.Ss Identity and sign-in
+.Bl -tag -width Ds -compact
+.It Cm version
+Print the version, commit and build target.
+.It Cm auth login Oo Fl Fl client\-id Ar guid Oc Oo Fl Fl tenant\-id Ar guid Oc Oo Fl Fl tenant\-host Ar host Oc Oo Fl Fl access Ar level Oc Oo Fl Fl browser Oc Oo Fl Fl certificate Ar path Oc
+Sign in with a device code, in the local system browser with
+.Fl Fl browser ,
+or as an application with a Privacy-Enhanced Mail (PEM) certificate via
+.Fl Fl certificate .
+The first sign-in requires
+.Fl Fl client\-id
+and
+.Fl Fl tenant\-id
+(or
+.Ev SPO_CLIENT_ID
+and
+.Ev SPO_TENANT_ID ) ,
+which are saved with the account.
+.Fl Fl tenant\-host
+names the SharePoint host when Microsoft Graph cannot discover it, and
+.Fl Fl access
+sets the access level
+.Pq Cm read , write , admin\-read , No or Cm admin .
+.It Cm auth refresh
+Redeem the stored refresh token for a new token on Microsoft Graph and each SharePoint host the access level uses.
+If one SharePoint host refuses, the other tokens are kept and the command exits 4.
+.It Cm auth status
+Check the account's Microsoft Graph token with one read and print its access level, hosts, permissions and token expiry.
+.It Cm auth list
+List stored accounts, marking the default account with
+.Ql * .
+.It Cm auth default Ar email
+Set the default account used when
+.Fl Fl account
+is omitted, matched by email address or recorded user principal name (UPN).
+.It Cm auth logout
+Remove an account's stored tokens and local account file without revoking sessions at Microsoft.
+.It Cm doctor Oo Fl Fl site Ar site Oc Oo Fl Fl for Ar command Oc
+Report what the signed-in account can do and what blocks it, using read-only calls only.
+Each check prints
+.Cm have ,
+.Cm missing
+or
+.Cm unknown ,
+where
+.Cm unknown
+means the check could not run and never means no.
+.Fl Fl site
+also inspects one site, and
+.Fl Fl for
+checks the declared needs of one command.
+.El
+.Ss Sites and files
+.Bl -tag -width Ds -compact
+.It Cm site list Oo Ar words Oc Oo Fl Fl limit Ar n Oc
+Search for sites through Microsoft Graph by words in their name, address or description, or return what search shows when no words are given.
+This is a search result, not a tenant inventory;
+.Fl Fl limit
+stops after
+.Ar n
+sites.
+.It Cm site get Ar site
+Show one site or subsite, including its identifiers, lock state, Microsoft 365 group connection, sensitivity label and the caller's permissions.
+.It Cm file list Ar target Oo Fl r | Fl Fl recursive Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
+List files and folders in a library or folder to the end, exiting 4 if the read stops early.
+.Fl r
+or
+.Fl Fl recursive
+descends into subfolders,
+.Fl Fl limit
+stops after
+.Ar n
+items, and
+.Fl Fl jsonl
+streams JSON Lines.
+.It Cm file get Ar target
+Show metadata for one file or folder.
+.It Cm file versions Ar target
+List the version history of a file.
+.It Cm file download Ar target Fl Fl out Ar path Oo Fl Fl force Oc
+Stream one file to a temporary file beside
+.Ar path ,
+check its size and quickXorHash against Microsoft Graph when provided, and rename it into place.
+.Ar path
+may be a file or an existing directory;
+.Fl Fl force
+replaces an existing local file, and on Unix the file is readable only by its owner.
+.El
+.Ss Lists and search
+.Bl -tag -width Ds -compact
+.It Cm list list Ar site Oo Fl Fl include\-hidden Oc
+Show the lists and libraries of
+.Ar site ,
+including hidden lists with
+.Fl Fl include\-hidden .
+.It Cm list fields Ar site Ar list Oo Fl Fl include\-hidden Oc
+Show the columns of
+.Ar list
+and the names accepted by
+.Cm item list ,
+including hidden columns with
+.Fl Fl include\-hidden .
+.It Cm list get
+Show metadata for one list or library on a site.
+.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
+Read rows of
+.Ar list
+to the end through SharePoint Representational State Transfer (REST), exiting 4 if incomplete or if fewer rows arrive than the list reports when
+.Fl Fl filter
+is absent and
+.Fl Fl limit
+did not stop the read.
+.Fl Fl field
+selects columns by the names
+.Cm list fields
+reports (repeated or comma-separated, using
+.Li Author/Title
+for person or lookup columns),
+.Fl Fl filter
+applies an Open Data Protocol (OData) filter,
+.Fl Fl limit
+stops after
+.Ar n
+rows, and
+.Fl Fl jsonl
+streams JSON Lines.
+.It Cm item get
+Show one row from a list or library.
+.It Cm search Ar kql
+Search SharePoint content through Microsoft Graph with a Keyword Query Language (KQL) query.
+.It Cm recycle\-bin list Ar site Oo Fl Fl stage Cm 1 | 2 Oc
+List items in the recycle bin of
+.Ar site ,
+optionally restricted to stage 1 or stage 2 with
+.Fl Fl stage .
+.El
+.Ss Who has access
+.Bl -tag -width Ds -compact
+.It Cm access show Ar target Oo Fl Fl include\-limited Oc
+Show each principal who can reach
+.Ar target ,
+their rights, every path by which access arrives (direct, group, link, site administrator or Microsoft 365 group) and where the assignment is defined.
+.Fl Fl include\-limited
+shows Limited Access entries, which are hidden by default.
+.It Cm access mine Ar target
+Show the signed-in account's effective permissions on a site, library, folder, file or list; tenant policies can still refuse what a permission allows.
+.It Cm access broken Ar site
+List objects on
+.Ar site
+where permission inheritance is broken.
+.It Cm site admins Ar site
+List the site administrators of
+.Ar site .
+.It Cm group list Ar site
+List the SharePoint groups defined on
+.Ar site .
+.It Cm group members Ar site Ar group
+List the members of one SharePoint group on
+.Ar site .
+.It Cm link list Ar target
+List the sharing links on
+.Ar target
+through Microsoft Graph.
+.El
+.Ss Tenant administration
+Commands under
+.Cm admin
+require a tenant administration role and use Microsoft Graph or the tenant's
+.Li \-admin
+host; no other command falls back to an
+.Cm admin
+route.
+.Bl -tag -width Ds -compact
+.It Cm admin settings get Oo Fl Fl all Oc
+Show tenant-wide SharePoint and OneDrive settings from Microsoft Graph (sharing, site creation, storage limits, sync and retention), or the wider set from the
+.Li \-admin
+host with
+.Fl Fl all .
+.It Cm admin site list Oo Fl Fl template Oc Oo Fl Fl with\-onedrive Oc
+List sites across the tenant through the
+.Li \-admin
+host (or Microsoft Graph when signed in as an application), filtering by template with
+.Fl Fl template
+or including OneDrive sites with
+.Fl Fl with\-onedrive .
+.It Cm admin site get Ar site
+Show administrative properties of
+.Ar site ,
+including quota, sharing settings, lock state, sensitivity label and owner.
+.It Cm admin site admins Ar site
+List the site administrators of
+.Ar site
+through the
+.Li \-admin
+host.
+.It Cm admin deleted\-site list
+List deleted sites retained in the tenant recycle bin.
+.It Cm admin app\-grant list
+List
+.Li Sites.Selected
+application grants through Microsoft Graph.
+.El
+.Ss Changing things
+Every command in this section modifies the tenant through the plan, approval, single-send and read-back steps in
+.Sx CHANGES AND APPROVAL .
+.Bl -tag -width Ds -compact
+.It Cm folder create
+Create a folder through Microsoft Graph; deleting it later moves it to the recycle bin.
+.It Cm file upload Oo Fl Fl replace Oc
+Upload a file through Microsoft Graph, in sequential chunks unless the file is empty, without writing an empty placeholder first.
+An existing file fails by default;
+.Fl Fl replace
+overwrites the version pinned in the plan, keeping version history.
+.It Cm file rename
+Rename a file through Microsoft Graph.
+.It Cm file move
+Move a file through Microsoft Graph.
+.It Cm file copy
+Copy a file through Microsoft Graph, leaving the source intact and polling copy status with reads until completion or the wait deadline.
+.It Cm file delete
+Move a file to the site recycle bin through Microsoft Graph.
+.It Cm folder delete
+Move a folder to the site recycle bin through Microsoft Graph.
+.It Cm recycle\-bin restore
+Restore an item from a site recycle bin through SharePoint REST.
+.It Cm item create
+Create a row in a list through SharePoint REST.
+.It Cm item set Fl Fl field Ar name=value
+Update named columns on a list row through SharePoint REST, sending only changed fields and keeping values as strings until each column's type is known.
+.It Cm item delete
+Move a list row to the site recycle bin through SharePoint REST.
+.It Cm link create
+Create a sharing link through Microsoft Graph, always sending the scope explicitly rather than using the tenant default.
+.It Cm link revoke
+Revoke a sharing link through Microsoft Graph; a revoked link cannot be restored.
+.It Cm access grant
+Grant permissions through SharePoint REST without breaking inheritance as a side effect; the plan records the earlier state and who gains access.
+.It Cm access revoke
+Revoke permissions through SharePoint REST; the plan records the earlier state and who loses access.
+.It Cm access break\-inheritance
+Break permission inheritance on an object, recording the earlier state in the plan.
+.It Cm access restore\-inheritance
+Restore inherited permissions on an object, recording the earlier state in the plan.
+.It Cm group member add
+Add a principal to a SharePoint group through SharePoint REST.
+.It Cm group member remove
+Remove a principal from a SharePoint group through SharePoint REST.
+.It Cm admin site admin add Ar site Oo Fl Fl me Oc
+Add a site administrator on
+.Ar site
+through the
+.Li \-admin
+host;
+.Fl Fl me
+adds the signed-in account and prints the exact command to undo it.
+.It Cm admin site admin remove
+Remove a site administrator through the
+.Li \-admin
+host.
+.It Cm admin site set
+Change site sharing, quota or lock settings through the
+.Li \-admin
+host, recording earlier values in the plan.
+.It Cm admin site create
+Create a site collection.
+.It Cm admin site delete
+Move a site to deleted sites, where SharePoint keeps it for 93 days; for a Microsoft 365 group-connected site, both the site and the group are inspected and reported.
+.It Cm admin deleted\-site restore
+Restore a deleted site, inspecting and reporting both the site and any connected Microsoft 365 group.
+.It Cm admin settings set
+Change tenant-wide SharePoint settings through Microsoft Graph, recording earlier values in the plan.
+.It Cm admin app\-grant add
+Grant a
+.Li Sites.Selected
+permission to an application through Microsoft Graph.
+.It Cm admin app\-grant remove
+Remove a
+.Li Sites.Selected
+permission from an application through Microsoft Graph.
+.El
+.Sh GLOBAL OPTIONS
+An explicit option overrides its environment variable, and passing an empty value to an option is an error rather than falling back to the variable or default.
+Give
+.Fl Fl json
+or
+.Fl Fl plain ,
+not both.
+.Bl -tag -width Ds -compact
+.It Fl Fl json
+Print JSON in the
+.Li {\(dqresults\(dq: ..., \(dqcount\(dq: ...}
+envelope
+.Pq Ev SPO_JSON .
+.It Fl Fl results\-only
+With
+.Fl Fl json ,
+print only the
+.Li results
+value without the envelope
+.Pq Ev SPO_RESULTS_ONLY .
+.It Fl Fl plain
+Print lists as tab-separated values with no header row
+.Pq Ev SPO_PLAIN .
+.It Fl Fl select Ar cols
+Select table or
+.Fl Fl plain
+columns by comma-separated header names
+.Pq Ev SPO_SELECT .
+.It Fl Fl account Ar email
+Use a stored account by email address or recorded UPN, ignoring case
+.Pq Ev SPO_ACCOUNT .
+.It Fl Fl no\-input
+Never prompt; fail instead when input is needed
+.Pq Ev SPO_NO_INPUT .
+.It Fl v , Fl Fl verbose
+Log each request and token refresh to standard error without secrets
+.Pq Ev SPO_VERBOSE .
+.It Fl Fl timeout Ar secs
+Set the timeout in seconds per request and per download data wait; 0 means 60, and the maximum is 600.
+A sign-in or token request waits at most 30 seconds
+.Pq Ev SPO_TIMEOUT .
+.It Fl Fl trace Ar dir
+Write each request and response as a JSON file in
+.Ar dir
+without tokens or request headers; the files hold tenant data.
+Sign-in and token requests are not recorded
+.Pq Ev SPO_TRACE_DIR .
+.It Fl Fl wrap\-untrusted
+In JSON, wrap tenant-authored text in
+.Li [UNTRUSTED:<id>]
+markers
+.Pq Ev SPO_WRAP_UNTRUSTED .
+.It Fl Fl ca\-bundle Ar file
+Trust certificates in this PEM file in addition to the system trust store, for a proxy that inspects TLS
+.Pq Ev SPO_CA_BUNDLE .
+.It Fl Fl no\-write
+Refuse any write command before sending a write request.
+.It Fl Fl dry\-run
+Run read-only preflight for a write, print the plan and exit 0 without sending the write.
+.It Fl Fl yes
+Confirm a write without prompting interactively; high-risk writes also require
+.Fl Fl expect\-digest .
+.It Fl Fl expect\-digest Ar digest
+Send a write only if the plan's SHA-256 digest equals
+.Ar digest .
+.It Fl h , Fl Fl help
+Print usage help and the command's declared permission needs.
+.It Fl V , Fl Fl version
+Print the version, commit and build target.
+.El
+.Sh NAMING A TARGET
+There is no remembered current site; every site command takes
+.Ar site
+as a full URL or a server-relative path such as
+.Pa /sites/finance .
+Commands that take
+.Ar target
+accept any URL copied from a browser (file, folder, list, view or sharing link), a server-relative path, or
+.Fl Fl site Ar site
+with
+.Fl Fl library Ar name
+and optionally
+.Fl Fl path Ar path .
+.Pp
+A pasted sharing link is never redeemed silently:
+.Nm
+never sends the
+.Li Prefer: redeemSharingLink
+header and reports a link that requires acceptance as
+.Li LinkNeedsRedeeming .
+Names are matched exactly, multiple matches fail with
+.Li Ambiguous
+listing identifiers, and empty values are refused before sign-in.
+.Pp
+A pasted URL is decoded once on entry, whereas a typed path is left undecoded so literal names such as
+.Pa a%20b.txt
+work.
+.Nm
+asks SharePoint which web contains a path rather than guessing, and human-readable output opens by naming the resolved site and web.
+.Sh SIGNING IN
+.Nm
+ships no client identifier.
+Each organization registers its own public client in Microsoft Entra ID, either with
+.Pa contrib/create\-spo\-app.sh
+from the repository (which prints a plan and changes nothing until
+.Fl Fl apply
+is added) or in the Entra admin center with redirect
+.Li http://localhost/callback
+and public client flows enabled.
+Microsoft's default managed consent policy blocks plain users from consenting to
+.Li Sites.Read.All ,
+.Li Files.Read.All ,
+.Li Sites.ReadWrite.All
+and
+.Li Files.ReadWrite.All ,
+so an administrator must usually grant consent.
+App-only sign-in uses a PEM (PKCS#8) certificate via
+.Fl Fl certificate ;
+client secrets are not supported because SharePoint REST refuses secret-based app-only tokens, only the key path is stored, and a key file readable by others is refused.
+.Pp
+Delegated sign-in chooses an access level with
+.Fl Fl access
+(default
+.Cm read ) :
+.Bl -tag -width "admin-read" -compact
+.It Cm read
+Microsoft Graph
+.Li Sites.Read.All ,
+.Li Files.Read.All ;
+SharePoint
+.Li AllSites.Read .
+.It Cm write
+Microsoft Graph
+.Li Sites.ReadWrite.All ,
+.Li Files.ReadWrite.All ;
+SharePoint
+.Li AllSites.Write
+(permission writes need
+.Li AllSites.FullControl ) .
+.It Cm admin\-read
+As
+.Cm read ,
+plus Microsoft Graph
+.Li SharePointTenantSettings.Read.All
+and SharePoint
+.Li AllSites.FullControl .
+.It Cm admin
+As
+.Cm write ,
+plus Microsoft Graph
+.Li SharePointTenantSettings.ReadWrite.All
+and SharePoint
+.Li AllSites.FullControl .
+.El
+.Pp
+All levels also request
+.Li openid ,
+.Li profile
+and
+.Li offline_access .
+Microsoft's identity platform may issue a token containing every permission already consented on the app, so the recorded access level is a local safety catch enforced by
+.Nm
+before sending requests, not a security boundary.
+.Pp
+One sign-in produces a refresh token redeemed for separate tokens across four hosts:
+.Li graph.microsoft.com ,
+the tenant host
+.Pq Li contoso.sharepoint.com ,
+the OneDrive host
+.Pq Li contoso\-my.sharepoint.com
+and, at
+.Cm admin\-read
+or
+.Cm admin ,
+the admin host
+.Pq Li contoso\-admin.sharepoint.com .
+Each token is sent only to its own host, and a refusal on one host does not end the session.
+.Pp
+Tokens are kept only in the operating system credential store under service name
+.Li spo :
+Keychain on macOS, Credential Manager on Windows, and the kernel keyring on Linux (which clears on restart).
+Configuration and account files hold no secrets.
+.Sh CHANGES AND APPROVAL
+Every write runs four steps: read-only preflight builds a plan (account, host, method, path, body, effects, warnings and SHA-256 digest); the caller approves or stops with
+.Fl Fl dry\-run
+or
+.Fl Fl no\-write ;
+the approved request is sent once with no retries; and the target is read back to report
+.Cm verified ,
+.Cm different
+or
+.Cm unverified .
+A
+.Cm different
+or
+.Cm unverified
+result exits 4.
+If a write times out or returns HTTP 408, 429, 5xx or an unreadable body,
+.Nm
+reports an unknown outcome and reads back to see what happened.
+.Pp
+Writes pin the entity tag (ETag) observed during preflight and never send
+.Li If\-Match: * .
+Where the service offers no ETag,
+.Nm
+reads the object again just before sending.
+Files are never overwritten without
+.Fl Fl replace ,
+only HTTP 404 means an object is absent, deletes move items to the recycle bin, and no write breaks inheritance, creates folders, redeems links or checks out files as a side effect.
+Deleted sites are kept 93 days while a connected Microsoft 365 group's other resources are kept 30 days, so site delete and restore inspect and report both.
+After an upload, Office files rewritten by SharePoint report
+.Li rewritten\-by\-service
+rather than corruption or retry.
+.Pp
+Approval matches risk: reversible writes accept
+.Ql y
+or
+.Fl Fl yes ;
+replacements, deletes and revocations state the loss and accept
+.Ql y
+or
+.Fl Fl yes ;
+access changes list who gains or loses access and accept
+.Ql y
+or
+.Fl Fl yes ;
+and tenant-wide or site-wide changes (site delete, lock, tenant settings) require typing the site URL or setting name, or passing both
+.Fl Fl yes
+and
+.Fl Fl expect\-digest .
+.Sh OUTPUT
+By default
+.Nm
+prints aligned tables or
+.Li label: value
+fields;
+.Fl Fl plain
+prints tab-separated columns without headers, and
+.Fl Fl select
+chooses columns by header name.
+With
+.Fl Fl json ,
+output uses
+.Li {\(dqresults\(dq: ..., \(dqcount\(dq: ...}
+(plus
+.Li outcome
+and
+.Li untrustedNotice
+when present), while
+.Fl Fl results\-only
+prints only
+.Li results .
+Errors with
+.Fl Fl json
+use
+.Li {\(dqerror\(dq: {\(dqcode\(dq: ..., \(dqstatus\(dq: ..., \(dqmessage\(dq: ...}} .
+.Fl Fl jsonl
+streams one JSON object per line followed by a final outcome line and overrides
+.Fl Fl json
+and
+.Fl Fl plain .
+.Pp
+.Nm
+never presents a partial or unverified result as complete.
+When paging stops early, a list returns fewer rows than SharePoint's count, part of an access report is unreadable, or a write cannot be verified, the command prints what it has with
+.Li outcome.reasons
+and exits 4.
+A read that only
+.Fl Fl limit
+cut short exits 0, and
+.Li outcome.limited
+says so.
+.Pp
+Control characters and invisible direction marks are stripped from terminal output.
+With
+.Fl Fl wrap\-untrusted ,
+JSON wraps user-authored tenant strings (names, titles, descriptions, paths, addresses, field values and reasons) in
+.Li [UNTRUSTED:<id>]...[/UNTRUSTED:<id>]
+markers using a fresh random identifier per run and adds
+.Li untrustedNotice
+to the envelope;
+.Cm auth
+commands are excluded.
+.Pp
+Command results print addresses and sharing links whole so the caller can open them.
+Error messages,
+.Fl Fl verbose
+logs and
+.Fl Fl trace
+files strip query parameter values from addresses (keeping safe parameters such as
+.Li $filter ) ,
+and all output passes through a redactor that removes tokens and pre-authenticated download or upload URLs.
+.Sh ENVIRONMENT
+Boolean variables accept
+.Li true
+or
+.Li false
+(empty or unset is
+.Li false ) .
+Apart from the tenant host, no environment variable or option changes which service is called.
+.Bl -tag -width "SPO_WRAP_UNTRUSTED" -compact
+.It Ev SPO_CONFIG_DIR
+Override the configuration directory.
+.It Ev SPO_CLIENT_ID
+Default application (client) globally unique identifier (GUID) for
+.Cm auth login .
+.It Ev SPO_TENANT_ID
+Default directory (tenant) GUID for
+.Cm auth login .
+.It Ev SPO_TENANT_HOST
+Default SharePoint tenant host for
+.Cm auth login .
+.It Ev SPO_ACCOUNT
+Default stored account for
+.Fl Fl account .
+.It Ev SPO_JSON
+Enable
+.Fl Fl json .
+.It Ev SPO_RESULTS_ONLY
+Enable
+.Fl Fl results\-only .
+.It Ev SPO_PLAIN
+Enable
+.Fl Fl plain .
+.It Ev SPO_SELECT
+Default column list for
+.Fl Fl select .
+.It Ev SPO_NO_INPUT
+Enable
+.Fl Fl no\-input .
+.It Ev SPO_VERBOSE
+Enable
+.Fl Fl verbose .
+.It Ev SPO_TIMEOUT
+Default timeout in seconds for
+.Fl Fl timeout .
+.It Ev SPO_TRACE_DIR
+Default trace directory for
+.Fl Fl trace .
+.It Ev SPO_WRAP_UNTRUSTED
+Enable
+.Fl Fl wrap\-untrusted .
+.It Ev SPO_CA_BUNDLE
+Default PEM certificate bundle for
+.Fl Fl ca\-bundle .
+.El
+.Sh FILES
+On Unix the configuration directory and
+.Pa accounts
+subdirectory use mode 0700 and files use mode 0600, written atomically.
+Symbolic links (and Windows reparse points) are refused for the configuration directory,
+.Pa accounts
+directory,
+.Pa config.json
+and account files.
+.Bl -tag -width Ds -compact
+.It Pa <platform\-config\-dir>/spo/config.json
+Default account and saved client and tenant identifiers; holds no secrets.
+Moved with
+.Ev SPO_CONFIG_DIR .
+.It Pa <platform\-config\-dir>/spo/accounts/<email>.json
+Per-account metadata (email, UPN, object and tenant identifiers, client identifier and login time); holds no secrets.
+.It Pa <trace\-dir>/*.json
+Files written by
+.Fl Fl trace
+recording requests and responses without tokens or request headers; they contain tenant data and should be deleted after use.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width 4n -compact
+.It Sy 0
+Success,
+.Fl Fl dry\-run ,
+or
+.Cm doctor
+when no check reported an incomplete result.
+.It Sy 1
+Failure, including argument errors and refusals.
+.It Sy 3
+Write not applied: not confirmed, declined or digest mismatch.
+.It Sy 4
+Finished, but incomplete or unverified;
+.Li outcome.reasons
+explains what is missing.
+.It Sy 5
+Wait deadline reached; output includes how to resume.
+.It Sy 130
+Interrupted.
+.El
+.Sh EXAMPLES
+Sign in, select a default account and check capabilities on a site:
+.Bd -literal -offset indent
+spo auth login \-\-client\-id <client\-guid> \-\-tenant\-id <tenant\-guid>
+spo auth default alex@contoso.example
+spo doctor \-\-site /sites/finance
+.Ed
+.Pp
+Inspect a site, list files and download a file:
+.Bd -literal -offset indent
+spo site get https://contoso.sharepoint.com/sites/finance
+spo file list \(aq/sites/finance/Shared Documents\(aq \-\-recursive
+spo file download \(aq/sites/finance/Shared Documents/Q1 report.xlsx\(aq \-\-out .
+.Ed
+.Pp
+List columns and filtered rows of a list:
+.Bd -literal -offset indent
+spo list fields /sites/finance Invoices
+spo item list /sites/finance Invoices \-\-field Title,Status,Author/Title \e
+  \-\-filter "Status eq \(aqOpen\(aq" \-\-json
+.Ed
+.Pp
+Check effective permissions, inspect tenant settings and preview a write:
+.Bd -literal -offset indent
+spo access mine \(aq/sites/finance/Shared Documents/Q1 report.xlsx\(aq
+spo admin settings get \-\-json \-\-results\-only
+spo admin site admin add /sites/finance \-\-me \-\-dry\-run
+.Ed
+.Sh DIAGNOSTICS
+Start troubleshooting with
+.Nm
+.Cm doctor
+or
+.Nm
+.Cm doctor Fl Fl site Ar site .
+Errors are classified by HTTP status, Microsoft Graph error code, SharePoint HRESULT and .NET type name rather than localized message text, and print SharePoint's correlation identifier for support.
+.Bl -tag -width Ds -compact
+.It Li NotFoundOrHidden No (HTTP 404)
+SharePoint returns 404 both when an object does not exist and when the signed-in account has no permission to see it.
+.Nm
+never probes a site before reading a file inside it.
+.It Li AccessDenied No (HTTP 403)
+Lists the identity, host, correlation identifier and only the causes matching the evidence: access level too low, missing consent on that host, no permission on the site, a
+.Li Sites.Selected
+app without a grant for the site, a locked or archived site, Restricted Access Control, Conditional Access or an unmanaged device, or custom scripts disabled.
+.It Cm site list No omits a site
+.Cm site list
+queries Microsoft Graph search, not a tenant inventory.
+Search omits sites the caller cannot open, newly created sites and sites hidden by Restricted Content Discovery; absence does not prove lack of access, so try
+.Cm site get
+with the site's address.
+.It Administrator denied access to content
+SharePoint Administrator and Global Administrator roles manage site settings and have no automatic access to site content.
+.Nm
+never adds an administrator to a site automatically; elevate explicitly with
+.Cm admin site admin add Ar site Fl Fl me
+(which prints the undo command) or in the SharePoint admin center.
+.It Li ListViewThreshold
+The list exceeds 5,000 items and the request cannot use an indexed column or ID filter; the error arrives as HTTP 500 and is never retried.
+.It Li ConsentRequired , Li ClaimsChallenge , Li AcsNotSupported
+Missing app consent
+.Pq Li AADSTS65001 ,
+a Conditional Access re-authentication request, or retired Azure ACS credentials (register an app in Microsoft Entra ID instead).
+.El
+.Sh SEE ALSO
+Project repository and documentation:
+.Bl -bullet -compact
+.It
+.Lk https://github.com/aberoham/ms\-spo\-cli "ms\-spo\-cli repository"
+.It
+.Lk https://github.com/aberoham/ms\-spo\-cli/blob/main/docs/auth.md "docs/auth.md (app registration and sign\-in)"
+.It
+.Lk https://github.com/aberoham/ms\-spo\-cli/blob/main/docs/troubleshooting.md "docs/troubleshooting.md (error codes and fixes)"
+.It
+.Lk https://github.com/aberoham/ms\-spo\-cli/blob/main/docs/api\-notes.md "docs/api\-notes.md (observed service behavior)"
+.El
+.Sh SECURITY CONSIDERATIONS
+No option disables TLS certificate verification;
+.Fl Fl ca\-bundle
+only adds certificates.
+Requests are sent only to Microsoft's identity platform, Microsoft Graph and the hosts derived from the tenant host.
+Redirects are disabled except for pre-authenticated download or upload URLs on the tenant's own hosts (sent without a bearer token), and downloads can appear in SharePoint audit logs and count toward shared throttling limits.
+Sharing links printed in results can grant access to anyone who holds them, and
+.Fl Fl trace
+files contain tenant data that must not be committed or shared.

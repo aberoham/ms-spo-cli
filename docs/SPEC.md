@@ -765,7 +765,7 @@ upstream is not planned (section 12.1, D5).
   `00000000-0000-4000-8000-…` ids. The public-data lint is copied from `purview` and extended to
   refuse any other `*.sharepoint.com` host.
 
-**Documentation:** `README.md`, `AGENTS.md`, `SKILL.md`, `docs/auth.md`, `docs/safety.md`,
+**Documentation:** `man/spo.1`, `README.md`, `AGENTS.md`, `SKILL.md`, `docs/auth.md`, `docs/safety.md`,
 `docs/command-reference.md`, `docs/troubleshooting.md`, `docs/api-notes.md`.
 
 **CI and release** are copied from `purview`: Linux, macOS and Windows; `clippy -D warnings`;

@@ -47,7 +47,8 @@ refuses does not end the sign-in; it is reported, and 'spo doctor' shows it.
 
 spo has no app registration of its own. The first sign-in needs --client-id \
 and --tenant-id (or SPO_CLIENT_ID and SPO_TENANT_ID). Both are saved with the \
-account, and a later sign-in reuses them. docs/auth.md says how to get one.
+account, and a later sign-in reuses them. This page says how to get one:
+https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md
 
 --browser receives the answer on a loopback address \
 (http://localhost:<port>/callback), so the browser must run on this computer.",

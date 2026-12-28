@@ -135,6 +135,142 @@ fn the_command_reference_matches_the_commands() {
     agree("docs/command-reference.md", &out);
 }
 
+/// The text from the line `start` up to the next line that starts with one of
+/// `ends`.
+fn part<'a>(page: &'a str, start: &str, ends: &[&str]) -> Option<&'a str> {
+    let mut offset = 0;
+    let mut from = None;
+    for line in page.split_inclusive('\n') {
+        let text = line.trim_end();
+        if let Some(from) = from {
+            if ends.iter().any(|end| text.starts_with(end)) {
+                return Some(&page[from..offset]);
+            }
+        } else if text == start || text.starts_with(&format!("{start} ")) {
+            from = Some(offset);
+        }
+        offset += line.len();
+    }
+    from.map(|from| &page[from..])
+}
+
+/// Whether `text` has `wanted` and not just a longer name that starts with it.
+fn names(text: &str, wanted: &str) -> bool {
+    text.match_indices(wanted).any(|(at, _)| {
+        !text[at + wanted.len()..]
+            .starts_with(|next: char| next.is_alphanumeric() || "-_".contains(next))
+    })
+}
+
+/// What the page does not say about the commands, options and variables that
+/// exist.
+fn missing_from(page: &str) -> Vec<String> {
+    fn leaves(command: &clap::Command, path: &str, found: &mut Vec<(String, clap::Command)>) {
+        let children: Vec<&clap::Command> = command
+            .get_subcommands()
+            .filter(|child| child.get_name() != "help" && !child.is_hide_set())
+            .collect();
+        if children.is_empty() {
+            found.push((path.trim_start().to_owned(), command.clone()));
+        }
+        for child in children {
+            leaves(child, &format!("{path} {}", child.get_name()), found);
+        }
+    }
+    let lacks = |command: &clap::Command, global: bool, text: &str| -> Vec<String> {
+        command
+            .get_arguments()
+            .filter(|argument| !argument.is_hide_set())
+            .filter(|argument| {
+                let everywhere = argument.is_global_set()
+                    || matches!(argument.get_id().as_str(), "help" | "version");
+                everywhere == global
+            })
+            .flat_map(|argument| {
+                let long = argument.get_long().map(|name| format!("Fl Fl {name}"));
+                let short = argument.get_short().map(|name| format!("Fl {name}"));
+                long.into_iter().chain(short)
+            })
+            .filter(|wanted| !names(text, wanted))
+            .collect()
+    };
+    let mut command = ms_spo_cli::cli::command();
+    command.build();
+    let section = |name: &str| part(page, &format!(".Sh {name}"), &[".Sh "]).unwrap_or_default();
+    let mut missing = lacks(&command, true, section("GLOBAL OPTIONS"));
+    let mut found = Vec::new();
+    leaves(&command, "", &mut found);
+    for (path, command) in found {
+        let Some(entry) = part(
+            section("COMMANDS"),
+            &format!(".It Cm {path}"),
+            &[".It Cm ", ".El"],
+        ) else {
+            missing.push(path);
+            continue;
+        };
+        // The options that name a target are explained once for the commands
+        // that take one.
+        let takes_target = command
+            .get_arguments()
+            .any(|argument| argument.get_long() == Some("library"));
+        let shared = if takes_target {
+            section("NAMING A TARGET")
+        } else {
+            ""
+        };
+        let text = format!("{entry}{shared}");
+        let options = lacks(&command, false, &text);
+        missing.extend(options.iter().map(|option| format!("{path}: {option}")));
+    }
+    let variables = ms_spo_cli::env::FLAG_VARIABLES.iter();
+    missing.extend(
+        variables
+            .chain(&["SPO_CONFIG_DIR"])
+            .map(|name| format!(".It Ev {name}"))
+            .filter(|wanted| !names(section("ENVIRONMENT"), wanted)),
+    );
+    missing
+}
+
+/// Every command, option and variable that exists is in the manual page, which
+/// also describes commands that are still to come.
+#[test]
+fn the_manual_page_names_every_command_and_option() {
+    // Hyphens that a reader types are `\-`, or groff may print another
+    // character that looks the same.
+    let source = read("man/spo.1");
+    let mut literal = false;
+    for line in source.lines() {
+        literal = (literal || line.starts_with(".Bd")) && !line.starts_with(".Ed");
+        let is_typed = [".It ", ".Cm ", ".Fl ", ".Li ", ".Pa ", ".Lk "]
+            .iter()
+            .any(|name| line.starts_with(name));
+        if is_typed || (literal && !line.starts_with(".Bd")) {
+            assert!(!line.replace("\\-", "").contains('-'), "{line}");
+        }
+    }
+    let page = source.replace("\\-", "-");
+    assert_eq!(missing_from(&page), Vec::<String>::new(), "man/spo.1");
+
+    // The check notices each kind of gap, in the entry it belongs to.
+    for (from, to, lack) in [
+        (".It Cm file get ", ".It Cm file gets ", "file get"),
+        (".It Fl v , ", ".It ", "Fl v"),
+        ("Oo Fl r | ", "Oo ", "file list: Fl r"),
+        (".It Ev SPO_JSON\n", "", ".It Ev SPO_JSON"),
+    ] {
+        assert!(page.contains(from), "{from}");
+        let changed = page.replace(from, to).replace(".Fl r\nor\n", "");
+        assert!(missing_from(&changed).contains(&lack.to_owned()), "{lack}");
+    }
+    for (path, option) in [("file list", "Fl Fl jsonl"), ("doctor", "Fl Fl site")] {
+        let entry = part(&page, &format!(".It Cm {path}"), &[".It Cm ", ".El"]).unwrap();
+        let changed = page.replace(entry, &entry.replace(option, ""));
+        assert_eq!(missing_from(&changed), [format!("{path}: {option}")]);
+    }
+}
+
 #[test]
 fn the_table_of_needs_matches_the_declarations() {
     let least = |permissions: &[&str]| {

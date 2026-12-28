@@ -1,3 +1,2 @@
-# Shell scripts keep LF endings in every checkout, including the Windows
-# release build that packages contrib/create-spo-app.sh.
+# Shell scripts keep LF endings in every checkout, including one on Windows.
 *.sh text eol=lf
