@@ -879,7 +879,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 - **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and worked
   on a live tenant.
   **5.2** `file upload` (R-17, R-22). Built, and worked on a live tenant.
-  **5.3** Rename, move, copy (R-23). Built, against mock servers alone.
+  **5.3** Rename, move, copy (R-23). Built, and worked on a live tenant within one library.
   **5.4** Delete and `recycle-bin restore`. Built, and worked on a live tenant.
   **5.5 live**, on a disposable site.
 

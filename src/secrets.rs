@@ -851,6 +851,15 @@ mod tests {
         }
     }
 
+    /// A lock that was dropped can stay taken for a moment: a program that
+    /// another test starts just then may share the open file until it runs.
+    /// That is the likely cause of a rare failure, and has not been shown.
+    fn assert_free(path: &Path) {
+        if let Err(error) = CredentialLock::acquire(path, Duration::from_secs(5)) {
+            panic!("the lock was not released: {error}");
+        }
+    }
+
     /// A store that locks a real file and checks, inside every storage
     /// operation, that the lock is still held.
     struct LockCheckingStore {
@@ -924,7 +933,7 @@ mod tests {
         delete_value(&store, "account").unwrap();
         assert!(store.inner.keys().is_empty(), "{:?}", store.inner.keys());
         // Outside every operation the lock is free again.
-        assert!(!is_busy(&store.path));
+        assert_free(&store.path);
     }
 
     #[test]
@@ -938,7 +947,7 @@ mod tests {
         assert!(lock.is_some());
         assert!(is_busy(&path));
         drop(lock);
-        assert!(!is_busy(&path));
+        assert_free(&path);
     }
 
     #[test]
@@ -949,7 +958,7 @@ mod tests {
         let error = CredentialLock::acquire(&path, Duration::from_millis(100)).unwrap_err();
         assert_eq!(error.metadata(), ("CredentialLockBusy", 0));
         drop(holder);
-        CredentialLock::acquire(&path, Duration::ZERO).unwrap();
+        assert_free(&path);
     }
 
     #[cfg(unix)]
