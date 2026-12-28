@@ -100,6 +100,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 |---|---|---|---|---|---|
 | `site list` | `read` | `Sites.Read.All` | – | – | – |
 | `site get` | `read` | `Sites.Read.All` | `AllSites.Read` | – | yes |
+| `site admins` | `read` | – | `AllSites.Read` | – | yes |
 | `file list` | `read` | `Files.Read.All` | – | – | yes |
 | `file get` | `read` | `Files.Read.All` | – | – | yes |
 | `file versions` | `read` | `Files.Read.All` | – | – | yes |

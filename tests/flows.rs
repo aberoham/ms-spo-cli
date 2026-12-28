@@ -1420,3 +1420,41 @@ async fn the_default_account_can_be_chosen() {
     assert!(run.stderr().contains("matches several"), "{}", run.stderr());
     assert!(!run.stderr().contains("--account"), "{}", run.stderr());
 }
+
+#[tokio::test]
+async fn site_admins_are_only_those_sharepoint_calls_so() {
+    let address = format!(
+        "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=IsSiteAdmin%20eq%20true"
+    );
+    let user = |id: u32, kind: u32, admin: bool| {
+        json!({"Id": id, "Title": format!("Principal {id}"), "PrincipalType": kind,
+               "IsSiteAdmin": admin})
+    };
+    for (users, shown, exit, says) in [
+        (json!([user(1, 1, true)]), 1, 0, ""),
+        (
+            json!([user(1, 1, true), user(2, 4, true)]),
+            2,
+            0,
+            "are not shown",
+        ),
+        // A filter that was not applied.
+        (
+            json!([user(1, 1, true), user(3, 1, false)]),
+            1,
+            4,
+            "left out",
+        ),
+        (json!([]), 0, 4, "named no administrator"),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .json(TENANT, &address, json!({ "value": users }))
+            .await;
+        let run = harness.run(&["site", "admins", SITE, "--json"]).await;
+        let answer = run.expect(exit).json();
+        assert_eq!(answer["count"], shown);
+        assert!(answer["outcome"].to_string().contains(says), "{answer}");
+    }
+}

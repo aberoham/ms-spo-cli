@@ -133,6 +133,30 @@ Needs:
 'spo doctor --for "site get"' checks these for your sign-in.
 ```
 
+## `spo site admins`
+
+Show the administrators of a site. They belong to the whole site collection, so a subsite shows the same ones, and they can open everything in it, also where the owners of the site cannot.
+
+An administrator can be a group. The owners of a connected Microsoft 365 group usually are one. The people in it are not shown. SharePoint administrators of the tenant do not show here unless they were added.
+
+SharePoint names nobody unless you are an administrator of the site yourself. The command then says so and exits 4.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+
+```text
+Examples:
+  spo site admins /sites/finance
+  spo site admins /sites/finance --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "site admins"' checks these for your sign-in.
+```
+
 ## `spo file list`
 
 List the files and folders in a library or folder. The command reads to the end of the list. If it cannot, it prints what it has, says why, and exits 4.

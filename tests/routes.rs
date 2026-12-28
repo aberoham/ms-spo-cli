@@ -164,6 +164,7 @@ fn the_routes_are_exactly_these() {
         },
         ReadRoute::SiteRecycleBin(web()),
         ReadRoute::WebRecycleBin(web()),
+        ReadRoute::SiteUsers(web()),
         ReadRoute::Groups(web()),
         ReadRoute::Group {
             web: web(),
@@ -205,6 +206,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Row { .. }
             | ReadRoute::SiteRecycleBin(_)
             | ReadRoute::WebRecycleBin(_)
+            | ReadRoute::SiteUsers(_)
             | ReadRoute::Groups(_)
             | ReadRoute::Group { .. }
             | ReadRoute::Members { .. } => {}
@@ -252,6 +254,7 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "contoso /sites/a/_api/site/RecycleBin",
             "contoso /sites/a/_api/web/RecycleBin",
+            "contoso /sites/a/_api/web/siteusers",
             "contoso /sites/a/_api/web/sitegroups",
             "contoso /sites/a/_api/web/sitegroups/getbyname('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/sitegroups(5)",

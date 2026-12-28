@@ -1,4 +1,4 @@
-//! `site list` and `site get`.
+//! `site list`, `site get` and `site admins`.
 
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
@@ -9,6 +9,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
+use crate::model::group::Member;
 use crate::model::wire::{text, Site};
 use crate::output::OutputOptions;
 use crate::path::{Named, Place, Typed};
@@ -34,6 +35,7 @@ pub const NEEDS: &[Need] = &[
         role: None,
         per_site: true,
     },
+    super::list::need("site admins"),
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -64,6 +66,25 @@ Examples:
   spo site get https://contoso.sharepoint.com/sites/finance/reports --json"
     )]
     Get(SiteGet),
+    #[command(
+        about = "Show the administrators of a site",
+        long_about = "\
+Show the administrators of a site. They belong to the whole site collection, \
+so a subsite shows the same ones, and they can open everything in it, also \
+where the owners of the site cannot.
+
+An administrator can be a group. The owners of a connected Microsoft 365 \
+group usually are one. The people in it are not shown. SharePoint \
+administrators of the tenant do not show here unless they were added.
+
+SharePoint names nobody unless you are an administrator of the site \
+yourself. The command then says so and exits 4.",
+        after_help = "\
+Examples:
+  spo site admins /sites/finance
+  spo site admins /sites/finance --json"
+    )]
+    Admins(SiteGet),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -85,6 +106,7 @@ impl SiteCommand {
         match self {
             Self::List(_) => "site list",
             Self::Get(_) => "site get",
+            Self::Admins(_) => "site admins",
         }
     }
 }
@@ -93,6 +115,7 @@ impl SiteCommand {
 pub enum Ready {
     List { words: String, limit: Option<usize> },
     Get(Typed),
+    Admins(Typed),
 }
 
 impl SiteCommand {
@@ -111,6 +134,7 @@ impl SiteCommand {
                 limit: list.limit,
             },
             Self::Get(get) => Ready::Get(Typed::parse("SITE", &get.site)?.site("SITE")?),
+            Self::Admins(get) => Ready::Admins(Typed::parse("SITE", &get.site)?.site("SITE")?),
         })
     }
 }
@@ -125,6 +149,7 @@ impl Ready {
         match self {
             Self::List { words, limit } => list(env, options, session, &words, limit).await,
             Self::Get(typed) => get(env, options, session, &typed).await,
+            Self::Admins(typed) => admins(env, options, session, &typed).await,
         }
     }
 }
@@ -324,6 +349,64 @@ async fn get(
         1,
         &completeness,
         Human::Fields(fields),
+    )
+}
+
+async fn admins(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    typed: &Typed,
+) -> Result<Outcome> {
+    let place = place(session, typed)?;
+    let listing = rest::site_admins(&session.transport, &place, &mut env.stderr).await?;
+    let mut admins: Vec<Member> = listing.items.iter().map(Member::read).collect();
+    let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
+    // Never call somebody an administrator because a filter was ignored.
+    let sent = admins.len();
+    admins.retain(|user| user.site_admin == Some(true));
+    if admins.len() < sent {
+        reasons.push(format!(
+            "SharePoint also sent {} entries that it does not say are administrators; they are \
+             left out",
+            sent - admins.len()
+        ));
+    } else if admins.is_empty() {
+        reasons.push(
+            "SharePoint named no administrator. It does that when the account asking is not one \
+             itself, so this does not mean that the site has none"
+                .to_owned(),
+        );
+    }
+    let rows = admins
+        .iter()
+        .map(|user| {
+            vec![
+                cell(&user.title),
+                user.kind().to_owned(),
+                cell(&user.email),
+                cell(&user.login),
+                cell(&user.id),
+            ]
+        })
+        .collect();
+    let nested = admins.iter().any(|user| user.kind() != "user");
+    deliver(
+        env,
+        options,
+        admins.iter().map(Member::to_json).collect(),
+        admins.len(),
+        &Completeness {
+            reasons,
+            note: nested
+                .then_some("the people inside an administrator that is a group are not shown"),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: vec![("Site", place.address(session.hosts()?))],
+            headers: &["NAME", "TYPE", "EMAIL", "LOGIN", "ID"],
+            rows,
+        },
     )
 }
 

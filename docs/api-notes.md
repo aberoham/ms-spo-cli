@@ -25,6 +25,7 @@ labels are those of [the specification](SPEC.md).
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
 | One row | REST `GET …/lists(guid'…')/items(<id>)` | Observed, with the list by its title |
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
+| Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to somebody who is not one |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 
 `tests/routes.rs` holds the exact addresses.
@@ -77,12 +78,15 @@ All Observed:
 - The restore of phase 5 takes the same `Id` (Community): `POST …/site/RecycleBin/RestoreByIds`.
 - Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
 
-## SharePoint groups
+## Site users and SharePoint groups
 
 Microsoft documents the addresses, the properties and the numbers of `PrincipalType` (Docs).
 
 - With `OnlyAllowMembersViewMembership`, `/users` answers 403 to somebody who is not a member,
   `-2147024891, System.UnauthorizedAccessException` (Observed).
+- To somebody who is not an administrator of the site, `/siteusers` says `IsSiteAdmin: false` of
+  everybody, and the filter gives an empty list with 200. Neither says that anything is hidden
+  (Observed). An administrator's view: not seen.
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
