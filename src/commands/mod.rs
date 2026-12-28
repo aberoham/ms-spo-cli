@@ -16,6 +16,7 @@ pub mod link_write;
 pub mod list;
 pub mod new_place;
 pub mod recycle_bin;
+pub mod relocate;
 pub mod restore;
 pub mod row_write;
 pub mod search;

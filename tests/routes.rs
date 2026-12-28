@@ -70,17 +70,18 @@ fn only_the_transport_sends_http() {
     assert_eq!(http.matches(".delete(").count(), 1);
     assert_eq!(files_with(".patch("), ["http.rs"]);
     assert_eq!(http.matches(".patch(").count(), 1);
-    // The three requests to an upload session, which take no token.
+    // Three requests to an upload session and one to the status address of a
+    // copy, which take no token.
     assert_eq!(files_with("Method::"), ["http.rs"]);
     assert_eq!(http.matches(".request(").count(), 2);
     for (method, count) in [
         ("Method::PUT", 1),
-        ("Method::GET", 1),
+        ("Method::GET", 2),
         ("Method::DELETE", 1),
     ] {
         assert_eq!(http.matches(method).count(), count, "{method}");
     }
-    assert_eq!(http.matches("Method::").count(), 3);
+    assert_eq!(http.matches("Method::").count(), 4);
     for word in [".put(", "X-HTTP-Method"] {
         assert_eq!(files_with(word), [""; 0], "{word}");
     }
@@ -435,6 +436,14 @@ fn the_writes_are_exactly_these() {
             drive: "D".into(),
             item: "I".into(),
         },
+        WriteRoute::UpdateItem {
+            drive: "D".into(),
+            item: "I".into(),
+        },
+        WriteRoute::CopyItem {
+            drive: "D".into(),
+            item: "I".into(),
+        },
         WriteRoute::DeleteItem {
             drive: "D".into(),
             item: "I".into(),
@@ -480,6 +489,8 @@ fn the_writes_are_exactly_these() {
             WriteRoute::CreateChild { .. }
             | WriteRoute::UploadNew { .. }
             | WriteRoute::UploadVersion { .. }
+            | WriteRoute::UpdateItem { .. }
+            | WriteRoute::CopyItem { .. }
             | WriteRoute::DeleteItem { .. }
             | WriteRoute::Restore { .. }
             | WriteRoute::CreateLink { .. }
@@ -499,6 +510,8 @@ fn the_writes_are_exactly_these() {
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I/children",
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I:/a%20b.pdf:/createUploadSession",
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I/createUploadSession",
+            "PATCH https://graph.microsoft.com/v1.0/drives/D/items/I",
+            "POST https://graph.microsoft.com/v1.0/drives/D/items/I/copy?@microsoft.graph.conflictBehavior=fail",
             "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/site/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
@@ -526,6 +539,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/folder.rs",
             "commands/group_write.rs",
             "commands/link_write.rs",
+            "commands/relocate.rs",
             "commands/restore.rs",
             "commands/row_write.rs",
             "commands/upload.rs"
@@ -536,4 +550,5 @@ fn only_an_approved_plan_can_be_sent() {
     assert_eq!(files_with("upload_session("), ["http.rs", "safety.rs"]);
     assert_eq!(files_with("upload::send("), ["safety.rs"]);
     assert_eq!(files_with("UploadSession("), ["http.rs"]);
+    assert_eq!(files_with("Monitor("), ["http.rs"]);
 }

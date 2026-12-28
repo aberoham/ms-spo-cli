@@ -299,7 +299,9 @@ fn response_value(response: TracedResponse<'_>, request: &Url, redactor: &Redact
                 if *name == "location" {
                     location_text(request, value, response.location, redactor)
                 } else {
-                    redact::urls_in_text(value, redactor)
+                    // Whole secrets first: a rewritten address is no longer
+                    // the one that was registered.
+                    redact::urls_in_text(&redactor.redact(value), redactor)
                 }
             })
             .collect();
@@ -346,9 +348,12 @@ pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
         // which would then not be known for one.
         Value::String(text) if text.contains("<c0>") => {
             let text = text.replace("<c0>", "").replace("</c0>", "");
-            Value::String(redact::urls_in_text(&text, redactor))
+            Value::String(redact::urls_in_text(&redactor.redact(&text), redactor))
         }
-        Value::String(text) => Value::String(redact::urls_in_text(text, redactor)),
+        // Whole secrets first, as for a header.
+        Value::String(text) => {
+            Value::String(redact::urls_in_text(&redactor.redact(text), redactor))
+        }
         Value::Array(items) => Value::Array(
             items
                 .iter()
@@ -373,7 +378,7 @@ pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
                     }
                     _ => redact_urls(item, redactor),
                 };
-                (redact::urls_in_text(key, redactor), value)
+                (redact::urls_in_text(&redactor.redact(key), redactor), value)
             })))
         }
         other => other.clone(),
@@ -758,5 +763,20 @@ mod tests {
         values.sort();
         assert_eq!(values, [1, 2, 3]);
         assert_eq!(object["plain"], 3);
+    }
+
+    #[test]
+    fn a_registered_address_in_a_body_leaves_no_path() {
+        let redactor = Redactor::default();
+        let address = "https://contoso.sharepoint.com/u/a-secret-in-the-path/s?guid=1";
+        crate::http::register_address(address, &redactor);
+        for text in [
+            format!("refused at {address}"),
+            format!("<c0>refused</c0> at {address}"),
+        ] {
+            let body = json!({"message": text, (text.clone()): 1});
+            let shown = redact_urls(&body, &redactor).to_string();
+            assert!(!shown.contains("a-secret"), "{shown}");
+        }
     }
 }

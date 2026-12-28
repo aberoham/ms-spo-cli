@@ -1,13 +1,13 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload a file, delete a file or folder to the recycle bin, or restore one. Moving, sharing and changing permissions are planned and not built yet. SharePoint Online only.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload, rename, move or copy a file, delete a file or folder to the recycle bin, or restore one. Sharing and changing permissions are planned and not built yet. SharePoint Online only.
 ---
 
 # spo
 
 `spo` reads SharePoint Online as the signed-in person. It can create a folder,
-upload a file, delete a file or folder, and restore one. Moves, sharing and permission changes are planned: if the person asks for one, say
-that `spo` cannot do it yet.
+upload, rename, move and copy a file, delete a file or folder, and restore one. Sharing and permission
+changes are planned: if the person asks for one, say that `spo` cannot do it yet.
 
 ## Start
 
@@ -38,7 +38,7 @@ that `spo` cannot do it yet.
 | See who can reach something, and how | `spo access show <target> --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
-| Create a folder, upload, delete or restore a file | See "Changing things" |
+| Create a folder, upload, rename, move, copy, delete or restore a file | See "Changing things" |
 
 A target is a path such as `/sites/finance/Shared Documents/2026`, or an address copied from a
 browser. Quote it. Type a path as people see it, without `%20`.
@@ -47,6 +47,8 @@ browser. Quote it. Type a path as people see it, without `%20`.
 
 1. `spo folder create '<whole path of the new folder>' --dry-run --json`, or
    `spo file upload <local file> '<whole path, file name included>' --dry-run --json`, or
+   `spo file rename <path> <new name> --dry-run --json`, or `spo file move <path> <whole new path> --dry-run --json`, or
+   `spo file copy <path> <whole path of the copy> --dry-run --json`, or
    `spo file delete <target> --dry-run --json`, or `spo folder delete <target> --dry-run --json`, or
    `spo recycle-bin restore <site> <id> --dry-run --json`. They only read.
 2. Show the person `results.plan`: the `effects`, the `warnings` and the account. Ask whether to go on.
@@ -55,11 +57,14 @@ browser. Quote it. Type a path as people see it, without `%20`.
 
 - It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
 - `results.check` is `verified` only when a look afterwards showed the change. `rewritten-by-service` exits 0
-  too: the Office file is there and differs from the local one. SharePoint usually changes such files on
+  too: the Office file is there and differs from the original. SharePoint usually changes such files on
   arrival, but `spo` cannot tell that from damage, so the content was not verified. Say so. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
 - A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
   said to replace that file.
+- A move changes who can open the file, unless it has permissions of its own, and a copy can be opened by
+  whoever can open its folder. Say so before you ask. A move stays within one library. To get a file to
+  another one, copy it, and delete the original only if the person asks for that and the copy is `verified`.
 - Delete only what the person named. For a folder, tell them how much is in it. A delete goes to the
   recycle bin, and `spo recycle-bin list` gives the id that a restore takes.
 - It does not create missing parent folders, but SharePoint does for a restore. Create each one only if the person wants it.

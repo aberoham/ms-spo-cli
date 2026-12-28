@@ -117,7 +117,9 @@ spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo admin settings get                                  # needs --access admin-read and a role
 spo folder create '/sites/finance/Shared Documents/2027'   # needs --access write; asks first
 spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
-spo file delete '/sites/finance/Shared Documents/2027/report.pdf'    # to the recycle bin
+spo file rename '/sites/finance/Shared Documents/2027/report.pdf' final.pdf
+spo file copy '/sites/finance/Shared Documents/2027/final.pdf' '/sites/audit/Shared Documents/final.pdf'
+spo file delete '/sites/finance/Shared Documents/2027/final.pdf'    # to the recycle bin
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
@@ -125,7 +127,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success. After uploading an Office file, `rewritten-by-service` means that its content could not be verified |
+| 0 | Success. After uploading or copying an Office file, `rewritten-by-service` means that its content could not be verified |
 | 1 | Failure |
 | 3 | A change was not approved, so nothing was changed |
 | 4 | Finished, but the answer is incomplete, or a change could not be verified; `outcome.reasons` says why, if the result could be printed |
@@ -133,7 +135,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Renaming, moving and copying files. Then sharing links, permissions and tenant settings. Every change is
+Changing permissions and tenant settings. Every change is
 shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 

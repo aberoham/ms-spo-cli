@@ -103,7 +103,9 @@ impl FolderCommand {
 
     pub fn check(self) -> Result<Ready> {
         match self {
-            Self::Create(create) => NewPlace::parse(&create.path, "folder").map(Ready::Create),
+            Self::Create(create) => {
+                NewPlace::parse("PATH", &create.path, "folder").map(Ready::Create)
+            }
             Self::Delete(delete) => delete.target.check().map(Ready::Delete),
         }
     }
@@ -138,7 +140,11 @@ impl Ready {
             Err(error) if error.api().is_some_and(|refusal| refusal.status == 404) => {}
             Err(error) => return Err(error.context("checking whether the name is free")),
         }
-        let warnings = name_warnings(&name, &parent);
+        let warnings = name_warnings(
+            &name,
+            "the address of the folder that will hold it",
+            &parent,
+        );
         let plan = WritePlan::new(
             session,
             PlanInput {

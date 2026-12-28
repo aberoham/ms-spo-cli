@@ -18,6 +18,8 @@
 //! - The bytes of an upload go to the address of a session that an approved
 //!   write opened, on one of the tenant's own hosts, without the token. That
 //!   address is a secret too.
+//! - So is the address that tells how far a copy is. It is asked on one of the
+//!   tenant's own hosts only, without the token.
 //! - Certificates are checked against the system's trust store, plus
 //!   `--ca-bundle`. Nothing turns the check off.
 
@@ -576,7 +578,7 @@ impl Transport {
         &self,
         write: ApprovedWrite,
         log: Log<'_>,
-    ) -> Result<(WritePlan, WriteAnswer)> {
+    ) -> Result<(WritePlan, WriteAnswer, Option<Monitor>)> {
         let plan = write.into_plan();
         let route = plan.route();
         let url = route.url(self.hosts())?;
@@ -633,7 +635,7 @@ impl Transport {
                 return if error.is_connect() {
                     Err(unreachable(reason))
                 } else {
-                    Ok((plan, WriteAnswer::Unclear(reason)))
+                    Ok((plan, WriteAnswer::Unclear(reason), None))
                 };
             }
         };
@@ -650,8 +652,10 @@ impl Transport {
             headers,
             body: received,
         };
-        // It holds the address of an upload session, whatever its form is.
-        let traced = if !route.is_the_change() && (200..300).contains(&status) {
+        // It holds the address of an upload session, whatever its form is, and
+        // could repeat the status address of a copy.
+        let opens = !route.is_the_change() || route.is_a_start();
+        let traced = if opens && (200..300).contains(&status) {
             TracedBody::Omitted {
                 bytes: reply.body.len() as u64,
             }
@@ -678,11 +682,16 @@ impl Transport {
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
                 let expected = route.success();
+                let monitor = if route.is_a_start() && status == expected {
+                    self.monitor(&reply.headers, log)
+                } else {
+                    None
+                };
                 let nothing = reply.body.is_empty() && route.may_say_nothing();
                 if cut.is_none() && route.is_done(status) && nothing {
-                    return Ok((plan, WriteAnswer::Accepted(Value::Null)));
+                    return Ok((plan, WriteAnswer::Accepted(Value::Null), monitor));
                 }
-                let read = if route.is_the_change() {
+                let read = if route.is_the_change() && !route.is_a_start() {
                     self.json(&url, reply)
                 } else {
                     self.session_json(&url, reply)
@@ -696,7 +705,7 @@ impl Transport {
                     (None, Ok(value)) => WriteAnswer::Accepted(value),
                     (None, Err(error)) => WriteAnswer::Unclear(error.to_string()),
                 };
-                return Ok((plan, answer));
+                return Ok((plan, answer, monitor));
             }
             _ => {}
         }
@@ -706,7 +715,86 @@ impl Transport {
             self.wait_to_look(self.asked_wait(&reply.headers), log)
                 .await;
         }
-        Ok((plan, WriteAnswer::Unclear(reason)))
+        Ok((plan, WriteAnswer::Unclear(reason), None))
+    }
+
+    /// Where to ask how far a copy is, if that is on one of the tenant's own
+    /// hosts. The address is a secret, which `send` has registered.
+    fn monitor(&self, headers: &HeaderMap, log: Log<'_>) -> Option<Monitor> {
+        let address = header(headers, LOCATION.as_str()).and_then(|text| Url::parse(&text).ok());
+        let why = match address {
+            Some(address) if self.hosts().is_some_and(|hosts| hosts.owns(&address)) => {
+                return Some(Monitor(address))
+            }
+            Some(address) => format!("is on {}, not on a host of the tenant", host_of(&address)),
+            None => "is missing".to_owned(),
+        };
+        self.log(
+            log,
+            &format!("the address for the status of the copy {why}, so it is not asked"),
+        );
+        None
+    }
+
+    /// How far a copy is. Asked once, without a token.
+    pub async fn copy_status(&self, monitor: &Monitor, log: Log<'_>) -> CopyStatus {
+        let address = Unsigned {
+            address: &monitor.0,
+            shown: "status address",
+            public: "copy-status",
+            keep_body: false,
+        };
+        let reply = match self
+            .ask_unsigned(Method::GET, address, None, &mut *log)
+            .await
+        {
+            Ok(reply) => reply,
+            Err(_) => return CopyStatus::Working(None),
+        };
+        let asked = self.asked_wait(&reply.headers);
+        match reply.status {
+            200 | 202 => {}
+            408 | 429 => return CopyStatus::Working(asked),
+            500..=599 => {
+                let error = self.refusal(&host_of(&monitor.0), &reply);
+                return if ErrorKind::is_permanent(reply.status, &error.code) {
+                    CopyStatus::Lost
+                } else {
+                    CopyStatus::Working(asked)
+                };
+            }
+            // A redirect can lead to what was made (Community) and to a page to
+            // sign in, so it says nothing.
+            _ => return CopyStatus::Lost,
+        }
+        // Read as it is: `json` takes a success that holds an `error` for a
+        // failed request, and here it says why the copy failed.
+        let Ok(value) = serde_json::from_slice::<Value>(&reply.body) else {
+            return CopyStatus::Lost;
+        };
+        let status = text(&value, &["status"]).map(|status| status.to_ascii_lowercase());
+        self.log(
+            log,
+            // Only a word that is known: the text is the server's.
+            match status.as_deref() {
+                Some("completed") => "the copy is completed",
+                Some("failed") => "the copy has failed",
+                Some("notstarted" | "inprogress" | "waiting" | "updating") => {
+                    "the copy is in progress"
+                }
+                _ => "the copy is in a state that this tool does not know",
+            },
+        );
+        match status.as_deref() {
+            Some("completed") => CopyStatus::Done(text(&value, &["resourceId"])),
+            Some("failed") => CopyStatus::Failed(
+                text(&value, &["error", "code"])
+                    .filter(|code| is_plain_code(code) || is_sharepoint_code(code))
+                    .map_or_else(|| "no reason given".to_owned(), |code| self.clean(&code)),
+            ),
+            Some(_) => CopyStatus::Working(asked),
+            None => CopyStatus::Lost,
+        }
     }
 
     /// Where a file's content is served from: the address in the 302 that
@@ -892,7 +980,7 @@ impl Transport {
         let end = offset + bytes.len() as u64;
         let range = format!("bytes {offset}-{}/{total}", end.saturating_sub(1));
         let sent = self
-            .ask_session(Method::PUT, session, Some((bytes, range)), log)
+            .ask_unsigned(Method::PUT, session.unsigned(), Some((bytes, range)), log)
             .await;
         let reply = match sent {
             Ok(reply) => reply,
@@ -953,7 +1041,10 @@ impl Transport {
 
     /// What a session still expects. Asked once.
     pub async fn upload_status(&self, session: &UploadSession, log: Log<'_>) -> Expects {
-        match self.ask_session(Method::GET, session, None, log).await {
+        match self
+            .ask_unsigned(Method::GET, session.unsigned(), None, log)
+            .await
+        {
             Ok(reply) if reply.status == 200 => self
                 .session_json(&session.0, reply)
                 .ok()
@@ -1029,26 +1120,28 @@ impl Transport {
         }
     }
 
-    /// One request to a session, without a token.
-    async fn ask_session(
+    /// One request to an address that is itself the permission, without a
+    /// token.
+    async fn ask_unsigned(
         &self,
         method: Method,
-        session: &UploadSession,
+        to: Unsigned<'_>,
         fragment: Option<(&[u8], String)>,
         log: Log<'_>,
     ) -> std::result::Result<Reply, NoAnswer> {
-        let host = session.host();
+        let host = host_of(to.address);
         self.log(
             &mut *log,
             &format!(
-                "{method} https://{host}/[upload address]{}",
+                "{method} https://{host}/[{}]{}",
+                to.shown,
                 fragment
                     .as_ref()
                     .map(|(_, range)| format!(" {range}"))
                     .unwrap_or_default()
             ),
         );
-        let Some(wire) = self.wire(&session.0) else {
+        let Some(wire) = self.wire(to.address) else {
             return Err(NoAnswer {
                 reason: "the connection failed".to_owned(),
                 arrived: false,
@@ -1064,7 +1157,7 @@ impl Transport {
         if let Some((bytes, range)) = fragment {
             request = request.header(CONTENT_RANGE, range).body(bytes.to_vec());
         }
-        let public = session.public();
+        let public = Url::parse(&format!("https://{host}/{}", to.public)).ok();
         let record = |response: Option<TracedResponse<'_>>, error: Option<&str>, log: Log<'_>| {
             if let Some(url) = &public {
                 self.record_exchange(method.as_str(), url, None, response, error, log);
@@ -1114,7 +1207,13 @@ impl Transport {
             Some(TracedResponse {
                 status,
                 headers: &reply.headers,
-                body: TracedBody::Json(&reply.body),
+                body: if to.keep_body {
+                    TracedBody::Json(&reply.body)
+                } else {
+                    TracedBody::Omitted {
+                        bytes: reply.body.len() as u64,
+                    }
+                },
                 location: LocationShown::HostOnly,
             }),
             None,
@@ -1353,6 +1452,8 @@ impl Transport {
             date: header(&reply.headers, "date")
                 .map(|date| self.clean(&date))
                 .unwrap_or_default(),
+            retry_after: header(&reply.headers, RETRY_AFTER.as_str())
+                .and_then(|value| retry_after(&value, self.clock.now())),
             causes: Vec::new(),
         }
     }
@@ -1464,7 +1565,8 @@ impl Transport {
         self.pause(wait).await;
     }
 
-    async fn pause(&self, wait: Duration) {
+    /// A wait for a busy server, which the summary of the run counts.
+    pub async fn pause(&self, wait: Duration) {
         *self
             .waited
             .lock()
@@ -1497,10 +1599,50 @@ impl UploadSession {
         host_of(&self.0)
     }
 
+    fn unsigned(&self) -> Unsigned<'_> {
+        Unsigned {
+            address: &self.0,
+            shown: "upload address",
+            public: "upload-session",
+            keep_body: true,
+        }
+    }
+
     /// What a trace shows for the address: its host alone.
     fn public(&self) -> Option<Url> {
         Url::parse(&format!("https://{}/upload-session", self.host())).ok()
     }
+}
+
+/// Where to ask how far a copy is. The address is itself the permission.
+pub struct Monitor(Url);
+
+impl std::fmt::Debug for Monitor {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Monitor({}, …)", host_of(&self.0))
+    }
+}
+
+/// What the status address of a copy says.
+#[derive(Debug)]
+pub enum CopyStatus {
+    /// Not finished, or not known. The wait is the one the server asked for.
+    Working(Option<Duration>),
+    /// Finished, with the id of what was made if it was given.
+    Done(Option<String>),
+    /// SharePoint could not make it: its code.
+    Failed(String),
+    /// The address says nothing that can be used.
+    Lost,
+}
+
+/// An address that takes no token, and what the log and a trace show for it.
+struct Unsigned<'a> {
+    address: &'a Url,
+    shown: &'static str,
+    public: &'static str,
+    /// Whether a trace keeps what it answers.
+    keep_body: bool,
 }
 
 impl std::fmt::Debug for UploadSession {

@@ -17,7 +17,7 @@ use crate::cli::Outcome;
 use crate::commands::{deliver, Completeness, Human, Session};
 use crate::env::{Env, Input};
 use crate::error::{Result, SpoError};
-use crate::http::WriteAnswer;
+use crate::http::{Monitor, WriteAnswer};
 use crate::output::{sanitize, OutputFormat, OutputOptions};
 use crate::redact::Redactor;
 use crate::routes::WriteRoute;
@@ -32,7 +32,8 @@ pub struct PlanInput {
     pub body: Value,
     /// The version it may replace: sent as `If-Match`.
     pub if_match: Option<String>,
-    /// The version that the plan is about, when the request cannot name it.
+    /// The version that the plan is about, where the request cannot name it.
+    /// The command has to look at it again before the request.
     pub version: Option<String>,
     /// The bytes that follow it.
     pub content: Option<Content>,
@@ -67,7 +68,11 @@ impl WritePlan {
     pub fn new(session: &Session, input: PlanInput) -> Result<Self> {
         let url = input.route.url(session.transport.hosts())?;
         let host = url.host_str().unwrap_or_default().to_owned();
-        let path = url.path().to_owned();
+        // A copy says in its query what to do when the name is taken.
+        let path = match url.query() {
+            Some(query) => format!("{}?{query}", url.path()),
+            None => url.path().to_owned(),
+        };
         let body = if input.body.is_null() {
             Vec::new()
         } else {
@@ -377,6 +382,8 @@ pub enum Progress {
 pub struct Sent {
     plan: WritePlan,
     pub answer: WriteAnswer,
+    /// Where to ask how far a copy is.
+    pub monitor: Option<Monitor>,
 }
 
 /// Decides about the plan and, once it is approved, sends it. An error means
@@ -410,7 +417,11 @@ pub async fn begin_after(
     // have been made.
     env.sent_write = true;
     match session.transport.send(*write, &mut env.stderr).await {
-        Ok((plan, answer)) => Ok(Progress::Sent(Box::new(Sent { plan, answer }))),
+        Ok((plan, answer, monitor)) => Ok(Progress::Sent(Box::new(Sent {
+            plan,
+            answer,
+            monitor,
+        }))),
         Err(error) => {
             env.sent_write = false;
             Err(error)
@@ -455,7 +466,7 @@ async fn send_file(
     }));
     let sent = transport.send(*write, &mut env.stderr).await;
     env.cleanup = None;
-    let (plan, answer) = sent.map_err(|error| match error.api() {
+    let (plan, answer, _) = sent.map_err(|error| match error.api() {
         Some(refusal) if refusal.status == 412 => error.context(
             "the file in SharePoint has changed since the plan was made. Look at it, then \
                  run the command again",
@@ -476,7 +487,11 @@ async fn send_file(
         return Err(SpoError::message("the plan has no content to send"));
     };
     let answer = upload::send(env, transport, &target, path, content, pinned).await?;
-    Ok(Progress::Sent(Box::new(Sent { plan, answer })))
+    Ok(Progress::Sent(Box::new(Sent {
+        plan,
+        answer,
+        monitor: None,
+    })))
 }
 
 enum Approved {
@@ -615,7 +630,7 @@ pub fn report(
             reasons,
             note: (*check == Check::Rewritten).then_some(
                 "the content was not verified: SharePoint rewrites Office files when they arrive, so \
-                 the size or hash there is not that of the local file, and spo cannot tell that \
+                 the size or hash there is not that of the original, and spo cannot tell that \
                  from damage",
             ),
             ..Completeness::default()
