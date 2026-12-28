@@ -114,11 +114,10 @@ impl Ready {
             }
             // Paths ignore case, and the plan has to name the file it is for.
             if there.name.as_deref() != Some(name.as_str()) {
-                return Err(SpoError::message(format!(
-                    "nothing was sent, because SharePoint writes the name of that file as \"{}\". \
-                     Give it as it is",
-                    cell(&there.name)
-                )));
+                return Err(SpoError::message(
+                    "nothing was sent, because SharePoint writes the name of that file in another \
+                     way, perhaps with other capitals. Give it as spo file get shows it",
+                ));
             }
         }
         let content = upload::measure(&self.file).await?;
@@ -395,9 +394,19 @@ impl Wanted<'_> {
                     .to_owned(),
             );
         }
-        if size != Some(false) && hash != Some(false) {
+        // What SharePoint said when it made the file counts as well.
+        let told = |item: &Item| {
+            item.size.is_none_or(|size| size == self.content.size)
+                && item
+                    .quick_xor
+                    .as_ref()
+                    .is_none_or(|hash| *hash == self.content.quick_xor)
+        };
+        // An empty file is a lost one, not a rewritten one.
+        let empty = [made.size, item.size].contains(&Some(0));
+        if told(made) && told(item) {
             Check::Verified
-        } else if is_office(self.name) {
+        } else if is_office(self.name) && !empty {
             Check::Rewritten
         } else {
             Check::Different(

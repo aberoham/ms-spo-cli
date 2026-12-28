@@ -237,6 +237,23 @@ async fn no_byte_that_was_not_approved_is_sent() {
     assert_eq!(harness.session().await, ["DELETE"]);
 }
 
+/// Neither a file that grew is sent: every part of the plan still matches.
+#[tokio::test]
+async fn a_local_file_that_grew_after_the_approval_is_not_sent() {
+    let harness = ready("a.pdf").await;
+    let file = local(&harness, b"hello");
+    let edits = Edits(harness.file("a.pdf"), b"hello, and more".to_vec());
+    harness
+        .run_with(&args(&file, &[]), |env, _| {
+            env.stdin_is_terminal = true;
+            env.stderr_is_terminal = true;
+            env.input = Arc::new(edits);
+        })
+        .await
+        .expect(1);
+    assert_eq!(harness.session().await, ["DELETE"]);
+}
+
 /// A local file is refused before anything is asked for.
 #[tokio::test]
 async fn what_cannot_be_uploaded_is_refused_first() {
@@ -701,7 +718,7 @@ async fn only_the_named_file_and_one_version_are_replaced() {
     let mut any = item("F1", "a.pdf", b"old");
     any["eTag"] = "*".into();
     for (there, said) in [
-        (item("F1", "A.pdf", b"old"), "A.pdf"),
+        (item("F1", "A.pdf", b"old"), "in another way"),
         (any, "does not name one version"),
     ] {
         let harness = taken().await;
@@ -755,6 +772,116 @@ async fn a_refusal_with_an_unreadable_body_is_still_a_no() {
     let run = harness.run(&args(&file, &["--yes"])).await.expect(1);
     assert!(run.stdout().contains("nothing was changed"));
     assert_eq!(harness.session().await, ["PUT bytes 0-4/5", "DELETE"]);
+}
+
+/// A 201 to a part that is not the last made something, whatever its body is.
+#[tokio::test]
+async fn an_early_success_is_never_a_no() {
+    let (bytes, _) = long();
+    for answer in [
+        json_response(201, item("F1", "a.pdf", b"")),
+        ResponseTemplate::new(201).set_body_string("{\"id\": "),
+        ResponseTemplate::new(200).set_body_string("x".repeat(9 * 1024 * 1024)),
+    ] {
+        let harness = ready("a.pdf").await;
+        let file = local(&harness, &bytes);
+        harness.on_session("PUT", None, 9, answer).await;
+        let run = harness.run(&args(&file, &["--yes"])).await.expect(4);
+        let said = format!("{}{}", run.stdout(), run.stderr());
+        assert!(!said.contains("nothing was changed"), "{said}");
+        assert_eq!(harness.session().await.len(), 1);
+    }
+}
+
+/// A damaged answer may hold an address that nothing recognised.
+#[tokio::test]
+async fn a_damaged_answer_with_an_upload_address_is_not_shown() {
+    let secret = format!("{{\"uploadUrl\": \"https://{TENANT}/u/canary-tempauth-0005");
+    let damaged =
+        |status| ResponseTemplate::new(status).set_body_raw(secret.clone(), "application/json");
+    let trace = |harness: &Harness| harness.file("trace").display().to_string();
+    let harness = Harness::signed_in(Access::Write).await;
+    let file = local(&harness, b"hello");
+    mount_free_name(&harness, "a.pdf").await;
+    harness
+        .on_write(GRAPH, NEW, &body("fail"), damaged(200))
+        .await;
+    let trace_to = trace(&harness);
+    let more = ["--yes", "--verbose", "--trace", &trace_to];
+    let run = harness.run(&args(&file, &more)).await.expect(1);
+    harness.assert_absent(&run, &["canary-tempauth-0005"]);
+
+    let harness = ready("a.pdf").await;
+    let file = local(&harness, b"hello");
+    harness.on_session("PUT", None, 9, damaged(201)).await;
+    harness.on(TENANT, SESSION, damaged(200)).await;
+    let there = item("F1", "a.pdf", b"hello");
+    harness.json(GRAPH, &child_target("a.pdf"), there).await;
+    let trace_to = trace(&harness);
+    let more = ["--yes", "--verbose", "--trace", &trace_to];
+    let run = harness.run(&args(&file, &more)).await.expect(4);
+    harness.assert_absent(&run, &["canary-tempauth-0005"]);
+}
+
+/// The answer that made the file, and the read after it, must not disagree
+/// with what was sent. An empty Office file was lost, not rewritten.
+#[tokio::test]
+async fn what_the_last_answer_says_counts_too() {
+    let unhashed = |name: &str, bytes: &[u8]| {
+        let mut item = item("F1", name, bytes);
+        item["file"] = json!({});
+        item
+    };
+    for (name, made, there, code, check) in [
+        (
+            "a.pdf",
+            item("F1", "a.pdf", b"HELLO"),
+            unhashed("a.pdf", b"hello"),
+            4,
+            "different",
+        ),
+        (
+            "a.pdf",
+            unhashed("a.pdf", b"hell"),
+            unhashed("a.pdf", b"hello"),
+            4,
+            "different",
+        ),
+        (
+            "a.pdf",
+            item("F1", "a.pdf", b"HELLO"),
+            item("F1", "a.pdf", b"hello"),
+            0,
+            "verified",
+        ),
+        (
+            "a.docx",
+            item("F1", "a.docx", b"hello"),
+            item("F1", "a.docx", b""),
+            4,
+            "different",
+        ),
+        (
+            "a.docx",
+            item("F1", "a.docx", b"longer"),
+            item("F1", "a.docx", b"longer"),
+            0,
+            "rewritten-by-service",
+        ),
+    ] {
+        let harness = ready(name).await;
+        let file = local(&harness, b"hello");
+        harness
+            .on_session("PUT", None, 1, json_response(201, made))
+            .await;
+        harness.json(GRAPH, &child_target(name), there).await;
+        let remote = format!("/sites/finance/Docs/{name}");
+        let run = harness
+            .run(&["file", "upload", &file, &remote, "--yes", "--json"])
+            .await
+            .expect(code);
+        assert_eq!(run.json()["results"]["check"], check);
+    }
 }
 
 /// Once an attempt at the end had no clear answer, a later refusal does not

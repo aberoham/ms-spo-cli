@@ -121,6 +121,13 @@ pub async fn send(
     pinned: Option<&Pinned>,
 ) -> Result<WriteAnswer> {
     let mut file = open(path)?;
+    let length = file
+        .metadata()
+        .map_err(|error| SpoError::Io(error).context("reading the local file"))?
+        .len();
+    if length != content.size {
+        return Err(changed());
+    }
     let mut offset = 0;
     for (index, hash) in content.parts.iter().enumerate() {
         let length = FRAGMENT_BYTES.min(content.size - offset);
@@ -140,6 +147,13 @@ pub async fn send(
             total: content.size,
         };
         if index + 1 == content.parts.len() {
+            // It may have grown since the plan.
+            let more = file
+                .read(&mut [0])
+                .map_err(|error| SpoError::Io(error).context("reading the local file"))?;
+            if more != 0 {
+                return Err(changed());
+            }
             return last(env, transport, session, &part, pinned).await;
         }
         middle(env, transport, session, &part).await?;
@@ -292,7 +306,11 @@ async fn last(
             )
             .await;
         let (reason, asked, again) = match sent {
-            Fragment::Complete(value) => return Ok(WriteAnswer::Accepted(value)),
+            Fragment::Complete(Ok(value)) => return Ok(WriteAnswer::Accepted(value)),
+            Fragment::Complete(Err(reason)) => {
+                doubt = Some(reason.clone());
+                (reason, None, true)
+            }
             // It cannot expect what lies behind the end.
             Fragment::Next(next) if next >= part.total => {
                 let reason = format!("SharePoint expects byte {next} of {}", part.total);

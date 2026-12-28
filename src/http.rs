@@ -636,7 +636,12 @@ impl Transport {
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
                 let expected = route.success();
-                let answer = match (cut, self.json(&url, reply)) {
+                let read = if route.is_the_change() {
+                    self.json(&url, reply)
+                } else {
+                    self.session_json(&url, reply)
+                };
+                let answer = match (cut, read) {
                     (Some(reason), _) => WriteAnswer::Unclear(reason),
                     // 202, say, would mean that it is still to be done.
                     (None, Ok(_)) if status != expected => WriteAnswer::Unclear(format!(
@@ -845,7 +850,12 @@ impl Transport {
             .await;
         let reply = match sent {
             Ok(reply) => reply,
-            Err(NoAnswer { reason, arrived }) => {
+            Err(NoAnswer {
+                reason, done: true, ..
+            }) => return Fragment::Complete(Err(reason)),
+            Err(NoAnswer {
+                reason, arrived, ..
+            }) => {
                 return Fragment::Unclear {
                     reason,
                     asked: None,
@@ -862,11 +872,14 @@ impl Transport {
         };
         let asked = self.asked_wait(&reply.headers);
         match reply.status {
-            200 | 201 => match self.json(&session.0, reply) {
-                Ok(value) => Fragment::Complete(value),
-                Err(error) => unclear(error.to_string(), None),
+            200 | 201 => match self.session_json(&session.0, reply) {
+                Ok(value) => Fragment::Complete(Ok(value)),
+                Err(error) => Fragment::Complete(Err(error.to_string())),
             },
-            202 => match self.json(&session.0, reply).map(|value| expected(&value)) {
+            202 => match self
+                .session_json(&session.0, reply)
+                .map(|value| expected(&value))
+            {
                 Ok(Some(next)) => Fragment::Next(next),
                 Ok(None) => unclear(
                     "SharePoint did not say what it expects next".to_owned(),
@@ -896,7 +909,7 @@ impl Transport {
     pub async fn upload_status(&self, session: &UploadSession, log: Log<'_>) -> Expects {
         match self.ask_session(Method::GET, session, None, log).await {
             Ok(reply) if reply.status == 200 => self
-                .json(&session.0, reply)
+                .session_json(&session.0, reply)
                 .ok()
                 .and_then(|value| expected(&value))
                 .map_or(Expects::Unknown(None), Expects::From),
@@ -993,6 +1006,7 @@ impl Transport {
             return Err(NoAnswer {
                 reason: "the connection failed".to_owned(),
                 arrived: false,
+                done: false,
             });
         };
         let mut request = self
@@ -1020,6 +1034,7 @@ impl Transport {
                 return Err(NoAnswer {
                     reason,
                     arrived: !error.is_connect(),
+                    done: false,
                 });
             }
         };
@@ -1038,6 +1053,7 @@ impl Transport {
                 return Err(NoAnswer {
                     reason,
                     arrived: true,
+                    done: matches!(status, 200 | 201),
                 });
             }
         };
@@ -1217,6 +1233,23 @@ impl Transport {
             Ok(value @ Value::Object(_)) => Ok(value),
             _ => Err(unexpected("something".to_owned())),
         }
+    }
+
+    /// `json` for an answer that may hold the address of an upload session. An
+    /// error shows none of its text: in a damaged answer the address would not
+    /// have been found and registered.
+    fn session_json(&self, url: &Url, reply: Reply) -> Result<Value> {
+        self.json(url, reply).map_err(|error| match error {
+            SpoError::UnexpectedBody {
+                host, status, kind, ..
+            } => SpoError::UnexpectedBody {
+                host,
+                status,
+                kind,
+                start: "(not shown, because it may hold a secret)".to_owned(),
+            },
+            other => other,
+        })
     }
 
     /// A refusal, from the allow-listed fields of its body and headers.
@@ -1429,8 +1462,9 @@ impl std::fmt::Debug for UploadSession {
 pub enum Fragment {
     /// The session goes on at this byte.
     Next(u64),
-    /// The file is whole: the item that was made.
-    Complete(Value),
+    /// The file was made: what SharePoint says of it, or why that cannot be
+    /// read.
+    Complete(std::result::Result<Value, String>),
     /// The server's own no.
     Refused(SpoError),
     /// The session has to be asked, after the wait the server asked for.
@@ -1460,6 +1494,8 @@ pub enum Expects {
 struct NoAnswer {
     reason: String,
     arrived: bool,
+    /// Its status said that the file was made, and the rest was lost.
+    done: bool,
 }
 
 /// What to say before an error if the server asked for a longer wait than
