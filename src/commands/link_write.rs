@@ -272,6 +272,11 @@ async fn create(
             "The link opens everything in the folder, and what is added to it later".to_owned(),
         );
     }
+    effects.push(
+        "If an equal link exists already, Microsoft Graph may give that one. This account may not \
+         be shown every link"
+            .to_owned(),
+    );
     effects.push("To undo it, revoke the link with 'spo link revoke'".to_owned());
     let mut warnings = unseen(item);
     if wanted.scope == Scope::Anyone {
@@ -491,10 +496,11 @@ fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
                 .filter(|(_, rest)| rest.trim_end_matches('Z').bytes().all(|byte| byte == b'0'))
                 .map_or(found.to_owned(), |(whole, _)| format!("{whole}Z"))
         });
-        // No end at all is a difference that matters.
+        // Graph's word for no end is a difference; saying nothing is not.
+        let said = value.get("expirationDateTime").and_then(Value::as_str);
         check(
             "when it ends",
-            Some(found.as_deref().unwrap_or("never")),
+            found.as_deref().or(said.map(|_| "never")),
             time,
         );
     }
@@ -575,10 +581,18 @@ async fn revoke(
     )?;
     let look = async |env: &mut Env| {
         let now = current(env, session, drive, id, link_id).await?;
-        if now.to_json() == link.to_json() {
-            return Ok(());
+        if now.to_json() != link.to_json() {
+            return refuse("the link has changed since the plan was made. Run the command again");
         }
-        refuse("the link has changed since the plan was made. Run the command again")
+        // The path has to lead to the same item still, and the link to be its
+        // own.
+        let again = locate(env, session, target).await.map_err(|error| {
+            error.context("nothing was sent, because the item could not be read again")
+        })?;
+        if (&again.id, &again.web_url) != (&item.id, &item.web_url) {
+            return refuse("the item has changed since the plan was made. Run the command again");
+        }
+        has_its_own(env, session, target, &again).await
     };
     let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
         Progress::Done(outcome) => return Ok(outcome),

@@ -38,13 +38,14 @@ fn there() -> String {
     format!("/v1.0/shares/{share}/driveItem?{ITEM_QUERY}")
 }
 
-/// Whether the file has permissions of its own.
-async fn owns(harness: &Harness, own: Value) {
-    let target = "/sites/finance/_api/web/GetFileByServerRelativePath(decodedUrl=\
+const OWN: &str = "/sites/finance/_api/web/GetFileByServerRelativePath(decodedUrl=\
                   '%2Fsites%2Ffinance%2FDocs%2Fa.pdf')/ListItemAllFields\
                   ?$select=HasUniqueRoleAssignments";
+
+/// Whether the file has permissions of its own.
+async fn owns(harness: &Harness, own: Value) {
     let answer = json!({"Id": 1, "HasUniqueRoleAssignments": own});
-    harness.json(TENANT, target, answer).await;
+    harness.json(TENANT, OWN, answer).await;
 }
 
 async fn has(harness: &Harness, links: &[Value]) {
@@ -160,11 +161,12 @@ async fn a_link_for_anyone_warns_and_its_end_is_checked() {
     let time = "2027-01-31T09:00:00Z";
     let body = json!({"type": "edit", "scope": "anonymous", "retainInheritedPermissions": true,
                       "expirationDateTime": time});
-    for (shown, exit) in [
-        (json!(time), 0),
-        (json!("2027-01-31T09:00:00.0000000Z"), 0),
-        (json!("2027-01-01T00:00:00Z"), 4),
-        (Value::Null, 4),
+    for (shown, exit, check) in [
+        (json!(time), 0, "verified"),
+        (json!("2027-01-31T09:00:00.0000000Z"), 0, "verified"),
+        (json!("2027-01-01T00:00:00Z"), 4, "different"),
+        (json!("0001-01-01T00:00:00Z"), 4, "different"),
+        (Value::Null, 4, "unverified"),
     ] {
         let harness = ready(true).await;
         has(&harness, &[]).await;
@@ -175,7 +177,9 @@ async fn a_link_for_anyone_warns_and_its_end_is_checked() {
         harness.on_write(GRAPH, &target, &body, answer).await;
         harness.json(GRAPH, &one("L1"), made).await;
         let args = create(&["--scope", "anyone", "--type", "edit", "--expires", time]);
-        let plan = harness.run(&args).await.expect(exit).json()["results"]["plan"].clone();
+        let results = harness.run(&args).await.expect(exit).json()["results"].clone();
+        assert_eq!(results["check"], check);
+        let plan = &results["plan"];
         let warnings = plan["warnings"].to_string();
         assert!(warnings.contains("outside your organisation"), "{warnings}");
         assert!(plan["effects"]
@@ -394,7 +398,18 @@ async fn what_is_not_this_items_link_is_not_revoked() {
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains(says), "{message}");
     }
-    // It changes between the plan and the request.
+    // The file loses its own permissions between the plan and the request.
+    let harness = ready(false).await;
+    harness
+        .json(GRAPH, &one("L1"), link("L1", "view", "users"))
+        .await;
+    let own = json_response(200, json!({"Id": 1, "HasUniqueRoleAssignments": true}));
+    harness.first(TENANT, OWN, 1, own).await;
+    owns(&harness, false.into()).await;
+    let error = harness.run(REVOKE).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("a folder above"), "{message}");
+    // The link changes.
     let harness = ready(false).await;
     owns(&harness, true.into()).await;
     let first = json_response(200, link("L1", "view", "users"));
