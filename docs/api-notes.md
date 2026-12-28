@@ -26,6 +26,7 @@ labels are those of [the specification](SPEC.md).
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
+| The sites, and the deleted sites, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters` and `…/GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
@@ -54,8 +55,10 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - The service describes `GetSitePropertiesFromSharePointByFilters` and
   `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry
   `NextStartIndexFromSharePoint`. Over REST both answered with `value` alone, more than 100 sites in one
-  answer, and nothing about another page (Observed). Whether such a list is complete is not known. There
-  is no command for either yet.
+  answer, and nothing about another page (Observed). Whether such a list is complete is
+  not known, so both commands say so. They exit 4 if a next page is named after all, or if the number is a
+  multiple of 100, which can be a full page (Assumption).
+- `IncludePersonalSite` 1 asks for OneDrive sites too (Community; not tried).
 
 ## Search
 

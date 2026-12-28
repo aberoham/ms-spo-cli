@@ -126,6 +126,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 <!-- needs:end -->
 
 The permission named is the least that is enough. A target given by `--library`, by a sharing link or

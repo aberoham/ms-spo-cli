@@ -170,6 +170,7 @@ async fn list(
         limited: listing.limited,
         reasons: listing.stopped.into_iter().collect(),
         note: Some(TRIMMED),
+        unknown: None,
     };
     let rows = sites
         .iter()

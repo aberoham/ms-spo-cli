@@ -759,6 +759,48 @@ Needs:
 'spo doctor --for "admin site admins"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
+## `spo admin site list`
+
+List the sites of the tenant with their owner, storage, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
+
+SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+
+| Option | |
+|---|---|
+| `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0 |
+| `--with-onedrive` | Ask for OneDrive sites too |
+
+```text
+Examples:
+  spo admin site list
+  spo admin site list --template GROUP#0 --json
+  spo admin site list --with-onedrive
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+```
+
+## `spo admin deleted-site list`
+
+List the deleted sites of the tenant that can still be restored, and for how many days. SharePoint sends no title and no owner for them.
+
+SharePoint does not say whether there are more than it sent. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+
+```text
+Examples:
+  spo admin deleted-site list
+  spo admin deleted-site list --json
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin deleted-site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+```
+
 ## Options for every command
 
 | Option | |

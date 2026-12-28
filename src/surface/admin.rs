@@ -37,6 +37,70 @@ pub async fn site(transport: &Transport, address: &str, log: Log<'_>) -> Result<
     }
 }
 
+/// The service's own count, if it sends one.
+fn counted(answer: &Value) -> Option<u64> {
+    let count = ["@odata.count", "odata.count"]
+        .iter()
+        .find_map(|key| answer.get(*key))?;
+    count.as_u64().or_else(|| count.as_str()?.parse().ok())
+}
+
+/// The sites of the tenant, and why they are not all.
+pub async fn sites(
+    transport: &Transport,
+    with_onedrive: bool,
+    log: Log<'_>,
+) -> Result<(Vec<Value>, Option<String>)> {
+    all_sites(transport, &ReadPost::Sites { with_onedrive }, log).await
+}
+
+/// The deleted sites, and why they are not all.
+pub async fn deleted_sites(
+    transport: &Transport,
+    log: Log<'_>,
+) -> Result<(Vec<Value>, Option<String>)> {
+    all_sites(transport, &ReadPost::DeletedSites, log).await
+}
+
+/// The entries of one of the two lists of sites, and why they are not all.
+/// Such an answer held nothing but the entries (Observed), so the page size
+/// is not known. An answer that has more, or that looks like a full page, is
+/// not passed off as whole.
+async fn all_sites(
+    transport: &Transport,
+    route: &ReadPost,
+    log: Log<'_>,
+) -> Result<(Vec<Value>, Option<String>)> {
+    let (answer, correlation) = transport.ask(route, log).await?;
+    let Some(Value::Array(all)) = answer.get("value") else {
+        return Err(changed("the sites", &correlation));
+    };
+    let more = answer.as_object().is_some_and(|answer| {
+        answer.iter().any(|(key, value)| {
+            let key = key.to_ascii_lowercase();
+            (key.contains("nextstartindex") || key.ends_with("nextlink"))
+                && !value.is_null()
+                && value != ""
+        })
+    });
+    let more = more || counted(&answer).is_some_and(|count| count > all.len() as u64);
+    let reason = if more {
+        Some(format!(
+            "SharePoint has more than the {} sites it sent, and this tool does not know how to ask \
+             for the rest",
+            all.len()
+        ))
+    } else if !all.is_empty() && all.len() % 100 == 0 {
+        Some(format!(
+            "SharePoint sent exactly {} sites, which can be a full page with more behind it",
+            all.len()
+        ))
+    } else {
+        None
+    };
+    Ok((all.clone(), reason))
+}
+
 /// The administrators, and why they may not be all of them.
 pub async fn site_administrators(
     transport: &Transport,
@@ -52,10 +116,7 @@ pub async fn site_administrators(
     let more = ["@odata.nextLink", "odata.nextLink"]
         .iter()
         .any(|key| answer.get(*key).is_some_and(|link| !link.is_null()));
-    let counted = ["@odata.count", "odata.count"]
-        .iter()
-        .find_map(|key| answer.get(*key))
-        .and_then(|count| count.as_u64().or_else(|| count.as_str()?.parse().ok()));
+    let counted = counted(&answer);
     let short = more || counted.is_some_and(|count| count > all.len() as u64);
     let reason = short.then(|| {
         format!(

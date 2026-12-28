@@ -379,7 +379,7 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   Microsoft's page recommends them in one place and says SharePoint does not return them in
   another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary
   reports time spent waiting.
-- **Limits.** 8 MiB per JSON body. Every request has a timeout.
+- **Limits.** 8 MiB per JSON body, and 64 MiB from the `-admin` host, which was seen to send a tenant's sites in one answer. Every request has a timeout.
 - **TLS and proxies.** One HTTP client for sign-in and API calls. System trust store plus
   `--ca-bundle`. No flag disables verification (m365#6290; py#61, #682).
 - **Check status, then content type, then parse.** A sign-in or proxy page returned with HTTP 200
@@ -433,6 +433,7 @@ for almost four years (m365#7552).
   ceiling, and then report exit 4 and `complete: false`.
 - A full page with no next link is not proof of the end on every endpoint (py#915). Where the
   total is known, compare it.
+- Where nothing tells whether a list is whole, `complete` is `null`, a note says why, and the exit code is 0.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
   (m365#5710). This applies to REST search. Graph search has only a position (Docs), and loses
@@ -848,8 +849,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **3.0 live:** try the `-admin` REST routes that existing clients use, and decide REST or CSOM for
   each command. Prefer documented Graph, then REST, then CSOM.
 - **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). **3.2** `admin site list` and `get` (R-29).
-  Built: `get`, over REST. **3.3** `admin site admins`, `admin deleted-site list`. Built: the first,
-  over REST. The two lists wait for 3.0, which has to show how REST gives the next page. **3.4** `admin settings get --all`.
+  Built, over REST. **3.3** `admin site admins`, `admin deleted-site list`. Built, over REST. In 3.0 REST
+  named no next page for either list, so both say that they cannot tell whether they are complete. **3.4** `admin settings get --all`.
 
 The `-admin` API is undocumented; one route that cli-microsoft365 uses is
 under `SPOInternalUseOnly.Tenant`. It stays inside `surface/admin.rs`, tolerates unknown fields, and

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
+  administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
+
 ## v0.1.0-rc.4 - 2026-12-28
 
 - `list get` and `item get`: one list, and one row of a list by its id.

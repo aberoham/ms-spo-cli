@@ -801,6 +801,7 @@ async fn r10_empty_identifiers_are_refused_before_sign_in() {
     // Nobody is signed in, so an error about sign-in would come second.
     let harness = Harness::new().await;
     for args in [
+        &["admin", "site", "list", "--template", " "],
         &["site", "get", ""][..],
         &["site", "get", "  "],
         &["site", "list", ""],
@@ -2370,5 +2371,35 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
                 assert_eq!(reads, 3);
             }
         }
+    }
+}
+
+/// R-29: a filter that matches nothing gives an empty list, and never all.
+#[tokio::test]
+async fn r29_a_template_that_no_site_has_gives_an_empty_list() {
+    let site = |template: Value| {
+        json!({"Url": format!("https://{TENANT}/sites/finance"), "Title": "Finance",
+               "Template": template})
+    };
+    for (template, code, complete) in [
+        (json!("STS#3"), 0, Value::Null),
+        (Value::Null, 4, json!(false)),
+        (json!(""), 4, json!(false)),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        harness
+            .on_write(
+                ADMIN,
+                "/_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters",
+                &json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+                        "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}}),
+                json_response(200, json!({"value": [site(template)]})),
+            )
+            .await;
+        let args = ["admin", "site", "list", "--template", "GROUP#0", "--json"];
+        let answer = harness.run(&args).await.expect(code).json();
+        assert_eq!(answer["count"], 0);
+        assert_eq!(answer["results"], json!([]));
+        assert_eq!(answer["outcome"]["complete"], complete);
     }
 }

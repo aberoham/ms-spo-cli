@@ -99,6 +99,7 @@ impl SearchArgs {
                     "this is a search result, trimmed to what the account can see; something \
                      that is missing here may still exist",
                 ),
+                unknown: None,
             },
             Human::Table {
                 about: Vec::new(),

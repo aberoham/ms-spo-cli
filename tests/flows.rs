@@ -2232,3 +2232,84 @@ async fn an_administrator_is_never_shown_another_site() {
         .stderr()
         .contains("does not have the role SharePoint Administrator"));
 }
+
+#[tokio::test]
+async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
+    let site = |number: usize, template: &str| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"), "SiteId": SITE_ID,
+               "Title": "Finance", "Owner": "", "OwnerName": null, "Template": template,
+               "StorageUsage": "12", "StorageMaximumLevel": "1024", "SharingCapability": 0,
+               "DaysRemaining": 90, "DeletionTime": "2026-12-01T10:00:00Z"})
+    };
+    let some = || vec![site(1, "GROUP#0"), site(2, "STS#3")];
+    let mut nameless = some();
+    nameless.push(json!({"Title": "No address"}));
+    let full: Vec<Value> = (0..100).map(|number| site(number, "STS#3")).collect();
+    let more = |key: &str, value: Value| json!({ key: value });
+    let next = "NextStartIndexFromSharePoint";
+    for (sent, extra, code, count) in [
+        (some(), json!({}), 0, 2),
+        (some(), more(next, Value::Null), 0, 2),
+        (some(), more(next, json!("300")), 4, 2),
+        (some(), more("odata.nextLink", json!("x")), 4, 2),
+        (some(), more("odata.count", json!("3")), 4, 2),
+        (nameless, json!({}), 4, 2),
+        (full, json!({}), 4, 100),
+    ] {
+        for (function, body, args) in [
+            (
+                "GetSitePropertiesFromSharePointByFilters",
+                json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+                       "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}}),
+                ["admin", "site", "list", "--json"],
+            ),
+            (
+                "GetDeletedSitePropertiesFromSharePoint",
+                json!({"startIndex": "0"}),
+                ["admin", "deleted-site", "list", "--json"],
+            ),
+        ] {
+            let harness = Harness::signed_in(Access::AdminRead).await;
+            let mut answer = json!({"value": sent});
+            for (key, value) in extra.as_object().unwrap() {
+                answer[key] = value.clone();
+            }
+            let answer = json_response(200, answer);
+            harness
+                .on_write(ADMIN, &admin_target(function), &body, answer)
+                .await;
+            let got = harness.run(&args).await.expect(code).json();
+            assert_eq!(got["count"], count);
+            assert_eq!(got["results"][0]["storageLimitMegabytes"], 1024);
+            let outcome = &got["outcome"];
+            if code == 0 {
+                assert_eq!(outcome["complete"], Value::Null);
+                assert!(outcome["note"].is_string());
+            } else {
+                assert_eq!(outcome["complete"], false);
+                assert_eq!(outcome["note"], Value::Null);
+            }
+        }
+    }
+
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+                      "IncludePersonalSite": 1, "StartIndex": "0", "Template": ""}});
+    let target = admin_target("GetSitePropertiesFromSharePointByFilters");
+    // More than another host may send.
+    let long = "x".repeat(9 * 1024 * 1024);
+    let answer = json_response(200, json!({"value": some(), "Something new": long}));
+    harness.on_write(ADMIN, &target, &body, answer).await;
+    let args = [
+        "admin",
+        "site",
+        "list",
+        "--with-onedrive",
+        "--template",
+        "group#0",
+        "--json",
+    ];
+    let got = harness.run(&args).await.expect(0).json();
+    assert_eq!(got["count"], 1);
+    assert_eq!(got["results"][0]["template"], "GROUP#0");
+}

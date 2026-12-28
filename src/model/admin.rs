@@ -95,6 +95,51 @@ pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
     (shown, read.odd)
 }
 
+/// One of many sites: what the list was seen to fill in. `None` without an
+/// address.
+pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
+    let mut read = Reader {
+        from: site,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url")?,
+        "title": read.text("Title"),
+        "template": read.text("Template"),
+        "status": read.text("Status"),
+        "owner": read.text("OwnerName").or_else(|| read.text("Owner")),
+        "storageUsedMegabytes": read.number("StorageUsage"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "sharing": read.sharing(),
+        "lockState": read.text("LockState"),
+        "archiveStatus": read.text("ArchiveStatus"),
+        "sensitivityLabel": read.id("SensitivityLabel").or_else(|| read.id("SensitivityLabel2")),
+        "groupId": read.id("GroupId"),
+        "hubSiteId": read.id("HubSiteId"),
+        "lastContentModified": read.text("LastContentModifiedDate"),
+    });
+    Some((shown, read.odd))
+}
+
+/// A deleted site. The list has no title and no owner (Observed).
+pub fn deleted_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
+    let mut read = Reader {
+        from: site,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url")?,
+        "status": read.text("Status"),
+        "deletedAt": read.text("DeletionTime"),
+        "daysRemaining": read.number("DaysRemaining"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "archiveStatus": read.text("ArchiveStatus"),
+    });
+    Some((shown, read.odd))
+}
+
 #[derive(Debug, Clone)]
 pub struct Administrator {
     pub name: Option<String>,
@@ -139,5 +184,20 @@ mod tests {
         assert_eq!(shown["storageUsedMegabytes"], 12);
         assert_eq!(shown["lockState"], Value::Null);
         assert_eq!(odd, ["SharingCapability", "RestrictedAccessControl"]);
+    }
+
+    #[test]
+    fn a_listed_site_has_its_owner_and_label_by_either_name() {
+        let id = "00000000-0000-4000-8000-000000000001";
+        for (owner, label) in [
+            ("Owner", "SensitivityLabel"),
+            ("OwnerName", "SensitivityLabel2"),
+        ] {
+            let site = json!({"Url": "https://contoso.sharepoint.com", owner: "Alex", label: id});
+            let (shown, odd) = listed_site(&site).unwrap();
+            assert_eq!(shown["owner"], "Alex");
+            assert_eq!(shown["sensitivityLabel"], id);
+            assert!(odd.is_empty());
+        }
     }
 }
