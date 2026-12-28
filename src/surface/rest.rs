@@ -218,6 +218,16 @@ pub async fn recycle_bin(
     transport.list(&route, &query, None, log).await
 }
 
+/// The administrators among the users of a site collection.
+pub async fn site_admins(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
+    let route = ReadRoute::SiteUsers(web.clone());
+    let query = [
+        ("$select", Member::SELECT),
+        ("$filter", "IsSiteAdmin eq true"),
+    ];
+    transport.list(&route, &query, None, log).await
+}
+
 pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
     let route = ReadRoute::Groups(web.clone());
     transport

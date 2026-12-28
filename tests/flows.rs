@@ -1420,3 +1420,57 @@ async fn the_default_account_can_be_chosen() {
     assert!(run.stderr().contains("matches several"), "{}", run.stderr());
     assert!(!run.stderr().contains("--account"), "{}", run.stderr());
 }
+
+#[tokio::test]
+async fn site_admins_are_only_those_sharepoint_calls_so() {
+    let address = format!(
+        "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=IsSiteAdmin%20eq%20true"
+    );
+    let user = |id: u32, kind: u32, admin: bool| {
+        json!({"Id": id, "Title": format!("Principal {id}"), "PrincipalType": kind,
+               "IsSiteAdmin": admin})
+    };
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    let yes = json!({"IsSiteAdmin": true});
+    let no = json!({"IsSiteAdmin": false});
+    for (asking, users, shown, exit, says) in [
+        (&yes, json!([user(1, 1, true)]), 1, 0, ""),
+        (
+            &yes,
+            json!([user(1, 1, true), user(2, 4, true)]),
+            2,
+            0,
+            "are not shown",
+        ),
+        // A filter that was not applied.
+        (
+            &yes,
+            json!([user(1, 1, true), user(3, 1, false)]),
+            1,
+            4,
+            "left out",
+        ),
+        (&yes, json!([]), 0, 4, "listed none"),
+        // What a live site answers an ordinary member, and a part of it.
+        (&no, json!([]), 0, 4, "hides who is"),
+        (&no, json!([user(1, 1, true)]), 1, 4, "hides who is"),
+        (
+            &json!({"Id": 1}),
+            json!([user(1, 1, true)]),
+            1,
+            4,
+            "did not say",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .json(TENANT, &address, json!({ "value": users }))
+            .await;
+        harness.json(TENANT, &me, asking.clone()).await;
+        let run = harness.run(&["site", "admins", SITE, "--json"]).await;
+        let answer = run.expect(exit).json();
+        assert_eq!(answer["count"], shown);
+        assert!(answer["outcome"].to_string().contains(says), "{answer}");
+    }
+}

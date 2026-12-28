@@ -173,6 +173,8 @@ pub enum ReadRoute {
     SiteRecycleBin(Place),
     /// The recycle bin of one web.
     WebRecycleBin(Place),
+    /// Everybody whom a site collection knows, groups included.
+    SiteUsers(Place),
     /// The SharePoint groups of a site collection.
     Groups(Place),
     Group {
@@ -210,6 +212,7 @@ impl ReadRoute {
             | Self::Lists(place)
             | Self::SiteRecycleBin(place)
             | Self::WebRecycleBin(place)
+            | Self::SiteUsers(place)
             | Self::Groups(place) => place.resource,
             Self::DocumentPath { web, .. }
             | Self::MyPermissions { web, .. }
@@ -286,6 +289,7 @@ impl ReadRoute {
             Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
             Self::SiteRecycleBin(place) => api(place, "site/RecycleBin"),
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
+            Self::SiteUsers(place) => api(place, "web/siteusers"),
             Self::Groups(place) => api(place, "web/sitegroups"),
             Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
             Self::Members { web, group } => api(web, &format!("web/sitegroups({group})/users")),
