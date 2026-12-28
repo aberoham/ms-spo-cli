@@ -224,7 +224,7 @@ from the list is not proof of no access.
 | `access broken <site>` (where inheritance is broken) | read | R | 2 |
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
-| `link list <target>` | read | G | 2 |
+| `link list <target>` | read | G, R | 2 |
 
 #### Tenant administration
 
@@ -822,7 +822,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 ### Phase 2: lists and access reports (read-only)
 
 - **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
-  **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built: `access broken`.
+  **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built: the last two.
   **2.5** `search`. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel.
 

@@ -208,6 +208,11 @@ enum Command {
         #[command(subcommand)]
         command: commands::group::GroupCommand,
     },
+    #[command(about = "Show sharing links")]
+    Link {
+        #[command(subcommand)]
+        command: commands::link::LinkCommand,
+    },
     #[command(about = "Show who may do what")]
     Access {
         #[command(subcommand)]
@@ -810,6 +815,7 @@ async fn run(
         Item(commands::item::Ready),
         RecycleBin(commands::recycle_bin::Ready),
         Group(commands::group::Ready),
+        Links(commands::file::Target),
         Access(commands::access::Ready),
         AdminSettings,
     }
@@ -842,6 +848,7 @@ async fn run(
         Command::Item { command } => (command.name(), Ready::Item(command.check()?)),
         Command::RecycleBin { command } => (command.name(), Ready::RecycleBin(command.check()?)),
         Command::Group { command } => (command.name(), Ready::Group(command.check()?)),
+        Command::Link { command } => (command.name(), Ready::Links(command.check()?)),
         Command::Access { command } => (command.name(), Ready::Access(command.check()?)),
         Command::Admin { command } => (command.name(), Ready::AdminSettings),
     };
@@ -864,6 +871,7 @@ async fn run(
         Ready::Item(ready) => ready.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session).await,
         Ready::Group(ready) => ready.run(env, options, &session).await,
+        Ready::Links(target) => commands::link::list(env, options, &session, &target).await,
         Ready::Access(ready) => ready.run(env, options, &session).await,
         Ready::AdminSettings => commands::admin::settings_get(env, options, &session).await,
     };

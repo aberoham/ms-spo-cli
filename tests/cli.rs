@@ -304,6 +304,7 @@ fn help_is_success_and_lists_exactly_the_shipped_commands() {
             "item",
             "recycle-bin",
             "group",
+            "link",
             "access",
             "admin",
             "version",
@@ -323,6 +324,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
         "item",
         "recycle-bin",
         "group",
+        "link",
         "access",
         "admin",
     ] {
@@ -349,6 +351,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "item" => &["list", "get", "help"],
             "recycle-bin" => &["list", "help"],
             "group" => &["list", "members", "help"],
+            "link" => &["list", "help"],
             "access" => &["mine", "broken", "help"],
             _ => &["settings", "help"],
         };

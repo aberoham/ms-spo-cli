@@ -114,6 +114,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
+| `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
 | `access mine` | `read` | – | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |

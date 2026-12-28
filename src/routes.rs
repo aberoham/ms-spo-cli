@@ -126,6 +126,11 @@ pub enum ReadRoute {
         drive: String,
         item: String,
     },
+    /// Who was given access to an item, sharing links included.
+    ItemPermissions {
+        drive: String,
+        item: String,
+    },
     /// Answers 302 with a pre-authenticated address.
     Content {
         drive: String,
@@ -203,6 +208,7 @@ impl ReadRoute {
             | Self::ChildByName { .. }
             | Self::Children { .. }
             | Self::Versions { .. }
+            | Self::ItemPermissions { .. }
             | Self::Content { .. }
             | Self::TenantSettings => Resource::Graph,
             Self::WebOf(place)
@@ -276,6 +282,7 @@ impl ReadRoute {
             ),
             Self::Children { drive, item: i } => item(drive, i, "children")?,
             Self::Versions { drive, item: i } => item(drive, i, "versions")?,
+            Self::ItemPermissions { drive, item: i } => item(drive, i, "permissions")?,
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
             Self::WebOf(_) => "_api/SP.Web.GetWebUrlFromPageUrl(@v)".to_owned(),

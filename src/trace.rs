@@ -330,6 +330,9 @@ fn response_value(response: TracedResponse<'_>, request: &Url, redactor: &Redact
     })
 }
 
+/// What a trace shows for a sharing link.
+const NOT_RECORDED: &str = "[sharing link not recorded]";
+
 /// A copy of `value` with every URL inside any string passed through
 /// `redact::url`: whole-string links such as `downloadUrl` and
 /// `@odata.nextLink`, and links quoted in free text such as an error
@@ -345,10 +348,21 @@ pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
         ),
         Value::Object(map) => {
             Value::Object(redact::with_distinct_keys(map.iter().map(|(key, item)| {
-                (
-                    redact::urls_in_text(key, redactor),
-                    redact_urls(item, redactor),
-                )
+                let value = match (key.as_str(), item) {
+                    // Whoever has one of these may open the item.
+                    ("shareId", Value::String(_)) => NOT_RECORDED.into(),
+                    ("link", Value::Object(link)) => {
+                        let mut link = link.clone();
+                        for secret in ["webUrl", "webHtml"] {
+                            if link.get(secret).is_some_and(Value::is_string) {
+                                link.insert(secret.to_owned(), NOT_RECORDED.into());
+                            }
+                        }
+                        redact_urls(&Value::Object(link), redactor)
+                    }
+                    _ => redact_urls(item, redactor),
+                };
+                (redact::urls_in_text(key, redactor), value)
             })))
         }
         other => other.clone(),

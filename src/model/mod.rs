@@ -2,6 +2,7 @@
 //! section 8).
 
 pub mod group;
+pub mod link;
 pub mod list;
 pub mod permission;
 pub mod recycle_bin;

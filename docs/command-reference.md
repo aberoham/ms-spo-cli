@@ -463,6 +463,34 @@ Needs:
 'spo doctor --for "group members"' checks these for your sign-in.
 ```
 
+## `spo link list`
+
+Show the sharing links of a file, folder or library: what each allows, who can use it, and when it ends. A link on a folder above it can open it as well; the command does not look for those.
+
+Somebody who does not own the item is shown only the links that apply to them. Unless you may manage the permissions of the item, the command says so and exits 4.
+
+A link can be all that somebody needs to open the item. Take care where you put the output.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo link list '/sites/finance/Shared Documents/Q1 report.xlsx'
+  spo link list --site /sites/finance --library Documents --path 2026 --json
+
+Needs:
+  access level   read
+  Graph          Files.Read.All
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "link list"' checks these for your sign-in.
+```
+
 ## `spo access mine`
 
 Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.

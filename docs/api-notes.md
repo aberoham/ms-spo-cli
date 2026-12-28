@@ -15,6 +15,7 @@ labels are those of [the specification](SPEC.md).
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Docs |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Docs |
+| Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Docs |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
@@ -104,6 +105,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |
 | Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
+| Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
 | An account that is not an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
