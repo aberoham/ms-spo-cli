@@ -450,6 +450,15 @@ fn the_writes_are_exactly_these() {
             item: "I".into(),
             permission: "P/1".into(),
         },
+        WriteRoute::AddMember {
+            web: web(),
+            group: 5,
+        },
+        WriteRoute::RemoveMember {
+            web: web(),
+            group: 5,
+            member: 11,
+        },
         WriteRoute::CreateRow {
             web: web(),
             list: list(),
@@ -475,6 +484,8 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::Restore { .. }
             | WriteRoute::CreateLink { .. }
             | WriteRoute::DeletePermission { .. }
+            | WriteRoute::AddMember { .. }
+            | WriteRoute::RemoveMember { .. }
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
             | WriteRoute::RecycleRow { .. } => {}
@@ -493,6 +504,8 @@ fn the_writes_are_exactly_these() {
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
             "POST https://graph.microsoft.com/v1.0/drives/D/items/I/createLink",
             "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I/permissions/P%2F1",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/sitegroups(5)/users",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/sitegroups(5)/users/removebyid(11)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
@@ -511,6 +524,7 @@ fn only_an_approved_plan_can_be_sent() {
         [
             "commands/delete.rs",
             "commands/folder.rs",
+            "commands/group_write.rs",
             "commands/link_write.rs",
             "commands/restore.rs",
             "commands/row_write.rs",

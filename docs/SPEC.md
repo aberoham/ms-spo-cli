@@ -880,7 +880,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
   can name the version (7.2, rule 1; for `PATCH` an Assumption), and SharePoint does not read numbers and dates by the site's language. Columns for
   people, lookups, links and several choices are refused so far. **6.2** `link create`, for the
   organisation or anyone, and `link revoke`. Built. Links for named people are still to come.
-  **6.3** `access` and `group member` writes (R-28). **6.4 live.**
+  **6.3** `group member add` and
+  `remove`. Built. `access` writes (R-28). **6.4 live.**
 
 ### Phase 7: tenant writes
 

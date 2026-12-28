@@ -1,7 +1,9 @@
-//! `group list` and `group members`.
+//! `group list` and `group members`. `group_write.rs` has the commands that
+//! write.
 
 use clap::{Args, Subcommand};
 
+use super::group_write::{self, MemberCommand};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::Need;
 use crate::cli::Outcome;
@@ -9,13 +11,16 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::model::group::{Group, Member};
 use crate::output::OutputOptions;
-use crate::path::Typed;
+use crate::path::{Place, Typed};
 use crate::routes::GroupRef;
+use crate::safety::Approval;
 use crate::surface::rest;
 
 pub const NEEDS: &[Need] = &[
     super::list::need("group list"),
     super::list::need("group members"),
+    group_write::ADD,
+    group_write::REMOVE,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -49,6 +54,11 @@ Examples:
   spo group members /sites/finance 5 --json"
     )]
     Members(MembersArgs),
+    #[command(about = "Add somebody to a SharePoint group, or remove them")]
+    Member {
+        #[command(subcommand)]
+        command: MemberCommand,
+    },
 }
 
 #[derive(Debug, Clone, Args)]
@@ -71,6 +81,7 @@ pub struct MembersArgs {
 pub enum Ready {
     List { site: Typed },
     Members { site: Typed, group: GroupRef },
+    Write(group_write::Ready),
 }
 
 impl SiteArgs {
@@ -79,11 +90,18 @@ impl SiteArgs {
     }
 }
 
+impl MembersArgs {
+    pub fn check(&self) -> Result<(Typed, GroupRef)> {
+        Ok((self.site.check()?, GroupRef::parse(&self.group)?))
+    }
+}
+
 impl GroupCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::List(_) => "group list",
             Self::Members(_) => "group members",
+            Self::Member { command } => command.name(),
         }
     }
 
@@ -92,10 +110,11 @@ impl GroupCommand {
             Self::List(args) => Ready::List {
                 site: args.check()?,
             },
-            Self::Members(args) => Ready::Members {
-                site: args.site.check()?,
-                group: GroupRef::parse(&args.group)?,
-            },
+            Self::Members(args) => {
+                let (site, group) = args.check()?;
+                Ready::Members { site, group }
+            }
+            Self::Member { command } => Ready::Write(command.check()?),
         })
     }
 }
@@ -106,8 +125,10 @@ impl Ready {
         env: &mut Env,
         options: &OutputOptions,
         session: &Session,
+        approval: &Approval,
     ) -> Result<Outcome> {
         match self {
+            Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::List { site } => groups(env, options, session, &site).await,
             Self::Members { site, group } => members(env, options, session, &site, &group).await,
         }
@@ -152,13 +173,13 @@ async fn groups(
     )
 }
 
-async fn members(
+/// The site and the group, which is the one that was asked for.
+pub async fn open(
     env: &mut Env,
-    options: &OutputOptions,
     session: &Session,
     site: &Typed,
     wanted: &GroupRef,
-) -> Result<Outcome> {
+) -> Result<(Place, Group, u32)> {
     let place = super::site::place(session, site)?;
     let transport = &session.transport;
     let group = rest::group(transport, &place, wanted, &mut env.stderr).await?;
@@ -179,6 +200,18 @@ async fn members(
              record it",
         ));
     }
+    Ok((place, group, id))
+}
+
+async fn members(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    site: &Typed,
+    wanted: &GroupRef,
+) -> Result<Outcome> {
+    let (place, group, id) = open(env, session, site, wanted).await?;
+    let transport = &session.transport;
     let listing = rest::members(transport, &place, id, &mut env.stderr).await?;
     let members: Vec<Member> = listing.items.iter().map(Member::read).collect();
     let rows = members

@@ -604,6 +604,10 @@ pub enum WriteRoute {
         item: String,
         permission: String,
     },
+    /// Puts somebody into a SharePoint group: its body has their login name.
+    AddMember { web: Place, group: u32 },
+    /// Takes a member out of a SharePoint group.
+    RemoveMember { web: Place, group: u32, member: u32 },
     /// Makes a row in a list.
     CreateRow { web: Place, list: ListRef },
     /// Changes the columns of a row that its body names, and no others.
@@ -621,6 +625,8 @@ impl WriteRoute {
             | Self::Restore { .. }
             | Self::CreateRow { .. }
             | Self::RecycleRow { .. }
+            | Self::AddMember { .. }
+            | Self::RemoveMember { .. }
             | Self::CreateLink { .. } => "POST",
             Self::ChangeRow { .. } => "PATCH",
             Self::DeleteItem { .. } | Self::DeletePermission { .. } => "DELETE",
@@ -631,10 +637,14 @@ impl WriteRoute {
     /// Assumption).
     pub fn success(&self) -> u16 {
         match self {
-            Self::CreateChild { .. } | Self::CreateRow { .. } | Self::CreateLink { .. } => 201,
+            Self::CreateChild { .. }
+            | Self::CreateRow { .. }
+            | Self::CreateLink { .. }
+            | Self::AddMember { .. } => 201,
             Self::UploadNew { .. }
             | Self::UploadVersion { .. }
             | Self::Restore { .. }
+            | Self::RemoveMember { .. }
             | Self::RecycleRow { .. } => 200,
             Self::DeleteItem { .. } | Self::ChangeRow { .. } | Self::DeletePermission { .. } => 204,
         }
@@ -653,6 +663,7 @@ impl WriteRoute {
             Self::DeleteItem { .. }
                 | Self::Restore { .. }
                 | Self::ChangeRow { .. }
+                | Self::RemoveMember { .. }
                 | Self::DeletePermission { .. }
         )
     }
@@ -674,6 +685,8 @@ impl WriteRoute {
             Self::Restore { web, .. }
             | Self::CreateRow { web, .. }
             | Self::ChangeRow { web, .. }
+            | Self::AddMember { web, .. }
+            | Self::RemoveMember { web, .. }
             | Self::RecycleRow { web, .. } => web.resource,
         }
     }
@@ -716,6 +729,11 @@ impl WriteRoute {
                 id(drive)?,
                 id(item)?,
                 id(permission)?
+            ),
+            Self::AddMember { web, group } => api(web, &format!("web/sitegroups({group})/users")),
+            Self::RemoveMember { web, group, member } => api(
+                web,
+                &format!("web/sitegroups({group})/users/removebyid({member})"),
             ),
             Self::CreateRow { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::ChangeRow { web, list, id } => {
