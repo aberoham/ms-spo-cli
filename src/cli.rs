@@ -439,6 +439,21 @@ impl Outcome {
 fn parse(args: &[OsString]) -> std::result::Result<Cli, clap::Error> {
     let mut tree = command();
     let matches = tree.try_get_matches_from_mut(args)?;
+    // Clap refuses a second one only on the same level. Across levels the last
+    // would win, and with it a plan that nobody approved.
+    let digests = args
+        .iter()
+        .skip(1)
+        .take_while(|arg| *arg != "--")
+        .filter_map(|arg| arg.to_str())
+        .filter(|arg| *arg == "--expect-digest" || arg.starts_with("--expect-digest="))
+        .count();
+    if digests > 1 {
+        return Err(tree.error(
+            ErrorKind::ArgumentConflict,
+            "--expect-digest can be given only once",
+        ));
+    }
     Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut tree))
 }
 

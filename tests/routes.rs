@@ -23,7 +23,8 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
 
 /// Production code without comments: what precedes the unit tests.
 fn code(path: &Path) -> String {
-    let text = std::fs::read_to_string(path).unwrap();
+    // Git writes other line ends on Windows.
+    let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let production = text.split("#[cfg(test)]\nmod tests").next().unwrap();
     production
         .lines()

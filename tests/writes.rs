@@ -447,3 +447,46 @@ async fn a_reason_that_quotes_the_tenant_holds_no_secret() {
         assert!(!shown.contains("canary%2D"), "{shown}");
     }
 }
+
+/// A digest that a wrapper gives cannot be replaced by a later one.
+#[tokio::test]
+async fn a_second_digest_is_refused_wherever_it_is() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let (one, other) = (
+        "0".repeat(64),
+        format!("--expect-digest={}", "1".repeat(64)),
+    );
+    let first = ["--expect-digest", &one];
+    for args in [
+        [&first[..], RUN, &["--yes", &other]].concat(),
+        [&[other.as_str()][..], RUN, &["--yes"], &first].concat(),
+        [&first[..], RUN, &["--yes"], &first].concat(),
+        [RUN, &["--yes", &other], &first].concat(),
+    ] {
+        let run = harness.run(&args).await.expect(1);
+        assert!(run.stderr().contains("--expect-digest"), "{}", run.stderr());
+    }
+    assert!(harness.graph.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_hidden_character_in_the_parents_address_is_named() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let mut library = new_folder("ROOT", "Docs");
+    library["webUrl"] = "https://contoso.sharepoint.com/sites/finance/Do\u{200B}cs".into();
+    harness.json(GRAPH, &holder_target(), library).await;
+    harness
+        .on(
+            GRAPH,
+            &child_target("2027"),
+            graph_error(404, "itemNotFound"),
+        )
+        .await;
+    let run = harness.run(&[RUN, &["--dry-run"]].concat()).await.expect(0);
+    let shown = run.stdout();
+    assert!(
+        shown.contains("the folder that will hold it holds"),
+        "{shown}"
+    );
+    assert!(shown.contains("U+200B"), "{shown}");
+}

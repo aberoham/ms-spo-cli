@@ -138,12 +138,21 @@ impl Ready {
                     .to_owned(),
             );
         }
-        let hidden = hidden_characters(&name);
-        if !hidden.is_empty() {
-            warnings.push(format!(
-                "the name holds characters that cannot be seen here: {}",
-                hidden.join(", ")
-            ));
+        for (what, text) in [
+            ("the name", Some(&name)),
+            (
+                "the address of the folder that will hold it",
+                parent.web_url.as_ref(),
+            ),
+            ("the address of the site", parent.site_url.as_ref()),
+        ] {
+            let hidden = text.map(|text| hidden_characters(text)).unwrap_or_default();
+            if !hidden.is_empty() {
+                warnings.push(format!(
+                    "{what} holds characters that cannot be seen here: {}",
+                    hidden.join(", ")
+                ));
+            }
         }
         let plan = WritePlan::new(
             session,
