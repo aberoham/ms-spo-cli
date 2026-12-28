@@ -128,6 +128,7 @@ pub async fn run(
             },
             body: Value::Null,
             if_match: Some(e_tag.clone()),
+            version: None,
             content: None,
             effects,
             warnings,

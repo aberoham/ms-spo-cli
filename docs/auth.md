@@ -153,6 +153,9 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `list fields` | `read` | – | `AllSites.Read` | – | yes |
 | `item list` | `read` | – | `AllSites.Read` | – | yes |
 | `item get` | `read` | – | `AllSites.Read` | – | yes |
+| `item create` | `write` | – | `AllSites.Write` | – | yes |
+| `item set` | `write` | – | `AllSites.Write` | – | yes |
+| `item delete` | `write` | – | `AllSites.Write` | – | yes |
 | `search` | `read` | `Sites.Read.All` | – | – | – |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
 | `recycle-bin restore` | `write` | `Files.ReadWrite.All` | `AllSites.Write` | – | yes |

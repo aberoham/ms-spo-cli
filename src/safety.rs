@@ -32,6 +32,8 @@ pub struct PlanInput {
     pub body: Value,
     /// The version it may replace: sent as `If-Match`.
     pub if_match: Option<String>,
+    /// The version that the plan is about, when the request cannot name it.
+    pub version: Option<String>,
     /// The bytes that follow it.
     pub content: Option<Content>,
     /// What the write changes, as plain sentences.
@@ -53,6 +55,7 @@ pub struct WritePlan {
     /// Serialised once: these bytes are shown, digested and sent.
     body: Vec<u8>,
     if_match: Option<String>,
+    version: Option<String>,
     content: Option<Content>,
     digest: String,
     effects: Vec<String>,
@@ -78,7 +81,7 @@ impl WritePlan {
             .is_some_and(|e_tag| !is_one_version(e_tag))
         {
             return Err(SpoError::message(
-                "SharePoint gave the file a version tag that does not name one version",
+                "SharePoint gave a version tag that does not name one version",
             ));
         }
         // The object id too: an address can pass to another person.
@@ -95,6 +98,9 @@ impl WritePlan {
         if let Some(e_tag) = &input.if_match {
             fields.extend([b"if-match".as_slice(), e_tag.as_bytes()]);
         }
+        if let Some(version) = &input.version {
+            fields.extend([b"version".as_slice(), version.as_bytes()]);
+        }
         if let Some(content) = &input.content {
             fields.extend([b"content".as_slice(), content.sha256.as_bytes()]);
         }
@@ -108,6 +114,7 @@ impl WritePlan {
             route: input.route,
             body,
             if_match: input.if_match,
+            version: input.version,
             content: input.content,
             digest,
             effects: input.effects,
@@ -145,6 +152,9 @@ impl WritePlan {
         if let Some(e_tag) = &self.if_match {
             plan["ifMatch"] = e_tag.as_str().into();
         }
+        if let Some(version) = &self.version {
+            plan["version"] = version.as_str().into();
+        }
         if let Some(content) = &self.content {
             plan["content"] = json!({
                 "size": content.size,
@@ -178,7 +188,7 @@ impl WritePlan {
                 "body",
                 (!self.body.is_empty()).then(|| String::from_utf8_lossy(&self.body).into_owned()),
             ),
-            ("version", self.if_match.clone()),
+            ("version", self.if_match.clone().or(self.version.clone())),
             (
                 "content",
                 self.content
@@ -642,6 +652,7 @@ mod tests {
             },
             body: b"{}".to_vec(),
             if_match: None,
+            version: None,
             content: None,
             digest: "a".repeat(64),
             effects: vec!["Creates a folder".into()],

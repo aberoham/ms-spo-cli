@@ -187,6 +187,7 @@ impl Ready {
                 route,
                 body: json!({"item": {"@microsoft.graph.conflictBehavior": behaviour}}),
                 if_match: pinned.as_ref().map(|pinned| pinned.e_tag.clone()),
+                version: None,
                 content: Some(content.clone()),
                 effects,
                 warnings: name_warnings(&name, &parent),

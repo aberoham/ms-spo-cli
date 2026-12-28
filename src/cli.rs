@@ -195,7 +195,7 @@ enum Command {
         #[command(subcommand)]
         command: commands::list::ListCommand,
     },
-    #[command(about = "Read the rows of a list")]
+    #[command(about = "Read and change the rows of a list")]
     Item {
         #[command(subcommand)]
         command: commands::item::ItemCommand,
@@ -926,7 +926,7 @@ async fn run(
         Ready::File(ready) => ready.run(env, options, &session, approval).await,
         Ready::Folder(ready) => ready.run(env, options, &session, approval).await,
         Ready::List(ready) => ready.run(env, options, &session).await,
-        Ready::Item(ready) => ready.run(env, options, &session).await,
+        Ready::Item(ready) => ready.run(env, options, &session, approval).await,
         Ready::Search(search) => search.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session, approval).await,
         Ready::Group(ready) => ready.run(env, options, &session).await,

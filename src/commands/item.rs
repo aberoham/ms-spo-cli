@@ -1,9 +1,10 @@
-//! `item list` and `item get`.
+//! `item list` and `item get`. `row_write.rs` has the commands that write.
 
 use clap::{Args, Subcommand};
 use serde_json::Value;
 
 use super::list::{about, need, shown, ListArgs, ListTarget};
+use super::row_write::{self, ItemCreate, ItemSet, RowArgs};
 use super::{deliver, Completeness, Human, Session};
 use crate::capability::Need;
 use crate::cli::Outcome;
@@ -13,9 +14,16 @@ use crate::model::list::{row_json, List};
 use crate::odata::{ODataExpr, ODataField};
 use crate::output::OutputOptions;
 use crate::path::Place;
+use crate::safety::Approval;
 use crate::surface::rest;
 
-pub const NEEDS: &[Need] = &[need("item list"), need("item get")];
+pub const NEEDS: &[Need] = &[
+    need("item list"),
+    need("item get"),
+    row_write::CREATE,
+    row_write::SET,
+    row_write::DELETE,
+];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum ItemCommand {
@@ -53,6 +61,36 @@ Examples:
   spo item get /sites/finance Invoices 7 --field Title,Status,Author/Title --json"
     )]
     Get(ItemGet),
+    #[command(
+        about = "Create a row in a list",
+        long_about = format!("Create a row in a list. A library's rows are its files: use 'spo file upload'.\n\n{}", row_write::VALUES),
+        after_help = "\
+Examples:
+  spo item create /sites/finance Invoices --field Title=INV-007 --field Amount=12.5 --dry-run
+  spo item create /sites/finance Invoices --field Title=INV-007 --yes --json"
+    )]
+    Create(ItemCreate),
+    #[command(
+        about = "Change columns of one row",
+        long_about = format!("Change the columns that you name in one row, and no others. SharePoint refuses the change if the row has changed since the plan was made. It works in a library too, for the columns of a file.\n\n{}", row_write::VALUES),
+        after_help = "\
+Examples:
+  spo item set /sites/finance Invoices 7 --field Status=Paid --dry-run
+  spo item set /sites/finance Invoices 7 --field Status=Paid --field Note= --yes"
+    )]
+    Set(ItemSet),
+    #[command(
+        about = "Move one row of a list to the recycle bin",
+        long_about = "\
+Move one row of a list to the recycle bin of the site, with its attachments. \
+A library's rows are its files: use 'spo file delete'. spo cannot restore a \
+row yet; the site's recycle bin page can.",
+        after_help = "\
+Examples:
+  spo item delete /sites/finance Invoices 7 --dry-run
+  spo item delete /sites/finance Invoices 7 --yes"
+    )]
+    Delete(RowArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -114,6 +152,7 @@ pub enum Ready {
         id: u32,
         fields: Vec<ODataField>,
     },
+    Write(row_write::Ready),
 }
 
 pub struct Rows {
@@ -128,6 +167,9 @@ impl ItemCommand {
         match self {
             Self::List(_) => "item list",
             Self::Get(_) => "item get",
+            Self::Create(_) => row_write::CREATE.command,
+            Self::Set(_) => row_write::SET.command,
+            Self::Delete(_) => row_write::DELETE.command,
         }
     }
 
@@ -144,6 +186,9 @@ impl ItemCommand {
                 id: args.id,
                 fields: args.columns.check()?,
             },
+            Self::Create(args) => Ready::Write(args.check()?),
+            Self::Set(args) => Ready::Write(args.check()?),
+            Self::Delete(args) => Ready::Write(args.check()?),
         })
     }
 }
@@ -154,8 +199,10 @@ impl Ready {
         env: &mut Env,
         options: &OutputOptions,
         session: &Session,
+        approval: &Approval,
     ) -> Result<Outcome> {
         match self {
+            Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::List(rows) => rows.run(env, options, session).await,
             Self::Get { target, id, fields } => {
                 get(env, options, session, &target, id, &fields).await

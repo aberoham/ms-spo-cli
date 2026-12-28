@@ -4,6 +4,8 @@
 
 - `auth login --certificate`: sign in as the app itself, without a person. `doctor` and the causes of a
   refusal then name the app's own permissions. Not yet tried on a live tenant.
+- `item create`, `item set` and `item delete`: write text, choice, number, yes/no and date columns of a
+  list's rows. `item set` changes only the version in the plan. Not yet tried on a live tenant.
 - `--wrap-untrusted` also marks the message of an error under `--json`.
 - `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
   administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
