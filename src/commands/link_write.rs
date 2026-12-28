@@ -339,16 +339,17 @@ async fn create(
             })
             .map(String::as_str)
             .collect();
-        warnings.push(if elsewhere.is_empty() {
-            "spo cannot tell whether these people belong to your organisation. A guest can have an \
-             address like yours"
-                .to_owned()
-        } else {
-            format!(
-                "these addresses may be of people outside your organisation: {}",
+        warnings.push(
+            "spo cannot tell whether the people named belong to your organisation. A guest can have \
+             an address like yours"
+                .to_owned(),
+        );
+        if !elsewhere.is_empty() {
+            warnings.push(format!(
+                "these addresses look like those of people outside your organisation: {}",
                 elsewhere.join(", ")
-            )
-        });
+            ));
+        }
         let known: Vec<String> = before
             .items
             .iter()
@@ -398,6 +399,10 @@ async fn create(
             .iter()
             .map(|person| json!({ "email": person }))
             .collect();
+    }
+    // It goes into a hash below, where the plan cannot look at it.
+    if !item.e_tag.as_deref().is_some_and(safety::is_one_version) {
+        return refuse("SharePoint gave a version tag that does not name one version");
     }
     // Graph may give one of those links, so the approval is for them too.
     let alike_before = alike(&before.items, wanted);
@@ -626,20 +631,28 @@ fn differs_in_people(link: &Link, wanted: &Wanted) -> Option<(bool, String)> {
     if !others.is_empty() {
         return Some((true, format!("it is also for {}", shown(&others))));
     }
-    let both = link.people.iter().any(|person| {
-        let theirs = wanted.people.iter().filter(|address| person.is(address));
-        theirs.count() > 1
-    });
-    let shared = wanted.people.iter().any(|address| {
-        let ids: HashSet<&String> = link
-            .people
-            .iter()
-            .filter(|person| person.is(address))
-            .filter_map(|person| person.id.as_ref())
-            .collect();
-        ids.len() > 1
-    });
-    (both || shared).then(|| {
+    // Graph may name somebody twice in the same way. Two ways of naming can be
+    // two people.
+    let mut one: Vec<&Person> = Vec::new();
+    for person in &link.people {
+        if !one.contains(&person) {
+            one.push(person);
+        }
+    }
+    let twice = |of: fn(&Person) -> Option<String>| {
+        let mut seen = HashSet::new();
+        one.iter()
+            .filter_map(|person| of(person))
+            .any(|known| !seen.insert(known.to_lowercase()))
+    };
+    let unclear = one.len() != wanted.people.len()
+        || one.iter().any(|person| {
+            let theirs = wanted.people.iter().filter(|address| person.is(address));
+            theirs.count() != 1
+        })
+        || twice(|person| person.id.clone())
+        || twice(|person| person.login.clone());
+    unclear.then(|| {
         (
             false,
             "Microsoft Graph's answer does not show one person for each address".to_owned(),
@@ -654,7 +667,12 @@ fn alike(links: &[Value], wanted: &Wanted) -> Vec<String> {
         .filter_map(Link::read)
         .filter(|link| wanted.is_like(link))
         .map(|link| {
-            let mut people = link.named();
+            // All that Graph says of them: an email can pass to a group.
+            let mut people: Vec<String> = link
+                .people
+                .iter()
+                .map(|one| json!([one.id, one.login, one.email, one.name, one.is_many]).to_string())
+                .collect();
             people.sort_unstable();
             json!([link.id, link.expires, people]).to_string()
         })

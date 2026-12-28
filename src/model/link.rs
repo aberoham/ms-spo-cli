@@ -5,13 +5,13 @@ use serde_json::{json, Value};
 use super::wire::text;
 
 /// Somebody whom a link was made for.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Person {
     pub name: Option<String>,
     pub email: Option<String>,
     /// How SharePoint names them, with the address that they sign in with.
     pub login: Option<String>,
-    /// Their id in the directory.
+    /// Their id in the directory, or else in the site.
     pub id: Option<String>,
     /// Whether Graph calls it a group or an app, which is never one person.
     pub is_many: bool,
@@ -91,7 +91,7 @@ impl Link {
                     || login
                         .as_ref()
                         .is_some_and(|login| !login.to_lowercase().starts_with("i:")),
-                id: text(identity, &["user", "id"]),
+                id: text(identity, &["user", "id"]).or_else(|| text(identity, &["siteUser", "id"])),
                 login,
             }
         };
