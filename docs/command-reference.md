@@ -763,7 +763,7 @@ Needs:
 
 List the sites of the tenant with their owner, storage, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
 
-SharePoint does not say whether there are more sites than it sent. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
 
 | Option | |
 |---|---|
@@ -787,7 +787,7 @@ Needs:
 
 List the deleted sites of the tenant that can still be restored, and for how many days. SharePoint sends no title and no owner for them.
 
-SharePoint does not say whether there are more than it sent. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+SharePoint does not say whether there are more than it sent. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
 
 ```text
 Examples:

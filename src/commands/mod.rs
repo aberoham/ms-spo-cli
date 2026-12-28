@@ -86,6 +86,9 @@ pub struct Completeness {
     pub reasons: Vec<String>,
     /// What the result cannot show even when it is whole.
     pub note: Option<&'static str>,
+    /// Why nobody can tell whether it is whole. It is then neither called
+    /// complete nor, without another reason, a failure.
+    pub unknown: Option<&'static str>,
 }
 
 impl Completeness {
@@ -97,13 +100,21 @@ impl Completeness {
         }
     }
 
+    /// The note. That it is not known whether more is there is left out when
+    /// a reason says that there is.
+    fn said(&self) -> Option<&'static str> {
+        self.note
+            .or(self.unknown.filter(|_| self.reasons.is_empty()))
+    }
+
     pub fn to_json(&self) -> Value {
+        let whole = self.reasons.is_empty() && !self.limited;
         let mut value = json!({
-            "complete": self.reasons.is_empty() && !self.limited,
+            "complete": if whole && self.unknown.is_some() { Value::Null } else { whole.into() },
             "limited": self.limited,
             "reasons": self.reasons,
         });
-        if let (Some(note), Some(object)) = (self.note, value.as_object_mut()) {
+        if let (Some(note), Some(object)) = (self.said(), value.as_object_mut()) {
             object.insert("note".into(), note.into());
         }
         value
@@ -119,7 +130,7 @@ impl Completeness {
         if self.limited {
             lines.push("note: --limit left out the rest".to_owned());
         }
-        lines.extend(self.note.map(|note| format!("note: {note}")));
+        lines.extend(self.said().map(|note| format!("note: {note}")));
         lines
     }
 }

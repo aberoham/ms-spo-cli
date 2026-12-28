@@ -263,6 +263,7 @@ impl Rows {
                 limited: listing.limited,
                 reasons,
                 note: None,
+                unknown: None,
             },
             Human::Table {
                 about: about(session, &place, &list)?,

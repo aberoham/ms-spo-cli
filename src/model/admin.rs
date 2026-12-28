@@ -98,28 +98,28 @@ pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
 /// One of many sites: what the list was seen to fill in. `None` without an
 /// address.
 pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
-    const SHOWN: &[&str] = &[
-        "id",
-        "webUrl",
-        "title",
-        "template",
-        "status",
-        "owner",
-        "storageUsedMegabytes",
-        "storageLimitMegabytes",
-        "sharing",
-        "lockState",
-        "archiveStatus",
-        "sensitivityLabel",
-        "groupId",
-        "hubSiteId",
-        "lastContentModified",
-    ];
-    let (mut shown, odd) = site_json(site);
-    shown
-        .as_object_mut()?
-        .retain(|key, _| SHOWN.contains(&key.as_str()));
-    shown["webUrl"].is_string().then_some((shown, odd))
+    let mut read = Reader {
+        from: site,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url")?,
+        "title": read.text("Title"),
+        "template": read.text("Template"),
+        "status": read.text("Status"),
+        "owner": read.text("Owner"),
+        "storageUsedMegabytes": read.number("StorageUsage"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "sharing": read.sharing(),
+        "lockState": read.text("LockState"),
+        "archiveStatus": read.text("ArchiveStatus"),
+        "sensitivityLabel": read.id("SensitivityLabel"),
+        "groupId": read.id("GroupId"),
+        "hubSiteId": read.id("HubSiteId"),
+        "lastContentModified": read.text("LastContentModifiedDate"),
+    });
+    Some((shown, read.odd))
 }
 
 /// A deleted site. The list has no title and no owner (Observed).

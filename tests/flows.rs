@@ -2245,11 +2245,16 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
     let mut nameless = some();
     nameless.push(json!({"Title": "No address"}));
     let full: Vec<Value> = (0..100).map(|number| site(number, "STS#3")).collect();
-    for (sent, next, code, count) in [
-        (some(), Value::Null, 0, 2),
-        (some(), json!("300"), 4, 2),
-        (nameless, Value::Null, 4, 2),
-        (full, Value::Null, 4, 100),
+    let more = |key: &str, value: Value| json!({ key: value });
+    let next = "NextStartIndexFromSharePoint";
+    for (sent, extra, code, count) in [
+        (some(), json!({}), 0, 2),
+        (some(), more(next, Value::Null), 0, 2),
+        (some(), more(next, json!("300")), 4, 2),
+        (some(), more("odata.nextLink", json!("x")), 4, 2),
+        (some(), more("odata.count", json!("3")), 4, 2),
+        (nameless, json!({}), 4, 2),
+        (full, json!({}), 4, 100),
     ] {
         for (function, body, args) in [
             (
@@ -2265,7 +2270,10 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
             ),
         ] {
             let harness = Harness::signed_in(Access::AdminRead).await;
-            let answer = json!({"value": sent, "NextStartIndexFromSharePoint": next});
+            let mut answer = json!({"value": sent});
+            for (key, value) in extra.as_object().unwrap() {
+                answer[key] = value.clone();
+            }
             let answer = json_response(200, answer);
             harness
                 .on_write(ADMIN, &admin_target(function), &body, answer)
@@ -2273,7 +2281,14 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
             let got = harness.run(&args).await.expect(code).json();
             assert_eq!(got["count"], count);
             assert_eq!(got["results"][0]["storageLimitMegabytes"], 1024);
-            assert!(got.to_string().contains("does not say whether"), "{got}");
+            let outcome = &got["outcome"];
+            if code == 0 {
+                assert_eq!(outcome["complete"], Value::Null);
+                assert!(outcome["note"].is_string());
+            } else {
+                assert_eq!(outcome["complete"], false);
+                assert_eq!(outcome["note"], Value::Null);
+            }
         }
     }
 

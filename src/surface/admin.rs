@@ -37,6 +37,14 @@ pub async fn site(transport: &Transport, address: &str, log: Log<'_>) -> Result<
     }
 }
 
+/// The service's own count, if it sends one.
+fn counted(answer: &Value) -> Option<u64> {
+    let count = ["@odata.count", "odata.count"]
+        .iter()
+        .find_map(|key| answer.get(*key))?;
+    count.as_u64().or_else(|| count.as_str()?.parse().ok())
+}
+
 /// The sites of the tenant, and why they are not all.
 pub async fn sites(
     transport: &Transport,
@@ -75,6 +83,7 @@ async fn all_sites(
                 && value != ""
         })
     });
+    let more = more || counted(&answer).is_some_and(|count| count > all.len() as u64);
     let reason = if more {
         Some(format!(
             "SharePoint has more than the {} sites it sent, and this tool does not know how to ask \
@@ -107,10 +116,7 @@ pub async fn site_administrators(
     let more = ["@odata.nextLink", "odata.nextLink"]
         .iter()
         .any(|key| answer.get(*key).is_some_and(|link| !link.is_null()));
-    let counted = ["@odata.count", "odata.count"]
-        .iter()
-        .find_map(|key| answer.get(*key))
-        .and_then(|count| count.as_u64().or_else(|| count.as_str()?.parse().ok()));
+    let counted = counted(&answer);
     let short = more || counted.is_some_and(|count| count > all.len() as u64);
     let reason = short.then(|| {
         format!(

@@ -73,7 +73,8 @@ pub enum DeletedSiteCommand {
 List the deleted sites of the tenant that can still be restored, and for how \
 many days. SharePoint sends no title and no owner for them.
 
-SharePoint does not say whether there are more than it sent. It uses the \
+SharePoint does not say whether there are more than it sent. When it says so \
+after all, or the number looks like a full page, the command exits 4. It uses the \
 SharePoint admin center's own interface, which Microsoft does not document.",
         after_help = "\
 Examples:
@@ -145,7 +146,8 @@ List the sites of the tenant with their owner, storage, sharing and lock. It \
 asks the administration, so it also shows sites that the signed-in account \
 cannot open. 'spo admin site get' has more about one site.
 
-SharePoint does not say whether there are more sites than it sent. When it \
+SharePoint does not say whether there are more sites than it sent, so \
+'complete' is null in the JSON. When it \
 says so after all, or the number looks like a full page, the command exits 4. \
 It uses the SharePoint admin center's own interface, which Microsoft does not \
 document.",
@@ -360,6 +362,13 @@ async fn site_list(
     }
     // Chosen here and not by SharePoint, whose own filter nobody has tried.
     if let Some(template) = &which.template {
+        let unnamed = sites.iter().filter(|site| site["template"].is_null());
+        let unnamed = unnamed.count();
+        if unnamed > 0 {
+            reasons.push(format!(
+                "{unnamed} sites came without a template, so --template left them out"
+            ));
+        }
         sites.retain(|site| {
             text(site, &["template"]).is_some_and(|has| has.eq_ignore_ascii_case(template))
         });
@@ -387,7 +396,7 @@ async fn site_list(
         count,
         &Completeness {
             reasons,
-            note: Some(NO_END),
+            unknown: Some(NO_END),
             ..Completeness::default()
         },
         Human::Table {
@@ -427,7 +436,7 @@ async fn deleted_sites(
         count,
         &Completeness {
             reasons,
-            note: Some(NO_END),
+            unknown: Some(NO_END),
             ..Completeness::default()
         },
         Human::Table {

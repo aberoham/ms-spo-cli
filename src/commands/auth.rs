@@ -413,6 +413,7 @@ async fn auth_login(
         note: None,
         limited: false,
         reasons: warnings,
+        unknown: None,
     };
     // The sign-in succeeded, so what a host refused is a warning and not a
     // reason for exit 4.
