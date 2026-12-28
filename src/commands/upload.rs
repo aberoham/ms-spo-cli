@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use serde_json::json;
+use url::Url;
 
 use super::file::ids;
 use super::new_place::{holder, name_warnings, NewPlace};
@@ -57,7 +58,12 @@ pub struct Ready {
 
 impl FileUpload {
     pub fn check(self) -> Result<Ready> {
-        if self.path.ends_with('/') {
+        // An address can have more after its path, such as `?web=1`.
+        let folder = match Url::parse(&self.path) {
+            Ok(address) if address.has_host() => address.path().ends_with('/'),
+            _ => self.path.ends_with('/'),
+        };
+        if folder {
             return Err(SpoError::message(
                 "PATH: it ends with a slash, as a folder does; give the file's own name at the end",
             ));
@@ -112,7 +118,7 @@ impl Ready {
                 )));
             }
         }
-        let content = upload::measure(&self.file)?;
+        let content = upload::measure(&self.file).await?;
         let place = parent.web_url.as_deref().unwrap_or("[no address given]");
         let site = format!(
             "the folder that will hold it exists, in the site {}",

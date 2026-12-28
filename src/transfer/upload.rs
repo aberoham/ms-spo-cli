@@ -66,8 +66,8 @@ pub fn open(path: &Path) -> Result<File> {
     File::open(path).map_err(failed)
 }
 
-/// Reads the whole file for the plan.
-pub fn measure(path: &Path) -> Result<Content> {
+/// Reads the whole file for the plan. Ctrl-C can stop it after each part.
+pub async fn measure(path: &Path) -> Result<Content> {
     let mut file = open(path)?;
     let mut quick_xor = QuickXor::default();
     let mut sha256 = Sha256::new();
@@ -84,6 +84,7 @@ pub fn measure(path: &Path) -> Result<Content> {
         quick_xor.update(&part);
         sha256.update(&part);
         parts.push(hex(Sha256::new_with_prefix(&part)));
+        tokio::task::yield_now().await;
     }
     if parts.is_empty() {
         return Err(changed());
@@ -343,5 +344,23 @@ async fn last(
             Ok(WriteAnswer::Unclear(reason))
         }
         None => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn measuring_a_file_can_be_stopped() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        file.as_file().set_len(2 * FRAGMENT_BYTES).unwrap();
+        tokio::select! {
+            biased;
+            _ = measure(file.path()) => panic!("it left no moment for Ctrl-C"),
+            () = std::future::ready(()) => {}
+        }
+        let content = measure(file.path()).await.unwrap();
+        assert_eq!((content.size, content.parts.len()), (2 * FRAGMENT_BYTES, 2));
     }
 }

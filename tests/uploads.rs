@@ -253,6 +253,10 @@ async fn what_cannot_be_uploaded_is_refused_first() {
         (&absent, REMOTE),
         (&good, "/sites/finance/Docs/"),
         (&good, "/sites/finance/Docs/a.pdf "),
+        (
+            &good,
+            &format!("https://{TENANT}/sites/finance/Docs/Reports/?web=1"),
+        ),
     ] {
         harness
             .run(&["file", "upload", file, remote, "--yes"])
@@ -467,6 +471,7 @@ const THRESHOLD: &str = "-2147024860, Microsoft.SharePoint.SPQueryThrottledExcep
 async fn permanent_errors_and_waits_are_respected() {
     let again = || graph_error(503, "serviceNotAvailable");
     let wait = || graph_error(429, "activityLimitReached").insert_header("Retry-After", "31");
+    let long_wait = || graph_error(429, "activityLimitReached").insert_header("Retry-After", "300");
     let (bytes, parts) = long();
     let asked = Duration::from_secs(31);
     // The answer to the first part, and to the question what is expected; how
@@ -481,6 +486,8 @@ async fn permanent_errors_and_waits_are_respected() {
         ),
         (again(), sharepoint_error(500, THRESHOLD), 1, 1, false),
         (again(), graph_error(403, "accessDenied"), 1, 1, false),
+        (long_wait(), json_response(200, ranges(0)), 1, 0, false),
+        (again(), long_wait(), 1, 1, false),
         (again(), wait(), 3, 2, true),
     ] {
         let harness = ready("a.pdf").await;
@@ -710,6 +717,18 @@ async fn an_odd_answer_to_the_last_part_is_not_a_no() {
         assert_eq!(puts, 1, "{session:?}");
         assert!(!session.contains(&"DELETE".to_owned()));
     }
+}
+
+/// A refusal is one even if the rest of its answer cannot be read.
+#[tokio::test]
+async fn a_refusal_with_an_unreadable_body_is_still_a_no() {
+    let harness = ready("a.pdf").await;
+    let file = local(&harness, b"hello");
+    let answer = ResponseTemplate::new(403).set_body_string("x".repeat(9 * 1024 * 1024));
+    harness.on_session("PUT", None, 9, answer).await;
+    let run = harness.run(&args(&file, &["--yes"])).await.expect(1);
+    assert!(run.stdout().contains("nothing was changed"));
+    assert_eq!(harness.session().await, ["PUT bytes 0-4/5", "DELETE"]);
 }
 
 /// Once an attempt at the end had no clear answer, a later refusal does not

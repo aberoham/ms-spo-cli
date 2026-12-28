@@ -796,10 +796,10 @@ impl Transport {
         }
     }
 
-    /// Waits as long as the server asked, before a read that finds out what a
-    /// write did.
+    /// Waits as long as the server asked, but no longer than this tool waits,
+    /// before a read that finds out what a write did.
     pub async fn wait_to_look(&self, asked: Option<Duration>, log: Log<'_>) {
-        if let Some(asked) = asked {
+        if let Some(asked) = asked.map(|asked| asked.min(MAX_RETRY_AFTER)) {
             self.log(
                 log,
                 &format!("waiting {} ms before looking", asked.as_millis()),
@@ -808,11 +808,10 @@ impl Transport {
         }
     }
 
-    /// The wait a server asked for, no longer than this tool waits.
+    /// The wait a server asked for. It may be longer than this tool waits.
     fn asked_wait(&self, headers: &HeaderMap) -> Option<Duration> {
         header(headers, RETRY_AFTER.as_str())
             .and_then(|value| retry_after(&value, self.clock.now()))
-            .map(|asked| asked.min(MAX_RETRY_AFTER))
     }
 
     /// Where to send a file's bytes, from the answer to an approved write.
@@ -882,11 +881,12 @@ impl Transport {
             // No other success, and no redirect, is a clear answer.
             status => {
                 let error = self.refusal(&session.host(), &reply);
+                let too_long = too_long(asked);
                 Fragment::Unclear {
-                    reason: error.to_string(),
+                    again: too_long.is_none() && !ErrorKind::is_permanent(status, &error.code),
+                    reason: format!("{}{error}", too_long.unwrap_or_default()),
                     asked,
                     arrived: true,
-                    again: !ErrorKind::is_permanent(status, &error.code),
                 }
             }
         }
@@ -906,9 +906,12 @@ impl Transport {
                 let refused =
                     matches!(reply.status, 400..=499) && !matches!(reply.status, 408 | 416 | 429);
                 if refused || ErrorKind::is_permanent(reply.status, &error.code) {
-                    Expects::Never(error.to_string())
-                } else {
-                    Expects::Unknown(self.asked_wait(&reply.headers))
+                    return Expects::Never(error.to_string());
+                }
+                let asked = self.asked_wait(&reply.headers);
+                match too_long(asked) {
+                    Some(too_long) => Expects::Never(format!("{too_long}{error}")),
+                    None => Expects::Unknown(asked),
                 }
             }
             Err(_) => Expects::Unknown(None),
@@ -1024,6 +1027,8 @@ impl Transport {
         let headers = response.headers().clone();
         let body = match read_body(response, MAX_RESPONSE_BYTES).await {
             Ok(body) => body,
+            // The status and the headers of a refusal are what matters.
+            Err(_) if !(200..300).contains(&status) => Vec::new(),
             Err(failure) => {
                 let reason = match failure {
                     BodyFailure::Cut(reason) => reason,
@@ -1454,6 +1459,18 @@ pub enum Expects {
 struct NoAnswer {
     reason: String,
     arrived: bool,
+}
+
+/// What to say before an error if the server asked for a longer wait than
+/// this tool makes.
+fn too_long(asked: Option<Duration>) -> Option<String> {
+    asked.filter(|asked| *asked > MAX_RETRY_AFTER).map(|asked| {
+        format!(
+            "the server asked for a wait of {}, longer than the {} this tool waits: ",
+            describe_wait(asked),
+            describe_wait(MAX_RETRY_AFTER)
+        )
+    })
 }
 
 /// The first byte in `nextExpectedRanges`, such as `["26-"]` or `["0-25"]`.
