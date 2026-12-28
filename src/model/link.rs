@@ -28,6 +28,14 @@ pub struct Link {
 }
 
 impl Link {
+    /// Whether an entry is neither a link nor a permission of another kind.
+    pub fn unreadable(value: &Value) -> bool {
+        !value.is_object()
+            || value
+                .get("link")
+                .is_some_and(|link| !link.is_object() && !link.is_null())
+    }
+
     /// `None` for a permission that is not a link.
     pub fn read(value: &Value) -> Option<Self> {
         let link = value.get("link").filter(|link| link.is_object())?;
@@ -74,6 +82,9 @@ impl Link {
             Some("anonymous") => "anyone with the link".to_owned(),
             Some("organization") => "anyone in the organization".to_owned(),
             Some("existingAccess") => "people who already have access".to_owned(),
+            Some("users") if self.people.is_empty() => {
+                "specific people, not named by Microsoft Graph".to_owned()
+            }
             Some("users") => "the people named".to_owned(),
             Some(other) => other.to_owned(),
             None => "unknown".to_owned(),

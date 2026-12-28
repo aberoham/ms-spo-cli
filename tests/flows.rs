@@ -1653,6 +1653,7 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
             {"id": "2", "roles": ["read"], "shareId": "u!canaryShareId0001",
              "expirationDateTime": "0001-01-01T00:00:00Z", "hasPassword": false,
              "link": {"type": "view", "scope": "anonymous", "webUrl": address}},
+            {"id": "4", "link": {"type": "view", "scope": "users"}},
             {"id": "3", "roles": ["write"], "expirationDateTime": "2026-03-01T00:00:00Z",
              "link": {"type": "edit", "scope": "users"},
              "grantedToIdentitiesV2": [
@@ -1690,11 +1691,11 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         let args = ["link", "list", &target, "--trace", trace.to_str().unwrap()];
         let run = harness.run(&[&args[..], &["--json"]].concat()).await;
         let answer = run.expect(exit).json();
-        assert_eq!(answer["count"], 2, "a direct permission is not a link");
+        assert_eq!(answer["count"], 3, "a direct permission is not a link");
         let links = &answer["results"];
         assert_eq!(links[0]["webUrl"], address, "it was asked for");
         assert_eq!(links[0]["expiresAt"], Value::Null);
-        assert_eq!(links[1]["people"][0]["email"], "sam@contoso.example");
+        assert_eq!(links[2]["people"][0]["email"], "sam@contoso.example");
         assert_eq!(
             answer["outcome"]
                 .to_string()
@@ -1710,5 +1711,86 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         assert!(files >= 4, "{files}");
         let run = harness.run(&["link", "list", &target]).await.expect(exit);
         assert!(run.stdout().contains("anyone with the link"));
+        assert!(run.stdout().contains("not named by Microsoft Graph"));
     }
+}
+
+/// An Office file has an address that names it only by id, and that is no
+/// reason to call the answer incomplete. Each thing is asked for once.
+#[tokio::test]
+async fn the_links_of_an_office_file_in_a_library_are_whole() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let id = "00000000-0000-4000-8000-000000000051";
+    let site = json!({"id": "S", "webUrl": format!("https://{TENANT}{SITE}")});
+    let drives = json!({"value": [
+        {"id": DRIVE, "name": "Docs", "webUrl": format!("https://{TENANT}{SITE}/Docs")}]});
+    let item = json!({"id": "F1", "name": "f.docx", "file": {},
+                      "webUrl": format!("https://{TENANT}{SITE}/_layouts/15/Doc.aspx\
+                                         ?sourcedoc=%7B{id}%7D&file=f.docx"),
+                      "parentReference": {"driveId": DRIVE}});
+    let drive = DRIVE.replace('!', "%21");
+    use wiremock::matchers::path;
+    let once = |matcher: wiremock::matchers::PathExactMatcher, answer: Value| {
+        wiremock::Mock::given(matcher)
+            .respond_with(json_response(200, answer))
+            .expect(1)
+    };
+    once(path(format!("/v1.0/sites/{TENANT}:{SITE}")), site)
+        .mount(&harness.graph)
+        .await;
+    once(path("/v1.0/sites/S/drives"), drives)
+        .mount(&harness.graph)
+        .await;
+    once(path(format!("/v1.0/drives/{drive}/root:/f.docx")), item)
+        .mount(&harness.graph)
+        .await;
+    let link = json!({"value": [
+        {"id": "2", "link": {"type": "view", "scope": "organization"}}]});
+    once(
+        path(format!("/v1.0/drives/{drive}/items/F1/permissions")),
+        link,
+    )
+    .mount(&harness.graph)
+    .await;
+    let file = "/sites/finance/Docs/f.docx";
+    harness
+        .json(
+            TENANT,
+            &format!("{SITE}/_api/web/GetFileById('{id}')?$select=ServerRelativeUrl"),
+            json!({ "ServerRelativeUrl": file }),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!(
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                 sites%2Ffinance%2FDocs%2Ff.docx%27"
+            ),
+            json!({"value": format!("https://{TENANT}{SITE}")}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!(
+                "{SITE}/_api/web/GetFileByServerRelativePath(decodedUrl=\
+                 '%2Fsites%2Ffinance%2FDocs%2Ff.docx')/ListItemAllFields/EffectiveBasePermissions"
+            ),
+            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1044585199"}}),
+        )
+        .await;
+    let args = [
+        "link",
+        "list",
+        "--site",
+        SITE,
+        "--library",
+        "Docs",
+        "--path",
+        "f.docx",
+        "--json",
+    ];
+    let answer = harness.run(&args).await.expect(0).json();
+    assert_eq!(answer["results"][0]["scope"], "organization");
 }

@@ -7,10 +7,11 @@ use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES, SHAREPOINT_READ};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::Result;
+use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::link::Link;
 use crate::output::OutputOptions;
+use crate::path::{Named, Typed};
 use crate::surface::graph;
 use crate::token::Access;
 
@@ -30,8 +31,8 @@ pub enum LinkCommand {
         about = "Show the sharing links of a file, folder or library",
         long_about = "\
 Show the sharing links of a file, folder or library: what each allows, who \
-can use it, and when it ends. Links on the folders above it can open it as \
-well, and are not shown.
+can use it, and when it ends. A link on a folder above it can open it as \
+well; the command does not look for those.
 
 Somebody who does not own the item is shown only the links that apply to \
 them. Unless you may manage the permissions of the item, the command says so \
@@ -75,7 +76,29 @@ pub async fn list(
     let listing = graph::permissions(&session.transport, drive, id, &mut env.stderr).await?;
     let links: Vec<Link> = listing.items.iter().filter_map(Link::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
-    let mask = match super::file::place(env, session, target).await {
+    let unreadable = listing
+        .items
+        .iter()
+        .filter(|entry| Link::unreadable(entry))
+        .count();
+    if unreadable > 0 {
+        reasons.push(format!(
+            "{unreadable} of the permissions that Microsoft Graph sent could not be read, and may \
+             be links"
+        ));
+    }
+    // What was typed, when that is enough; else the address that the item
+    // came with. Nothing is looked up twice.
+    let typed = match (target, item.web_url.as_deref()) {
+        (Target::Typed(typed), _) if !matches!(typed.what, Named::Link(_)) => Ok(typed.clone()),
+        (_, Some(address)) => Typed::parse("the item's address", address),
+        (_, None) => Err(SpoError::message("Microsoft Graph gave no address for it")),
+    };
+    let place = match typed {
+        Ok(typed) => super::file::place(env, session, &Target::Typed(typed)).await,
+        Err(error) => Err(error),
+    };
+    let mask = match place {
         Ok(place) => super::access::permissions(env, session, &place).await,
         Err(error) => Err(error),
     };
@@ -97,7 +120,10 @@ pub async fn list(
             let people: Vec<String> = link
                 .people
                 .iter()
-                .map(|person| cell(&person.email.as_ref().or(person.name.as_ref())))
+                .map(|person| {
+                    let known = person.email.as_ref().or(person.name.as_ref());
+                    known.map_or_else(|| "unknown".to_owned(), Clone::clone)
+                })
                 .collect();
             vec![
                 cell(&link.kind),
@@ -116,7 +142,7 @@ pub async fn list(
         links.len(),
         &Completeness {
             reasons,
-            note: Some("links on the folders above can open this as well, and are not shown"),
+            note: Some("a link on a folder above can open this as well; those were not looked for"),
             ..Completeness::default()
         },
         Human::Table {
