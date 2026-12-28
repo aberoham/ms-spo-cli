@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
-use crate::capability::{self, scope_holds, Need, Status, GRAPH_SETTINGS};
+use crate::capability::{self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -157,8 +157,9 @@ pub async fn run(
                 Status::Unknown,
                 format!(
                     "not tried: access level {} does not use it; 'spo auth login --access \
-                     admin-read' does",
-                    access.as_str()
+                     admin-read{}' does",
+                    access.as_str(),
+                    login_with(&session.credential)
                 ),
                 true,
             )
@@ -305,9 +306,10 @@ async fn settings(
         return check(
             Status::Unknown,
             format!(
-                "not tried: access level is {}; 'spo auth login --access admin-read' tells whether \
+                "not tried: access level is {}; 'spo auth login --access admin-read{}' tells whether \
                  the account has a tenant role",
-                credential.access.as_str()
+                credential.access.as_str(),
+                login_with(credential)
             ),
         );
     }
@@ -325,15 +327,27 @@ async fn settings(
                 check(
                     Status::Missing,
                     format!(
-                        "HTTP 403: the token does not hold {}, so the role is not known",
-                        GRAPH_SETTINGS[0]
+                        "HTTP 403: the token does not hold {}{}",
+                        GRAPH_SETTINGS[0],
+                        if credential.is_app() {
+                            ""
+                        } else {
+                            ", so the role is not known"
+                        }
                     ),
                 )
             } else {
                 check(
                     Status::Missing,
                     if credential.is_app() {
-                        format!("HTTP 403: an app needs {}", GRAPH_SETTINGS[0])
+                        format!(
+                            "HTTP 403, and the token {} {}",
+                            match scope_holds(scope, GRAPH_SETTINGS) {
+                                Some(_) => "does hold",
+                                None => "does not show whether it holds",
+                            },
+                            GRAPH_SETTINGS[0]
+                        )
                     } else {
                         "HTTP 403: needs SharePoint Administrator or Global Reader".into()
                     },
@@ -483,11 +497,18 @@ fn command(
     role: Status,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
+    if credential.is_app() && need.person_only() {
+        return (
+            Status::Missing,
+            "works for a person only, not for an app".to_owned(),
+        );
+    }
     if !credential.access.allows(need.access) {
         return (
             Status::Missing,
             format!(
-                "needs access level {level}: 'spo auth login --access {level}'",
+                "needs access level {level}: 'spo auth login --access {level}{}'",
+                login_with(credential),
                 level = need.access.as_str()
             ),
         );
@@ -526,11 +547,21 @@ fn command(
         Resource::Graph => (Resource::Graph, need.graph),
         _ => (actual(*resource), need.sharepoint),
     });
+    // The host whose token does not say whether it holds the permission.
+    let mut untold = None;
     for (resource, sufficient) in scopes {
         let Some(least) = sufficient.first() else {
             continue;
         };
-        if scope_holds(credential.scope(resource).unwrap_or_default(), sufficient) == Some(false) {
+        let holds = scope_holds(credential.scope(resource).unwrap_or_default(), sufficient);
+        if holds.is_none() {
+            untold = Some(format!(
+                "the {} token does not show whether it holds {}",
+                resource.as_str(),
+                capability::named_for(least, credential.is_app())
+            ));
+        }
+        if holds == Some(false) {
             return (
                 Status::Missing,
                 format!(
@@ -546,8 +577,10 @@ fn command(
         return if need.resources.contains(&Resource::Admin) {
             (
                 Status::Unknown,
-                "the app holds what is asked for; whether that is enough has not been seen"
-                    .to_owned(),
+                untold.unwrap_or_else(|| {
+                    "the app holds the permission; whether that is enough has not been seen"
+                        .to_owned()
+                }),
             )
         } else {
             (role, "from the tenant's settings".to_owned())
@@ -567,6 +600,9 @@ fn command(
         }
     }
     if !need.per_site {
+        if let Some(untold) = untold {
+            return (Status::Unknown, untold);
+        }
         return (Status::Have, String::new());
     }
     let Some(site) = site else {

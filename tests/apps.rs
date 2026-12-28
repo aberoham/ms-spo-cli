@@ -242,3 +242,105 @@ async fn an_app_is_judged_by_its_own_permissions() {
     let run = harness.run(&["search", "budget"]).await.expect(1);
     assert!(run.stderr().contains("as a person"), "{}", run.stderr());
 }
+
+/// `doctor`'s answers for one set of permissions, as an administrator's
+/// level.
+async fn judged(roles: &[&str]) -> impl Fn(&str) -> (String, String) {
+    let harness = Harness::new().await;
+    mount_tokens(&harness, roles).await;
+    mount_root(&harness).await;
+    login(&harness, &["--access", "admin-read"]).await.expect(0);
+    for host in [TENANT, MY, ADMIN] {
+        let me = "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin";
+        harness.json(host, me, json!({"Id": 1})).await;
+    }
+    let settings = "/v1.0/admin/sharepoint/settings";
+    harness
+        .on(GRAPH, settings, graph_error(403, "accessDenied"))
+        .await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    move |name| {
+        let checks = value["results"]["checks"].as_array().unwrap();
+        let check = checks.iter().find(|check| check["check"] == name).unwrap();
+        let text = |key: &str| check[key].as_str().unwrap().to_owned();
+        (text("status"), text("evidence"))
+    }
+}
+
+#[tokio::test]
+async fn doctor_does_not_guess_what_an_app_may_do() {
+    let all = judged(&["Sites.FullControl.All", "SharePointTenantSettings.Read.All"]).await;
+    assert_eq!(all("search").0, "missing");
+    assert_eq!(all("site list").0, "have");
+    assert_eq!(all("admin site list").0, "unknown");
+    assert!(all("admin site list").1.contains("holds the permission"));
+    assert!(all("read settings").1.contains("does hold"));
+
+    let selected = judged(&["Sites.Selected"]).await;
+    assert_eq!(selected("site list").0, "unknown");
+    let (status, evidence) = selected("admin site list");
+    assert_eq!(status, "missing");
+    assert!(evidence.contains("Sites.FullControl.All"), "{evidence}");
+
+    // The token names no permission.
+    let silent = judged(&[]).await;
+    for command in ["site list", "admin site list"] {
+        let (status, evidence) = silent(command);
+        assert_eq!(status, "unknown", "{command}");
+        assert!(evidence.contains("does not show"), "{evidence}");
+    }
+}
+
+#[tokio::test]
+async fn a_refused_app_is_told_of_permissions_and_not_of_roles() {
+    for (roles, says, not) in [
+        (vec!["Files.Read.All"], "Sites.FullControl.All", "role"),
+        (vec!["Sites.Selected"], "Sites.FullControl.All", "role"),
+        (vec!["Sites.FullControl.All"], "workload", "does not hold"),
+    ] {
+        let harness = Harness::new().await;
+        mount_tokens(&harness, &roles).await;
+        mount_root(&harness).await;
+        login(&harness, &["--access", "admin-read"]).await.expect(0);
+        harness
+            .on_write(
+                ADMIN,
+                "/_api/SPO.Tenant/GetDeletedSitePropertiesFromSharePoint",
+                &json!({"startIndex": "0"}),
+                sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+            )
+            .await;
+        let run = harness.run(&["admin", "deleted-site", "list"]).await;
+        let run = run.expect(1);
+        assert!(run.stderr().contains(says), "{}", run.stderr());
+        assert!(!run.stderr().contains(not), "{}", run.stderr());
+    }
+}
+
+/// A person whose name is that of the app, in a token without an object id.
+#[tokio::test]
+async fn a_person_and_an_app_cannot_take_each_others_place() {
+    let person = Harness::new().await;
+    person.store_credential(&ms_spo_cli::token::Credential {
+        email: APP.into(),
+        tid: TENANT_ID.into(),
+        oid: String::new(),
+        client_id: CLIENT_ID.into(),
+        tenant_id: TENANT_ID.into(),
+        hosts: None,
+        access: ms_spo_cli::token::Access::Read,
+        refresh_token: ms_spo_cli::token::SecretString::new("canary-refresh-0001"),
+        certificate: None,
+        tokens: std::collections::BTreeMap::new(),
+        sign_in: "sign-in-0001".into(),
+    });
+    mount_tokens(&person, &["Sites.Read.All"]).await;
+    mount_root(&person).await;
+    let run = login(&person, &[]).await.expect(1);
+    assert!(
+        run.stderr().contains("another identity"),
+        "{}",
+        run.stderr()
+    );
+    assert!(person.stored(APP).unwrap().get("certificate").is_none());
+}

@@ -73,7 +73,7 @@ impl SearchArgs {
         const HEADERS: &[&str] = &["TYPE", "NAME", "MODIFIED", "BY", "URL"];
         crate::output::selected_indices(&options.select, HEADERS)?;
         // Microsoft Graph then wants the region of the tenant (Docs).
-        if session.credential.is_app() {
+        if session.credential.is_app() && NEEDS.iter().any(Need::person_only) {
             return Err(SpoError::message(
                 "search does not work for an app that signs in as itself; sign in as a person",
             ));

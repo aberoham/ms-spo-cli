@@ -34,7 +34,7 @@ Examples:
 
 ## `spo auth refresh`
 
-Redeem the stored refresh token for a new token for Microsoft Graph and for each SharePoint host the access level uses. If a SharePoint host refuses, the others are kept and the command exits 4. The access level does not change; 'spo auth login --access' changes it.
+Get a new token, with the stored refresh token or the app's certificate, for Microsoft Graph and for each SharePoint host the access level uses. If a SharePoint host refuses, the others are kept and the command exits 4. The access level does not change; 'spo auth login --access' changes it.
 
 ## `spo auth status`
 
@@ -498,6 +498,7 @@ Examples:
 Needs:
   access level   read
   Graph          Sites.Read.All
+  a person's sign-in, not an app's
 'spo doctor --for "search"' checks these for your sign-in.
 ```
 

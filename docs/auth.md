@@ -92,7 +92,9 @@ of the app: a mistake can reach every site it was given. It has been tested agai
    holds no key.
 4. Under **API permissions**, add **Application permissions**, for Microsoft Graph and for SharePoint
    each. `Sites.Selected` gives access only to the sites that an administrator chooses, and is granted
-   for each API by itself. `Sites.Read.All` reads every site. Then grant admin consent.
+   for each API by itself. `Sites.Read.All` reads every site. Then grant admin consent. With
+   `Sites.Selected`, an administrator must also give the app each site, which `spo` cannot do yet: until
+   then it can open none.
 5. Sign in:
 
    ```bash

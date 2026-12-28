@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Result, SpoError};
 use crate::output::sanitize;
+use crate::redact::Redactor;
 use crate::token::SecretString;
 
 /// More than any key with its chain of certificates.
@@ -36,7 +37,8 @@ impl std::fmt::Debug for Certificate {
 }
 
 impl Certificate {
-    pub fn read(path: &Path) -> Result<Self> {
+    /// The lines of its key are registered with the redactor.
+    pub fn read(path: &Path, redactor: &Redactor) -> Result<Self> {
         let shown = sanitize(&path.display().to_string());
         let failed =
             |what: String| SpoError::message(format!("the certificate file {shown} {what}"));
@@ -64,6 +66,14 @@ impl Certificate {
             .map_err(unreadable)?;
         if data.len() as u64 > MAX_FILE {
             return Err(failed("is too large to be a certificate".to_owned()));
+        }
+        let mut in_key = false;
+        for line in String::from_utf8_lossy(&data).lines().map(str::trim) {
+            if line.starts_with("-----") {
+                in_key = line.starts_with("-----BEGIN ") && line.contains("PRIVATE KEY");
+            } else if in_key && line.len() >= 16 {
+                redactor.register(line);
+            }
         }
         Self::parse(&data).map_err(failed)
     }
@@ -113,12 +123,11 @@ impl Certificate {
         if certificates.is_empty() {
             return Err(format!("holds no certificate{JOIN}"));
         }
-        // A certificate holds its public key as these same bytes. The file
-        // can also hold the certificates that signed it.
+        // The file can also hold the certificates that signed this one.
         let public = key.public_key().as_ref();
         let own = certificates
             .iter()
-            .find(|body| body.windows(public.len()).any(|part| part == public))
+            .find(|body| public_key(body) == Some(public))
             .ok_or_else(|| "holds a certificate that belongs to another key".to_owned())?;
         Ok(Self {
             thumbprint: Sha256::digest(own).into(),
@@ -178,6 +187,54 @@ impl Certificate {
     }
 }
 
+/// The public key in a certificate (X.509, in DER), in the form that `ring`
+/// gives an RSA key: the content of the `BIT STRING`.
+fn public_key(certificate: &[u8]) -> Option<&[u8]> {
+    const SEQUENCE: u8 = 0x30;
+    const VERSION: u8 = 0xa0;
+    const BIT_STRING: u8 = 0x03;
+    /// The first element: its tag, its content, and what follows it.
+    fn element(data: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+        let (tag, data) = data.split_first()?;
+        let (first, data) = data.split_first()?;
+        let (length, data) = if *first < 0x80 {
+            (usize::from(*first), data)
+        } else {
+            let bytes = usize::from(first & 0x7f);
+            if bytes == 0 || bytes > 4 {
+                return None;
+            }
+            let (length, data) = data.split_at_checked(bytes)?;
+            let length = length
+                .iter()
+                .fold(0, |sum, byte| (sum << 8) | usize::from(*byte));
+            (length, data)
+        };
+        let (content, rest) = data.split_at_checked(length)?;
+        Some((*tag, content, rest))
+    }
+    let inside = |data| element(data).filter(|found| found.0 == SEQUENCE);
+    let (_, whole, after) = inside(certificate)?;
+    if !after.is_empty() {
+        return None;
+    }
+    let (_, mut fields, _) = inside(whole)?;
+    let (tag, _, rest) = element(fields)?;
+    if tag == VERSION {
+        fields = rest;
+    }
+    // Serial number, signature algorithm, issuer, validity and subject.
+    for _ in 0..5 {
+        fields = element(fields)?.2;
+    }
+    let (_, key, _) = inside(fields)?;
+    let (_, _, key) = inside(key)?;
+    let (tag, bits, _) = element(key)?;
+    // The first byte counts the unused bits.
+    let (unused, bits) = bits.split_first()?;
+    (tag == BIT_STRING && *unused == 0).then_some(bits)
+}
+
 /// The label and the bytes of each block of a PEM file. Text around them,
 /// such as `openssl pkcs12` writes, is skipped.
 fn blocks(text: &str) -> std::result::Result<Vec<(&str, Vec<u8>)>, String> {
@@ -188,7 +245,8 @@ fn blocks(text: &str) -> std::result::Result<Vec<(&str, Vec<u8>)>, String> {
         if let Some(begin) = label("-----BEGIN ") {
             open = Some((begin, String::new()));
         } else if let Some(end) = label("-----END ") {
-            let damaged = || format!("has a damaged {} block", sanitize(end));
+            // Its label is not quoted: a damaged file can have anything there.
+            let damaged = || "has a damaged block".to_owned();
             let (begin, body) = open.take().ok_or_else(damaged)?;
             // An older key can have header lines in its block. Its label is
             // enough to say what to do.
@@ -281,7 +339,25 @@ mod tests {
             (format!("{relabelled}\n{certificate}"), "pkcs8 -topk8"),
             (format!("{locked}\n{certificate}"), "with a password"),
             (key[..key.len() - 30].to_owned(), "middle of a block"),
-            (key.replace(body, "!"), "damaged PRIVATE KEY"),
+            (key.replace(body, "!"), "damaged block"),
+            (
+                key.replace("END PRIVATE KEY", &format!("END {body}")),
+                "damaged block",
+            ),
+            (
+                // The right public key, but not in a certificate.
+                format!(
+                    "{key}\n-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----",
+                    STANDARD.encode(
+                        Certificate::parse(APP.as_bytes())
+                            .unwrap()
+                            .key
+                            .public_key()
+                            .as_ref()
+                    )
+                ),
+                "another key",
+            ),
             (
                 format!(
                     "{key}\n{}",
@@ -309,12 +385,16 @@ mod tests {
         std::fs::write(file.path(), APP).unwrap();
         for (mode, good) in [(0o600, true), (0o400, true), (0o640, false), (0o604, false)] {
             std::fs::set_permissions(file.path(), std::fs::Permissions::from_mode(mode)).unwrap();
-            let read = Certificate::read(file.path());
+            let redactor = Redactor::new();
+            let read = Certificate::read(file.path(), &redactor);
             assert_eq!(read.is_ok(), good, "{mode:o}");
             if let Err(error) = read {
                 assert!(error.to_string().contains("chmod 600"));
+            } else {
+                let line = part("PRIVATE KEY").lines().nth(3).unwrap();
+                assert!(!redactor.redact(line).contains(line));
             }
         }
-        assert!(Certificate::read(Path::new("/")).is_err());
+        assert!(Certificate::read(Path::new("/"), &Redactor::new()).is_err());
     }
 }

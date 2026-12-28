@@ -70,7 +70,7 @@ contoso.sharepoint.com"
     #[command(
         about = "Get new tokens for every host the access level uses",
         long_about = "\
-Redeem the stored refresh token for a new token for Microsoft Graph and for \
+Get a new token, with the stored refresh token or the app's certificate, for Microsoft Graph and for \
 each SharePoint host the access level uses. If a SharePoint host refuses, the \
 others are kept and the command exits 4. The access level does not change; \
 'spo auth login --access' changes it."
@@ -258,7 +258,7 @@ async fn auth_login(
         .certificate
         .as_deref()
         .map(|path| {
-            crate::certificate::Certificate::read(path)?;
+            crate::certificate::Certificate::read(path, &env.redactor)?;
             std::path::absolute(path)?
                 .into_os_string()
                 .into_string()
@@ -498,6 +498,9 @@ async fn app_sign_in(
         refresh_token: SecretString::new(""),
         claims: auth::AccountClaims {
             account: format!("app-{}", identity.client_id()),
+            // No person has such an object id, so neither can take the place of
+            // the other.
+            oid: format!("app-{}", identity.client_id()),
             tid: identity.tenant_id().to_owned(),
             ..auth::AccountClaims::default()
         },

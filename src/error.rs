@@ -118,12 +118,14 @@ pub enum SpoError {
     /// Refused before any network call.
     #[error(
         "'spo {command}' needs access level {needed}, and this sign-in's level is {held}; sign in \
-         again with 'spo auth login --access {needed}', or choose another account with --account"
+         again with 'spo auth login --access {needed}{with}', or choose another account with --account"
     )]
     AccessLevelTooLow {
         command: &'static str,
         needed: &'static str,
         held: &'static str,
+        /// What else that sign-in needs.
+        with: &'static str,
     },
 
     /// A sharing link that this account cannot use as it stands.

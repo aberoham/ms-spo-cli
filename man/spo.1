@@ -57,7 +57,7 @@ names the SharePoint host when Microsoft Graph cannot discover it, and
 sets the access level
 .Pq Cm read , write , admin\-read , No or Cm admin .
 .It Cm auth refresh
-Redeem the stored refresh token for a new token on Microsoft Graph and each SharePoint host the access level uses.
+Use the stored refresh token, or the certificate of an app, to get a new token on Microsoft Graph and each SharePoint host the access level uses.
 If one SharePoint host refuses, the other tokens are kept and the command exits 4.
 .It Cm auth status
 Check the account's Microsoft Graph token with one read and print its access level, hosts, permissions and token expiry.
@@ -470,7 +470,7 @@ and
 so an administrator must usually grant consent.
 App-only sign-in uses a PEM (PKCS#8) certificate via
 .Fl Fl certificate ;
-client secrets are not supported because SharePoint REST refuses secret-based app-only tokens, only the key path is stored, and a key file readable by others is refused.
+client secrets are not supported because SharePoint REST refuses secret-based app-only tokens, only the path of the file is stored, and on macOS and Linux a file readable by others is refused.
 .Pp
 Delegated sign-in chooses an access level with
 .Fl Fl access

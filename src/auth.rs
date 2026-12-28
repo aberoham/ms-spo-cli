@@ -278,7 +278,7 @@ impl IdentityClient {
         now: jiff::Timestamp,
         operation: &str,
     ) -> Result<TokenResponse> {
-        let certificate = Certificate::read(certificate)?;
+        let certificate = Certificate::read(certificate, &self.redactor)?;
         let audience = self.endpoint("token")?;
         let assertion = certificate.assertion(&self.client_id, audience.as_str(), now)?;
         self.redactor.register(assertion.expose());

@@ -115,6 +115,12 @@ pub fn need(command: &str) -> Option<&'static Need> {
 }
 
 impl Need {
+    /// Whether it works only for a person. Graph's search wants the region of
+    /// the tenant when an app asks (Docs).
+    pub fn person_only(&self) -> bool {
+        self.command == "search"
+    }
+
     /// The paragraph `--help` ends with.
     pub fn help(&self) -> String {
         let mut lines = vec![format!("Needs:\n  access level   {}", self.access.as_str())];
@@ -129,6 +135,9 @@ impl Need {
         }
         if self.per_site {
             lines.push("  and permission on the site or file itself".to_owned());
+        }
+        if self.person_only() {
+            lines.push("  a person's sign-in, not an app's".to_owned());
         }
         // Neither the permission nor the role is known to be the least, and
         // `doctor` cannot check the role.
@@ -179,9 +188,11 @@ pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
     {
         return Some(true);
     }
+    // Selected sites never include the tenant's administration.
+    let by_site = ![GRAPH_SETTINGS, SHAREPOINT_ADMIN].contains(&sufficient);
     let unclear = held
         .iter()
-        .any(|part| part.ends_with(".selected") || part == ".default");
+        .any(|part| by_site && part.ends_with(".selected") || part == ".default");
     (!held.is_empty() && !unclear).then_some(false)
 }
 
@@ -222,7 +233,9 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     }
     if need.per_site {
         causes.push("the account has no permission on this site or file".to_owned());
-        if scope.to_ascii_lowercase().contains(".selected") {
+        if scope.to_ascii_lowercase().contains(".selected")
+            && scope_holds(scope, sufficient) != Some(true)
+        {
             causes.push("the app may use only selected sites, and this is not one".to_owned());
         }
         causes.push("the site is locked or archived".to_owned());
@@ -239,6 +252,15 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     refusal.causes = causes;
 }
 
+/// What to add to `spo auth login` to sign in as this account is.
+pub fn login_with(credential: &Credential) -> &'static str {
+    if credential.is_app() {
+        " --certificate <file>"
+    } else {
+        ""
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,6 +275,8 @@ mod tests {
         );
         assert_eq!(holds("User.Read Files.Read.All"), Some(false));
         assert_eq!(holds("Sites.Selected"), None);
+        assert_eq!(scope_holds("Sites.Selected", SHAREPOINT_ADMIN), Some(false));
+        assert_eq!(scope_holds("Sites.Selected", GRAPH_SETTINGS), Some(false));
         assert_eq!(holds(""), None);
         assert_eq!(
             holds("https://contoso.sharepoint.com/.default offline_access"),

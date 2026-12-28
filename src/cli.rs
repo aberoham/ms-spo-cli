@@ -892,6 +892,7 @@ async fn run(
             command: need.command,
             needed: need.access.as_str(),
             held: credential.access.as_str(),
+            with: crate::capability::login_with(&credential),
         });
     }
     let session = Session::open(env, globals, account, credential)?;
