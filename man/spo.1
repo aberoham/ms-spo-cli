@@ -244,8 +244,11 @@ application grants through Microsoft Graph.
 Every command in this section modifies the tenant through the plan, approval, single-send and read-back steps in
 .Sx CHANGES AND APPROVAL .
 .Bl -tag -width Ds -compact
-.It Cm folder create
+.It Cm folder create Ar path
 Create a folder through Microsoft Graph; deleting it later moves it to the recycle bin.
+.Ar path
+is the whole path of the new folder, or its address.
+The folder that will hold it must exist, and a name that is taken is an error.
 .It Cm file upload Oo Fl Fl replace Oc
 Upload a file through Microsoft Graph, in sequential chunks unless the file is empty, without writing an empty placeholder first.
 An existing file fails by default;
@@ -374,7 +377,8 @@ markers
 Trust certificates in this PEM file in addition to the system trust store, for a proxy that inspects TLS
 .Pq Ev SPO_CA_BUNDLE .
 .It Fl Fl no\-write
-Refuse any write command before sending a write request.
+Refuse any write command before anything is sent, a dry run included
+.Pq Ev SPO_NO_WRITE .
 .It Fl Fl dry\-run
 Run read-only preflight for a write, print the plan and exit 0 without sending the write.
 .It Fl Fl yes
@@ -663,6 +667,9 @@ Enable
 .It Ev SPO_CA_BUNDLE
 Default PEM certificate bundle for
 .Fl Fl ca\-bundle .
+.It Ev SPO_NO_WRITE
+Enable
+.Fl Fl no\-write .
 .El
 .Sh FILES
 On Unix the configuration directory and

@@ -230,6 +230,29 @@ Needs:
 'spo doctor --for "file download"' checks these for your sign-in.
 ```
 
+## `spo folder create`
+
+Create one folder. The command shows its plan and asks before it sends anything. It sends the request once, then reads the folder back.
+
+The folder that holds the new one must exist: folder create makes no other folder. If the name is taken, it changes nothing and fails.
+
+| Option | |
+|---|---|
+| `<PATH>` | Whole path of the new folder, such as '/sites/finance/Shared Documents/2027', or its address |
+
+```text
+Examples:
+  spo folder create '/sites/finance/Shared Documents/2027' --dry-run
+  spo folder create '/sites/finance/Shared Documents/2027'
+  spo folder create '/sites/finance/Shared Documents/2027' --yes --json
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "folder create"' checks these for your sign-in.
+```
+
 ## `spo list list`
 
 Show the lists and libraries of a site
@@ -403,5 +426,9 @@ Needs:
 | `--trace <DIR>` | Record each request and answer as a JSON file in DIR, without tokens or request headers; the files hold tenant data [env: SPO_TRACE_DIR] |
 | `--wrap-untrusted` | In JSON, wrap text that tenant users wrote (names, titles, descriptions, paths, addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true] |
 | `--ca-bundle <FILE>` | Trust the certificates in this PEM file besides the system's, for a proxy that inspects TLS [env: SPO_CA_BUNDLE] |
+| `--no-write` | Refuse every command that changes the tenant [env: SPO_NO_WRITE=true] |
+| `--dry-run` | For a command that changes the tenant: show the plan and send nothing, even with --yes |
+| `--yes` | Approve the change without being asked |
+| `--expect-digest <DIGEST>` | Send the change only if its plan has this digest; it still needs approval |
 
 Give `--json` or `--plain`, not both. No option or variable changes which service is called.

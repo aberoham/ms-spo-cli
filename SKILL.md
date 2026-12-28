@@ -1,13 +1,13 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, or read tenant sharing settings. This version only reads; uploading, sharing, deleting and changing permissions are planned and not built yet. SharePoint Online only.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, or create a folder. Uploading, sharing, deleting and changing permissions are planned and not built yet. SharePoint Online only.
 ---
 
 # spo
 
-`spo` reads SharePoint Online as the signed-in person. This version cannot change anything
-in the tenant. Uploads, deletes, sharing and permission changes are planned: if the person asks for
-one, say that `spo` cannot do it yet.
+`spo` reads SharePoint Online as the signed-in person. The one thing it can change is to create a
+folder. Uploads, deletes, sharing and permission changes are planned: if the person asks for one, say
+that `spo` cannot do it yet.
 
 ## Start
 
@@ -30,9 +30,22 @@ one, say that `spo` cannot do it yet.
 | Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
+| Create a folder | See "Changing things" |
 
 A target is a path such as `/sites/finance/Shared Documents/2026`, or an address copied from a
 browser. Quote it. Type a path as people see it, without `%20`.
+
+## Changing things
+
+1. `spo folder create '<whole path of the new folder>' --dry-run --json`. It sends nothing.
+2. Show the person `results.plan`: the `effects`, the `warnings` and the account. Ask whether to go on.
+3. Only after a yes, run it again with `--yes --expect-digest <results.plan.digest> --json` in place of
+   `--dry-run`. The digest makes sure that what is sent is what the person saw.
+
+- It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
+- `results.check` is `verified` only when the folder was read back. Exit code 3 means that nothing was
+  sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
+- It does not create missing parent folders. Create each one only if the person wants it.
 
 ## Rules
 

@@ -1,8 +1,9 @@
 //! Every request the tool can send (`docs/SPEC.md` sections 4.3 and 4.4).
 //!
-//! All of them are `GET`s: phase 1 has no write, and no read that needs a
-//! `POST`. Each route declares its resource, and the host and token follow
-//! from that. `tests/routes.rs` asserts the exact set.
+//! A `ReadRoute` is a `GET`. A `WriteRoute` changes the tenant, and only an
+//! approved plan (`safety.rs`) can send one, so a command that reads cannot.
+//! Each route declares its resource, and the host and token follow from
+//! that. `tests/routes.rs` asserts the exact set of both.
 
 use url::Url;
 use uuid::Uuid;
@@ -75,6 +76,12 @@ pub enum ReadRoute {
         drive: String,
         parts: Vec<String>,
     },
+    /// What a folder holds under this name.
+    ChildByName {
+        drive: String,
+        folder: String,
+        name: String,
+    },
     Children {
         drive: String,
         item: String,
@@ -141,6 +148,7 @@ impl ReadRoute {
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
             | Self::ItemByPath { .. }
+            | Self::ChildByName { .. }
             | Self::Children { .. }
             | Self::Versions { .. }
             | Self::Content { .. }
@@ -161,14 +169,6 @@ impl ReadRoute {
 
     /// The path below the host, percent-encoded, without its first slash.
     fn path(&self, hosts: Option<&TenantHosts>) -> Result<String> {
-        let id = |value: &str| -> Result<String> {
-            if value.is_empty() || value == "." || value == ".." {
-                return Err(SpoError::message(
-                    "an id in the server's answer is empty or unusable",
-                ));
-            }
-            Ok(encode(value))
-        };
         let item = |drive: &str, item: &str, leaf: &str| -> Result<String> {
             Ok(format!(
                 "v1.0/drives/{}/items/{}/{leaf}",
@@ -206,6 +206,16 @@ impl ReadRoute {
                     format!("v1.0/drives/{}/root:/{}", id(drive)?, parts.join("/"))
                 }
             }
+            Self::ChildByName {
+                drive,
+                folder,
+                name,
+            } => format!(
+                "v1.0/drives/{}/items/{}:/{}",
+                id(drive)?,
+                id(folder)?,
+                id(name)?
+            ),
             Self::Children { drive, item: i } => item(drive, i, "children")?,
             Self::Versions { drive, item: i } => item(drive, i, "versions")?,
             Self::Content { drive, item: i } => item(drive, i, "content")?,
@@ -262,16 +272,7 @@ impl ReadRoute {
             text.push('?');
             text.push_str(&options.join("&"));
         }
-        let url = Url::parse(&text)
-            .map_err(|_| SpoError::message("the request address could not be built"))?;
-        // The parser must have kept every character: a path it rewrote
-        // would name something else.
-        if url.as_str() != text {
-            return Err(SpoError::message(
-                "refusing to send a request whose address changed when it was built",
-            ));
-        }
-        Ok(url)
+        exact(&text)
     }
 
     /// Whether `next`, a paging link, is a page of the collection at `own`:
@@ -306,6 +307,60 @@ impl ReadRoute {
             )
         };
         matches!((parts(own), parts(next)), (Some(own), Some(next)) if own == next)
+    }
+}
+
+/// An id or a name from an answer or a person, as one part of a path.
+fn id(value: &str) -> Result<String> {
+    if value.is_empty() || value == "." || value == ".." {
+        return Err(SpoError::message(
+            "an id in the server's answer is empty or unusable",
+        ));
+    }
+    Ok(encode(value))
+}
+
+/// The parsed address. The parser must have kept every character: a path it
+/// rewrote would name something else.
+fn exact(text: &str) -> Result<Url> {
+    let url = Url::parse(text)
+        .map_err(|_| SpoError::message("the request address could not be built"))?;
+    if url.as_str() != text {
+        return Err(SpoError::message(
+            "refusing to send a request whose address changed when it was built",
+        ));
+    }
+    Ok(url)
+}
+
+/// A request that changes the tenant. All of them are `POST`s so far.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WriteRoute {
+    /// Makes one thing in a folder: its body says what, and what to do when
+    /// the name is taken.
+    CreateChild { drive: String, folder: String },
+}
+
+impl WriteRoute {
+    pub fn method(&self) -> &'static str {
+        match self {
+            Self::CreateChild { .. } => "POST",
+        }
+    }
+
+    pub fn resource(&self) -> Resource {
+        match self {
+            Self::CreateChild { .. } => Resource::Graph,
+        }
+    }
+
+    pub fn url(&self, hosts: Option<&TenantHosts>) -> Result<Url> {
+        let path = match self {
+            Self::CreateChild { drive, folder } => {
+                format!("v1.0/drives/{}/items/{}/children", id(drive)?, id(folder)?)
+            }
+        };
+        exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
 }
 

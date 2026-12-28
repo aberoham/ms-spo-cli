@@ -142,6 +142,11 @@ impl ServerRelativePath {
         Some(own.collect())
     }
 
+    /// The path of what holds this one; the root holds itself.
+    pub fn parent(&self) -> Self {
+        self.up(1)
+    }
+
     /// The path with `count` parts taken off its end.
     fn up(&self, count: usize) -> Self {
         let parts: Vec<&str> = self.segments().collect();
@@ -378,6 +383,22 @@ impl Typed {
                 hosts.host(Resource::My)
             ))),
         }
+    }
+
+    /// The place that holds this one, and this one's own name, for a command
+    /// that makes something new.
+    pub fn split(self, what: &str) -> Result<(Self, String)> {
+        let refuse = |why: &str| Err(SpoError::message(format!("{what}: {why}")));
+        let Named::Path(path) = &self.what else {
+            return refuse(
+                "that is a link to something that exists; give the path of the new folder",
+            );
+        };
+        let Some(name) = path.name().map(str::to_owned) else {
+            return refuse("give the path of the new folder, not of the root site");
+        };
+        let what = Named::Path(path.parent());
+        Ok((Self { what, ..self }, name))
     }
 
     /// The path, for a command that takes only a site.

@@ -144,6 +144,24 @@ pub enum SpoError {
     #[error("{0}")]
     Ambiguous(String),
 
+    /// Something in SharePoint has the name that a new thing should get.
+    #[error("{0}")]
+    AlreadyExists(String),
+
+    /// `--no-write` stopped a command that changes the tenant.
+    #[error(
+        "nothing was done, because --no-write (or SPO_NO_WRITE) refuses every command that \
+             changes the tenant"
+    )]
+    WriteRefused,
+
+    /// Ctrl-C between sending a write and reading it back.
+    #[error(
+        "interrupted after the change was sent and before it was checked. It may have been made, so \
+         look before you repeat the command"
+    )]
+    InterruptedWrite,
+
     /// The local file exists.
     #[error("{0} already exists; pass --force to replace it")]
     TargetExists(String),
@@ -240,6 +258,7 @@ pub enum ErrorKind {
     FileLocked,
     CheckedOut,
     Changed,
+    NameTaken,
     ClaimsChallenge,
     /// The token was refused, and a new one as well.
     TokenRefused,
@@ -259,6 +278,7 @@ impl ErrorKind {
                 Self::NotFoundOrHidden
             }
             (412, _) => Self::Changed,
+            (409, _) if code == "nameAlreadyExists" => Self::NameTaken,
             (423, Some(hresult::CHECKED_OUT)) => Self::CheckedOut,
             (423, _) => Self::FileLocked,
             _ => Self::Other,
@@ -285,6 +305,7 @@ impl ErrorKind {
             Self::FileLocked => "FileLocked",
             Self::CheckedOut => "CheckedOut",
             Self::Changed => "Changed",
+            Self::NameTaken => "AlreadyExists",
             Self::ClaimsChallenge => "ClaimsChallenge",
             Self::TokenRefused => "TokenRefused",
             Self::Other => return None,
@@ -304,6 +325,7 @@ impl ErrorKind {
             Self::FileLocked => "the file is locked, probably because someone has it open",
             Self::CheckedOut => "the file is checked out",
             Self::Changed => "the item changed since it was read; run the command again",
+            Self::NameTaken => "something with that name is already there",
             Self::ClaimsChallenge => {
                 "Conditional Access wants a new sign-in for this host; run 'spo auth login \
                  --browser' again"
@@ -502,6 +524,9 @@ impl SpoError {
             Self::LinkNeedsRedeeming { status, .. } => ("LinkNeedsRedeeming", *status),
             Self::NotFound(_) => ("NotFound", 0),
             Self::Ambiguous(_) => ("Ambiguous", 0),
+            Self::AlreadyExists(_) => ("AlreadyExists", 0),
+            Self::WriteRefused => ("WriteRefused", 0),
+            Self::InterruptedWrite => ("InterruptedWrite", 0),
             Self::TargetExists(_) => ("TargetExists", 0),
             Self::DownloadMismatch(_) => ("DownloadMismatch", 0),
             Self::Interrupted => ("Interrupted", 0),

@@ -18,6 +18,7 @@ use crate::env::Env;
 use crate::error::{describe_wait, Result, SpoError};
 use crate::http::{HttpClient, DEFAULT_TIMEOUT, MAX_TIMEOUT_SECONDS};
 use crate::output::{error_value, sanitize, sanitize_multiline, OutputFormat, OutputOptions};
+use crate::safety::{self, Approval};
 
 /// The command line. Clap never reads the process environment here: flag
 /// defaults come from `Env::vars` (see `FlagDefaults`).
@@ -26,8 +27,8 @@ use crate::output::{error_value, sanitize, sanitize_multiline, OutputFormat, Out
     name = "spo",
     // Fixed, so usage reads `spo` and not `spo.exe` on Windows.
     bin_name = "spo",
-    about = "SharePoint Online from the terminal: find out what your account can do, look, and \
-download. Read-only",
+    about = "SharePoint Online from the terminal: find out what your account can do, look, \
+download files and create folders",
     // `--version` and `-V` print what `spo version` prints (version_line).
     version = VERSION,
     propagate_version = true,
@@ -39,8 +40,10 @@ Examples:
   spo site list finance
   spo file list '/sites/finance/Shared Documents'
   spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
+  spo folder create '/sites/finance/Shared Documents/2027' --dry-run
 
-Exit codes: 0 success, 1 failure, 4 finished but incomplete, 130 interrupted.",
+Exit codes: 0 success, 1 failure, 3 change not applied, 4 finished but incomplete or not \
+verified, 130 interrupted.",
     next_help_heading = "Global Options"
 )]
 struct Cli {
@@ -133,6 +136,28 @@ addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true]"
 inspects TLS [env: SPO_CA_BUNDLE]"
     )]
     ca_bundle: Option<PathBuf>,
+    #[arg(
+        long,
+        global = true,
+        help = "Refuse every command that changes the tenant [env: SPO_NO_WRITE=true]"
+    )]
+    no_write: bool,
+    #[arg(
+        long,
+        global = true,
+        help = "For a command that changes the tenant: show the plan and send nothing, even with \
+--yes"
+    )]
+    dry_run: bool,
+    #[arg(long, global = true, help = "Approve the change without being asked")]
+    yes: bool,
+    #[arg(
+        long,
+        global = true,
+        value_name = "DIGEST",
+        help = "Send the change only if its plan has this digest; it still needs approval"
+    )]
+    expect_digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -157,6 +182,11 @@ enum Command {
     File {
         #[command(subcommand)]
         command: commands::file::FileCommand,
+    },
+    #[command(about = "Create folders")]
+    Folder {
+        #[command(subcommand)]
+        command: commands::folder::FolderCommand,
     },
     #[command(about = "Show the lists of a site and their columns")]
     List {
@@ -201,6 +231,7 @@ struct FlagDefaults {
     tenant_id: Option<String>,
     tenant_host: Option<String>,
     ca_bundle: Option<String>,
+    no_write: bool,
 }
 
 impl FlagDefaults {
@@ -234,6 +265,7 @@ impl FlagDefaults {
             tenant_id: text("SPO_TENANT_ID")?,
             tenant_host: text("SPO_TENANT_HOST")?,
             ca_bundle: text("SPO_CA_BUNDLE")?,
+            no_write: flag("SPO_NO_WRITE")?,
         })
     }
 }
@@ -252,6 +284,9 @@ pub struct Globals {
     pub client_id: Option<String>,
     pub tenant_id: Option<String>,
     pub tenant_host: Option<String>,
+    pub no_write: bool,
+    /// What decides about a change.
+    pub approval: Approval,
 }
 
 impl Globals {
@@ -289,6 +324,17 @@ impl Globals {
             client_id: defaults.client_id.clone(),
             tenant_id: defaults.tenant_id.clone(),
             tenant_host: defaults.tenant_host.clone(),
+            no_write: cli.no_write || defaults.no_write,
+            approval: Approval {
+                dry_run: cli.dry_run,
+                yes: cli.yes,
+                no_input: cli.no_input || defaults.no_input,
+                expect_digest: cli
+                    .expect_digest
+                    .as_deref()
+                    .map(safety::expected_digest)
+                    .transpose()?,
+            },
         })
     }
 
@@ -469,6 +515,12 @@ async fn drive<P>(
                     printer.output_failed(&mut env, &error)
                 }
                 Err(error) if env.stdout.has_failed() => printer.output_failed(&mut env, &error),
+                Err(SpoError::Interrupted) if env.unsettled_write => {
+                    let mut outcome =
+                        printer.fail(&mut env, json_mode, &SpoError::InterruptedWrite);
+                    outcome.exit_code = 130;
+                    outcome
+                }
                 Err(error) => {
                     let mut outcome = printer.fail(&mut env, json_mode, &error);
                     if matches!(error, SpoError::Interrupted) {
@@ -717,10 +769,22 @@ async fn run(
     enum Ready {
         Site(commands::site::Ready),
         File(commands::file::Ready),
+        Folder(commands::folder::Ready),
         List(commands::list::Ready),
         Item(commands::item::Ready),
         AccessMine(commands::file::Target),
         AdminSettings,
+    }
+    let changes_tenant = matches!(command, Command::Folder { .. });
+    if changes_tenant && globals.no_write {
+        return Err(SpoError::WriteRefused);
+    }
+    let approval = &globals.approval;
+    if !changes_tenant && (approval.dry_run || approval.expect_digest.is_some()) {
+        return Err(SpoError::message(
+            "nothing was done: --dry-run and --expect-digest are for commands that change the \
+             tenant, and this is not one",
+        ));
     }
     let (name, ready) = match command {
         Command::Version => return version(env, options),
@@ -735,6 +799,7 @@ async fn run(
         }
         Command::Site { command } => (command.name(), Ready::Site(command.check()?)),
         Command::File { command } => (command.name(), Ready::File(command.check()?)),
+        Command::Folder { command } => (command.name(), Ready::Folder(command.check()?)),
         Command::List { command } => (command.name(), Ready::List(command.check()?)),
         Command::Item { command } => (command.name(), Ready::Item(command.check()?)),
         Command::Access { command } => (command.name(), Ready::AccessMine(command.check()?)),
@@ -754,6 +819,7 @@ async fn run(
     let mut result = match ready {
         Ready::Site(ready) => ready.run(env, options, &session).await,
         Ready::File(ready) => ready.run(env, options, &session).await,
+        Ready::Folder(ready) => ready.run(env, options, &session, approval).await,
         Ready::List(ready) => ready.run(env, options, &session).await,
         Ready::Item(ready) => ready.run(env, options, &session).await,
         Ready::AccessMine(target) => commands::access::mine(env, options, &session, &target).await,

@@ -45,6 +45,13 @@ pub const GRAPH_FILES: &[&str] = &[
     "Sites.Manage.All",
     "Sites.FullControl.All",
 ];
+/// `Files.ReadWrite` alone reaches only the person's own files (Docs).
+pub const GRAPH_FILES_WRITE: &[&str] = &[
+    "Files.ReadWrite.All",
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All",
+];
 pub const GRAPH_SETTINGS: &[&str] = &[
     "SharePointTenantSettings.Read.All",
     "SharePointTenantSettings.ReadWrite.All",
@@ -61,6 +68,7 @@ pub fn needs() -> impl Iterator<Item = &'static Need> {
     [
         commands::site::NEEDS,
         commands::file::NEEDS,
+        commands::folder::NEEDS,
         commands::list::NEEDS,
         commands::item::NEEDS,
         commands::access::NEEDS,

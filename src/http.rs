@@ -4,7 +4,8 @@
 //! - A request goes only to the exact origin of the resource its route
 //!   declares, with that resource's token. Paging links are held to the
 //!   same origin and the same collection. Redirects are disabled.
-//! - Every request is a `GET`, made at most `MAX_ATTEMPTS` times: again
+//! - A write is an approved plan (`safety.rs`), sent once whatever comes back.
+//! - Every other request is a `GET`, made at most `MAX_ATTEMPTS` times: again
 //!   after a connection error, a timeout, a cut-off body, HTTP 429, 502,
 //!   503 or 504, or a 500 whose code is not a known permanent one. The wait
 //!   is `Retry-After` (seconds or a date, up to `MAX_RETRY_AFTER`), or
@@ -38,7 +39,8 @@ use crate::origin::Origin;
 use crate::output::sanitize;
 use crate::redact::{self, Redactor};
 use crate::routes::{Query, ReadRoute};
-use crate::token::TokenProvider;
+use crate::safety::{ApprovedWrite, WritePlan};
+use crate::token::{HostToken, TokenProvider};
 use crate::trace::{Exchange, LocationShown, TraceSink, TracedBody, TracedResponse};
 
 /// The most read of a refused download's answer.
@@ -76,6 +78,9 @@ impl HttpClient {
     pub fn new(ca_bundle: Option<&Path>) -> Result<Self> {
         let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
+            // Reads are tried again here, where it can be seen, and writes
+            // never are.
+            .retry(reqwest::retry::never())
             .user_agent(USER_AGENT);
         if let Some(path) = ca_bundle {
             let refused = |why: &str| SpoError::message(format!("the --ca-bundle file {why}"));
@@ -163,6 +168,15 @@ fn transport_failure(error: &reqwest::Error) -> String {
     .to_owned()
 }
 
+/// In practice a stored token that is not a valid header value, which fails
+/// the same way again.
+fn damaged_token() -> SpoError {
+    SpoError::message(
+        "the request could not be built, because the saved token is damaged; run 'spo auth login' \
+         again",
+    )
+}
+
 /// How a transport is set up, from `Env`, the global flags and the
 /// sign-in.
 pub struct Settings {
@@ -230,6 +244,15 @@ struct Reply {
     status: u16,
     headers: HeaderMap,
     body: Vec<u8>,
+}
+
+/// What came of sending a write. A refusal, and a request that was never
+/// sent, are errors instead: both mean that nothing changed.
+#[derive(Debug)]
+pub enum WriteAnswer {
+    Accepted(Value),
+    /// It may or may not have been carried out, and why that is not known.
+    Unclear(String),
 }
 
 /// What one attempt produced.
@@ -388,30 +411,13 @@ impl Transport {
     /// The retry loop for one read. A 2xx or a 3xx is a reply; anything
     /// else becomes an error here.
     async fn fetch(&self, resource: Resource, url: &Url, log: Log<'_>) -> Result<Reply> {
-        let origin = Origin::of(&hosts::base(resource, self.hosts())?);
-        if origin.is_none() || Origin::of(url) != origin {
-            return Err(SpoError::ForeignOrigin {
-                what: "request address",
-                host: host_of(url),
-            });
-        }
+        self.admit(resource, url)?;
         let host = host_of(url);
         let shown = self.shown(url);
         let mut attempt = 1;
         let mut renewed = false;
         loop {
-            let token = self.tokens.token(resource, TOKEN_VALIDITY).await;
-            // What the provider tried before it failed is worth showing too.
-            self.log_notes(&mut *log);
-            let token = token.map_err(|error| SpoError::TokenUnavailable {
-                host: host.clone(),
-                source: Box::new(error),
-            })?;
-            if token.resource != resource {
-                return Err(SpoError::message(
-                    "refusing to send a token to a host it was not issued for",
-                ));
-            }
+            let token = self.token(resource, &host, &mut *log).await?;
             self.log(&mut *log, &format!("GET {shown}"));
             let started = self.clock.elapsed();
             let outcome = self.attempt(url, Some(token.expose())).await;
@@ -435,19 +441,7 @@ impl Transport {
                     continue;
                 }
             };
-            let correlation = correlation_id(&reply.headers);
-            self.log(
-                &mut *log,
-                &format!(
-                    "HTTP {} in {took} ms{}",
-                    reply.status,
-                    if correlation.is_empty() {
-                        String::new()
-                    } else {
-                        format!(", correlation id {}", self.clean(&correlation))
-                    }
-                ),
-            );
+            self.log_reply(&reply, took, &mut *log);
             if (200..400).contains(&reply.status) {
                 return Ok(reply);
             }
@@ -492,6 +486,138 @@ impl Transport {
             self.wait(wait, attempt, &mut *log).await;
             attempt += 1;
         }
+    }
+
+    /// Refuses an address that is not on the resource's own host.
+    fn admit(&self, resource: Resource, url: &Url) -> Result<()> {
+        let origin = Origin::of(&hosts::base(resource, self.hosts())?);
+        if origin.is_none() || Origin::of(url) != origin {
+            return Err(SpoError::ForeignOrigin {
+                what: "request address",
+                host: host_of(url),
+            });
+        }
+        Ok(())
+    }
+
+    async fn token(&self, resource: Resource, host: &str, log: Log<'_>) -> Result<HostToken> {
+        let token = self.tokens.token(resource, TOKEN_VALIDITY).await;
+        // What the provider tried before it failed is worth showing too.
+        self.log_notes(log);
+        let token = token.map_err(|error| SpoError::TokenUnavailable {
+            host: host.to_owned(),
+            source: Box::new(error),
+        })?;
+        if token.resource != resource {
+            return Err(SpoError::message(
+                "refusing to send a token to a host it was not issued for",
+            ));
+        }
+        Ok(token)
+    }
+
+    /// Sends an approved write once: the method, address and bytes of its
+    /// plan. It is never sent again, whatever comes back (R-21).
+    ///
+    /// Any 4xx but 408 and 429 is a refusal. A connection that could not be
+    /// opened carried nothing. Everything else that is not a readable success
+    /// leaves the outcome unclear, and the caller has to look. The plan comes
+    /// back for the report; it cannot be sent again.
+    pub async fn send(
+        &self,
+        write: ApprovedWrite,
+        log: Log<'_>,
+    ) -> Result<(WritePlan, WriteAnswer)> {
+        let plan = write.into_plan();
+        let route = plan.route();
+        let url = route.url(self.hosts())?;
+        self.admit(route.resource(), &url)?;
+        let host = host_of(&url);
+        let unreachable = |reason: String| SpoError::Unreachable {
+            host: host.clone(),
+            reason,
+            attempts: 1,
+        };
+        let token = self.token(route.resource(), &host, &mut *log).await?;
+        let body: Value = serde_json::from_slice(plan.body())?;
+        let method = route.method();
+        self.log(&mut *log, &format!("{method} {}", self.shown(&url)));
+        let Some(wire) = self.wire(&url) else {
+            return Err(unreachable("the connection failed".to_owned()));
+        };
+        let started = self.clock.elapsed();
+        let sent = self
+            .http
+            .0
+            .post(wire)
+            .timeout(self.settings.timeout)
+            .header(ACCEPT, accept_for(&url))
+            .header(CONTENT_TYPE, "application/json")
+            .bearer_auth(token.expose())
+            .body(plan.body().to_vec())
+            .send()
+            .await;
+        drop(token);
+        let failed = |reason: &str, log: Log<'_>| {
+            self.log(&mut *log, reason);
+            self.record_exchange(method, &url, Some(&body), None, Some(reason), log);
+        };
+        let response = match sent {
+            Ok(response) => response,
+            Err(error) if error.is_builder() => return Err(damaged_token()),
+            Err(error) => {
+                let reason = transport_failure(&error);
+                failed(&reason, log);
+                return if error.is_connect() {
+                    Err(unreachable(reason))
+                } else {
+                    Ok((plan, WriteAnswer::Unclear(reason)))
+                };
+            }
+        };
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let (received, cut) = match read_body(response, MAX_RESPONSE_BYTES).await {
+            Ok(received) => (received, None),
+            Err(BodyFailure::Cut(reason)) => (Vec::new(), Some(reason)),
+            Err(BodyFailure::TooLarge) => (Vec::new(), Some("the answer was too large".to_owned())),
+        };
+        self.register_secrets(&headers, &received);
+        let reply = Reply {
+            status,
+            headers,
+            body: received,
+        };
+        let took = self.clock.elapsed().saturating_sub(started).as_millis();
+        self.record_exchange(
+            method,
+            &url,
+            Some(&body),
+            Some(TracedResponse {
+                status,
+                headers: &reply.headers,
+                body: TracedBody::Json(&reply.body),
+                location: LocationShown::HostOnly,
+            }),
+            cut.as_deref(),
+            &mut *log,
+        );
+        self.log_reply(&reply, took, log);
+        match status {
+            408 | 429 => {}
+            400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
+            200..=299 => {
+                let answer = match (cut, self.json(&url, reply)) {
+                    (Some(reason), _) => WriteAnswer::Unclear(reason),
+                    (None, Ok(value)) => WriteAnswer::Accepted(value),
+                    (None, Err(error)) => WriteAnswer::Unclear(error.to_string()),
+                };
+                return Ok((plan, answer));
+            }
+            _ => {}
+        }
+        let reason = self.refusal(&host, &reply).to_string();
+        Ok((plan, WriteAnswer::Unclear(reason)))
     }
 
     /// Where a file's content is served from: the address in the 302 that
@@ -555,7 +681,7 @@ impl Transport {
         match sent {
             Err(reason) => {
                 if let Ok(url) = &public {
-                    self.record_exchange(url, None, Some(&reason), &mut *log);
+                    self.record_exchange("GET", url, None, None, Some(&reason), &mut *log);
                 }
                 Opened::Again(
                     SpoError::Unreachable {
@@ -570,7 +696,9 @@ impl Transport {
                 let status = response.status().as_u16();
                 if let Ok(url) = &public {
                     self.record_exchange(
+                        "GET",
                         url,
+                        None,
                         Some(TracedResponse {
                             status,
                             headers: response.headers(),
@@ -678,14 +806,7 @@ impl Transport {
         }
         let response = match request.send().await {
             Ok(response) => response,
-            // In practice a stored token that is not a valid header value,
-            // which fails the same way again.
-            Err(error) if error.is_builder() => {
-                return Attempt::Refused(SpoError::message(
-                    "the request could not be built, because the saved token is damaged; run \
-                     'spo auth login' again",
-                ))
-            }
+            Err(error) if error.is_builder() => return Attempt::Refused(damaged_token()),
             Err(error) => return Attempt::Transient(transport_failure(&error)),
         };
         let status = response.status().as_u16();
@@ -848,7 +969,9 @@ impl Transport {
     fn record(&self, url: &Url, outcome: &Attempt, log: Log<'_>) {
         match outcome {
             Attempt::Reply(reply) => self.record_exchange(
+                "GET",
                 url,
+                None,
                 Some(TracedResponse {
                     status: reply.status,
                     headers: &reply.headers,
@@ -858,9 +981,11 @@ impl Transport {
                 None,
                 log,
             ),
-            Attempt::Transient(reason) => self.record_exchange(url, None, Some(reason), log),
+            Attempt::Transient(reason) => {
+                self.record_exchange("GET", url, None, None, Some(reason), log);
+            }
             Attempt::Refused(error) => {
-                self.record_exchange(url, None, Some(&error.to_string()), log);
+                self.record_exchange("GET", url, None, None, Some(&error.to_string()), log);
             }
         }
     }
@@ -869,7 +994,9 @@ impl Transport {
     /// be written is reported once, and the command goes on.
     fn record_exchange(
         &self,
+        method: &str,
         url: &Url,
+        request_body: Option<&Value>,
         response: Option<TracedResponse<'_>>,
         error: Option<&str>,
         log: Log<'_>,
@@ -878,9 +1005,9 @@ impl Transport {
             return;
         };
         let exchange = Exchange {
-            method: "GET",
+            method,
             url,
-            request_body: None,
+            request_body,
             response,
             error,
         };
@@ -899,6 +1026,22 @@ impl Transport {
         if self.settings.verbose {
             let _ = writeln!(log, "[verbose] {line}");
         }
+    }
+
+    fn log_reply(&self, reply: &Reply, took: u128, log: Log<'_>) {
+        let correlation = correlation_id(&reply.headers);
+        self.log(
+            log,
+            &format!(
+                "HTTP {} in {took} ms{}",
+                reply.status,
+                if correlation.is_empty() {
+                    String::new()
+                } else {
+                    format!(", correlation id {}", self.clean(&correlation))
+                }
+            ),
+        );
     }
 
     /// Writes what the token provider did, before the request it was for.

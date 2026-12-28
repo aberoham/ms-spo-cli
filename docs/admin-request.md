@@ -27,7 +27,8 @@ already reach. These permissions do not give me access to any site.
 | SharePoint | `AllSites.Read` | read my own permissions on a site, which Graph does not show |
 
 **What it does not ask for.** No application permissions, no client secret or certificate, and no
-write permission. This version of the tool has no command that changes anything in SharePoint.
+write permission. The tool's one command that changes anything, creating a folder, refuses to run with
+this sign-in.
 
 **Safeguards you can set.** Single tenant; assignment required, with only me assigned; and your
 Conditional Access policies apply to it as to any other app.
@@ -58,4 +59,15 @@ say so in the request. The script grants them with `ACCESS=admin-read`.
 | SharePoint | `AllSites.FullControl`, in place of `AllSites.Read` | sign in to the `-admin` host (an Assumption: `docs/SPEC.md` Q4) |
 
 `AllSites.FullControl` is a broad permission to agree to, although it still gives you nothing beyond
-your own rights and the tool only reads. Ask for it only if you need it.
+your own rights, and the tool refuses to change anything with this sign-in. Ask for it only if you need it.
+
+## If you want to create folders
+
+Ask for these in place of the read permissions, and change the request to say so: its subject, and
+the paragraph on what it does not ask for. The script grants them with `ACCESS=write`. You can still
+change only what you can already change in a browser.
+
+| API | Delegated permission | Why |
+|---|---|---|
+| Microsoft Graph | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | create folders where you may |
+| SharePoint | `AllSites.Write` | the level that goes with them |

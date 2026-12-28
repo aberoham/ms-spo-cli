@@ -2,14 +2,19 @@
 
 `spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
-settings. So are the first commands of phase 2, which read lists. Live checks have begun:
+settings. So are the first commands of phase 2, which read lists, and the first write, `folder create`
+(step 5.1), which has not been tried on a live tenant. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
 
-1. **No writes before phase 5.** Do not add stubs, flags or routes for them.
-2. **Every request is a `ReadRoute`** in `src/routes.rs`, and only `src/http.rs` sends. A new route
-   also changes `tests/routes.rs` and `docs/api-notes.md`.
+1. **A write goes through `src/safety.rs`:** plan, approve, send once, read back. It is never sent
+   twice. Only a 404 means that something is absent. Phases 6 and 7 have not begun: add no stubs,
+   flags or routes for them. **Never try a write on a live tenant** unless the maintainer has named the
+   site for it.
+2. **Every request is a `ReadRoute` or a `WriteRoute`** in `src/routes.rs`, and only `src/http.rs`
+   sends. A new route also changes `tests/routes.rs` and `docs/api-notes.md`, and a new write
+   `docs/safety.md` and `docs/SPEC.md` too.
 3. **A route decides its host, and the host decides the token.** Never build an address from text in
    an answer. Two exceptions are checked in `http.rs`: a paging link must stay in the same
    collection, and a download address must be on one of the tenant's hosts and gets no token.
@@ -50,6 +55,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 | `auth.rs`, `token.rs`, `secrets.rs`, `config.rs` | sign-in, tokens per host, storage |
 | `hosts.rs`, `path.rs`, `routes.rs`, `odata.rs` | where a request goes |
 | `http.rs`, `error.rs`, `trace.rs`, `redact.rs` | sending it, and what came back |
+| `safety.rs` | plans, approval, and the report on what a write did |
 | `surface/`, `model/` | Graph and REST calls, and the shapes they return |
 | `transfer/` | download, and Microsoft's quickXorHash |
 | `man/spo.1` | the manual page, written by hand. It also covers commands that `docs/SPEC.md` plans |
@@ -58,6 +64,8 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 
 - `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
   one without editing that table.
+- `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test
+  expects, body included.
 - `tests/support` runs whole commands against six separate mock hosts. A request that no test
   expected answers 418 and fails the test, and every run is checked for tokens on the wrong host and
   secrets in the output. **Mount exact addresses, query included.**

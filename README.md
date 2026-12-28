@@ -1,6 +1,6 @@
 # spo
 
-**SharePoint Online from the terminal. Find out what an account can really do, then look and download. Read-only for now.**
+**SharePoint Online from the terminal. Find out what an account can really do, then look, download files and create folders.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
@@ -29,8 +29,9 @@ So `spo`:
   so and exits with code 4;
 - **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
 - **checks what it downloads** against SharePoint's own size and hash;
-- **changes nothing.** Apart from sign-in, every request it can send is a `GET`, and a test holds
-  the full list.
+- **changes nothing without your yes.** The one command that changes anything, `folder create`, shows
+  its plan, asks, sends the request once and reads the result back. A test holds the full list of
+  requests it can send.
 
 ```console
 $ spo doctor --site /sites/finance
@@ -113,6 +114,7 @@ spo list fields /sites/finance Invoices                 # the column names 'item
 spo item list /sites/finance Invoices --field Title,Author/Title --filter "Status eq 'Open'"
 spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo admin settings get                                  # needs --access admin-read and a role
+spo folder create '/sites/finance/Shared Documents/2027'   # needs --access write; asks first
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
@@ -122,14 +124,15 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 |---|---|
 | 0 | Success |
 | 1 | Failure |
-| 4 | Finished, but the answer is incomplete; `outcome.reasons` says why |
+| 3 | A change was not approved, so nothing was sent |
+| 4 | Finished, but the answer is incomplete, or a change could not be verified; `outcome.reasons` says why |
 | 130 | Interrupted |
 
 ## What is next
 
-More about lists, access reports, tenant administration and app-only sign-in. Then the commands that
-change things: uploading, moving and deleting files, sharing links, permissions and tenant settings,
-each shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+Uploading, moving and deleting files. Then more about lists, access reports, tenant administration
+and app-only sign-in, and after them sharing links, permissions and tenant settings. Every change is
+shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 
 ## Documentation

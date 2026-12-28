@@ -21,7 +21,7 @@ use ms_spo_cli::secrets::{AccountLocks, MemoryStore};
 use ms_spo_cli::token::{Access, AccessToken, Credential, SecretString};
 use serde_json::{json, Value};
 use url::form_urlencoded;
-use wiremock::matchers::{any, method, path};
+use wiremock::matchers::{any, body_json, header, method, path};
 use wiremock::{Match, Mock, MockServer, Request, ResponseTemplate};
 
 pub const CLIENT_ID: &str = "00000000-0000-4000-8000-000000000001";
@@ -153,6 +153,8 @@ pub struct Harness {
     pub my: MockServer,
     pub admin: MockServer,
     pub foreign: MockServer,
+    /// The writes a test expects: a host, and an exact path and query.
+    pub writes: Mutex<Vec<(String, String)>>,
 }
 
 impl Harness {
@@ -171,6 +173,7 @@ impl Harness {
             my: MockServer::start().await,
             admin: MockServer::start().await,
             foreign: MockServer::start().await,
+            writes: Mutex::default(),
         };
         // wiremock answers 404 to what it does not know, which the tool
         // would take for SharePoint's own answer.
@@ -300,6 +303,35 @@ impl Harness {
             .await;
     }
 
+    /// Answers a `POST` with exactly this body, and lets a run send it. Any
+    /// other `POST` fails the test.
+    pub async fn on_write(
+        &self,
+        host: &str,
+        target: &str,
+        body: &Value,
+        response: ResponseTemplate,
+    ) {
+        self.writes
+            .lock()
+            .unwrap()
+            .push((host.to_owned(), target.to_owned()));
+        Mock::given(method("POST"))
+            .and(Exactly(target.to_owned()))
+            .and(header("content-type", "application/json"))
+            .and(body_json(body))
+            .respond_with(response)
+            .mount(self.server(host))
+            .await;
+    }
+
+    /// How many writes a host was sent.
+    pub async fn written(&self, host: &str) -> usize {
+        let requests = self.server(host).received_requests().await.unwrap();
+        let sent = requests.iter().filter(|request| request.method != "GET");
+        sent.count()
+    }
+
     /// Answers the redemption of a refresh token for `host`.
     pub async fn redeem(&self, scope: &str, response: ResponseTemplate) {
         Mock::given(method("POST"))
@@ -366,7 +398,7 @@ impl Harness {
     }
 
     /// `run`, with the `Env` changed first. Every run is checked: no host
-    /// got a request that is not a read, that carries another host's token,
+    /// got a write that no test expected, a request that carries another host's token,
     /// or that no test expected; and no secret was printed or left in a
     /// file.
     pub async fn run_with(
@@ -400,7 +432,13 @@ impl Harness {
             for request in self.server(host).received_requests().await.unwrap() {
                 let target = sent(&request);
                 assert_ne!(host, FOREIGN, "a request left the tenant: {target}");
-                assert_eq!(request.method.as_str(), "GET", "{host}{target}");
+                let write = (host.to_owned(), target.clone());
+                let expected = match request.method.as_str() {
+                    "GET" => true,
+                    "POST" => self.writes.lock().unwrap().contains(&write),
+                    _ => false,
+                };
+                assert!(expected, "{} {host}{target}", request.method);
                 assert_eq!(
                     request.headers["user-agent"],
                     concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"))
@@ -769,4 +807,53 @@ impl BrowserOpener for ScriptedBrowser {
         play();
         Ok(())
     }
+}
+
+pub const ITEM_QUERY: &str = "$select=id,name,size,file,folder,package,root,parentReference,\
+webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
+
+/// The folder that `folder create` puts `/sites/finance/Docs/<name>` in, and
+/// the requests about it.
+pub const NEW_FOLDER: &str = "/sites/finance/Docs/2027";
+pub const CREATE: &str = "/v1.0/drives/D1/items/ROOT/children";
+
+pub fn holder_target() -> String {
+    let address = format!("https://{TENANT}/sites/finance/Docs");
+    let id = ms_spo_cli::path::share_id(&address);
+    format!("/v1.0/shares/{id}/driveItem?{ITEM_QUERY}")
+}
+
+pub fn child_target(name: &str) -> String {
+    let name = ms_spo_cli::path::encode(name);
+    format!("/v1.0/drives/D1/items/ROOT:/{name}?{ITEM_QUERY}")
+}
+
+pub fn new_folder(id: &str, name: &str) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "folder": {"childCount": 0},
+        "parentReference": {"driveId": "D1", "id": "ROOT"},
+        "webUrl": format!("https://{TENANT}/sites/finance/Docs/{}", ms_spo_cli::path::encode(name)),
+        "sharepointIds": {"siteUrl": format!("https://{TENANT}/sites/finance")},
+    })
+}
+
+pub fn create_body(name: &str) -> Value {
+    json!({"name": name, "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})
+}
+
+/// The library exists, and holds nothing called `name` the first time.
+pub async fn mount_free_name(harness: &Harness, name: &str) {
+    let mut library = new_folder("ROOT", "Docs");
+    library["webUrl"] = format!("https://{TENANT}/sites/finance/Docs").into();
+    harness.json(GRAPH, &holder_target(), library).await;
+    harness
+        .first(
+            GRAPH,
+            &child_target(name),
+            1,
+            graph_error(404, "itemNotFound"),
+        )
+        .await;
 }

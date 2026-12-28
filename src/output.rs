@@ -115,6 +115,8 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "evidence",
     // Why part of a result is missing: it can name a folder or a file.
     "reasons",
+    // What the reads before a write found: it names a site.
+    "preflight",
 ];
 
 /// Wraps every non-empty string under a key in `UNTRUSTED_KEYS`, at any

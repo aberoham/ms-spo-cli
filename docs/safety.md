@@ -1,20 +1,31 @@
 # What `spo` can and cannot do
 
-## It only reads
+## It changes one thing, and asks first
 
-This version has no command that changes anything in a tenant.
+`spo folder create` creates a folder. No other command changes anything in a tenant.
 
-- Every request it can send to Graph or SharePoint is listed in `src/routes.rs`, and all of them are
-  `GET`. `tests/routes.rs` holds the same list and fails if they differ.
-- The only `POST`s go to Microsoft's sign-in service.
-- Only `src/http.rs` sends HTTP. A test searches the source for anything else that does.
+- **It shows a plan**: the account, the exact request, what it will do and what was checked before.
+  `--dry-run` stops there.
+- **It needs your approval**: `y` at the prompt, or `--yes`. Without either, nothing is sent and the exit
+  code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
+- **It sends the request once**, whatever the answer. It never repeats a change by itself.
+- **It reads the result back.** Anything but `verified` exits 4 and says what was found.
+- **It does nothing more than the plan says.** It creates no missing parent folders and replaces nothing.
+- **A sign-in at level `read` or `admin-read` cannot run it.** `--no-write`, or `SPO_NO_WRITE=true`,
+  refuses it for any sign-in. Both are safety catches inside `spo`, not limits on the token.
+
+If you press Ctrl-C after the request was sent, `spo` says that the change may have been made.
+
+Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`. Reads are `GET`s
+and have a type of their own, so a command that reads cannot send a change. `tests/routes.rs` holds the
+same lists and fails if they differ. Only `src/http.rs` sends HTTP, and a test searches the source for
+anything else that does.
 
 Two reads have side effects that you may care about. **A download can appear in the audit log** and
 in a file's activity, as it would from a browser. **Opening many files or sites counts towards
 throttling limits** that your other tools share.
 
-Writes are planned. Each will show its plan, need approval, be sent once and be read back
-(`docs/SPEC.md` section 7).
+Other changes are planned, and will work the same way (`docs/SPEC.md` section 7).
 
 ## It never gives you access
 

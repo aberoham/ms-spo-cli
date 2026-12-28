@@ -1,6 +1,7 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
-Status: v1.2, 2026-12-28. Phases 0 and 1 are built, and the first commands of phase 2. The live checks
+Status: v1.3, 2026-12-28. Phases 0 and 1 are built, the first commands of phase 2, and step 5.1, which
+the maintainer brought forward. The live checks
 of PR 1.9 have begun: `docs/api-notes.md` has the answers. Section 13 lists what changed while building.
 
 Target repository: `github.com/aberoham/ms-spo-cli`, MIT licence. Binary: `spo`.
@@ -121,7 +122,9 @@ Two events in this history shape the design:
 As in `purview`, with the prefix `SPO_`: `--json`, `--results-only`, `--plain`,
 `--select`, `--account`, `--verbose`, `--timeout`, `--no-input`, `--no-write`, `--yes`,
 `--dry-run`, `--expect-digest`, `--trace DIR`, `--wrap-untrusted`, `--version`, `--help`.
-`--no-write`, `--yes`, `--dry-run` and `--expect-digest` arrive with the first write, in phase 5.
+`--no-write` (`SPO_NO_WRITE`) refuses a write before anything is sent, a dry run included. `--dry-run`
+and `--expect-digest` are refused on a command that is not a write. No variable stands for `--yes`,
+unlike in `purview`: an approval left in a shell's settings would approve every later write.
 `--ca-bundle FILE` adds certificates (section 4.5).
 A site is always a positional argument or `--site`. There is no remembered "current site".
 
@@ -151,6 +154,10 @@ The same as `purview`:
 
 Exit 4 matters more here than in `purview`. A list that stopped early, a permission report with
 unreadable parts and a write that could not be read back all exit 4, never 0 (R-14, R-20).
+
+A write's `results` are `{"applied", "check", "plan", "result"}`. `applied` is `true` when the write was
+verified, `false` when nothing was sent, and `null` when it is not known. With exit 3 the envelope
+also has `error`, and `--results-only` does not remove it.
 
 JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`.
 Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list` does, and
@@ -237,7 +244,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 
 | Command | Surface | Recovery | From |
 |---|---|---|---|
-| `folder create` | G | recycle bin | 5 |
+| `folder create <path>` | G | recycle bin | 5 |
 | `file upload [--replace]` | G | version history | 5 |
 | `file rename`, `file move`, `file copy` | G | reverse move, or delete the copy | 5 |
 | `file delete`, `folder delete` | G | recycle bin | 5 |
@@ -251,6 +258,9 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin app-grant add`, `list`, `remove` (`Sites.Selected`) | G | reverse command | 7 |
+
+`folder create` takes the whole path of the new folder. Settled by the maintainer on 28 December 2026:
+a parent that does not exist stops it, and a name that is taken is an error and changes nothing.
 
 **Not offered in v1:** permanent delete, emptying a recycle bin, purging a deleted site, version
 trimming, and checking in or discarding someone else's check-out.
@@ -276,8 +286,8 @@ experience of file transfer through Graph.
 
 ### 4.2 Crate layout
 
-The layout once every phase is built. Phase 1 has no `poll.rs`, `safety.rs`, `csom.rs`, `admin.rs`,
-`upload.rs`, `ReadPost` or `WriteRoute`: each arrives with its first use.
+The layout once every phase is built. There is no `poll.rs`, `csom.rs`, `admin.rs`, `upload.rs` or
+`ReadPost` yet: each arrives with its first use.
 
 ```text
 src/
@@ -352,8 +362,10 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   `Retry-After` in both forms up to 60 s, otherwise exponential back-off with jitter. A 500 is
   retried only when its error code is not a known permanent one: the list-view threshold arrives
   as a 500 (R-15).
-- **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success is
-  `WriteOutcomeUnknown`, followed by a read to find out what happened.
+- **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
+  and a read follows to find out what happened. The result is `unverified` whatever that read shows,
+  because someone else may have made the same change. Any other 4xx, or a connection that could not be
+  opened, is a plain failure: nothing was changed.
 - **Throttling.** Honour `Retry-After` on 429 and 503. Do not depend on `RateLimit` headers:
   Microsoft's page recommends them in one place and says SharePoint does not return them in
   another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary
@@ -589,7 +601,8 @@ whose output includes the exact command to undo it.
 ### 7.1 Plan, approve, send, read back
 
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
-`WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). `--dry-run`,
+`WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
+the account, tenant, host, method, path and body. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
@@ -829,7 +842,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 5: file writes
 
-- **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21).
+- **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and checked
+  against mock servers only.
   **5.2** `file upload` (R-17, R-22). **5.3** Rename, move, copy (R-23).
   **5.4** Delete and `recycle-bin restore`. **5.5 live**, on a disposable site.
 
@@ -907,6 +921,7 @@ Settled by the maintainer on 27 December 2026.
 | Q12 | Does an unmanaged-device policy block API downloads? | 1.9 |
 | Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? | 1.9 |
 | Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? | 1.9 |
+| Q15 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
 
 ### 12.3 Risks
 
@@ -938,10 +953,12 @@ v1.0 they should replace `-admin` routes.
 |---|---|---|
 | 3.5 | `file` commands use Graph alone | They fall back to SharePoint when `/shares` refuses (Q13) |
 | 3.1 | Every global flag from the start | Flags for writes arrive with the writes |
+| 3.1 | `SPO_YES`, as in `purview` | None |
+| 4.5 | A code `WriteOutcomeUnknown` | The result is printed with the check `unverified`, and exits 4 |
 | 4.2, 4.4 | `ReadPost` in phase 1 | No phase 1 command needs a `POST`, so it arrives in phase 2 |
 | 4.7 | Literals encoded the same way everywhere | Quotes are encoded too in a query |
 | 6.3 | `doctor` tests `-admin` at every level | Only at the admin levels; otherwise `unknown` |
-| 12.2 | 12 questions | 14 |
+| 12.2 | 12 questions | 15 |
 | 7.5 | Query values removed from every address printed | Removed from errors, `--verbose` and `--trace`; results show addresses whole |
 | 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
 | 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |
