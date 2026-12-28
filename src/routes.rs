@@ -23,6 +23,34 @@ pub enum Securable {
     List,
 }
 
+impl Securable {
+    /// It, below `_api`.
+    fn object(self, path: &ServerRelativePath) -> String {
+        let at = ODataLiteral::new(path.as_str()).encoded();
+        match self {
+            Self::Web => "web".to_owned(),
+            Self::File => {
+                format!("web/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields")
+            }
+            Self::Folder => {
+                format!("web/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields")
+            }
+            Self::List => format!("web/GetList({at})"),
+        }
+    }
+}
+
+/// What to read about the permissions of a `Securable`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Security {
+    /// Whether it has permissions of its own.
+    Inheritance,
+    /// Who was given which rights, its own or inherited.
+    Assignments,
+    /// The nearest thing above it, or itself, that has its own permissions.
+    DefinedAt,
+}
+
 /// A list by its title or its id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ListRef {
@@ -155,6 +183,12 @@ pub enum ReadRoute {
         on: Securable,
         path: ServerRelativePath,
     },
+    SecurityOf {
+        web: Place,
+        on: Securable,
+        path: ServerRelativePath,
+        what: Security,
+    },
     /// The lists and libraries of a web. SharePoint sends them all at once.
     Lists(Place),
     List {
@@ -222,6 +256,7 @@ impl ReadRoute {
             | Self::Groups(place) => place.resource,
             Self::DocumentPath { web, .. }
             | Self::MyPermissions { web, .. }
+            | Self::SecurityOf { web, .. }
             | Self::List { web, .. }
             | Self::Columns { web, .. }
             | Self::Rows { web, .. }
@@ -301,19 +336,24 @@ impl ReadRoute {
             Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
             Self::Members { web, group } => api(web, &format!("web/sitegroups({group})/users")),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
-            Self::MyPermissions { web, on, path } => {
-                let at = ODataLiteral::new(path.as_str()).encoded();
-                let object = match on {
-                    Securable::Web => "web".to_owned(),
-                    Securable::File => format!(
-                        "web/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields"
-                    ),
-                    Securable::Folder => format!(
-                        "web/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields"
-                    ),
-                    Securable::List => format!("web/GetList({at})"),
-                };
-                api(web, &format!("{object}/EffectiveBasePermissions"))
+            Self::MyPermissions { web, on, path } => api(
+                web,
+                &format!("{}/EffectiveBasePermissions", on.object(path)),
+            ),
+            Self::SecurityOf {
+                web,
+                on,
+                path,
+                what,
+            } => {
+                let object = on.object(path);
+                match what {
+                    Security::Inheritance => api(web, &object),
+                    Security::Assignments => api(web, &format!("{object}/RoleAssignments")),
+                    Security::DefinedAt => {
+                        api(web, &format!("{object}/FirstUniqueAncestorSecurableObject"))
+                    }
+                }
             }
         })
     }

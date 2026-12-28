@@ -1,4 +1,4 @@
-//! `access mine` and `access broken`.
+//! `access show`, `access mine` and `access broken`.
 
 use std::io::Write;
 
@@ -11,6 +11,8 @@ use crate::capability::Need;
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
+use crate::model::access::{is_link, kind as principal_kind, Assignment, Report, Via, Way};
+use crate::model::group::Member;
 use crate::model::list::List;
 use crate::model::permission::PermissionMask;
 use crate::model::wire::text;
@@ -21,12 +23,36 @@ use crate::routes::{ListRef, Securable};
 use crate::surface::rest;
 
 pub const NEEDS: &[Need] = &[
+    super::list::need("access show"),
     super::list::need("access mine"),
     super::list::need("access broken"),
 ];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AccessCommand {
+    #[command(
+        about = "Show who can reach a site, library, folder, file or list, and how",
+        long_about = "\
+Show who can reach a site, library, folder, file or list: their rights, every \
+way by which those reach them (given directly, through a SharePoint group, \
+through a sharing link, or as an administrator of the site), and where the \
+permissions are defined.
+
+A security group or Microsoft 365 group is shown as one entry; the people in \
+it are not. A sharing link is an entry of its own, which says who can use it, \
+beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, \
+is left out unless --include-limited is given.
+
+SharePoint shows this only to somebody who may see permissions, and hides who \
+the administrators are from somebody who is not one. When a part could not \
+be read, the command says which and exits 4. A policy can still refuse \
+somebody who is shown here.",
+        after_help = "\
+Examples:
+  spo access show /sites/finance
+  spo access show '/sites/finance/Shared Documents/Q1 report.xlsx' --json"
+    )]
+    Show(AccessShow),
     #[command(
         about = "Show your own effective permissions on a site, library, folder, file or list",
         long_about = "\
@@ -67,6 +93,14 @@ Examples:
 }
 
 #[derive(Debug, Clone, Args)]
+pub struct AccessShow {
+    #[command(flatten)]
+    target: super::file::TargetArgs,
+    #[arg(long, help = "Show Limited Access as well")]
+    include_limited: bool,
+}
+
+#[derive(Debug, Clone, Args)]
 pub struct AccessBroken {
     #[arg(value_name = "SITE", help = "Address or path of a site or subsite")]
     site: String,
@@ -81,6 +115,10 @@ pub struct AccessBroken {
 }
 
 pub enum Ready {
+    Show {
+        target: Target,
+        limited: bool,
+    },
     Mine(Target),
     Broken {
         site: Typed,
@@ -98,6 +136,7 @@ pub struct AccessMine {
 impl AccessCommand {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Show(_) => "access show",
             Self::Mine(_) => "access mine",
             Self::Broken(_) => "access broken",
         }
@@ -105,6 +144,10 @@ impl AccessCommand {
 
     pub fn check(self) -> Result<Ready> {
         Ok(match self {
+            Self::Show(show) => Ready::Show {
+                target: show.target.check()?,
+                limited: show.include_limited,
+            },
             Self::Mine(mine) => Ready::Mine(mine.target.check()?),
             Self::Broken(args) => Ready::Broken {
                 site: Typed::parse("SITE", &args.site)?.site("SITE")?,
@@ -123,6 +166,7 @@ impl Ready {
         session: &Session,
     ) -> Result<Outcome> {
         match self {
+            Self::Show { target, limited } => show(env, options, session, &target, limited).await,
             Self::Mine(target) => mine(env, options, session, &target).await,
             Self::Broken { site, list, hidden } => {
                 broken(env, options, session, &site, list.as_ref(), hidden).await
@@ -201,6 +245,291 @@ pub async fn permissions(
     Err(last.unwrap_or_else(|| SpoError::message("the target has no permissions to read")))
 }
 
+fn kind_name(kind: Securable) -> &'static str {
+    match kind {
+        Securable::Web => "site",
+        Securable::File => "file",
+        Securable::Folder => "folder",
+        Securable::List => "list",
+    }
+}
+
+/// What `FirstUniqueAncestorSecurableObject` is. It has no kind of its own in
+/// an answer without metadata, so its properties tell.
+fn defined_at(value: &Value) -> Value {
+    let kind = if value.get("BaseTemplate").is_some() {
+        "list"
+    } else if value.get("WebTemplate").is_some() {
+        "site"
+    } else if value.get("FileSystemObjectType").is_some() {
+        match value.get("FileSystemObjectType").and_then(Value::as_i64) {
+            Some(1) => "folder",
+            _ => "file or row",
+        }
+    } else {
+        "unknown"
+    };
+    json!({
+        "type": kind,
+        "title": text(value, &["Title"]),
+        "path": text(value, &["ServerRelativeUrl"]),
+        "id": value.get("Id").cloned().unwrap_or_default(),
+    })
+}
+
+async fn show(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    target: &Target,
+    limited: bool,
+) -> Result<Outcome> {
+    const HEADERS: &[&str] = &["NAME", "TYPE", "RIGHTS", "HOW", "LOGIN"];
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    let place = super::file::place(env, session, target).await?;
+    let (web, on, _) = permissions(env, session, &place).await?;
+    let transport = &session.transport;
+    let path = &place.path;
+    // Refused here, there is nothing to show.
+    let listing = rest::assignments(transport, &web, on, path, &mut env.stderr).await?;
+    let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
+    let own = rest::inheritance(transport, &web, on, path, &mut env.stderr).await;
+    let own = match own {
+        Ok(Some(own)) => Some(own),
+        Ok(None) => {
+            reasons.push("SharePoint did not say whether it has permissions of its own".to_owned());
+            None
+        }
+        Err(error) => {
+            reasons.push(format!(
+                "whether it has permissions of its own could not be read: {error}"
+            ));
+            None
+        }
+    };
+    let above = if own == Some(false) {
+        match rest::defined_at(transport, &web, on, path, &mut env.stderr).await {
+            Ok(value) => {
+                let above = defined_at(&value);
+                let named = ["title", "path", "id"]
+                    .iter()
+                    .any(|key| !above[*key].is_null());
+                if above["type"] == "unknown" || !named {
+                    reasons.push(
+                        "SharePoint named where its permissions are defined in a form this tool \
+                         does not know"
+                            .to_owned(),
+                    );
+                }
+                Some(above)
+            }
+            Err(error) => {
+                reasons.push(format!(
+                    "where its permissions are defined could not be read: {error}"
+                ));
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let mut report = Report::default();
+    let mut groups = Vec::new();
+    let (mut hidden, mut unread) = (0, 0);
+    let mut stopped = false;
+    for value in &listing.items {
+        let Some(assignment) = Assignment::read(value) else {
+            unread += 1;
+            continue;
+        };
+        let roles: Vec<String> = assignment
+            .roles
+            .iter()
+            .filter(|role| limited || !role.limited)
+            .map(|role| role.name.clone())
+            .collect();
+        if roles.is_empty() {
+            hidden += 1;
+            continue;
+        }
+        let member = &assignment.member;
+        if member.kind() != "SharePoint group" {
+            let way = Way {
+                via: Via::Direct,
+                group: None,
+                roles,
+            };
+            report.add(member, way);
+            continue;
+        }
+        let via = if is_link(member) {
+            Via::Link
+        } else {
+            Via::Group
+        };
+        // Everybody who holds a link can use it, whoever has done so yet.
+        if via == Via::Link {
+            let way = Way {
+                via,
+                group: None,
+                roles: roles.clone(),
+            };
+            report.add(member, way);
+        }
+        let people = match member.id {
+            Some(id) if !stopped => rest::members(transport, &web, id, &mut env.stderr).await,
+            Some(_) => Err(SpoError::message("not asked, after the failure before")),
+            None => Err(SpoError::message("SharePoint gave no id for the group")),
+        };
+        let count = match people {
+            Ok(people) => {
+                if let Some(stopped) = &people.stopped {
+                    reasons.push(format!(
+                        "the group \"{}\" was not read to the end: {stopped}",
+                        cell(&member.title)
+                    ));
+                }
+                for person in &people.items {
+                    let way = Way {
+                        via,
+                        group: member.title.clone(),
+                        roles: roles.clone(),
+                    };
+                    report.add(&Member::read(person), way);
+                }
+                Some(people.items.len())
+            }
+            Err(error) => {
+                reasons.push(format!(
+                    "who is in the group \"{}\" could not be read: {error}",
+                    cell(&member.title)
+                ));
+                // The next one would only fail the same way.
+                stopped |= !about_one_list(&error);
+                // The group stands for the people in it.
+                if via == Via::Group {
+                    let way = Way {
+                        via: Via::Direct,
+                        group: None,
+                        roles: roles.clone(),
+                    };
+                    report.add(member, way);
+                }
+                None
+            }
+        };
+        groups.push(json!({
+            "id": member.id,
+            "title": member.title,
+            "sharingLink": via == Via::Link,
+            "roles": roles,
+            "memberCount": count,
+        }));
+    }
+    if unread > 0 {
+        reasons.push(format!(
+            "{unread} entries do not say who was given what in a form this tool knows"
+        ));
+    }
+
+    let admins = match super::site::administrators(env, session, &web).await {
+        Ok((admins, doubts)) => {
+            reasons.extend(doubts);
+            admins
+        }
+        Err(error) => {
+            reasons.push(format!(
+                "who administers the site could not be read: {error}"
+            ));
+            Vec::new()
+        }
+    };
+    for admin in &admins {
+        let way = Way {
+            via: Via::SiteAdmin,
+            group: None,
+            roles: vec!["Full Control".to_owned()],
+        };
+        report.add(admin, way);
+    }
+
+    let hosts = session.hosts()?;
+    let rows = report
+        .reachers
+        .iter()
+        .map(|reacher| {
+            let ways: Vec<String> = reacher
+                .ways
+                .iter()
+                .map(|way| match &way.group {
+                    Some(group) if way.via == Via::Group => format!("group {group}"),
+                    _ => way.via.as_str().to_owned(),
+                })
+                .collect();
+            vec![
+                cell(&reacher.who.title),
+                principal_kind(&reacher.who).to_owned(),
+                reacher.roles().join(", "),
+                ways.join("; "),
+                cell(&reacher.who.login),
+            ]
+        })
+        .collect();
+    let defined = match (&own, &above) {
+        (Some(true), _) => "here".to_owned(),
+        (_, Some(above)) => format!(
+            "{} {}",
+            text(above, &["type"]).unwrap_or_default(),
+            text(above, &["path"])
+                .or_else(|| text(above, &["title"]))
+                .unwrap_or_default()
+        ),
+        _ => "unknown".to_owned(),
+    };
+    let mut about = vec![
+        ("Site", web.address(hosts)),
+        ("Target", format!("{} ({})", place.path, kind_name(on))),
+        ("Permissions defined", defined),
+    ];
+    if hidden > 0 {
+        about.push((
+            "Limited Access only",
+            format!("{hidden} entries, not shown"),
+        ));
+    }
+    let count = report.reachers.len();
+    let results = json!({
+        "site": web.address(hosts),
+        "path": place.path.as_str(),
+        "type": kind_name(on),
+        "ownPermissions": own,
+        "definedAt": above,
+        "limitedAccessNotShown": hidden,
+        "principals": report.reachers.iter().map(|one| one.to_json()).collect::<Vec<_>>(),
+        "groups": groups,
+    });
+    deliver(
+        env,
+        options,
+        results,
+        count,
+        &Completeness {
+            reasons,
+            note: Some(
+                "the people inside a security group or Microsoft 365 group are not shown, and a \
+                 policy can still refuse somebody who is",
+            ),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about,
+            headers: HEADERS,
+            rows,
+        },
+    )
+}
+
 async fn mine(
     env: &mut Env,
     options: &OutputOptions,
@@ -221,12 +550,7 @@ async fn mine(
     };
     let hosts = session.hosts()?;
     let site_admin = user.get("IsSiteAdmin").and_then(Value::as_bool);
-    let kind = match kind {
-        Securable::Web => "site",
-        Securable::File => "file",
-        Securable::Folder => "folder",
-        Securable::List => "list",
-    };
+    let kind = kind_name(kind);
     let login = text(&user, &["LoginName"]);
     let results = json!({
         "site": web.address(hosts),

@@ -21,6 +21,8 @@ labels are those of [the specification](SPEC.md).
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
+| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Community |
+| Where permissions are defined | REST `GET …/FirstUniqueAncestorSecurableObject` | Community |
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
@@ -92,6 +94,10 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   (Observed). Assumption: an administrator sees them all.
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
+- `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
+  `spo-grid-all-users` is everyone except guests (Community).
+- The third part of a link group's name says who can use the link, such as `OrganizationEdit`
+  (Community). Assumption: its members are those who have used it or whom it was made for.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 

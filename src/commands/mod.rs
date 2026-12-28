@@ -193,6 +193,8 @@ pub fn deliver(
 pub fn warn(env: &mut Env, completeness: &Completeness) -> Result<()> {
     use std::io::Write;
     for line in completeness.lines() {
+        // A reason can quote a name, and a name can hold an address.
+        let line = crate::redact::urls_in_text(&line, &env.redactor);
         writeln!(env.stderr, "{}", sanitize(&line))?;
     }
     Ok(())

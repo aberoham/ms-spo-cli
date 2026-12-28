@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
+use crate::model::access::Assignment;
 use crate::model::group::{Group, Member};
 use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
@@ -14,7 +15,7 @@ use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{GroupRef, ListRef, ReadRoute, Securable};
+use crate::routes::{GroupRef, ListRef, ReadRoute, Securable, Security};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -270,6 +271,60 @@ pub async fn recycle_bin(
         query.push(("$filter", filter));
     }
     transport.list(&route, &query, None, log).await
+}
+
+/// Whether something has permissions of its own.
+pub async fn inheritance(
+    transport: &Transport,
+    web: &Place,
+    on: Securable,
+    path: &ServerRelativePath,
+    log: Log<'_>,
+) -> Result<Option<bool>> {
+    let route = security(web, on, path, Security::Inheritance);
+    transport
+        .get(&route, &[("$select", UNIQUE)], log)
+        .await
+        .map(|answer| answer.get(UNIQUE).and_then(Value::as_bool))
+}
+
+/// The nearest thing with permissions of its own, whatever kind it is.
+pub async fn defined_at(
+    transport: &Transport,
+    web: &Place,
+    on: Securable,
+    path: &ServerRelativePath,
+    log: Log<'_>,
+) -> Result<Value> {
+    transport
+        .get(&security(web, on, path, Security::DefinedAt), &[], log)
+        .await
+        .and_then(|answer| filled(answer, "where the permissions are defined"))
+}
+
+/// Who was given which rights, inherited ones included.
+pub async fn assignments(
+    transport: &Transport,
+    web: &Place,
+    on: Securable,
+    path: &ServerRelativePath,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let query = [
+        ("$select", Assignment::SELECT),
+        ("$expand", "Member,RoleDefinitionBindings"),
+    ];
+    let route = security(web, on, path, Security::Assignments);
+    transport.list(&route, &query, None, log).await
+}
+
+fn security(web: &Place, on: Securable, path: &ServerRelativePath, what: Security) -> ReadRoute {
+    ReadRoute::SecurityOf {
+        web: web.clone(),
+        on,
+        path: path.clone(),
+        what,
+    }
 }
 
 /// The administrators among the users of a site collection.

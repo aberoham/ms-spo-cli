@@ -352,14 +352,13 @@ async fn get(
     )
 }
 
-async fn admins(
+/// The administrators of a site, and why they may not be all of them.
+pub async fn administrators(
     env: &mut Env,
-    options: &OutputOptions,
     session: &Session,
-    typed: &Typed,
-) -> Result<Outcome> {
-    let place = place(session, typed)?;
-    let listing = rest::site_admins(&session.transport, &place, &mut env.stderr).await?;
+    place: &Place,
+) -> Result<(Vec<Member>, Vec<String>)> {
+    let listing = rest::site_admins(&session.transport, place, &mut env.stderr).await?;
     let mut admins: Vec<Member> = listing.items.iter().map(Member::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     // Never call somebody an administrator because a filter was ignored.
@@ -372,7 +371,7 @@ async fn admins(
             sent - admins.len()
         ));
     }
-    let user = rest::current_user(&session.transport, &place, &mut env.stderr).await;
+    let user = rest::current_user(&session.transport, place, &mut env.stderr).await;
     match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
         // The one who asks is an administrator, so the list cannot be empty.
         Ok(Some(true)) if admins.is_empty() => reasons.push(
@@ -394,6 +393,17 @@ async fn admins(
              not, administrators may be missing: {error}"
         )),
     }
+    Ok((admins, reasons))
+}
+
+async fn admins(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    typed: &Typed,
+) -> Result<Outcome> {
+    let place = place(session, typed)?;
+    let (admins, reasons) = administrators(env, session, &place).await?;
     let rows = admins
         .iter()
         .map(|user| {

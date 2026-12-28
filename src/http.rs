@@ -1152,12 +1152,16 @@ pub fn register_address(address: &str, redactor: &Redactor) {
 }
 
 /// Whether an entry carries an id: Graph's `id`, or SharePoint's `Id`, which
-/// is a number on a row of a list.
+/// is a number on a row of a list. A role assignment has the id of whom it is
+/// for.
 fn has_id(resource: Resource, entry: &Value) -> bool {
     if resource == Resource::Graph {
         return text(entry, &["id"]).is_some();
     }
-    text(entry, &["Id"]).is_some() || entry.get("Id").is_some_and(Value::is_number)
+    text(entry, &["Id"]).is_some()
+        || ["Id", "PrincipalId"]
+            .iter()
+            .any(|name| entry.get(*name).is_some_and(Value::is_number))
 }
 
 /// Every filter in a request's address, decoded. A request of `spo` has one
