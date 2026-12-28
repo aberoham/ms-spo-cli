@@ -262,8 +262,14 @@ pub async fn rows(
                 ));
                 return Ok(best);
             }
-            Ok(listing) if listing.items.len() < best.items.len() && listing.stopped.is_some() => {
-                best.stopped = listing.stopped;
+            Ok(listing) if listing.items.len() < best.items.len() => {
+                best.stopped = listing.stopped.or_else(|| {
+                    Some(
+                        "a second reading, in smaller pages, got fewer rows, so the list probably \
+                         changed; run the command again"
+                            .to_owned(),
+                    )
+                });
                 if !listing.too_large {
                     return Ok(best);
                 }

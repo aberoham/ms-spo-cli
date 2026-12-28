@@ -493,6 +493,9 @@ mod tests {
             .as_str()
             .unwrap()
             .contains(&format!("[UNTRUSTED:{id}]")));
+        assert!(value["untrustedNotice"]
+            .to_string()
+            .contains("the keys are column names"));
         assert_eq!(value["count"], 1);
         // An address stays whole, unless it is a registered secret.
         let redactor = Redactor::new();

@@ -2051,6 +2051,33 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
         let run = harness.run(&[ROWS, &["--json"]].concat()).await.expect(4);
         assert_eq!(run.json()["count"], 1);
     }
+
+    // A second reading that gets less far leaves the first in place, and the
+    // smallest pages can still finish the list.
+    let page = |ids: &[u64], more: bool| {
+        let rows: Vec<Value> = ids.iter().map(|id| json!({ "Id": id })).collect();
+        let link = more.then(|| format!("https://{TENANT}{next}"));
+        json!({"value": rows, "odata.nextLink": link})
+    };
+    for (second, third, exit, count) in [
+        (page(&[1], false), None, 4, 2),
+        (page(&[1], true), Some(page(&[1, 2, 3], false)), 0, 3),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 3).await;
+        let first = page(&[1, 2], true);
+        harness.json(TENANT, &rows_target("$top=500"), first).await;
+        harness.json(TENANT, &next, large.clone()).await;
+        harness.json(TENANT, &rows_target("$top=100"), second).await;
+        if let Some(third) = third {
+            harness.json(TENANT, &rows_target("$top=10"), third).await;
+        }
+        let run = harness
+            .run(&[ROWS, &["--json"]].concat())
+            .await
+            .expect(exit);
+        assert_eq!(run.json()["count"], count);
+    }
 }
 
 #[tokio::test]
