@@ -1474,3 +1474,99 @@ async fn site_admins_are_only_those_sharepoint_calls_so() {
         assert!(answer["outcome"].to_string().contains(says), "{answer}");
     }
 }
+
+#[tokio::test]
+async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
+    let all = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+               LastItemModifiedDate,RootFolder%2FServerRelativeUrl";
+    let id = |n: u32| format!("00000000-0000-4000-8000-0000000000{n}");
+    let list = |n: u32, title: &str, items: u64, hidden: bool, own: Value| {
+        json!({"Id": id(n), "Title": title, "BaseType": 1, "ItemCount": items,
+               "Hidden": hidden, "HasUniqueRoleAssignments": own,
+               "RootFolder": {"ServerRelativeUrl": format!("{SITE}/{title}")}})
+    };
+    let rows = |n: u32| {
+        format!(
+            "{SITE}/_api/web/lists(guid'{}')/items?$top=500\
+             &$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments",
+            id(n)
+        )
+    };
+    let row = |n: u32, kind: u32, own: bool| {
+        json!({"Id": n, "FileRef": format!("{SITE}/Papers/{n}"), "FileSystemObjectType": kind,
+               "HasUniqueRoleAssignments": own})
+    };
+    let harness = Harness::signed_in(Access::Read).await;
+    let web = format!("{SITE}/_api/web?$select=HasUniqueRoleAssignments");
+    let web_answer = json!({"HasUniqueRoleAssignments": true});
+    harness.json(TENANT, &web, web_answer).await;
+    let lists = json!({"value": [
+        list(71, "Papers", 3, false, json!(false)),
+        list(72, "Empty", 0, false, json!(true)),
+        list(73, "Secret", 2, false, json!(false)),
+        list(74, "Refused", 1, false, json!(false)),
+        list(75, "Hidden", 9, true, json!(true)),
+    ]});
+    let address =
+        format!("{SITE}/_api/web/lists?{all},HasUniqueRoleAssignments&$expand=RootFolder");
+    harness.json(TENANT, &address, lists).await;
+    let papers = json!({"value": [row(1, 0, false), row(2, 0, true), row(3, 1, true)]});
+    harness.json(TENANT, &rows(71), papers).await;
+    // SharePoint hides rows without a word.
+    harness
+        .json(TENANT, &rows(73), json!({"value": [row(1, 0, false)]}))
+        .await;
+    let again = format!(
+        "{SITE}/_api/web/lists(guid'{}')?{all}&$expand=RootFolder",
+        id(73)
+    );
+    harness
+        .json(TENANT, &again, list(73, "Secret", 2, false, json!(false)))
+        .await;
+    harness
+        .on(
+            TENANT,
+            &rows(74),
+            sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+        )
+        .await;
+    let run = harness.run(&["access", "broken", SITE, "--json"]).await;
+    let answer = run.expect(4).json();
+    let found: Vec<String> = answer["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|own| {
+            format!(
+                "{} {}",
+                own["type"].as_str().unwrap(),
+                own["path"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let wanted = [
+        ("site", ""),
+        ("file", "/Papers/2"),
+        ("folder", "/Papers/3"),
+        ("library", "/Empty"),
+    ];
+    assert_eq!(
+        found,
+        wanted.map(|(kind, path)| format!("{kind} {SITE}{path}"))
+    );
+    let outcome = answer["outcome"].to_string();
+    assert!(outcome.contains("1 of 4 lists") && outcome.contains("may not see them: Secret"));
+    assert!(outcome.contains("Refused") && outcome.contains("hidden lists and subsites"));
+
+    // One list, all of which can be seen.
+    let by_title = format!("{SITE}/_api/web/lists/getbytitle('Papers')?{all}&$expand=RootFolder");
+    harness
+        .json(
+            TENANT,
+            &by_title,
+            list(71, "Papers", 3, false, json!(false)),
+        )
+        .await;
+    let args = ["access", "broken", SITE, "--list", "Papers", "--json"];
+    assert_eq!(harness.run(&args).await.expect(0).json()["count"], 2);
+}

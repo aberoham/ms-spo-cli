@@ -189,10 +189,15 @@ their rights, every path by which access arrives (direct, group, link, site admi
 shows Limited Access entries, which are hidden by default.
 .It Cm access mine Ar target
 Show the signed-in account's effective permissions on a site, library, folder, file or list; tenant policies can still refuse what a permission allows.
-.It Cm access broken Ar site
+.It Cm access broken Ar site Oo Fl Fl list Ar list Oc Oo Fl Fl include\-hidden Oc
 List objects on
 .Ar site
 where permission inheritance is broken.
+It reads every row of every list;
+.Fl Fl list
+names one list to read, and
+.Fl Fl include\-hidden
+adds the hidden ones.
 .It Cm site admins Ar site
 List the site administrators of
 .Ar site .

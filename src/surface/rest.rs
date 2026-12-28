@@ -137,6 +137,10 @@ pub fn mask(answer: &Value) -> Option<PermissionMask> {
     })
 }
 
+/// On a web, a list or a row: whether it has stopped following the
+/// permissions of what holds it.
+pub const UNIQUE: &str = "HasUniqueRoleAssignments";
+
 /// Rows in one page, and in the smaller pages tried when one passes the
 /// limit on the size of an answer, as wide columns can make it.
 const PAGES: [usize; 3] = [500, 100, 10];
@@ -153,6 +157,33 @@ pub async fn lists(
     if !hidden {
         query.push(("$filter", "Hidden eq false"));
     }
+    transport
+        .list(&ReadRoute::Lists(web.clone()), &query, None, log)
+        .await
+}
+
+/// Whether the web has permissions of its own. A top-level one always has.
+pub async fn own_permissions(
+    transport: &Transport,
+    web: &Place,
+    log: Log<'_>,
+) -> Result<Option<bool>> {
+    let route = ReadRoute::Web(web.clone());
+    transport
+        .get(&route, &[("$select", UNIQUE)], log)
+        .await
+        .map(|answer| answer.get(UNIQUE).and_then(Value::as_bool))
+}
+
+/// The lists of a web, hidden ones included, each with `UNIQUE`, which
+/// SharePoint sends only when asked.
+pub async fn lists_with_inheritance(
+    transport: &Transport,
+    web: &Place,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let select = format!("{},{UNIQUE}", List::SELECT);
+    let query = [("$select", select.as_str()), ("$expand", "RootFolder")];
     transport
         .list(&ReadRoute::Lists(web.clone()), &query, None, log)
         .await

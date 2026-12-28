@@ -278,7 +278,7 @@ impl Rows {
 /// gives them away. A row deleted during the read lowers that count as well,
 /// so a shortfall is checked against a new one. A row added and another
 /// hidden at the same time cancel out: nothing SharePoint sends would show it.
-async fn shortfall(
+pub async fn shortfall(
     env: &mut Env,
     session: &Session,
     place: &Place,
