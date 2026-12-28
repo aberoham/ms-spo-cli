@@ -1,11 +1,13 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, check what the signed-in account may do on a site or file, find out why SharePoint refused something, or read tenant sharing settings. Read-only. Not for uploading, sharing, deleting or changing permissions, and not for SharePoint Server on premises.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, or read tenant sharing settings. This version only reads; uploading, sharing, deleting and changing permissions are planned and not built yet. SharePoint Online only.
 ---
 
 # spo
 
-`spo` reads SharePoint Online as the signed-in person. It cannot change anything in the tenant.
+`spo` reads SharePoint Online as the signed-in person. This version cannot change anything
+in the tenant. Uploads, deletes, sharing and permission changes are planned: if the person asks for
+one, say that `spo` cannot do it yet.
 
 ## Start
 
@@ -23,6 +25,8 @@ description: Read SharePoint Online and OneDrive for work with the `spo` command
 | List files | `spo file list <target> [--recursive] --jsonl` |
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
 | Download | `spo file download <target> --out <path> --json` |
+| See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
+| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
 

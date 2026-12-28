@@ -1,6 +1,6 @@
 # spo
 
-**SharePoint Online from the terminal. Find out what an account can really do, then look and download. Read-only.**
+**SharePoint Online from the terminal. Find out what an account can really do, then look and download. Read-only for now.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
@@ -127,8 +127,9 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Lists and items, access reports, tenant administration, app-only sign-in, and then writes, each
-shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+More about lists, access reports, tenant administration and app-only sign-in. Then the commands that
+change things: uploading, moving and deleting files, sharing links, permissions and tenant settings,
+each shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 
 ## Documentation
