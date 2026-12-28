@@ -12,7 +12,8 @@ to suit SharePoint and maintained separately:
 - `tests/fixture_lint.rs`, `tests/cli.rs`, `tests/support/`;
 - `contrib/create-spo-app.sh`, `contrib/install.sh`, `contrib/resign.sh`, and
   the tests of the first in `tests/scripts/`;
-- the workflows in `.github/workflows/`, and `deny.toml` from `ms-entra-cli`.
+- `.github/scripts/macos-signing.py` and its test, and the workflows in
+  `.github/workflows/`, and `deny.toml` from `ms-entra-cli`.
 
 `ms-purview-cli` took its conventions and part of that code from
 `ms-entra-cli` (https://github.com/aberoham/ms-entra-cli). Both are distributed

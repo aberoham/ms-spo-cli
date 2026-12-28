@@ -1,0 +1,411 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+# Never cancel a release half way; a second push of the same tag waits.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rustup installs the release named in rust-toolchain.toml, which the
+      # cargo call below selects.
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      # The Homebrew tap trusts the tag, so a tag that disagrees with the
+      # binary's own version must never produce a release.
+      - name: Check tag against the package version
+        id: check
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
+          if [[ "$RELEASE_TAG" != "v${package_version}" ]]; then
+            echo "Tag ${RELEASE_TAG} does not match Cargo.toml version ${package_version}" >&2
+            exit 1
+          fi
+          # Semantic Versioning: a hyphen before any build metadata marks a
+          # prerelease, such as 0.2.0-rc.1. Build metadata after "+" does not.
+          core="${package_version%%+*}"
+          if [[ "$core" == *-* ]]; then
+            echo "prerelease=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >>"$GITHUB_OUTPUT"
+          fi
+
+  ci:
+    name: CI
+    # actionlint does not yet accept the "$/" self-repository form.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+
+  # The archives carry docs/, so the tagged tree must pass the same check
+  # that keeps tenant data and review history out of this public repository.
+  public-data:
+    name: Public data
+    uses: ./.github/workflows/public-data.yml # zizmor: ignore[self-repository]
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: [verify-tag, ci, public-data]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          # The macOS jobs run on the maintainer's own runner, an arm64 Mac
+          # with a clean virtual machine per job, when the MAC_RUNNER
+          # variable names it. It runs the Intel build through Rosetta. The
+          # fallback is GitHub's Intel image, which cannot run the arm64 one.
+          - target: aarch64-apple-darwin
+            runner: ${{ github.actor == 'aberoham' && github.triggering_actor == 'aberoham' && vars.MAC_RUNNER || 'macos-15-intel' }}
+            archive: tar.gz
+          - target: x86_64-apple-darwin
+            runner: ${{ github.actor == 'aberoham' && github.triggering_actor == 'aberoham' && vars.MAC_RUNNER || 'macos-15-intel' }}
+            archive: tar.gz
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            archive: tar.gz
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            archive: zip
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+    # No build cache: a release artifact must not depend on state that an
+    # earlier, less trusted workflow run could have written.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rustup installs the release named in rust-toolchain.toml.
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+          rustc --version
+
+      - name: Install musl-tools
+        if: endsWith(matrix.target, '-linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      # `spo version` reports the commit; build.rs adds the target.
+      - name: Record build metadata
+        shell: bash
+        run: echo "SPO_BUILD_COMMIT=${GITHUB_SHA}" >>"$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked --target "$TARGET"
+
+      - name: Package (unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="spo-${RELEASE_TAG}-${TARGET}"
+          mkdir -p "dist/${package}/bin" "dist/${package}/share/doc/spo/contrib"
+          cp "target/${TARGET}/release/spo" "dist/${package}/bin/spo"
+          cp README.md SKILL.md LICENSE NOTICE CHANGELOG.md "dist/${package}/share/doc/spo/"
+          cp -R docs "dist/${package}/share/doc/spo/docs"
+          # The app registration script (docs/auth.md), and resign.sh for
+          # source builds. Signed releases must not be re-signed; see
+          # docs/macos-signing.md.
+          cp contrib/create-spo-app.sh contrib/resign.sh "dist/${package}/share/doc/spo/contrib/"
+          tar czf "${package}.tar.gz" -C dist "${package}"
+
+      - name: Package (windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "spo-$env:RELEASE_TAG-$env:TARGET"
+          New-Item -ItemType Directory -Force -Path "dist/$package/bin", "dist/$package/share/doc/spo/contrib" | Out-Null
+          Copy-Item "target/$env:TARGET/release/spo.exe" "dist/$package/bin/spo.exe"
+          Copy-Item -Path @("README.md", "SKILL.md", "LICENSE", "NOTICE", "CHANGELOG.md") -Destination "dist/$package/share/doc/spo/"
+          Copy-Item "contrib/create-spo-app.sh" "dist/$package/share/doc/spo/contrib/"
+          Copy-Item -Recurse "docs" "dist/$package/share/doc/spo/docs"
+          Compress-Archive -Path "dist/$package" -DestinationPath "$package.zip"
+
+      # Unpack the archive that will be published and run what is inside it,
+      # so a packaging mistake fails here rather than on a user's machine.
+      - name: Smoke-test the archive (unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="spo-${RELEASE_TAG}-${TARGET}"
+          mkdir smoke
+          tar xzf "${package}.tar.gz" -C smoke
+          for file in LICENSE NOTICE README.md SKILL.md CHANGELOG.md docs/macos-signing.md docs/safety.md; do
+            test -f "smoke/${package}/share/doc/spo/${file}"
+          done
+          test -x "smoke/${package}/share/doc/spo/contrib/resign.sh"
+          test -x "smoke/${package}/share/doc/spo/contrib/create-spo-app.sh"
+          if [[ "$TARGET" == aarch64-apple-darwin && "$(uname -m)" == x86_64 ]]; then
+            test "$(lipo -archs "smoke/${package}/bin/spo")" = arm64
+            echo "Not native to this runner; verify-apple-silicon runs the signed archive."
+            exit 0
+          fi
+          reported="$("smoke/${package}/bin/spo" version)"
+          echo "$reported"
+          expected="spo ${RELEASE_TAG#v} ${GITHUB_SHA} ${TARGET}"
+          if [[ "$reported" != "$expected" ]]; then
+            echo "spo version printed '${reported}', expected '${expected}'" >&2
+            exit 1
+          fi
+          "smoke/${package}/bin/spo" --help >/dev/null
+          # Local: no sign-in, no network, and no configuration directory.
+          SPO_CONFIG_DIR="$RUNNER_TEMP/no-config" "smoke/${package}/bin/spo" auth list --json
+
+      # The Linux archives promise a static binary that runs on any
+      # distribution, so it must have no program interpreter and no shared
+      # library dependencies.
+      - name: Check the Linux binary is statically linked
+        if: endsWith(matrix.target, '-linux-musl')
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="target/${TARGET}/release/spo"
+          # Each inspection runs on its own line, so a readelf failure stops
+          # the job under set -e instead of reading as "nothing found".
+          headers="$(readelf --program-headers --wide "$binary")"
+          dynamic="$(readelf --dynamic --wide "$binary")"
+          if grep -q INTERP <<<"$headers"; then
+            echo "${binary} requests a program interpreter" >&2
+            exit 1
+          fi
+          if grep -q NEEDED <<<"$dynamic"; then
+            echo "${binary} depends on shared libraries" >&2
+            exit 1
+          fi
+
+      - name: Smoke-test the archive (windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $package = "spo-$env:RELEASE_TAG-$env:TARGET"
+          Expand-Archive -Path "$package.zip" -DestinationPath smoke
+          $reported = & "smoke/$package/bin/spo.exe" version
+          Write-Output $reported
+          $expected = "spo $($env:RELEASE_TAG.Substring(1)) $env:GITHUB_SHA $env:TARGET"
+          if ($reported -cne $expected) { throw "spo version printed '$reported', expected '$expected'" }
+          & "smoke/$package/bin/spo.exe" --help | Out-Null
+          $env:SPO_CONFIG_DIR = Join-Path $env:RUNNER_TEMP "no-config"
+          & "smoke/$package/bin/spo.exe" auth list --json
+          Remove-Item Env:SPO_CONFIG_DIR
+          foreach ($file in @("LICENSE", "NOTICE", "README.md", "SKILL.md", "CHANGELOG.md", "docs/macos-signing.md", "docs/safety.md", "contrib/create-spo-app.sh")) {
+            if (-not (Test-Path "smoke/$package/share/doc/spo/$file")) { throw "$file missing from $package.zip" }
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: spo-${{ matrix.target }}
+          path: spo-${{ github.ref_name }}-${{ matrix.target }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  sign-macos:
+    name: Sign macOS ${{ matrix.target }}
+    needs: build
+    runs-on: ${{ github.actor == 'aberoham' && github.triggering_actor == 'aberoham' && vars.MAC_RUNNER || 'macos-15-intel' }}
+    # Defense in depth; the environment reviewer and tag ruleset are the boundary.
+    if: github.repository_owner_id == 586805 && github.actor == 'aberoham' && github.triggering_actor == 'aberoham'
+    environment: release
+    # One notarization wait of up to 45 minutes per architecture.
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: spo-${{ matrix.target }}
+      - name: Prepare signing identity
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: python3 .github/scripts/macos-signing.py prepare
+      - name: Sign, notarize and verify the packaged binary
+        env:
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="spo-${RELEASE_TAG}-${TARGET}"
+          unpacked="$RUNNER_TEMP/signed-package"
+          mkdir -p "$unpacked"
+          tar xzf "${package}.tar.gz" -C "$unpacked"
+          python3 .github/scripts/macos-signing.py sign "$unpacked/$package/bin/spo" com.aberoham.spo --notarize
+          tar czf "${package}.tar.gz" -C "$unpacked" "$package"
+      # Runs whatever happened above, and before the upload action, so the
+      # unlocked signing identity is gone before any further code runs.
+      - name: Remove signing credentials
+        if: always()
+        run: python3 .github/scripts/macos-signing.py cleanup
+      # The signed archive must still run as the unsigned one did. It runs
+      # here, after the credentials are gone, with no secret in its
+      # environment. An arm64 runner runs both builds; GitHub's Intel image
+      # runs the Intel one, and verify-apple-silicon the arm64 one.
+      - name: Smoke-test the signed archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="spo-${RELEASE_TAG}-${TARGET}"
+          if [[ "$TARGET" == aarch64-apple-darwin && "$(uname -m)" == x86_64 ]]; then
+            echo "Not native to this runner; verify-apple-silicon runs it."
+            exit 0
+          fi
+          signed="$RUNNER_TEMP/signed-smoke"
+          mkdir -p "$signed"
+          tar xzf "${package}.tar.gz" -C "$signed"
+          "$signed/$package/bin/spo" version
+          "$signed/$package/bin/spo" --help >/dev/null
+          SPO_CONFIG_DIR="$RUNNER_TEMP/no-config" "$signed/$package/bin/spo" auth list --json
+      - name: Replace the unsigned artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: spo-${{ matrix.target }}
+          path: spo-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+          overwrite: true
+
+  # Runs the signed arm64 archive on Apple silicon, which sign-macos cannot do
+  # on GitHub's Intel image. The release job does not wait for it, because
+  # GitHub at times assigns no arm64 macOS runner. A
+  # failure or a missing runner marks this run as failed after the release is
+  # out: read the log, and run the job again if it never started.
+  verify-apple-silicon:
+    name: Verify signed macOS aarch64-apple-darwin
+    needs: sign-macos
+    runs-on: ${{ github.actor == 'aberoham' && github.triggering_actor == 'aberoham' && vars.MAC_RUNNER || 'macos-latest' }}
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: spo-aarch64-apple-darwin
+      - name: Smoke-test the signed archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="spo-${RELEASE_TAG}-${TARGET}"
+          mkdir signed
+          tar xzf "${package}.tar.gz" -C signed
+          binary="signed/${package}/bin/spo"
+          codesign --verify --strict --verbose=2 "$binary"
+          reported="$("$binary" version)"
+          echo "$reported"
+          expected="spo ${RELEASE_TAG#v} ${GITHUB_SHA} ${TARGET}"
+          if [[ "$reported" != "$expected" ]]; then
+            echo "spo version printed '${reported}', expected '${expected}'" >&2
+            exit 1
+          fi
+          "$binary" --help >/dev/null
+          SPO_CONFIG_DIR="$RUNNER_TEMP/no-config" "$binary" auth list --json
+
+  release:
+    name: Create release
+    needs: [verify-tag, build, sign-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and upload its assets
+      id-token: write # sign the provenance attestation through Sigstore
+      attestations: write # store the attestation against the repository
+    steps:
+      - name: Download all archives
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: artifacts
+          pattern: spo-*
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum spo-* > checksums-sha256.txt
+          cat checksums-sha256.txt
+          test "$(wc -l < checksums-sha256.txt)" -eq 5
+
+      # Attests the archives as published, after the macOS ones were signed,
+      # so `gh attestation verify` ties each download to this workflow run.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: artifacts/checksums-sha256.txt
+
+      - name: Create GitHub release
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.verify-tag.outputs.prerelease }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$RELEASE_TAG")
+          if [[ "$PRERELEASE" == true ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "${flags[@]}" spo-* checksums-sha256.txt
+
+      # The release is out by now, so this note must not fail the job.
+      - name: Say what the release did not wait for
+        continue-on-error: true
+        shell: bash
+        run: |
+          {
+            echo "### Check Apple silicon before announcing this release"
+            echo
+            echo "The release did not wait for these. If the macOS jobs ran on GitHub's Intel image," \
+              "nothing else has run the Apple silicon archive."
+            echo "Check that **Verify signed macOS aarch64-apple-darwin** passed in" \
+              "[this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})," \
+              "and the **Apple silicon** workflow on this tag."
+          } >>"$GITHUB_STEP_SUMMARY"

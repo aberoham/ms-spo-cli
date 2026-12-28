@@ -54,7 +54,17 @@ Commands  admin settings get   missing  needs access level admin-read: ...
 
 ## Install
 
-There is no packaged release yet. With Rust 1.100 or later:
+With Homebrew, on macOS or Linux:
+
+```bash
+brew install aberoham/tap/spo
+```
+
+[Releases](https://github.com/aberoham/ms-spo-cli/releases) also hold archives for macOS, Linux and
+Windows, with checksums and build provenance. The macOS programs are signed and notarized. Until
+the first live checks are done, releases are pre-releases.
+
+With Rust 1.100 or later you can build it yourself:
 
 ```bash
 cargo install --git https://github.com/aberoham/ms-spo-cli
@@ -68,7 +78,7 @@ cd ms-spo-cli
 ./contrib/install.sh        # installs to ~/.local/bin
 ```
 
-On macOS the keychain asks again after every build, because each build looks like a new program.
+On macOS the keychain asks again after every build of your own, because each build looks like a new program.
 `install.sh` prevents that by signing the program with a certificate of your own, and stops if you
 have none. The first lines of `contrib/resign.sh` say how to make one, which takes about a minute.
 `cargo install` needs no certificate, and the keychain will ask.
@@ -128,6 +138,7 @@ has the order.
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Errors and what to do about them |
 | [docs/safety.md](docs/safety.md) | What the tool can and cannot do, and where secrets go |
 | [docs/api-notes.md](docs/api-notes.md) | How SharePoint behaves, and what is still to be observed |
+| [docs/macos-signing.md](docs/macos-signing.md) | How releases are built and signed |
 | [docs/SPEC.md](docs/SPEC.md) | Design, evidence and plan |
 | [SKILL.md](SKILL.md), [AGENTS.md](AGENTS.md) | For coding agents: using `spo`, and working on it |
 

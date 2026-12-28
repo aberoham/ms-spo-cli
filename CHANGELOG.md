@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.1 - 2026-12-28
+
 The first version, read-only. Not yet checked against a live tenant.
 
 - `auth login` with a device code or a browser, `auth status`, `refresh`, `list` and `logout`; access

@@ -76,3 +76,9 @@ actionlint && zizmor --offline .github/workflows # after changing a workflow
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. Add user-visible changes to `CHANGELOG.md`.
+
+## Releases
+
+The maintainer decides when to release. Set the version in `Cargo.toml` and `CHANGELOG.md`, merge,
+and push the tag `v<version>`. [docs/macos-signing.md](docs/macos-signing.md) has the rest. Versions
+stay pre-releases (`0.1.0-rc.N`) until PR 1.9, the live checks, is done.

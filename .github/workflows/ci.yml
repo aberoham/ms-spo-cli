@@ -11,10 +11,10 @@ permissions:
   contents: read
 
 # A newer push to the same branch or pull request supersedes a run in
-# progress.
+# progress, but never a run on a tag, which only the release starts.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -54,6 +54,7 @@ jobs:
           "${RUNNER_TEMP}/actionlint" -color
       - name: zizmor
         run: pipx run "zizmor==${ZIZMOR_VERSION}" --offline .github/workflows
+      - run: python3 .github/scripts/test_macos_signing.py
       - run: shellcheck contrib/*.sh tests/scripts/*.sh tests/scripts/fake-bin/sleep
       # The app registration script, run against a fake az.
       - run: tests/scripts/create-spo-app-test.sh
@@ -65,8 +66,11 @@ jobs:
         include:
           - os: ubuntu-latest
             runner: ubuntu-latest
+          # The Intel build. On the maintainer's own runner (the MAC_RUNNER
+          # variable), an arm64 Mac, it runs through Rosetta. Forks and bots
+          # always get GitHub's Intel image. apple-silicon.yml tests arm64.
           - os: macos-intel
-            runner: macos-15-intel
+            runner: ${{ github.actor == 'aberoham' && github.triggering_actor == 'aberoham' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'aberoham') && vars.MAC_RUNNER || 'macos-15-intel' }}
             target: x86_64-apple-darwin
           - os: windows-latest
             runner: windows-latest
