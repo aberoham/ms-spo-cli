@@ -876,8 +876,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 6: item, link and permission writes
 
-- **6.1** `item` writes (R-24). Built. They send JSON to `items`, not `ValidateUpdateListItem`: SharePoint then
-  checks the version (7.2, rule 1), and does not read numbers and dates by the site's language. Columns for
+- **6.1** `item` writes (R-24). Built. They send JSON to `items`, not `ValidateUpdateListItem`: that request
+  can name the version (7.2, rule 1; for `PATCH` an Assumption), and SharePoint does not read numbers and dates by the site's language. Columns for
   people, lookups, links and several choices are refused so far. **6.2** `link create` and `revoke`.
   **6.3** `access` and `group member` writes (R-28). **6.4 live.**
 
