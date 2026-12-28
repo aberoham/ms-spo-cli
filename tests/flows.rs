@@ -1885,7 +1885,7 @@ async fn who_can_reach_a_file_and_how() {
     let run = harness.run(&["access", "show", &file, "--json"]).await;
     let answer = run.expect(4).json();
     let results = &answer["results"];
-    assert_eq!(answer["count"], 2);
+    assert_eq!(answer["count"], 4);
     let sam = &results["principals"][0];
     assert_eq!(sam["email"], "sam@contoso.example");
     assert_eq!(sam["roles"], json!(["Read", "Full Control", "Edit"]));
@@ -1896,7 +1896,30 @@ async fn who_can_reach_a_file_and_how() {
         .map(|way| way["via"].as_str().unwrap())
         .collect();
     assert_eq!(ways, ["direct", "group", "link", "site admin"]);
-    assert_eq!(results["principals"][1]["type"], "everyone except guests");
+    // The link itself, the group that could not be read, and everyone.
+    let types: Vec<&str> = results["principals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        types,
+        [
+            "user",
+            "link for the organization",
+            "SharePoint group",
+            "everyone except guests"
+        ]
+    );
+    let args = ["access", "show", &file, "--json", "--wrap-untrusted"];
+    let wrapped = harness.run(&args).await.expect(4).json()["results"]["principals"][0].clone();
+    for text in [
+        &wrapped["ways"][1]["group"],
+        &wrapped["ways"][0]["roles"][0],
+    ] {
+        assert!(text.to_string().contains("UNTRUSTED"), "{text}");
+    }
     assert_eq!(results["ownPermissions"], false);
     assert_eq!(results["definedAt"]["title"], "Docs");
     assert_eq!(results["limitedAccessNotShown"], 1);

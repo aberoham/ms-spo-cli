@@ -39,12 +39,13 @@ through a sharing link, or as an administrator of the site), and where the \
 permissions are defined.
 
 A security group or Microsoft 365 group is shown as one entry; the people in \
-it are not. Limited Access, which sharing one item leaves on what holds it, \
+it are not. A sharing link is an entry of its own, which says who can use it, \
+beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, \
 is left out unless --include-limited is given.
 
 SharePoint shows this only to somebody who may see permissions, and hides who \
-the administrators are from somebody who is not one. When something could not \
-be read, the command says what and exits 4. A policy can still refuse \
+the administrators are from somebody who is not one. When a part could not \
+be read, the command says which and exits 4. A policy can still refuse \
 somebody who is shown here.",
         after_help = "\
 Examples:
@@ -293,15 +294,32 @@ async fn show(
     let listing = rest::assignments(transport, &web, on, path, &mut env.stderr).await?;
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     let own = rest::inheritance(transport, &web, on, path, &mut env.stderr).await;
-    let own = own.unwrap_or_else(|error| {
-        reasons.push(format!(
-            "whether it has permissions of its own could not be read: {error}"
-        ));
-        None
-    });
+    let own = match own {
+        Ok(Some(own)) => Some(own),
+        Ok(None) => {
+            reasons.push("SharePoint did not say whether it has permissions of its own".to_owned());
+            None
+        }
+        Err(error) => {
+            reasons.push(format!(
+                "whether it has permissions of its own could not be read: {error}"
+            ));
+            None
+        }
+    };
     let above = if own == Some(false) {
         match rest::defined_at(transport, &web, on, path, &mut env.stderr).await {
-            Ok(value) => Some(defined_at(&value)),
+            Ok(value) => {
+                let above = defined_at(&value);
+                if above["type"] == "unknown" {
+                    reasons.push(
+                        "SharePoint named where its permissions are defined in a form this tool \
+                         does not know"
+                            .to_owned(),
+                    );
+                }
+                Some(above)
+            }
             Err(error) => {
                 reasons.push(format!(
                     "where its permissions are defined could not be read: {error}"
@@ -316,6 +334,7 @@ async fn show(
     let mut report = Report::default();
     let mut groups = Vec::new();
     let (mut hidden, mut unread) = (0, 0);
+    let mut stopped = false;
     for value in &listing.items {
         let Some(assignment) = Assignment::read(value) else {
             unread += 1;
@@ -346,8 +365,18 @@ async fn show(
         } else {
             Via::Group
         };
+        // Everybody who holds a link can use it, whoever has done so yet.
+        if via == Via::Link {
+            let way = Way {
+                via,
+                group: None,
+                roles: roles.clone(),
+            };
+            report.add(member, way);
+        }
         let people = match member.id {
-            Some(id) => rest::members(transport, &web, id, &mut env.stderr).await,
+            Some(id) if !stopped => rest::members(transport, &web, id, &mut env.stderr).await,
+            Some(_) => Err(SpoError::message("not asked, after the failure before")),
             None => Err(SpoError::message("SharePoint gave no id for the group")),
         };
         let count = match people {
@@ -374,9 +403,15 @@ async fn show(
                     cell(&member.title)
                 ));
                 // The next one would only fail the same way.
-                if !about_one_list(&error) {
-                    reasons.push("stopped there, so other entries may be missing".to_owned());
-                    break;
+                stopped |= !about_one_list(&error);
+                // The group stands for the people in it.
+                if via == Via::Group {
+                    let way = Way {
+                        via: Via::Direct,
+                        group: None,
+                        roles: roles.clone(),
+                    };
+                    report.add(member, way);
                 }
                 None
             }

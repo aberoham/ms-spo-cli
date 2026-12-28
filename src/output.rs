@@ -103,6 +103,10 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "email",
     // Of a SharePoint group.
     "owner",
+    // The group that gives access, and the names of what it gives, which
+    // administrators of a site choose.
+    "group",
+    "roles",
     // Of a deleted item.
     "folder",
     "deletedBy",

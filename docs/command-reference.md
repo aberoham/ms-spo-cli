@@ -495,9 +495,9 @@ Needs:
 
 Show who can reach a site, library, folder, file or list: their rights, every way by which those reach them (given directly, through a SharePoint group, through a sharing link, or as an administrator of the site), and where the permissions are defined.
 
-A security group or Microsoft 365 group is shown as one entry; the people in it are not. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
+A security group or Microsoft 365 group is shown as one entry; the people in it are not. A sharing link is an entry of its own, which says who can use it, beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, and hides who the administrators are from somebody who is not one. When something could not be read, the command says what and exits 4. A policy can still refuse somebody who is shown here.
+SharePoint shows this only to somebody who may see permissions, and hides who the administrators are from somebody who is not one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
 
 | Option | |
 |---|---|

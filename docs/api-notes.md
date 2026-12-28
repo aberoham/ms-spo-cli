@@ -96,6 +96,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `/users` does too, or sends a link to the rest.
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
   `spo-grid-all-users` is everyone except guests (Community).
+- The third part of a link group's name says who can use the link, such as `OrganizationEdit`
+  (Community). Assumption: its members are those who have used it or whom it was made for.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 

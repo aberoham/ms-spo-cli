@@ -29,8 +29,11 @@ RoleDefinitionBindings/RoleTypeKind";
     /// `None` when the principal or the roles are not there to be read.
     pub fn read(value: &Value) -> Option<Self> {
         let member = Member::read(value.get("Member").filter(|member| member.is_object())?);
-        member.id?;
-        let roles = value
+        // Without its type, a group would pass for a person.
+        if member.id.is_none() || member.principal_type.is_none() {
+            return None;
+        }
+        let roles: Vec<Role> = value
             .get("RoleDefinitionBindings")?
             .as_array()?
             .iter()
@@ -43,7 +46,8 @@ RoleDefinitionBindings/RoleTypeKind";
                 ),
             })
             .collect();
-        Some(Self { member, roles })
+        // Nobody is given nothing.
+        (!roles.is_empty()).then_some(Self { member, roles })
     }
 }
 
@@ -115,6 +119,9 @@ impl Reacher {
 /// in a report like this one (Community, from the clients' source).
 pub fn kind(member: &Member) -> &'static str {
     let login = member.login.as_deref().unwrap_or_default();
+    if is_link(member) {
+        return link_audience(member.title.as_deref().unwrap_or_default());
+    }
     if login == "c:0(.s|true" {
         "everyone, guests included"
     } else if login.contains("|spo-grid-all-users/") {
@@ -137,6 +144,22 @@ pub fn is_link(member: &Member) -> bool {
         .title
         .as_deref()
         .is_some_and(|title| title.starts_with("SharingLinks."))
+}
+
+/// Who can use the link that a group stands for, from the part of its name
+/// that says so (Community). The members of the group are only those who have
+/// used it, or whom it was made for.
+fn link_audience(title: &str) -> &'static str {
+    let kind = title.split('.').nth(2).unwrap_or_default();
+    if kind.starts_with("Anonymous") {
+        "link for anyone"
+    } else if kind.starts_with("Organization") {
+        "link for the organization"
+    } else if kind.starts_with("Flexible") || kind.starts_with("Direct") {
+        "link for specific people"
+    } else {
+        "link, audience unknown"
+    }
 }
 
 #[derive(Debug, Default)]
@@ -202,11 +225,30 @@ mod tests {
     }
 
     #[test]
+    fn a_links_group_says_who_can_use_it() {
+        for (kind, wanted) in [
+            ("AnonymousView", "link for anyone"),
+            ("OrganizationEdit", "link for the organization"),
+            ("Flexible", "link for specific people"),
+            ("New", "link, audience unknown"),
+        ] {
+            let member = Member {
+                title: Some(format!("SharingLinks.a.{kind}.b")),
+                principal_type: Some(8),
+                ..Member::default()
+            };
+            assert_eq!(super::kind(&member), wanted);
+        }
+    }
+
+    #[test]
     fn an_assignment_that_cannot_be_read_is_not_nobody() {
         for value in [
             json!({}),
             json!({"Member": {"Title": "x"}, "RoleDefinitionBindings": []}),
-            json!({"Member": {"Id": 1}, "RoleDefinitionBindings": null}),
+            json!({"Member": {"Id": 1, "PrincipalType": 1}, "RoleDefinitionBindings": null}),
+            json!({"Member": {"Id": 1, "PrincipalType": 1}, "RoleDefinitionBindings": []}),
+            json!({"Member": {"Id": 1}, "RoleDefinitionBindings": [{"Name": "Read"}]}),
         ] {
             assert!(Assignment::read(&value).is_none(), "{value}");
         }
