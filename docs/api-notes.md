@@ -13,6 +13,8 @@ labels are those of [the specification](SPEC.md).
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
+| What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Docs |
+| Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Docs |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
@@ -67,6 +69,8 @@ All Observed:
 | "No access" may be 401, 403 or 404 | Classifies by code, and words 404 as "missing or hidden" | `status` in `--json` |
 | A download may be served by any of the tenant's hosts | Accepts those and refuses others by name | `servedFrom`, or a `ForeignOrigin` error |
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |
+| Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
+| A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
 
 ## Recording a live session
@@ -90,3 +94,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
+| Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |

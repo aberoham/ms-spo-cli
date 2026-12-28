@@ -8,7 +8,7 @@
 //! endpoint, so the release binary has no path that could send a token to
 //! another host.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, IsTerminal, Write};
@@ -279,6 +279,64 @@ pub fn test_epoch() -> Timestamp {
         .unwrap_or(Timestamp::UNIX_EPOCH)
 }
 
+/// Where the answer to a write's `Apply? [y/N]` is read from.
+#[async_trait]
+pub trait Input: Send + Sync {
+    /// One line, or `None` at the end of input.
+    async fn read_line(&self) -> io::Result<Option<String>>;
+}
+
+/// The process's standard input, read on a thread that may block.
+#[derive(Debug, Default)]
+pub struct Stdin;
+
+#[async_trait]
+impl Input for Stdin {
+    async fn read_line(&self) -> io::Result<Option<String>> {
+        tokio::task::spawn_blocking(|| {
+            let mut line = String::new();
+            Ok((io::stdin().read_line(&mut line)? > 0).then_some(line))
+        })
+        .await
+        .map_err(io::Error::other)?
+    }
+}
+
+/// Answers for tests, in order, then the end of input.
+#[doc(hidden)]
+#[derive(Debug, Default)]
+pub struct ScriptedInput {
+    answers: Mutex<VecDeque<String>>,
+    reads: std::sync::atomic::AtomicUsize,
+}
+
+#[doc(hidden)]
+impl ScriptedInput {
+    pub fn new(answers: &[&str]) -> Self {
+        Self {
+            answers: Mutex::new(answers.iter().map(|answer| (*answer).to_owned()).collect()),
+            ..Self::default()
+        }
+    }
+
+    /// How many lines were asked for.
+    pub fn reads(&self) -> usize {
+        self.reads.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl Input for ScriptedInput {
+    async fn read_line(&self) -> io::Result<Option<String>> {
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .answers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .pop_front())
+    }
+}
+
 #[doc(hidden)]
 pub struct Env {
     /// Holds every secret seen, for the life of the process.
@@ -336,6 +394,11 @@ pub struct Env {
     /// The trace this run opened for `--trace`, kept so that the run can
     /// end with its summary. `None` until a command opens one.
     pub trace: Option<Arc<crate::trace::TraceSink>>,
+    /// Where a person approves a write.
+    pub input: Arc<dyn Input>,
+    /// A write was sent and not refused, so this run may have changed the
+    /// tenant, whatever happens to its output.
+    pub sent_write: bool,
 }
 
 /// One of the writes that store a sign-in, in the order they are made.
@@ -363,6 +426,7 @@ pub const FLAG_VARIABLES: &[&str] = &[
     "SPO_TENANT_ID",
     "SPO_TENANT_HOST",
     "SPO_CA_BUNDLE",
+    "SPO_NO_WRITE",
 ];
 
 impl fmt::Debug for Env {
@@ -410,6 +474,8 @@ impl Env {
             account_locks: crate::secrets::AccountLocks::production(),
             interrupt: Arc::new(CtrlC),
             trace: None,
+            input: Arc::new(Stdin),
+            sent_write: false,
         }
     }
 
@@ -453,6 +519,8 @@ impl Env {
             account_locks: None,
             interrupt: Arc::new(ManualInterrupt::default()),
             trace: None,
+            input: Arc::new(ScriptedInput::default()),
+            sent_write: false,
         }
     }
 }

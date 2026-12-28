@@ -22,6 +22,7 @@ const VARIABLES: &[&str] = &[
     "SPO_TENANT_HOST",
     "SPO_CA_BUNDLE",
     "SPO_CONFIG_DIR",
+    "SPO_NO_WRITE",
 ];
 
 #[test]
@@ -293,14 +294,17 @@ fn help_is_success_and_lists_exactly_the_shipped_commands() {
         .collect();
     assert_eq!(
         commands,
-        ["auth", "doctor", "site", "file", "list", "item", "access", "admin", "version", "help"],
+        [
+            "auth", "doctor", "site", "file", "folder", "list", "item", "access", "admin",
+            "version", "help"
+        ],
         "{text}"
     );
 }
 
 #[test]
 fn command_groups_list_exactly_their_shipped_commands() {
-    for group in ["site", "file", "list", "item", "access", "admin"] {
+    for group in ["site", "file", "folder", "list", "item", "access", "admin"] {
         let output = spo()
             .args([group, "--help"])
             .assert()
@@ -319,6 +323,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
         let expected: &[&str] = match group {
             "site" => &["list", "get", "help"],
             "file" => &["list", "get", "versions", "download", "help"],
+            "folder" => &["create", "help"],
             "list" => &["list", "get", "fields", "help"],
             "item" => &["list", "get", "help"],
             "access" => &["mine", "help"],

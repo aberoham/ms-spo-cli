@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{ListRef, ReadRoute, Securable};
+use ms_spo_cli::routes::{ListRef, ReadRoute, Securable, WriteRoute};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -23,7 +23,8 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
 
 /// Production code without comments: what precedes the unit tests.
 fn code(path: &Path) -> String {
-    let text = std::fs::read_to_string(path).unwrap();
+    // Git writes other line ends on Windows.
+    let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let production = text.split("#[cfg(test)]\nmod tests").next().unwrap();
     production
         .lines()
@@ -53,9 +54,10 @@ fn files_with(needle: &str) -> Vec<String> {
 fn only_the_transport_sends_http() {
     assert_eq!(files_with(".send()"), ["http.rs"]);
     assert_eq!(files_with("reqwest::Client"), ["http.rs"]);
-    // The one POST goes to the identity platform.
+    // One POST goes to the identity platform, and one is the approved write.
     let http = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http.rs"));
-    assert_eq!(http.matches(".post(").count(), 1);
+    assert_eq!(http.matches(".post(").count(), 2);
+    assert_eq!(http.matches("write: ApprovedWrite").count(), 1);
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
     // The one `.delete(` is on the credential store.
     assert_eq!(files_with(".delete("), ["secrets.rs"]);
@@ -112,6 +114,11 @@ fn the_routes_are_exactly_these() {
             drive: drive(),
             parts: vec![],
         },
+        ReadRoute::ChildByName {
+            drive: drive(),
+            folder: id(),
+            name: "x#y".into(),
+        },
         ReadRoute::Children {
             drive: drive(),
             item: id(),
@@ -165,6 +172,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteDrives { .. }
             | ReadRoute::ItemByAddress { .. }
             | ReadRoute::ItemByPath { .. }
+            | ReadRoute::ChildByName { .. }
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
             | ReadRoute::Content { .. }
@@ -201,6 +209,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/shares/u!YQ/driveItem",
             "graph /v1.0/drives/D/root:/x%20y",
             "graph /v1.0/drives/D/root",
+            "graph /v1.0/drives/D/items/I:/x%23y",
             "graph /v1.0/drives/D/items/I/children",
             "graph /v1.0/drives/D/items/I/versions",
             "graph /v1.0/drives/D/items/I/content",
@@ -223,4 +232,35 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
         ]
     );
+}
+
+/// Every request that changes the tenant. A new one changes this list,
+/// `docs/api-notes.md`, `docs/safety.md` and `docs/SPEC.md`.
+#[test]
+fn the_writes_are_exactly_these() {
+    let routes = [WriteRoute::CreateChild {
+        drive: "D".into(),
+        folder: "I".into(),
+    }];
+    // No wildcard arm: a new route does not compile until it is listed.
+    for route in &routes {
+        match route {
+            WriteRoute::CreateChild { .. } => {}
+        }
+    }
+    let shown = routes.map(|route| format!("{} {}", route.method(), route.url(None).unwrap()));
+    assert_eq!(
+        shown,
+        ["POST https://graph.microsoft.com/v1.0/drives/D/items/I/children"]
+    );
+}
+
+/// Only `safety.rs` approves, and only a command that plans a write can name
+/// one.
+#[test]
+fn only_an_approved_plan_can_be_sent() {
+    assert_eq!(files_with("ApprovedWrite("), ["safety.rs"]);
+    let naming = files_with("WriteRoute::");
+    assert_eq!(naming, ["commands/folder.rs"]);
+    assert_eq!(files_with("transport.send("), ["safety.rs"]);
 }

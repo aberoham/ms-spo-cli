@@ -134,7 +134,7 @@ impl Item {
 eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
 
     pub fn read(value: &Value) -> Self {
-        let facet = |name: &str| value.get(name).is_some_and(|facet| !facet.is_null());
+        let facet = |name: &str| value.get(name).is_some_and(Value::is_object);
         Self {
             id: text(value, &["id"]),
             drive: text(value, &["parentReference", "driveId"]),

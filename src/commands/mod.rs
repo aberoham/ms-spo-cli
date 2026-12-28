@@ -6,6 +6,7 @@ pub mod admin;
 pub mod auth;
 pub mod doctor;
 pub mod file;
+pub mod folder;
 pub mod item;
 pub mod list;
 pub mod site;

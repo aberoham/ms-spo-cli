@@ -115,6 +115,10 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "evidence",
     // Why part of a result is missing: it can name a folder or a file.
     "reasons",
+    // What a write does, and what the reads before it found: they name a
+    // folder and a site.
+    "effects",
+    "preflight",
 ];
 
 /// Wraps every non-empty string under a key in `UNTRUSTED_KEYS`, at any
@@ -359,6 +363,18 @@ pub(crate) fn is_default_ignorable(character: char) -> bool {
     DEFAULT_IGNORABLE
         .iter()
         .any(|&(first, last)| (first..=last).contains(&character))
+}
+
+/// The characters of `value` that `sanitize` hides or changes, as `U+200B`.
+pub fn hidden_characters(value: &str) -> Vec<String> {
+    let mut found: Vec<String> = value
+        .chars()
+        .filter(|character| sanitize(&character.to_string()) != character.to_string())
+        .map(|character| format!("U+{:04X}", character as u32))
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// Makes tenant text safe to print on one terminal line. Control and

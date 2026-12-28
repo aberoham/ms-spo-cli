@@ -502,7 +502,7 @@ fn choose_library<'a>(drives: &'a [Drive], name: &str) -> Result<&'a str> {
 }
 
 /// The drive and item ids, which every later request needs.
-fn ids(item: &Item) -> Result<(&str, &str)> {
+pub(super) fn ids(item: &Item) -> Result<(&str, &str)> {
     match (&item.drive, &item.id) {
         (Some(drive), Some(id)) => Ok((drive, id)),
         _ => Err(SpoError::message(

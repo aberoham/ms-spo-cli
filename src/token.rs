@@ -220,6 +220,11 @@ impl Access {
         }
     }
 
+    /// Whether this level is for changing things.
+    pub fn writes(self) -> bool {
+        matches!(self, Self::Write | Self::Admin)
+    }
+
     /// The hosts a sign-in at this level is meant to reach.
     pub fn resources(self) -> &'static [Resource] {
         match self {

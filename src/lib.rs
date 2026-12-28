@@ -18,6 +18,7 @@ pub mod output;
 pub mod path;
 pub mod redact;
 pub mod routes;
+pub mod safety;
 pub mod secrets;
 pub mod surface;
 pub mod token;

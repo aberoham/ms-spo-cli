@@ -20,8 +20,6 @@ use support::*;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, ResponseTemplate};
 
-const ITEM_QUERY: &str = "$select=id,name,size,file,folder,package,root,parentReference,webUrl,\
-eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
 const DRIVE: &str = "b!canteen-drive-0001";
 const DRIVE_ENCODED: &str = "b%21canteen-drive-0001";
 
@@ -2239,4 +2237,135 @@ async fn r27_a_filter_or_field_mistake_cannot_widen_the_rows() {
         .expect(1);
     assert_eq!(harness.asked(TENANT).await.len(), 2);
     assert!(harness.clock.sleeps().is_empty());
+}
+
+#[tokio::test]
+async fn r20_a_write_is_read_back_and_a_silent_no_op_exits_4() {
+    let made = || json_response(201, new_folder("NEW", "2027"));
+    let there = |id: &str, name: &str| json_response(200, new_folder(id, name));
+    let mut file = new_folder("NEW", "2027");
+    file["folder"] = Value::Null;
+    file["file"] = json!({});
+    let mut unnamed = new_folder("NEW", "2027");
+    unnamed["id"] = Value::Null;
+    let mut elsewhere = new_folder("NEW", "2027");
+    elsewhere["parentReference"]["driveId"] = "D2".into();
+    let mut odd = new_folder("NEW", "2027");
+    odd["folder"] = false.into();
+    let mut other_kind = file.clone();
+    other_kind["name"] = "2027".into();
+    let renamed = json_response(201, new_folder("NEW", "2027 1"));
+    let pending = json_response(202, new_folder("NEW", "2027"));
+    for (answer, read, code, check) in [
+        (made(), there("NEW", "2027"), 0, "verified"),
+        // It said yes and did nothing.
+        (made(), graph_error(404, "itemNotFound"), 4, "different"),
+        // It made something else.
+        (made(), there("OTHER", "2027"), 4, "different"),
+        (made(), there("NEW", "2027 1"), 4, "different"),
+        (made(), json_response(200, file), 4, "different"),
+        (made(), json_response(200, elsewhere), 4, "different"),
+        (made(), json_response(200, odd), 4, "different"),
+        (renamed, there("NEW", "2027"), 4, "different"),
+        (
+            json_response(201, other_kind),
+            there("NEW", "2027"),
+            4,
+            "different",
+        ),
+        // It could not be told.
+        (pending, there("NEW", "2027"), 4, "unverified"),
+        (made(), graph_error(403, "accessDenied"), 4, "unverified"),
+        (
+            json_response(201, unnamed),
+            there("NEW", "2027"),
+            4,
+            "unverified",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        mount_free_name(&harness, "2027").await;
+        harness
+            .on_write(GRAPH, CREATE, &create_body("2027"), answer)
+            .await;
+        harness.on(GRAPH, &child_target("2027"), read).await;
+        let run = harness
+            .run(&["folder", "create", NEW_FOLDER, "--yes", "--json"])
+            .await
+            .expect(code);
+        let shown = run.json();
+        assert_eq!(shown["results"]["check"], check, "{shown}");
+        let applied = if code == 0 { json!(true) } else { Value::Null };
+        assert_eq!(shown["results"]["applied"], applied);
+        assert_eq!(shown["outcome"]["complete"], code == 0);
+        let reasons = shown["outcome"]["reasons"].as_array().unwrap();
+        assert_eq!(reasons.len(), usize::from(code != 0));
+        assert_eq!(harness.written(GRAPH).await, 1);
+        let requests = harness.graph.received_requests().await.unwrap();
+        let write = requests.iter().find(|request| request.method == "POST");
+        let bytes = serde_json::to_vec(&create_body("2027")).unwrap();
+        assert_eq!(write.unwrap().body, bytes);
+    }
+}
+
+#[tokio::test]
+async fn r21_a_write_is_sent_once_whatever_the_answer() {
+    let page = ResponseTemplate::new(200).set_body_raw("<html>Sign in</html>", "text/html");
+    let late = json_response(201, new_folder("NEW", "2027")).set_delay(Duration::from_secs(5));
+    let asked_to_wait = graph_error(429, "activityLimitReached").insert_header("Retry-After", "1");
+    let asked_too_long =
+        graph_error(503, "serviceNotAvailable").insert_header("Retry-After", "120");
+    for (answer, code, waits) in [
+        // A clear no: nothing changed.
+        (graph_error(400, "invalidRequest"), 1, 0),
+        (graph_error(401, "InvalidAuthenticationToken"), 1, 0),
+        (graph_error(403, "accessDenied"), 1, 0),
+        (graph_error(409, "nameAlreadyExists"), 1, 0),
+        // Not a clear answer: it looks, and does not repeat.
+        (graph_error(408, "requestTimeout"), 4, 0),
+        (asked_to_wait, 4, 1),
+        // No longer than any other request waits.
+        (asked_too_long, 4, 60),
+        (graph_error(500, "generalException"), 4, 0),
+        (graph_error(503, "serviceNotAvailable"), 4, 0),
+        (page, 4, 0),
+        (late, 4, 0),
+    ] {
+        for appeared in [true, false] {
+            let harness = Harness::signed_in(Access::Write).await;
+            mount_free_name(&harness, "2027").await;
+            harness
+                .on_write(GRAPH, CREATE, &create_body("2027"), answer.clone())
+                .await;
+            let read = if appeared {
+                json_response(200, new_folder("NEW", "2027"))
+            } else {
+                graph_error(404, "itemNotFound")
+            };
+            harness.on(GRAPH, &child_target("2027"), read).await;
+            let args = ["folder", "create", NEW_FOLDER, "--yes", "--json"];
+            let run = harness
+                .run(&[&args[..], &["--timeout", "1"]].concat())
+                .await
+                .expect(code);
+            assert_eq!(harness.written(GRAPH).await, 1);
+            // Only as long as it was asked to, and only before looking.
+            let waits: Vec<_> = (waits > 0)
+                .then(|| Duration::from_secs(waits))
+                .into_iter()
+                .collect();
+            assert_eq!(harness.clock.sleeps(), waits);
+            let shown = run.json();
+            let reads = harness.asked(GRAPH).await.len() - 1;
+            if code == 1 {
+                assert!(shown["error"]["code"].is_string(), "{shown}");
+                assert_eq!(reads, 2, "nothing to read back");
+            } else {
+                assert_eq!(shown["results"]["check"], "unverified");
+                assert_eq!(shown["results"]["applied"], Value::Null);
+                assert_eq!(shown["results"]["result"].is_object(), appeared);
+                assert_eq!(reads, 3);
+            }
+        }
+    }
 }

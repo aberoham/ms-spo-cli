@@ -103,6 +103,32 @@ pub async fn item_by_path(
         })
 }
 
+/// What a folder holds under this name.
+pub async fn child(
+    transport: &Transport,
+    drive: &str,
+    folder: &str,
+    name: &str,
+    log: Log<'_>,
+) -> Result<Item> {
+    transport
+        .get(
+            &ReadRoute::ChildByName {
+                drive: drive.into(),
+                folder: folder.into(),
+                name: name.into(),
+            },
+            &[("$select", Item::SELECT)],
+            log,
+        )
+        .await
+        .map(|value| {
+            let mut item = Item::read(&value);
+            item.drive.get_or_insert_with(|| drive.to_owned());
+            item
+        })
+}
+
 pub async fn children(
     transport: &Transport,
     drive: &str,
