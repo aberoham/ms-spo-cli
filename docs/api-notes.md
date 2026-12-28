@@ -9,20 +9,22 @@ labels are those of [the specification](SPEC.md).
 |---|---|---|
 | Find the SharePoint host | Graph `GET /sites/root` | Observed |
 | Search sites | Graph `GET /sites?search=…` | Observed |
-| Search content | Graph `POST /search/query` | Docs |
+| Search content | Graph `POST /search/query` | Observed |
 | One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Docs |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Docs |
-| Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Docs |
+| Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
+| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Community |
+| Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Community |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
-| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Community |
+| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Community. Observed: 403 to an ordinary member, on a site, a library and a file |
 | Where permissions are defined | REST `GET …/FirstUniqueAncestorSecurableObject` | Community |
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
@@ -38,14 +40,29 @@ The two APIs want different `Accept` headers (Observed). Graph answers 400 `BadR
 `application/json;odata=nometadata` and accepts `application/json`. SharePoint REST uses the first form
 to leave out the metadata it otherwise adds to every object (Docs).
 
+## The administration's own interface
+
+- Microsoft does not document `SPO.Tenant` on the `-admin` host. Both existing clients read a site's
+  properties and administrators through it with a `POST` that changes nothing (Community).
+- Assumption: it needs no form digest from a signed-in person, as the rest of REST does not.
+- Assumption: `includeDetail` true fills in more of the properties.
+- The service describes `GetSitePropertiesFromSharePointByFilters` and
+  `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry
+  `NextStartIndexFromSharePoint`. Not known: where a REST answer has it. Until that is seen, a list
+  could lose sites without a word, so there is no command for either.
+
 ## Search
 
 - Files, folders, rows, lists and sites can be asked for together, one search in a request, and 200
   results are a reasonable page (Docs). Microsoft gives the most as 500 on one page and 1,000 on
   another.
-- The next page is asked for by position. Assumption: the order can change in between.
-- Graph's `total` is "the total number of results" (Docs). Not seen: whether it counts what it leaves
-  out as a duplicate. `search` exits 4 when it is higher than the number of different results.
+- The next page is asked for by position, and the order changes in between (Observed). A later page
+  repeated results of an earlier one, so others were never sent. `total` changed on the way too. The
+  same query gave another number of different results a minute later.
+- `search` therefore exits 4 when Graph's highest `total` is above the number of different results. A
+  search of one page has nothing to lose this way. Assumption: a fixed order, by `sortProperties`,
+  would help. It has not been tried.
+- A row has an address and no name in the answer (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
 
@@ -110,6 +127,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `spo-grid-all-users` is everyone except guests (Community).
 - The third part of a link group's name says who can use the link, such as `OrganizationEdit`
   (Community). Assumption: its members are those who have used it or whom it was made for.
+- The library of site pages is not a drive. Graph answers 400 `invalidRequest` to its address
+  (Observed), so `link list` and `file list` cannot read it.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 

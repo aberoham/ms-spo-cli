@@ -209,6 +209,11 @@ async fn doctor_tells_tenant_roles_apart() {
             check(&value, "Commands", "admin settings get").0,
             statuses.2
         );
+        // The settings open for a Global Reader too, so they do not prove the
+        // role that the `-admin` host may want.
+        let (status, evidence) = check(&value, "Commands", "admin site get");
+        let wanted = if admin_host { "unknown" } else { "missing" };
+        assert_eq!(status, wanted, "{evidence}");
         // A tenant role gives no access to a site's content.
         assert_eq!(check(&value, "Commands", "site get").0, "missing");
     }
@@ -2103,4 +2108,108 @@ async fn a_search_is_repeated_when_the_server_is_busy() {
     let run = harness.run(&["search", "budget", "--json"]).await;
     assert_eq!(run.expect(0).json()["count"], 1);
     assert_eq!(harness.written(GRAPH).await, 2);
+}
+
+const SITE_ID: &str = "00000000-0000-4000-8000-000000000071";
+
+fn admin_target(function: &str) -> String {
+    format!("/_api/SPO.Tenant/{function}")
+}
+
+/// The administration's answer about the site that is asked for.
+async fn mount_admin_site(harness: &Harness, answered: &str) {
+    let answer = json!({
+        "SiteId": SITE_ID, "Url": format!("https://{TENANT}{answered}"), "Title": "Finance",
+        "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "StorageUsage": 12, "StorageMaximumLevel": "1024", "SharingCapability": 1,
+        "LockState": "ReadOnly", "GroupId": "00000000-0000-0000-0000-000000000000",
+        "Something new": {"from": "Microsoft"},
+    });
+    let body = json!({"url": format!("https://{TENANT}{SITE}"), "includeDetail": true});
+    harness
+        .on_write(
+            ADMIN,
+            &admin_target("GetSitePropertiesByUrl"),
+            &body,
+            json_response(200, answer),
+        )
+        .await;
+}
+
+#[tokio::test]
+async fn an_administrator_sees_a_site_and_who_administers_it() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    mount_admin_site(&harness, SITE).await;
+    let args = ["admin", "site", "get", SITE, "--json"];
+    let site = harness.run(&args).await.expect(0).json()["results"].clone();
+    assert_eq!(site["storageLimitMegabytes"], 1024);
+    assert_eq!(site["sharing"], "new and existing guests");
+    assert_eq!(site["lockState"], "ReadOnly");
+    assert_eq!(site["groupId"], Value::Null);
+    let text = harness.run(&args[..4]).await.expect(0);
+    assert!(text.stdout().contains("12 MB"), "{}", text.stdout());
+    let args = ["admin", "site", "get", SITE, "--json", "--wrap-untrusted"];
+    let wrapped = harness.run(&args).await.expect(0).json()["results"].clone();
+    assert!(wrapped["ownerLoginName"].to_string().contains("UNTRUSTED"));
+
+    let link = json!("https://contoso-admin.sharepoint.com/more");
+    for (extra, next, code) in [
+        (None, Value::Null, 0),
+        (Some(json!({"name": "No login"})), Value::Null, 4),
+        (Some(json!({"loginName": "x", "email": {}})), Value::Null, 4),
+        (None, link, 4),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        mount_admin_site(&harness, SITE).await;
+        let mut admins = vec![
+            json!({"name": "Alex Wilber", "email": ALEX, "userPrincipalName": ALEX,
+                   "loginName": "i:0#.f|membership|Alex.Wilber@contoso.example"}),
+            json!({"name": "Finance Owners", "email": "", "userPrincipalName": null,
+                   "loginName": "c:0o.c|federateddirectoryclaimprovider|\
+                                 00000000-0000-4000-8000-000000000003_o"}),
+        ];
+        admins.extend(extra);
+        harness
+            .on_write(
+                ADMIN,
+                &admin_target("GetSiteAdministrators"),
+                &json!({"siteId": SITE_ID}),
+                json_response(200, json!({"value": admins, "odata.nextLink": next})),
+            )
+            .await;
+        let args = ["admin", "site", "admins", SITE, "--json"];
+        let answer = harness.run(&args).await.expect(code).json();
+        assert_eq!(answer["count"], 2);
+        assert_eq!(answer["results"][0]["siteOwner"], true);
+        assert_eq!(answer["results"][1]["siteOwner"], false);
+    }
+}
+
+/// The administration must answer about the site that was asked for, and in
+/// a form that is known.
+#[tokio::test]
+async fn an_administrator_is_never_shown_another_site() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    mount_admin_site(&harness, "/sites/finance-old").await;
+    for command in ["get", "admins"] {
+        let args = ["admin", "site", command, SITE];
+        let run = harness.run(&args).await.expect(1);
+        assert!(run.stderr().contains("another site"), "{}", run.stderr());
+    }
+
+    let target = admin_target("GetSitePropertiesByUrl");
+    let body = json!({"url": format!("https://{TENANT}{SITE}"), "includeDetail": true});
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let odd = json_response(200, json!({"Title": "Finance"}));
+    harness.on_write(ADMIN, &target, &body, odd).await;
+    let run = harness.run(&["admin", "site", "get", SITE]).await.expect(1);
+    assert!(run.stderr().contains("may have changed it"));
+
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let refused = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    harness.on_write(ADMIN, &target, &body, refused).await;
+    let run = harness.run(&["admin", "site", "get", SITE]).await.expect(1);
+    assert!(run
+        .stderr()
+        .contains("does not have the role SharePoint Administrator"));
 }

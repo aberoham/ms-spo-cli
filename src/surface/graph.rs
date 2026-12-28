@@ -240,11 +240,16 @@ pub async fn search(
             from,
             size: limit.map_or(SEARCH_PAGE, |limit| limit.min(SEARCH_PAGE)),
         };
-        let page = match transport.ask(&route, &mut *log).await.and_then(|answer| {
-            Page::read(&answer).ok_or_else(|| {
-                SpoError::message("Graph's answer to the search is not in the form of one search")
-            })
-        }) {
+        let page = match transport
+            .ask(&route, &mut *log)
+            .await
+            .and_then(|(answer, _)| {
+                Page::read(&answer).ok_or_else(|| {
+                    SpoError::message(
+                        "Graph's answer to the search is not in the form of one search",
+                    )
+                })
+            }) {
             Ok(page) => page,
             Err(error) if number == 1 => return Err(error),
             Err(error) => {

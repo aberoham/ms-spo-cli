@@ -60,7 +60,10 @@ fn only_the_transport_sends_http() {
     assert_eq!(http.matches(".post(").count(), 3);
     assert_eq!(http.matches("write: ApprovedWrite").count(), 1);
     assert_eq!(http.matches("route: &ReadPost").count(), 1);
-    assert_eq!(files_with("ReadPost::"), ["surface/graph.rs"]);
+    assert_eq!(
+        files_with("ReadPost::"),
+        ["surface/admin.rs", "surface/graph.rs"]
+    );
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
     // The one `.delete(` is on the credential store.
     assert_eq!(files_with(".delete("), ["secrets.rs"]);
@@ -291,27 +294,47 @@ fn the_routes_are_exactly_these() {
 /// `docs/api-notes.md`, `docs/safety.md` and `docs/SPEC.md`.
 #[test]
 fn the_reads_that_are_posts_are_exactly_these() {
-    let route = ReadPost::Search {
-        query: "a \"b\"".into(),
-        from: 200,
-        size: 100,
-    };
+    let site = "00000000-0000-4000-8000-000000000071";
+    let routes = [
+        ReadPost::Search {
+            query: "a \"b\"".into(),
+            from: 200,
+            size: 100,
+        },
+        ReadPost::SiteProperties {
+            address: "https://contoso.sharepoint.com/sites/a".into(),
+        },
+        ReadPost::SiteAdministrators {
+            site: site.parse().unwrap(),
+        },
+    ];
     // No wildcard arm: a new route does not compile until it is listed.
-    match &route {
-        ReadPost::Search { .. } => {}
+    for route in &routes {
+        match route {
+            ReadPost::Search { .. }
+            | ReadPost::SiteProperties { .. }
+            | ReadPost::SiteAdministrators { .. } => {}
+        }
     }
+    let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+    let shown = routes.map(|route| {
+        let url = route.url(Some(&hosts)).unwrap();
+        format!("{url} {}", route.body())
+    });
+    let admin = "https://contoso-admin.sharepoint.com/_api/SPO.Tenant";
     assert_eq!(
-        route.url(None).unwrap().as_str(),
-        "https://graph.microsoft.com/v1.0/search/query"
-    );
-    assert_eq!(
-        route.body(),
-        serde_json::json!({"requests": [{
-            "entityTypes": ["driveItem", "listItem", "list", "site"],
-            "query": {"queryString": "a \"b\""},
-            "from": 200,
-            "size": 100,
-        }]})
+        shown,
+        [
+            "https://graph.microsoft.com/v1.0/search/query {\"requests\":[{\"entityTypes\":\
+             [\"driveItem\",\"listItem\",\"list\",\"site\"],\"from\":200,\"query\":\
+             {\"queryString\":\"a \\\"b\\\"\"},\"size\":100}]}"
+                .to_owned(),
+            format!(
+                "{admin}/GetSitePropertiesByUrl {{\"includeDetail\":true,\"url\":\
+                 \"https://contoso.sharepoint.com/sites/a\"}}"
+            ),
+            format!("{admin}/GetSiteAdministrators {{\"siteId\":\"{site}\"}}"),
+        ]
     );
 }
 

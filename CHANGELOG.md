@@ -11,6 +11,8 @@
 - `recycle-bin list`: what was deleted from a site, by whom and when, with `--stage`. It exits 4
   unless the account is an administrator of the site, because SharePoint may leave things out.
 - `group list` and `group members`: the SharePoint groups of a site, and who is in one.
+- `admin site get` and `admin site admins`: a site's owner, storage, sharing, lock and label, and its
+  administrators, for an administrator of the tenant. Not yet tried on a live tenant.
 - `search`: files, folders, rows, lists and sites, with a query in KQL. It exits 4 when Microsoft Graph
   sends fewer results than it says it found.
 - `access show`: who can reach a site, library, folder, file or list, with which rights, and by which

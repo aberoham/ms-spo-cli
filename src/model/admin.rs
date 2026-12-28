@@ -1,0 +1,143 @@
+//! What the tenant administration says about a site. The names of the
+//! properties are in the description that the service gives of itself
+//! (Community).
+
+use serde_json::{json, Value};
+
+/// Reads properties, and remembers those that are there in a form that is
+/// not known, so that they do not pass for empty.
+struct Reader<'a> {
+    from: &'a Value,
+    odd: Vec<&'static str>,
+}
+
+impl Reader<'_> {
+    /// `None` for a property that was not sent or is `null`.
+    fn one<T>(&mut self, name: &'static str, read: impl Fn(&Value) -> Option<T>) -> Option<T> {
+        let value = self.from.get(name).filter(|value| !value.is_null())?;
+        let found = read(value);
+        if found.is_none() {
+            self.odd.push(name);
+        }
+        found
+    }
+
+    fn text(&mut self, name: &'static str) -> Option<String> {
+        self.one(name, |value| value.as_str().map(str::to_owned))
+            .filter(|text| !text.is_empty())
+    }
+
+    /// SharePoint can send a 64-bit number as text.
+    fn number(&mut self, name: &'static str) -> Option<i64> {
+        self.one(name, |value| {
+            value.as_i64().or_else(|| value.as_str()?.parse().ok())
+        })
+    }
+
+    fn flag(&mut self, name: &'static str) -> Option<bool> {
+        self.one(name, Value::as_bool)
+    }
+
+    /// SharePoint sends a GUID of zeros, or no text, for none.
+    fn id(&mut self, name: &'static str) -> Option<String> {
+        self.one(name, |value| match value.as_str()? {
+            "" => Some(uuid::Uuid::nil()),
+            text => uuid::Uuid::parse_str(text).ok(),
+        })
+        .filter(|id| !id.is_nil())
+        .map(|id| id.to_string())
+    }
+
+    /// What external people can be given, by its number (Community).
+    fn sharing(&mut self) -> Option<&'static str> {
+        self.one("SharingCapability", |value| match value.as_i64()? {
+            0 => Some("nobody outside"),
+            1 => Some("new and existing guests"),
+            2 => Some("anyone with a link"),
+            3 => Some("existing guests only"),
+            _ => None,
+        })
+    }
+}
+
+/// A site, and the properties that could not be read.
+pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
+    let mut read = Reader {
+        from: site,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url"),
+        "title": read.text("Title"),
+        "template": read.text("Template"),
+        "status": read.text("Status"),
+        "owner": read.text("OwnerName").or_else(|| read.text("Owner")),
+        "ownerEmail": read.text("OwnerEmail"),
+        "ownerLoginName": read.text("OwnerLoginName"),
+        "storageUsedMegabytes": read.number("StorageUsage"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "storageWarningMegabytes": read.number("StorageWarningLevel"),
+        "sharing": read.sharing(),
+        "lockState": read.text("LockState"),
+        "lockIssue": read.text("LockIssue"),
+        "archiveStatus": read.text("ArchiveStatus"),
+        "sensitivityLabel": read.id("SensitivityLabel").or_else(|| read.id("SensitivityLabel2")),
+        "groupId": read.id("GroupId"),
+        "hubSiteId": read.id("HubSiteId"),
+        "isHubSite": read.flag("IsHubSite"),
+        "teamsConnected": read.flag("IsTeamsConnected"),
+        "teamsChannelConnected": read.flag("IsTeamsChannelConnected"),
+        "restrictedAccessControl": read.flag("RestrictedAccessControl"),
+        "hiddenFromOrganizationSearch": read.flag("RestrictContentOrgWideSearch"),
+        "lastContentModified": read.text("LastContentModifiedDate"),
+    });
+    (shown, read.odd)
+}
+
+#[derive(Debug, Clone)]
+pub struct Administrator {
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub login: String,
+}
+
+impl Administrator {
+    /// `None` without a login, which is what tells one from another, or when
+    /// a property is there in a form that is not known.
+    pub fn read(value: &Value) -> Option<Self> {
+        let mut read = Reader {
+            from: value,
+            odd: Vec::new(),
+        };
+        let one = Self {
+            name: read.text("name"),
+            email: read
+                .text("email")
+                .or_else(|| read.text("userPrincipalName")),
+            login: read.text("loginName")?,
+        };
+        read.odd.is_empty().then_some(one)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn none_is_told_from_what_cannot_be_read() {
+        let (shown, odd) = site_json(&json!({
+            "GroupId": "00000000-0000-0000-0000-000000000000",
+            "SensitivityLabel": "",
+            "SharingCapability": 9,
+            "StorageUsage": "12",
+            "RestrictedAccessControl": "yes",
+            "LockIssue": null,
+        }));
+        assert_eq!(shown["groupId"], Value::Null);
+        assert_eq!(shown["storageUsedMegabytes"], 12);
+        assert_eq!(shown["lockState"], Value::Null);
+        assert_eq!(odd, ["SharingCapability", "RestrictedAccessControl"]);
+    }
+}

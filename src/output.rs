@@ -103,6 +103,9 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "email",
     // Of a SharePoint group.
     "owner",
+    // Of a site, as the administration has it.
+    "ownerEmail",
+    "ownerLoginName",
     // The group that gives access, and the names of what it gives, which
     // administrators of a site choose.
     "group",

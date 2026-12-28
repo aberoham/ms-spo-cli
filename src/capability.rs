@@ -63,6 +63,10 @@ pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.FullControl",
 ];
 
+/// What `admin-read` asks for on the `-admin` host. Whether less would do is
+/// not known (`docs/SPEC.md` Q4).
+pub const SHAREPOINT_ADMIN: &[&str] = &["AllSites.FullControl"];
+
 /// Every declared need, in the order `doctor` shows them.
 pub fn needs() -> impl Iterator<Item = &'static Need> {
     [
@@ -102,10 +106,14 @@ impl Need {
         if self.per_site {
             lines.push("  and permission on the site or file itself".to_owned());
         }
-        lines.push(format!(
-            "'spo doctor --for \"{}\"' checks these for your sign-in.",
-            self.command
-        ));
+        // Neither the permission nor the role is known to be the least, and
+        // `doctor` cannot check the role.
+        let checks = if self.resources.contains(&Resource::Admin) {
+            "checks these for your sign-in, apart from the role. Whether less would do is not known."
+        } else {
+            "checks these for your sign-in."
+        };
+        lines.push(format!("'spo doctor --for \"{}\"' {checks}", self.command));
         lines.join("\n")
     }
 }

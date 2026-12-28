@@ -1,28 +1,48 @@
 //! `admin`: everything that needs a tenant role, kept under one word so
 //! that the role is visible in the command.
 
-use clap::Subcommand;
-use serde_json::Value;
+use clap::{Args, Subcommand};
+use serde_json::{json, Value};
 
-use super::{deliver, Completeness, Human, Session};
-use crate::capability::{Need, GRAPH_SETTINGS};
+use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use crate::capability::{Need, GRAPH_SETTINGS, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::Result;
+use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
+use crate::model::admin::{site_json, Administrator};
+use crate::model::wire::text;
 use crate::output::OutputOptions;
-use crate::surface::graph;
+use crate::path::{Place, Typed};
+use crate::surface::{admin, graph};
 use crate::token::Access;
 
-pub const NEEDS: &[Need] = &[Need {
-    command: "admin settings get",
-    access: Access::AdminRead,
-    resources: &[Resource::Graph],
-    graph: GRAPH_SETTINGS,
-    sharepoint: &[],
-    role: Some("SharePoint Administrator or Global Reader"),
-    per_site: false,
-}];
+/// What reading one site through the administration needs.
+const fn need(command: &'static str) -> Need {
+    Need {
+        command,
+        access: Access::AdminRead,
+        resources: &[Resource::Admin],
+        graph: &[],
+        sharepoint: SHAREPOINT_ADMIN,
+        role: Some("SharePoint Administrator"),
+        per_site: false,
+    }
+}
+
+pub const NEEDS: &[Need] = &[
+    Need {
+        command: "admin settings get",
+        access: Access::AdminRead,
+        resources: &[Resource::Graph],
+        graph: GRAPH_SETTINGS,
+        sharepoint: &[],
+        role: Some("SharePoint Administrator or Global Reader"),
+        per_site: false,
+    },
+    need("admin site get"),
+    need("admin site admins"),
+];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AdminCommand {
@@ -31,6 +51,63 @@ pub enum AdminCommand {
         #[command(subcommand)]
         command: SettingsCommand,
     },
+    #[command(about = "Look at a site as an administrator of the tenant")]
+    Site {
+        #[command(subcommand)]
+        command: AdminSiteCommand,
+    },
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct AdminSite {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of a site; not of a subsite"
+    )]
+    site: String,
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum AdminSiteCommand {
+    #[command(
+        about = "Show a site's owner, storage, sharing, lock, label and group",
+        long_about = "\
+Show what the tenant administration keeps about a site: its owner, storage, \
+sharing with people outside, lock, sensitivity label, group and hub. It asks \
+the administration and not the site, so it should need no permission on the \
+site itself.
+
+It uses the SharePoint admin center's own interface, which Microsoft does not \
+document. A field that is empty was not sent or has no value; one that came in \
+a form this tool does not know is named, and the command exits 4.",
+        after_help = "\
+Examples:
+  spo admin site get /sites/finance
+  spo admin site get https://contoso.sharepoint.com/sites/finance --json"
+    )]
+    Get(AdminSite),
+    #[command(
+        about = "Show a site's administrators, as an administrator of the tenant",
+        long_about = "\
+Show the administrators of a site. It asks the administration and not the \
+site, so it should need no permission on the site itself. 'spo site admins' \
+shows them to somebody who is one of them.
+
+An administrator can be a group; the people in it are not shown. It uses the \
+SharePoint admin center's own interface, which Microsoft does not document.",
+        after_help = "\
+Examples:
+  spo admin site admins /sites/finance
+  spo admin site admins /sites/finance --json"
+    )]
+    Admins(AdminSite),
+}
+
+/// A command whose arguments have been read, before any sign-in.
+pub enum Ready {
+    Settings,
+    Site(Typed),
+    Admins(Typed),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -51,11 +128,197 @@ Examples:
 
 impl AdminCommand {
     pub fn name(&self) -> &'static str {
-        "admin settings get"
+        match self {
+            Self::Settings { .. } => "admin settings get",
+            Self::Site { command } => match command {
+                AdminSiteCommand::Get(_) => "admin site get",
+                AdminSiteCommand::Admins(_) => "admin site admins",
+            },
+        }
+    }
+
+    pub fn check(self) -> Result<Ready> {
+        let site = |one: AdminSite| Typed::parse("SITE", &one.site)?.site("SITE");
+        Ok(match self {
+            Self::Settings { .. } => Ready::Settings,
+            Self::Site { command } => match command {
+                AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
+                AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
+            },
+        })
     }
 }
 
-pub async fn settings_get(
+impl Ready {
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+    ) -> Result<Outcome> {
+        match self {
+            Self::Settings => settings_get(env, options, session).await,
+            Self::Site(typed) => site_get(env, options, session, &typed).await,
+            Self::Admins(typed) => site_admins(env, options, session, &typed).await,
+        }
+    }
+}
+
+/// What the administration keeps about the site that was typed, and nothing
+/// about another one.
+async fn look(env: &mut Env, session: &Session, typed: &Typed) -> Result<(uuid::Uuid, Value)> {
+    let place = super::site::place(session, typed)?;
+    let hosts = session.hosts()?;
+    let address = place.address(hosts);
+    let (id, site) = admin::site(&session.transport, &address, &mut env.stderr).await?;
+    let reached = text(&site, &["Url"]).and_then(|url| Place::from_address(&url, hosts));
+    let same = reached.is_some_and(|reached| {
+        reached.resource == place.resource
+            && reached.path.below(&place.path).is_some()
+            && place.path.below(&reached.path).is_some()
+    });
+    if !same {
+        return Err(SpoError::message(format!(
+            "SharePoint answered about another site than {address}, so nothing is shown; give the \
+             address of the site itself, not of a subsite"
+        )));
+    }
+    Ok((id, site))
+}
+
+async fn site_get(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    typed: &Typed,
+) -> Result<Outcome> {
+    let (_, site) = look(env, session, typed).await?;
+    let (results, odd) = site_json(&site);
+    let word = |key: &str| text(&results, &[key]).unwrap_or_default();
+    let flag = |key: &str| yes_no(results[key].as_bool());
+    let megabytes = |key: &str| {
+        results[key]
+            .as_i64()
+            .map_or_else(String::new, |number| format!("{number} MB"))
+    };
+    let fields = vec![
+        ("Site", word("webUrl")),
+        ("Title", word("title")),
+        ("Id", word("id")),
+        ("Template", word("template")),
+        ("Status", word("status")),
+        ("Owner", word("owner")),
+        ("Owner's address", word("ownerEmail")),
+        ("Storage used", megabytes("storageUsedMegabytes")),
+        ("Storage limit", megabytes("storageLimitMegabytes")),
+        ("Sharing outside", word("sharing")),
+        ("Lock", word("lockState")),
+        ("Lock reason", word("lockIssue")),
+        ("Archive", word("archiveStatus")),
+        ("Sensitivity label", word("sensitivityLabel")),
+        ("Microsoft 365 group", word("groupId")),
+        ("Hub site", word("hubSiteId")),
+        ("Restricted access", flag("restrictedAccessControl")),
+        ("Hidden from search", flag("hiddenFromOrganizationSearch")),
+        ("Content changed", word("lastContentModified")),
+    ];
+    let completeness = Completeness {
+        reasons: (!odd.is_empty())
+            .then(|| {
+                format!(
+                    "these properties came in a form this tool does not know: {}",
+                    odd.join(", ")
+                )
+            })
+            .into_iter()
+            .collect(),
+        ..Completeness::default()
+    };
+    deliver(
+        env,
+        options,
+        results,
+        1,
+        &completeness,
+        Human::Fields(fields),
+    )
+}
+
+async fn site_admins(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    typed: &Typed,
+) -> Result<Outcome> {
+    const HEADERS: &[&str] = &["NAME", "EMAIL", "OWNER", "LOGIN"];
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    let (id, site) = look(env, session, typed).await?;
+    let (sent, short) = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
+    let admins: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
+    // The owner's login can be written in another way than here. When nobody
+    // matches, who the owner is among these is not known.
+    let owner = text(&site, &["OwnerLoginName"]).filter(|owner| {
+        admins
+            .iter()
+            .any(|one| owner.eq_ignore_ascii_case(&one.login))
+    });
+    let is_owner = |one: &Administrator| {
+        let owner = owner.as_deref()?;
+        Some(owner.eq_ignore_ascii_case(&one.login))
+    };
+    let mut reasons: Vec<String> = short.into_iter().collect();
+    if admins.len() < sent.len() {
+        reasons.push(format!(
+            "{} entries have no login, or a form this tool does not know, and are left out",
+            sent.len() - admins.len()
+        ));
+    }
+    if sent.is_empty() {
+        reasons.push(
+            "SharePoint sent no administrator at all, which is not expected of a site".to_owned(),
+        );
+    }
+    let results = admins
+        .iter()
+        .map(|one| {
+            json!({
+                "title": one.name,
+                "email": one.email,
+                "loginName": one.login,
+                "siteOwner": is_owner(one),
+            })
+        })
+        .collect();
+    let rows = admins
+        .iter()
+        .map(|one| {
+            vec![
+                cell(&one.name),
+                cell(&one.email),
+                yes_no(is_owner(one)),
+                one.login.clone(),
+            ]
+        })
+        .collect();
+    deliver(
+        env,
+        options,
+        results,
+        admins.len(),
+        &Completeness {
+            reasons,
+            note: Some("an administrator can be a group; the people in it are not shown"),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: vec![("Site", text(&site, &["Url"]).unwrap_or_default())],
+            headers: HEADERS,
+            rows,
+        },
+    )
+}
+
+async fn settings_get(
     env: &mut Env,
     options: &OutputOptions,
     session: &Session,
