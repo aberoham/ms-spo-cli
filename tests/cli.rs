@@ -352,7 +352,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "recycle-bin" => &["list", "help"],
             "group" => &["list", "members", "help"],
             "link" => &["list", "help"],
-            "access" => &["mine", "broken", "help"],
+            "access" => &["show", "mine", "broken", "help"],
             _ => &["settings", "help"],
         };
         assert_eq!(commands, expected, "{group}: {text}");

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{GroupRef, ListRef, ReadRoute, Securable, WriteRoute};
+use ms_spo_cli::routes::{GroupRef, ListRef, ReadRoute, Securable, Security, WriteRoute};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -98,6 +98,12 @@ fn the_routes_are_exactly_these() {
         on,
         path: ServerRelativePath::from_decoded("/sites/a/b").unwrap(),
     };
+    let security = |on, what| ReadRoute::SecurityOf {
+        web: web(),
+        on,
+        path: ServerRelativePath::from_decoded("/sites/a/b").unwrap(),
+        what,
+    };
     let routes = [
         ReadRoute::RootSite,
         ReadRoute::SiteSearch,
@@ -148,6 +154,9 @@ fn the_routes_are_exactly_these() {
         mine(Securable::File),
         mine(Securable::Folder),
         mine(Securable::List),
+        security(Securable::Web, Security::Assignments),
+        security(Securable::File, Security::Inheritance),
+        security(Securable::List, Security::DefinedAt),
         ReadRoute::Lists(web()),
         ReadRoute::List {
             web: web(),
@@ -204,6 +213,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::CurrentUser(_)
             | ReadRoute::DocumentPath { .. }
             | ReadRoute::MyPermissions { .. }
+            | ReadRoute::SecurityOf { .. }
             | ReadRoute::Lists(_)
             | ReadRoute::List { .. }
             | ReadRoute::Columns { .. }
@@ -253,6 +263,11 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
              /ListItemAllFields/EffectiveBasePermissions",
             "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')/EffectiveBasePermissions",
+            "contoso /sites/a/_api/web/RoleAssignments",
+            "contoso /sites/a/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
+             /ListItemAllFields",
+            "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')\
+             /FirstUniqueAncestorSecurableObject",
             "contoso /sites/a/_api/web/lists",
             "contoso /sites/a/_api/web/lists/getbytitle('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/fields",

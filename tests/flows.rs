@@ -1794,3 +1794,154 @@ async fn the_links_of_an_office_file_in_a_library_are_whole() {
     let answer = harness.run(&args).await.expect(0).json();
     assert_eq!(answer["results"][0]["scope"], "organization");
 }
+
+/// One person who has access three ways is one entry, a hidden group is a
+/// reason, and Limited Access is counted and not shown.
+#[tokio::test]
+async fn who_can_reach_a_file_and_how() {
+    let file = format!("{SITE}/Docs/f.txt");
+    let at = "GetFileByServerRelativePath(decodedUrl='%2Fsites%2Ffinance%2FDocs%2Ff.txt')\
+              /ListItemAllFields";
+    let base = format!("{SITE}/_api/web");
+    let select = "$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,\
+                  Member%2FPrincipalType,RoleDefinitionBindings%2FId,\
+                  RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind\
+                  &$expand=Member,RoleDefinitionBindings";
+    let sam = "i:0#.f|membership|sam@contoso.example";
+    let given = |id: u32, title: &str, login: &str, kind: u32, role: &str, role_kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": 1, "Name": role, "RoleTypeKind": role_kind}]})
+    };
+    let users = "users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin";
+    let person = json!({"Id": 11, "Title": "Sam Rivera", "Email": "sam@contoso.example",
+                        "LoginName": sam, "PrincipalType": 1, "IsSiteAdmin": true});
+    let harness = Harness::signed_in(Access::Read).await;
+    let mount = async |target: String, answer: Value| {
+        harness.json(TENANT, &target, answer).await;
+    };
+    mount(
+        format!(
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+             sites%2Ffinance%2FDocs%2Ff.txt%27"
+        ),
+        json!({"value": format!("https://{TENANT}{SITE}")}),
+    )
+    .await;
+    mount(
+        format!("{base}/{at}/EffectiveBasePermissions"),
+        json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+    )
+    .await;
+    let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    let assignments = json!({"value": [
+        given(11, "Sam Rivera", sam, 1, "Read", 2),
+        given(5, "Finance Owners", "Finance Owners", 8, "Full Control", 5),
+        given(6, "SharingLinks.x.OrganizationEdit.y", "SharingLinks.x", 8, "Edit", 6),
+        given(7, "Secret", "Secret", 8, "Read", 2),
+        given(8, "Everyone except external users", everyone, 4, "Read", 2),
+        given(9, "Visitors", "Visitors", 8, "Limited Access", 1),
+        {"PrincipalId": 10},
+    ]});
+    mount(format!("{base}/{at}/RoleAssignments?{select}"), assignments).await;
+    mount(
+        format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
+        json!({"HasUniqueRoleAssignments": false}),
+    )
+    .await;
+    mount(
+        format!("{base}/{at}/FirstUniqueAncestorSecurableObject"),
+        json!({"Id": "L", "Title": "Docs", "BaseTemplate": 101}),
+    )
+    .await;
+    for id in [5, 6] {
+        mount(
+            format!("{base}/sitegroups({id})/{users}"),
+            json!({"value": [person]}),
+        )
+        .await;
+    }
+    harness
+        .on(
+            TENANT,
+            &format!("{base}/sitegroups(7)/{users}"),
+            sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+        )
+        .await;
+    mount(
+        format!(
+            "{base}/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+             &$filter=IsSiteAdmin%20eq%20true"
+        ),
+        json!({"value": [person]}),
+    )
+    .await;
+    mount(
+        format!("{base}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"),
+        json!({"IsSiteAdmin": true}),
+    )
+    .await;
+
+    let run = harness.run(&["access", "show", &file, "--json"]).await;
+    let answer = run.expect(4).json();
+    let results = &answer["results"];
+    assert_eq!(answer["count"], 2);
+    let sam = &results["principals"][0];
+    assert_eq!(sam["email"], "sam@contoso.example");
+    assert_eq!(sam["roles"], json!(["Read", "Full Control", "Edit"]));
+    let ways: Vec<&str> = sam["ways"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|way| way["via"].as_str().unwrap())
+        .collect();
+    assert_eq!(ways, ["direct", "group", "link", "site admin"]);
+    assert_eq!(results["principals"][1]["type"], "everyone except guests");
+    assert_eq!(results["ownPermissions"], false);
+    assert_eq!(results["definedAt"]["title"], "Docs");
+    assert_eq!(results["limitedAccessNotShown"], 1);
+    assert_eq!(results["groups"][2]["memberCount"], Value::Null);
+    let outcome = answer["outcome"].to_string();
+    assert!(outcome.contains("Secret") && outcome.contains("1 entries do not say"));
+    let run = harness.run(&["access", "show", &file]).await.expect(4);
+    let text = run.stdout();
+    assert!(
+        text.contains("direct; group Finance Owners; link; site admin"),
+        "{text}"
+    );
+}
+
+/// An ordinary member may not see permissions at all.
+#[tokio::test]
+async fn permissions_that_are_refused_are_an_error() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let web = format!("{SITE}/_api/web");
+    harness
+        .json(
+            TENANT,
+            &format!(
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                 sites%2Ffinance%27"
+            ),
+            json!({"value": format!("https://{TENANT}{SITE}")}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!("{web}/EffectiveBasePermissions"),
+            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+        )
+        .await;
+    use wiremock::matchers::path;
+    wiremock::Mock::given(path(format!("{web}/RoleAssignments")))
+        .respond_with(sharepoint_error(
+            403,
+            "-2147024891, System.UnauthorizedAccessException",
+        ))
+        .expect(1)
+        .mount(&harness.tenant)
+        .await;
+    let run = harness.run(&["access", "show", SITE, "--json"]).await;
+    assert_eq!(run.expect(1).json()["error"]["code"], "AccessDenied");
+}

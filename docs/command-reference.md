@@ -491,6 +491,34 @@ Needs:
 'spo doctor --for "link list"' checks these for your sign-in.
 ```
 
+## `spo access show`
+
+Show who can reach a site, library, folder, file or list: their rights, every way by which those reach them (given directly, through a SharePoint group, through a sharing link, or as an administrator of the site), and where the permissions are defined.
+
+A security group or Microsoft 365 group is shown as one entry; the people in it are not. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
+
+SharePoint shows this only to somebody who may see permissions, and hides who the administrators are from somebody who is not one. When something could not be read, the command says what and exits 4. A policy can still refuse somebody who is shown here.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--include-limited` | Show Limited Access as well |
+
+```text
+Examples:
+  spo access show /sites/finance
+  spo access show '/sites/finance/Shared Documents/Q1 report.xlsx' --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "access show"' checks these for your sign-in.
+```
+
 ## `spo access mine`
 
 Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.
