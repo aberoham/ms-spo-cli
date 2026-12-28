@@ -122,8 +122,8 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
-Commands that change who has access, such as `group member add`, also need `AllSites.FullControl`
-(Assumption, Q4). Add it to the app registration if you want to use them. The level stays `write`.
+`group member add` and `group member remove` also need `AllSites.FullControl` (Assumption, Q23 in
+`docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).

@@ -1,7 +1,10 @@
 //! `group member add` and `group member remove`.
 
+use std::collections::HashSet;
+
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
 use super::group::{open, MembersArgs};
 use super::{cell, Session};
@@ -13,7 +16,7 @@ use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::access::{self, Assignment};
 use crate::model::group::{Group, Member};
-use crate::output::{hidden_characters, OutputOptions};
+use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::{Place, Typed};
 use crate::routes::{GroupRef, Securable, WriteRoute};
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
@@ -46,7 +49,8 @@ the access that the group has, in the whole site collection. The plan shows \
 what the group may do on the site; it does not look at every library and file.
 
 PERSON is the address that somebody signs in with, or a login name as \
-'spo group members' shows it, such as that of a security group.",
+'spo group members' shows it. A guest and a security group need the login \
+name: the address of a guest is not what they sign in to SharePoint with.",
         after_help = "\
 Examples:
   spo group member add /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -57,9 +61,12 @@ Examples:
         about = "Remove somebody from a SharePoint group",
         long_about = "\
 Remove one person or group from a SharePoint group of a site. They keep the \
-access that they have in any other way: 'spo access show' tells.
+access that they have in any other way. 'spo access show' tells some of it, \
+for one place at a time.
 
-PERSON is the address or the login name that 'spo group members' shows.",
+PERSON is the address that somebody signs in with, or the login name that \
+'spo group members' shows. An email address that is not also the sign-in \
+address is not enough.",
         after_help = "\
 Examples:
   spo group member remove /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -116,15 +123,21 @@ impl Who {
         })
     }
 
-    /// Whether a member is the one that was typed, by login or address.
+    /// Whether a login name is the one that was typed.
     fn is(&self, member: &Member) -> bool {
-        let same = |known: &Option<String>, wanted: &str| {
-            known
-                .as_ref()
-                .is_some_and(|known| known.to_lowercase() == wanted.to_lowercase())
-        };
-        same(&member.login, &self.login) || same(&member.email, &self.typed)
+        same_text(&member.login, &self.login)
     }
+
+    /// Whether it is one person: other claims stand for groups.
+    fn is_person(login: &str) -> bool {
+        login.to_lowercase().starts_with("i:")
+    }
+}
+
+fn same_text(known: &Option<String>, wanted: &str) -> bool {
+    known
+        .as_ref()
+        .is_some_and(|known| known.to_lowercase() == wanted.to_lowercase())
 }
 
 impl MemberCommand {
@@ -171,24 +184,42 @@ async fn everybody(
         )));
     }
     let members: Vec<Member> = listing.items.iter().map(Member::read).collect();
-    if members
-        .iter()
-        .any(|member| member.id.is_none() || member.login.is_none())
-    {
-        return Err(SpoError::message(
-            "SharePoint did not say who one of the members is",
-        ));
+    let mut ids = HashSet::new();
+    let mut logins = HashSet::new();
+    for member in &members {
+        let login = member.login.as_deref().unwrap_or_default().trim();
+        let (Some(id), false) = (member.id, login.is_empty()) else {
+            return Err(SpoError::message(
+                "SharePoint did not say who one of the members is",
+            ));
+        };
+        // Otherwise an id could name somebody else than its login does.
+        if !ids.insert(id) || !logins.insert(login.to_lowercase()) {
+            return Err(SpoError::message(
+                "SharePoint gave the same member twice, so who is in the group is not clear",
+            ));
+        }
     }
     Ok(members)
 }
 
-/// The one member that `who` names.
+/// The member that `who` names. An address that is only somebody's email does
+/// not name them: a guest or a group can have the address of another person.
 fn pick<'a>(members: &'a [Member], who: &Who) -> Result<Option<&'a Member>> {
-    let mut found = members.iter().filter(|member| who.is(member));
-    match (found.next(), found.next()) {
-        (_, Some(_)) => refuse("several members have that address. Give the login name"),
-        (one, None) => Ok(one),
+    let found = members.iter().find(|member| who.is(member));
+    if found.is_none() {
+        if let Some(other) = members
+            .iter()
+            .find(|member| same_text(&member.email, &who.typed))
+        {
+            return refuse(&format!(
+                "that address is the email of a member with another login name, {}. Give the login \
+                 name of the one that you mean",
+                sanitize(&named(other))
+            ));
+        }
     }
+    Ok(found)
 }
 
 /// What the group may do on the site itself.
@@ -218,14 +249,23 @@ async fn rights(env: &mut Env, session: &Session, place: &Place, group: u32) -> 
              looked for"
         );
     };
-    let roles: Vec<String> = read
-        .iter()
-        .filter(|assignment| assignment.member.id == Some(group))
-        .flat_map(|assignment| &assignment.roles)
+    let given = || {
+        read.iter()
+            .filter(|assignment| assignment.member.id == Some(group))
+            .flat_map(|assignment| &assignment.roles)
+    };
+    let mut roles: Vec<String> = given()
         .filter(|role| !role.limited)
         .map(|role| role.name.clone())
         .collect();
-    if roles.is_empty() {
+    // SharePoint promises no order, and the text is compared later.
+    roles.sort_unstable();
+    if roles.is_empty() && given().next().is_some() {
+        format!(
+            "The group has only Limited Access on the site itself, which means that it was given \
+             something further down. {elsewhere}"
+        )
+    } else if roles.is_empty() {
         format!("The group was given nothing on the site itself. {elsewhere}")
     } else {
         format!(
@@ -252,7 +292,11 @@ impl Ready {
         approval: &Approval,
     ) -> Result<Outcome> {
         let (place, group, id) = open(env, session, &self.site, &self.group).await?;
-        let title = group.title.clone().unwrap_or_default();
+        // Without its name, it could be the group behind a sharing link.
+        let title = match &group.title {
+            Some(title) if !title.trim().is_empty() => title.clone(),
+            _ => return refuse("SharePoint did not give the name of the group"),
+        };
         // The groups behind sharing links look like any other.
         if title.starts_with("SharingLinks.") {
             return refuse(
@@ -268,7 +312,7 @@ impl Ready {
             if let Some(member) = &member {
                 return Err(SpoError::AlreadyExists(format!(
                     "nothing was sent, because {} is in the group already",
-                    named(member)
+                    sanitize(&named(member))
                 )));
             }
         }
@@ -278,10 +322,13 @@ impl Ready {
                 ..Member::default()
             },
             (false, Some(member)) => member,
-            (false, None) => return refuse("nobody in the group has that address or login name"),
+            (false, None) => {
+                return refuse("nobody in the group has that sign-in address or login name")
+            }
         };
         let site = place.address(session.hosts()?);
         let who = named(&wanted);
+        let rights_now = rights(env, session, &place, id).await;
         let mut effects = vec![
             if self.add {
                 format!("Adds {who} to the SharePoint group \"{title}\" of {site}")
@@ -293,8 +340,16 @@ impl Ready {
             } else {
                 "They lose the access that they have only through this group".to_owned()
             },
-            rights(env, session, &place, id).await,
+            rights_now.clone(),
         ];
+        let login = wanted.login.clone().unwrap_or_default();
+        if !Who::is_person(&login) {
+            effects.push(
+                "This login name does not look like one person's. It counts for everybody it stands \
+                 for"
+                    .to_owned(),
+            );
+        }
         effects.push(
             if self.add {
                 "To undo it, remove them again"
@@ -305,14 +360,10 @@ impl Ready {
         );
         let mut warnings = Vec::new();
         let kind = access::kind(&wanted);
-        if self.add && kind.starts_with("everyone") {
+        if kind.starts_with("everyone") {
             warnings.push(format!("this login stands for {kind}"));
         }
-        let own = wanted
-            .login
-            .as_deref()
-            .is_some_and(|login| login.to_lowercase().ends_with(&own_ending(session)));
-        if !self.add && own {
+        if !self.add && login.to_lowercase().ends_with(&own_ending(session)) {
             warnings.push("this is the account that you are signed in with".to_owned());
         }
         for (what, text) in [("the name of the group", &title), ("the login name", &who)] {
@@ -350,9 +401,10 @@ impl Ready {
                 } else {
                     Value::Null
                 },
-                // A group has no version, so it is looked at again.
                 if_match: None,
-                version: None,
+                // A group has no version. What was read of it stands in, so
+                // that an approval is for these rights only.
+                version: Some(state(&title, &rights_now)),
                 content: None,
                 effects,
                 warnings,
@@ -368,20 +420,24 @@ impl Ready {
                     &mut env.stderr,
                 )
                 .await?;
-                Ok((group, everybody(env, session, &place, id).await?))
+                let members = everybody(env, session, &place, id).await?;
+                Ok((group, members, rights(env, session, &place, id).await))
             }
             .await
             .map_err(|error: SpoError| {
                 error.context("nothing was sent, because the group could not be read again")
             })?;
-            let (now, members) = now;
+            let (now, members, rights_then) = now;
             let there = pick(&members, &self.who)?;
             let same = there.map(|member| (member.id, member.login.clone()))
                 == (!self.add).then(|| (wanted.id, wanted.login.clone()));
-            if now.id == Some(id) && now.title == group.title && same {
+            if now.id == Some(id) && now.title == group.title && same && rights_then == rights_now {
                 return Ok(());
             }
-            refuse("the group has changed since the plan was made. Run the command again")
+            refuse(
+                "the group, or what it may do on the site, has changed since the plan was made. Run \
+                 the command again",
+            )
         };
         let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
             Progress::Done(outcome) => return Ok(outcome),
@@ -417,12 +473,26 @@ fn own_ending(session: &Session) -> String {
     format!("|{}", session.account.email.to_lowercase())
 }
 
-/// By login: that is what was asked for, and an id can be new.
+/// Stands in for the version of a group: its name and its rights.
+fn state(title: &str, rights: &str) -> String {
+    let mut hasher = Sha256::new();
+    // The length keeps the two apart.
+    hasher.update((title.len() as u64).to_be_bytes());
+    hasher.update(title);
+    hasher.update(rights);
+    let hex: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("\"{hex}\"")
+}
+
 fn is_same(member: &Member, wanted: &Member) -> bool {
-    match (&member.login, &wanted.login) {
-        (Some(a), Some(b)) => a.to_lowercase() == b.to_lowercase(),
-        _ => false,
-    }
+    wanted
+        .login
+        .as_ref()
+        .is_some_and(|login| same_text(&member.login, login))
 }
 
 /// What the members after the request say about it.
@@ -431,14 +501,40 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
         WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
     };
-    let accepted = matches!(answer, WriteAnswer::Accepted(_));
-    let there = match after {
-        Ok(members) => members.iter().any(|member| is_same(member, wanted)),
+    let members = match after {
+        Ok(members) => members,
         Err(error) => {
             return Check::Unverified(format!(
                 "{sent}, but the group could not be read afterwards: {error}"
             ))
         }
+    };
+    let there = members.iter().any(|member| is_same(member, wanted));
+    // A removal names the id, so the id has to be gone as well.
+    let id_there = wanted
+        .id
+        .is_some_and(|id| members.iter().any(|member| member.id == Some(id)));
+    if !add && there != id_there {
+        return Check::Unverified(format!(
+            "{sent}, but the id and the login name of the member no longer belong together. Look at \
+             the group with 'spo group members'"
+        ));
+    }
+    let accepted = match answer {
+        WriteAnswer::Accepted(value) => {
+            // SharePoint can know somebody by another login name, as it does
+            // guests.
+            let said = Member::read(value);
+            if add && !there && said.login.is_some() && !is_same(&said, wanted) {
+                return Check::Unverified(format!(
+                    "{sent}, but it answered with another login name: {}. Check that this is who \
+                     you meant",
+                    named(&said)
+                ));
+            }
+            true
+        }
+        WriteAnswer::Unclear(_) => false,
     };
     let now = if there { "in" } else { "not in" };
     match (accepted, there == add) {

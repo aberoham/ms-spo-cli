@@ -64,7 +64,10 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 
 - A member of a group has all the access of the group, in the whole site collection. The plan shows what the
   group may do on the site itself, and says that it did not look at every library and file.
-- `spo` reads the group again just before the request, and stops if it has changed. **A change in the moment
+- The digest covers the name of the group and what it may do on the site.
+- An address must be the one that somebody signs in with. If it is only the email of a member, such as a guest,
+  `spo` stops and shows the login name to give instead.
+- `spo` reads the group and its rights again just before the request, and stops if they have changed. **A change in the moment
   after that is not noticed.**
 - Somebody who is removed keeps the access that they have in any other way.
 - The groups behind sharing links are refused.

@@ -671,7 +671,7 @@ Needs:
 
 Add one person or group to a SharePoint group of a site. They then have all the access that the group has, in the whole site collection. The plan shows what the group may do on the site; it does not look at every library and file.
 
-PERSON is the address that somebody signs in with, or a login name as 'spo group members' shows it, such as that of a security group.
+PERSON is the address that somebody signs in with, or a login name as 'spo group members' shows it. A guest and a security group need the login name: the address of a guest is not what they sign in to SharePoint with.
 
 | Option | |
 |---|---|
@@ -693,9 +693,9 @@ Needs:
 
 ## `spo group member remove`
 
-Remove one person or group from a SharePoint group of a site. They keep the access that they have in any other way: 'spo access show' tells.
+Remove one person or group from a SharePoint group of a site. They keep the access that they have in any other way. 'spo access show' tells some of it, for one place at a time.
 
-PERSON is the address or the login name that 'spo group members' shows.
+PERSON is the address that somebody signs in with, or the login name that 'spo group members' shows. An email address that is not also the sign-in address is not enough.
 
 | Option | |
 |---|---|

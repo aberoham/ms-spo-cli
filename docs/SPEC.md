@@ -626,7 +626,8 @@ whose output includes the exact command to undo it.
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
 the account and its object id, the tenant, host, method, path and body, and for an upload the version it
-replaces and the SHA-256 of the content. `--dry-run`,
+replaces and the SHA-256 of the content. For the members of a group, which has no version, a hash of
+its name and its rights on the site stands in for one. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 

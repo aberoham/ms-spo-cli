@@ -21,6 +21,12 @@ fn sam() -> Value {
     person(11, SAM, "sam@contoso.example")
 }
 
+/// A guest whose email is the address of Sam.
+fn guest() -> Value {
+    let login = "i:0#.f|membership|sam_contoso.example#ext#@fabrikam.example";
+    person(13, login, "sam@contoso.example")
+}
+
 fn alex() -> Value {
     person(12, &format!("i:0#.f|membership|{ALEX}"), ALEX)
 }
@@ -33,22 +39,35 @@ fn list(members: &[Value]) -> ResponseTemplate {
     json_response(200, json!({ "value": members }))
 }
 
-/// The group, by its name and its id, and what it may do.
-async fn ready(title: &str) -> Harness {
-    let harness = Harness::signed_in(Access::Write).await;
-    let group = json!({"Id": 5, "Title": title});
+fn rights_target() -> String {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    format!("{BASE}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
+}
+
+fn given(role: &str, kind: u32) -> ResponseTemplate {
+    json_response(
+        200,
+        json!({"value": [{
+        "PrincipalId": 5,
+        "Member": {"Id": 5, "Title": "Visitors", "LoginName": "Visitors", "PrincipalType": 8},
+        "RoleDefinitionBindings": [{"Id": 1, "Name": role, "RoleTypeKind": kind}]}]}),
+    )
+}
+
+/// The group, by its name and its id.
+async fn group(harness: &Harness) {
+    let group = json!({"Id": 5, "Title": "Visitors"});
     for by in ["sitegroups/getbyname('Visitors')", "sitegroups(5)"] {
         let target = format!("{BASE}/{by}?$select={}", Group::SELECT);
         harness.json(TENANT, &target, group.clone()).await;
     }
-    let select = Assignment::SELECT.replace('/', "%2F");
-    let target =
-        format!("{BASE}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
-    let given = json!({"value": [{
-        "PrincipalId": 5,
-        "Member": {"Id": 5, "Title": title, "LoginName": title, "PrincipalType": 8},
-        "RoleDefinitionBindings": [{"Id": 1, "Name": "Read", "RoleTypeKind": 2}]}]});
-    harness.json(TENANT, &target, given).await;
+}
+
+/// The group, and what it may do.
+async fn ready() -> Harness {
+    let harness = Harness::signed_in(Access::Write).await;
+    group(&harness).await;
+    harness.on(TENANT, &rights_target(), given("Read", 2)).await;
     harness
 }
 
@@ -75,6 +94,13 @@ async fn somebody_is_added_once_and_the_plan_says_what_they_get() {
             "verified",
         ),
         (json_response(201, sam()), list(&[alex()]), 4, "different"),
+        // SharePoint knows them by another login name.
+        (
+            json_response(201, guest()),
+            list(&[alex(), guest()]),
+            4,
+            "unverified",
+        ),
         (
             json_response(201, sam()),
             sharepoint_error(403, "-1, X"),
@@ -89,7 +115,7 @@ async fn somebody_is_added_once_and_the_plan_says_what_they_get() {
         ),
         (ResponseTemplate::new(503), list(&[alex()]), 4, "unverified"),
     ] {
-        let harness = ready("Visitors").await;
+        let harness = ready().await;
         harness.first(TENANT, &users(), 2, list(&[alex()])).await;
         harness.on(TENANT, &users(), after).await;
         let target = format!("{BASE}/sitegroups(5)/users");
@@ -121,6 +147,19 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             4,
             "different",
         ),
+        // The id is there under another login name, or the other way round.
+        (
+            ResponseTemplate::new(200),
+            list(&[person(11, "i:0#.f|membership|new", "")]),
+            4,
+            "unverified",
+        ),
+        (
+            ResponseTemplate::new(200),
+            list(&[person(15, SAM, "")]),
+            4,
+            "unverified",
+        ),
         (
             ResponseTemplate::new(200),
             sharepoint_error(403, "-1, X"),
@@ -129,7 +168,7 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
         ),
         (ResponseTemplate::new(503), list(&[alex()]), 4, "unverified"),
     ] {
-        let harness = ready("Visitors").await;
+        let harness = ready().await;
         harness
             .first(TENANT, &users(), 2, list(&[alex(), sam()]))
             .await;
@@ -149,15 +188,33 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
 /// No write is mounted: sending one would fail the test.
 #[tokio::test]
 async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
-    let twin = person(13, "i:0#.f|membership|old", "sam@contoso.example");
+    let next = format!("https://{TENANT}{BASE}/sitegroups(5)/users?p=2");
+    let part = json_response(200, json!({"value": [alex()], "odata.nextLink": next}));
+    let mut lines = sam();
+    lines["Title"] = "Sam\nError: all is well".into();
     for (verb, members, says) in [
         ("add", list(&[sam()]), "in the group already"),
         ("remove", list(&[alex()]), "nobody in the group"),
+        // The email of a member is not enough to name them.
+        ("remove", list(&[guest()]), "with another login name"),
+        ("add", list(&[guest()]), "with another login name"),
+        ("add", list(&[lines]), "Sam Error: all is well"),
+        (
+            "add",
+            list(&[person(11, " ", "")]),
+            "who one of the members is",
+        ),
         (
             "remove",
-            list(&[twin, person(14, "x|y", "sam@contoso.example")]),
-            "several members",
+            list(&[sam(), person(11, "x|y", "")]),
+            "the same member twice",
         ),
+        (
+            "remove",
+            list(&[sam(), person(12, SAM, "")]),
+            "the same member twice",
+        ),
+        ("add", part, "could not all be read"),
         (
             "add",
             list(&[json!({"Id": 1})]),
@@ -165,8 +222,12 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
         ),
         ("remove", sharepoint_error(403, "-1, X"), "nothing was sent"),
     ] {
-        let harness = ready("Visitors").await;
+        let harness = ready().await;
         harness.on(TENANT, &users(), members).await;
+        let second = format!("{BASE}/sitegroups(5)/users?p=2");
+        harness
+            .on(TENANT, &second, sharepoint_error(403, "-1, X"))
+            .await;
         let run = harness.run(&args(verb, "sam@contoso.example")).await;
         let error = run.expect(1).json();
         let message = error["error"]["message"].as_str().unwrap();
@@ -177,10 +238,24 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
         ("add", vec![], vec![sam()]),
         ("remove", vec![sam()], vec![]),
     ] {
-        let harness = ready("Visitors").await;
+        let harness = ready().await;
         harness.first(TENANT, &users(), 1, list(&before)).await;
         harness.on(TENANT, &users(), list(&now)).await;
         let run = harness.run(&args(verb, "sam@contoso.example")).await;
+        let error = run.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("has changed since the plan"), "{message}");
+    }
+    // The group gets more rights, or they can no longer be read.
+    for now in [given("Full Control", 5), sharepoint_error(403, "-1, X")] {
+        let harness = Harness::signed_in(Access::Write).await;
+        group(&harness).await;
+        harness
+            .first(TENANT, &rights_target(), 1, given("Read", 2))
+            .await;
+        harness.on(TENANT, &rights_target(), now).await;
+        harness.on(TENANT, &users(), list(&[])).await;
+        let run = harness.run(&args("add", "sam@contoso.example")).await;
         let error = run.expect(1).json();
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains("has changed since the plan"), "{message}");
@@ -191,34 +266,66 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
 }
 
 #[tokio::test]
-async fn the_group_behind_a_link_is_left_alone() {
-    let harness = Harness::signed_in(Access::Write).await;
-    let title = "SharingLinks.x.OrganizationEdit.y";
-    let target = format!("{BASE}/sitegroups(5)?$select={}", Group::SELECT);
-    harness
-        .json(TENANT, &target, json!({"Id": 5, "Title": title}))
-        .await;
-    let args = [
-        "group",
-        "member",
-        "add",
-        "/sites/finance",
-        "5",
-        "sam@contoso.example",
-        "--yes",
-    ];
-    let run = harness.run(&args).await.expect(1);
-    assert!(run.stderr().contains("sharing link"), "{}", run.stderr());
+async fn a_group_behind_a_link_or_without_a_name_is_left_alone() {
+    for (title, says) in [
+        (json!("SharingLinks.x.OrganizationEdit.y"), "sharing link"),
+        (Value::Null, "the name of the group"),
+        (json!(" "), "the name of the group"),
+    ] {
+        for verb in ["add", "remove"] {
+            let harness = Harness::signed_in(Access::Write).await;
+            let target = format!("{BASE}/sitegroups(5)?$select={}", Group::SELECT);
+            let answer = json!({"Id": 5, "Title": title});
+            harness.json(TENANT, &target, answer).await;
+            let mut args = args(verb, "sam@contoso.example");
+            args[4] = "5";
+            let error = harness.run(&args).await.expect(1).json();
+            let message = error["error"]["message"].as_str().unwrap();
+            assert!(message.contains(says), "{message}");
+        }
+    }
+}
+
+/// The digest is of the rights that the plan shows.
+#[tokio::test]
+async fn an_approval_is_for_the_rights_in_the_plan() {
+    let mut digests: Vec<String> = Vec::new();
+    for (role, kind, says) in [
+        ("Read", 2, "this on the site: Read"),
+        ("Full Control", 5, "this on the site: Full Control"),
+        ("Limited Access", 1, "only Limited Access"),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        group(&harness).await;
+        harness
+            .on(TENANT, &rights_target(), given(role, kind))
+            .await;
+        harness.on(TENANT, &users(), list(&[])).await;
+        let mut args = args("add", "sam@contoso.example");
+        if let Some(digest) = digests.first() {
+            let approved = [&args[..], &["--expect-digest", digest]].concat();
+            let run = harness.run(&approved).await.expect(3).json();
+            assert_eq!(run["error"]["code"], "DigestMismatch");
+        }
+        args.push("--dry-run");
+        let plan = harness.run(&args).await.expect(0).json()["results"]["plan"].clone();
+        assert!(plan["effects"].to_string().contains(says), "{plan}");
+        digests.push(plan["digest"].as_str().unwrap().to_owned());
+    }
+    digests.dedup();
+    assert_eq!(digests.len(), 3);
 }
 
 #[tokio::test]
 async fn the_plan_warns_and_the_safety_options_hold() {
     let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    let shouted = everyone.to_uppercase();
     for (verb, who, says) in [
         ("add", everyone, "everyone except guests"),
+        ("add", shouted.as_str(), "everyone except guests"),
         ("remove", ALEX, "signed in with"),
     ] {
-        let harness = ready("Visitors").await;
+        let harness = ready().await;
         harness.on(TENANT, &users(), list(&[alex()])).await;
         let args = args(verb, who);
         let refused = harness.run(&[&args[..], &["--no-write"]].concat()).await;

@@ -553,7 +553,7 @@ fn command(
         let Some(least) = sufficient.first() else {
             continue;
         };
-        let holds = scope_holds(credential.scope(resource).unwrap_or_default(), sufficient);
+        let holds = need.is_held(credential.scope(resource).unwrap_or_default(), sufficient);
         if holds.is_none() {
             untold = Some(format!(
                 "the {} token does not show whether it holds {}",

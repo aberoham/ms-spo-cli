@@ -120,7 +120,8 @@ impl Reacher {
 /// What kind of principal it is. The logins that mean "everyone" matter most
 /// in a report like this one (Community, from the clients' source).
 pub fn kind(member: &Member) -> &'static str {
-    let login = member.login.as_deref().unwrap_or_default();
+    // Letter case does not matter in a login name.
+    let login = member.login.as_deref().unwrap_or_default().to_lowercase();
     if is_link(member) {
         return link_audience(member.title.as_deref().unwrap_or_default());
     }
@@ -202,6 +203,7 @@ mod tests {
     fn everyone_is_told_from_a_group() {
         for (login, wanted) in [
             ("c:0(.s|true", "everyone, guests included"),
+            ("C:0(.S|True", "everyone, guests included"),
             (
                 "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002",
                 "everyone except guests",
