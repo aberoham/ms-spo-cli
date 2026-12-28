@@ -482,13 +482,24 @@ pub enum ReadPost {
     /// The administrators of one site. SharePoint's own description of the
     /// service says that it has no side effect (Community).
     SiteAdministrators { site: Uuid },
+    /// The sites of the tenant. Nothing in the answer says that there are
+    /// more (Observed).
+    Sites {
+        /// Ask for OneDrive sites too. Not seen yet (Assumption).
+        with_onedrive: bool,
+    },
+    /// The deleted sites that can still be restored.
+    DeletedSites,
 }
 
 impl ReadPost {
     pub fn resource(&self) -> Resource {
         match self {
             Self::Search { .. } => Resource::Graph,
-            Self::SiteProperties { .. } | Self::SiteAdministrators { .. } => Resource::Admin,
+            Self::SiteProperties { .. }
+            | Self::SiteAdministrators { .. }
+            | Self::Sites { .. }
+            | Self::DeletedSites => Resource::Admin,
         }
     }
 
@@ -497,6 +508,8 @@ impl ReadPost {
             Self::Search { .. } => "v1.0/search/query",
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
             Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
+            Self::Sites { .. } => "_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters",
+            Self::DeletedSites => "_api/SPO.Tenant/GetDeletedSitePropertiesFromSharePoint",
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
@@ -525,6 +538,15 @@ impl ReadPost {
             }
             Self::SiteProperties { address } => json!({"url": address, "includeDetail": true}),
             Self::SiteAdministrators { site } => json!({"siteId": site.to_string()}),
+            // 0 leaves OneDrive to the service, and 1 includes it (Community).
+            Self::Sites { with_onedrive } => json!({"speFilter": {
+                "Filter": "",
+                "IncludeDetail": false,
+                "IncludePersonalSite": u8::from(*with_onedrive),
+                "StartIndex": "0",
+                "Template": "",
+            }}),
+            Self::DeletedSites => json!({"startIndex": "0"}),
         }
     }
 }

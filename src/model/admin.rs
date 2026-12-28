@@ -95,6 +95,51 @@ pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
     (shown, read.odd)
 }
 
+/// One of many sites: what the list was seen to fill in. `None` without an
+/// address.
+pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
+    const SHOWN: &[&str] = &[
+        "id",
+        "webUrl",
+        "title",
+        "template",
+        "status",
+        "owner",
+        "storageUsedMegabytes",
+        "storageLimitMegabytes",
+        "sharing",
+        "lockState",
+        "archiveStatus",
+        "sensitivityLabel",
+        "groupId",
+        "hubSiteId",
+        "lastContentModified",
+    ];
+    let (mut shown, odd) = site_json(site);
+    shown
+        .as_object_mut()?
+        .retain(|key, _| SHOWN.contains(&key.as_str()));
+    shown["webUrl"].is_string().then_some((shown, odd))
+}
+
+/// A deleted site. The list has no title and no owner (Observed).
+pub fn deleted_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
+    let mut read = Reader {
+        from: site,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url")?,
+        "status": read.text("Status"),
+        "deletedAt": read.text("DeletionTime"),
+        "daysRemaining": read.number("DaysRemaining"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "archiveStatus": read.text("ArchiveStatus"),
+    });
+    Some((shown, read.odd))
+}
+
 #[derive(Debug, Clone)]
 pub struct Administrator {
     pub name: Option<String>,

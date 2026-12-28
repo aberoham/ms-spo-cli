@@ -339,13 +339,22 @@ fn the_reads_that_are_posts_are_exactly_these() {
         ReadPost::SiteAdministrators {
             site: site.parse().unwrap(),
         },
+        ReadPost::Sites {
+            with_onedrive: false,
+        },
+        ReadPost::Sites {
+            with_onedrive: true,
+        },
+        ReadPost::DeletedSites,
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
         match route {
             ReadPost::Search { .. }
             | ReadPost::SiteProperties { .. }
-            | ReadPost::SiteAdministrators { .. } => {}
+            | ReadPost::SiteAdministrators { .. }
+            | ReadPost::Sites { .. }
+            | ReadPost::DeletedSites => {}
         }
     }
     let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
@@ -354,6 +363,12 @@ fn the_reads_that_are_posts_are_exactly_these() {
         format!("{url} {}", route.body())
     });
     let admin = "https://contoso-admin.sharepoint.com/_api/SPO.Tenant";
+    let filter = |personal: u8| {
+        format!(
+            "{{\"speFilter\":{{\"Filter\":\"\",\"IncludeDetail\":false,\
+             \"IncludePersonalSite\":{personal},\"StartIndex\":\"0\",\"Template\":\"\"}}}}"
+        )
+    };
     assert_eq!(
         shown,
         [
@@ -371,6 +386,15 @@ fn the_reads_that_are_posts_are_exactly_these() {
                  \"https://contoso.sharepoint.com/sites/a\"}}"
             ),
             format!("{admin}/GetSiteAdministrators {{\"siteId\":\"{site}\"}}"),
+            format!(
+                "{admin}/GetSitePropertiesFromSharePointByFilters {}",
+                filter(0)
+            ),
+            format!(
+                "{admin}/GetSitePropertiesFromSharePointByFilters {}",
+                filter(1)
+            ),
+            format!("{admin}/GetDeletedSitePropertiesFromSharePoint {{\"startIndex\":\"0\"}}"),
         ]
     );
 }

@@ -10,7 +10,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
-use crate::model::admin::{site_json, Administrator};
+use crate::model::admin::{deleted_site, listed_site, site_json, Administrator};
 use crate::model::wire::text;
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
@@ -42,6 +42,8 @@ pub const NEEDS: &[Need] = &[
     },
     need("admin site get"),
     need("admin site admins"),
+    need("admin site list"),
+    need("admin deleted-site list"),
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -56,6 +58,41 @@ pub enum AdminCommand {
         #[command(subcommand)]
         command: AdminSiteCommand,
     },
+    #[command(about = "Look at deleted sites as an administrator of the tenant")]
+    DeletedSite {
+        #[command(subcommand)]
+        command: DeletedSiteCommand,
+    },
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum DeletedSiteCommand {
+    #[command(
+        about = "List the deleted sites that can still be restored",
+        long_about = "\
+List the deleted sites of the tenant that can still be restored, and for how \
+many days. SharePoint sends no title and no owner for them.
+
+SharePoint does not say whether there are more than it sent. It uses the \
+SharePoint admin center's own interface, which Microsoft does not document.",
+        after_help = "\
+Examples:
+  spo admin deleted-site list
+  spo admin deleted-site list --json"
+    )]
+    List,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct AdminSites {
+    #[arg(
+        long,
+        value_name = "TEMPLATE",
+        help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0"
+    )]
+    template: Option<String>,
+    #[arg(long, help = "Ask for OneDrive sites too")]
+    with_onedrive: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -101,6 +138,24 @@ Examples:
   spo admin site admins /sites/finance --json"
     )]
     Admins(AdminSite),
+    #[command(
+        about = "List the sites of the tenant",
+        long_about = "\
+List the sites of the tenant with their owner, storage, sharing and lock. It \
+asks the administration, so it also shows sites that the signed-in account \
+cannot open. 'spo admin site get' has more about one site.
+
+SharePoint does not say whether there are more sites than it sent. When it \
+says so after all, or the number looks like a full page, the command exits 4. \
+It uses the SharePoint admin center's own interface, which Microsoft does not \
+document.",
+        after_help = "\
+Examples:
+  spo admin site list
+  spo admin site list --template GROUP#0 --json
+  spo admin site list --with-onedrive"
+    )]
+    List(AdminSites),
 }
 
 /// A command whose arguments have been read, before any sign-in.
@@ -108,6 +163,8 @@ pub enum Ready {
     Settings,
     Site(Typed),
     Admins(Typed),
+    Sites(AdminSites),
+    DeletedSites,
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -133,7 +190,9 @@ impl AdminCommand {
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(_) => "admin site get",
                 AdminSiteCommand::Admins(_) => "admin site admins",
+                AdminSiteCommand::List(_) => "admin site list",
             },
+            Self::DeletedSite { .. } => "admin deleted-site list",
         }
     }
 
@@ -144,7 +203,9 @@ impl AdminCommand {
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
                 AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
+                AdminSiteCommand::List(which) => Ready::Sites(which),
             },
+            Self::DeletedSite { .. } => Ready::DeletedSites,
         })
     }
 }
@@ -160,6 +221,8 @@ impl Ready {
             Self::Settings => settings_get(env, options, session).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,
             Self::Admins(typed) => site_admins(env, options, session, &typed).await,
+            Self::Sites(which) => site_list(env, options, session, &which).await,
+            Self::DeletedSites => deleted_sites(env, options, session).await,
         }
     }
 }
@@ -241,6 +304,137 @@ async fn site_get(
         1,
         &completeness,
         Human::Fields(fields),
+    )
+}
+
+/// The readable entries, and why they may not be all.
+fn readable(
+    sent: &[Value],
+    short: Option<String>,
+    read: impl Fn(&Value) -> Option<(Value, Vec<&'static str>)>,
+) -> (Vec<Value>, Vec<String>) {
+    let mut reasons: Vec<String> = short.into_iter().collect();
+    let mut odd = std::collections::BTreeSet::new();
+    let mut sites = Vec::new();
+    for (site, unread) in sent.iter().filter_map(read) {
+        sites.push(site);
+        odd.extend(unread);
+    }
+    if sites.len() < sent.len() {
+        reasons.push(format!(
+            "{} entries have no address and are left out",
+            sent.len() - sites.len()
+        ));
+    }
+    if !odd.is_empty() {
+        let odd: Vec<_> = odd.into_iter().collect();
+        reasons.push(format!(
+            "these properties came in a form this tool does not know: {}",
+            odd.join(", ")
+        ));
+    }
+    (sites, reasons)
+}
+
+const NO_END: &str = "SharePoint does not say whether there are more sites than it sent";
+
+fn number(value: &Value) -> String {
+    value.as_i64().map_or_else(String::new, |n| n.to_string())
+}
+
+async fn site_list(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    which: &AdminSites,
+) -> Result<Outcome> {
+    const HEADERS: &[&str] = &[
+        "TITLE", "TEMPLATE", "OWNER", "USED MB", "SHARING", "LOCK", "URL",
+    ];
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    let (sent, short) =
+        admin::sites(&session.transport, which.with_onedrive, &mut env.stderr).await?;
+    let (mut sites, mut reasons) = readable(&sent, short, listed_site);
+    if sent.is_empty() {
+        reasons.push("SharePoint sent no site at all, which is not expected".to_owned());
+    }
+    // Chosen here and not by SharePoint, whose own filter nobody has tried.
+    if let Some(template) = &which.template {
+        sites.retain(|site| {
+            text(site, &["template"]).is_some_and(|has| has.eq_ignore_ascii_case(template))
+        });
+    }
+    let rows = sites
+        .iter()
+        .map(|site| {
+            let word = |key: &str| text(site, &[key]).unwrap_or_default();
+            vec![
+                word("title"),
+                word("template"),
+                word("owner"),
+                number(&site["storageUsedMegabytes"]),
+                word("sharing"),
+                word("lockState"),
+                word("webUrl"),
+            ]
+        })
+        .collect();
+    let count = sites.len();
+    deliver(
+        env,
+        options,
+        Value::Array(sites),
+        count,
+        &Completeness {
+            reasons,
+            note: Some(NO_END),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: Vec::new(),
+            headers: HEADERS,
+            rows,
+        },
+    )
+}
+
+async fn deleted_sites(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+) -> Result<Outcome> {
+    const HEADERS: &[&str] = &["DELETED", "DAYS LEFT", "STATUS", "URL"];
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    let (sent, short) = admin::deleted_sites(&session.transport, &mut env.stderr).await?;
+    let (sites, reasons) = readable(&sent, short, deleted_site);
+    let rows = sites
+        .iter()
+        .map(|site| {
+            let word = |key: &str| text(site, &[key]).unwrap_or_default();
+            vec![
+                word("deletedAt"),
+                number(&site["daysRemaining"]),
+                word("status"),
+                word("webUrl"),
+            ]
+        })
+        .collect();
+    let count = sites.len();
+    deliver(
+        env,
+        options,
+        Value::Array(sites),
+        count,
+        &Completeness {
+            reasons,
+            note: Some(NO_END),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: Vec::new(),
+            headers: HEADERS,
+            rows,
+        },
     )
 }
 

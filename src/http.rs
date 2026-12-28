@@ -54,6 +54,9 @@ use crate::trace::{Exchange, LocationShown, TraceSink, TracedBody, TracedRespons
 const MAX_ERROR_BYTES: usize = 64 * 1024;
 /// The largest JSON body read.
 pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+/// The same for the `-admin` host. It sends the list of a tenant's sites as
+/// one answer, with about 130 properties for each site (Observed).
+const MAX_ADMIN_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 /// Attempts for one read, the first included.
 pub const MAX_ATTEMPTS: u32 = 3;
 /// Pages followed for one list.
@@ -352,7 +355,7 @@ impl Transport {
                 Ok(body) => body,
                 Err(error) if page == 0 => return Err(error),
                 Err(error) => {
-                    listing.too_large = matches!(error, SpoError::TooLarge(_));
+                    listing.too_large = matches!(error, SpoError::TooLarge(..));
                     listing.stopped = Some(format!("page {} failed: {error}", page + 1));
                     return Ok(listing);
                 }
@@ -441,12 +444,16 @@ impl Transport {
         let host = host_of(url);
         let shown = self.shown(url);
         let mut attempt = 1;
+        let maximum = match resource {
+            Resource::Admin => MAX_ADMIN_RESPONSE_BYTES,
+            _ => MAX_RESPONSE_BYTES,
+        };
         let mut renewed = false;
         loop {
             let token = self.token(resource, &host, &mut *log).await?;
             self.log(&mut *log, &format!("{} {shown}", read_method(body)));
             let started = self.clock.elapsed();
-            let outcome = self.attempt(url, Some(token.expose()), body).await;
+            let outcome = self.attempt(url, Some(token.expose()), body, maximum).await;
             drop(token);
             let took = self.clock.elapsed().saturating_sub(started).as_millis();
             self.record(url, body, &outcome, &mut *log);
@@ -1134,7 +1141,13 @@ impl Transport {
     /// cut off is transient and one over the limit is refused. For any
     /// other status, the status and headers are what matter, so a body that
     /// cannot be read in full is dropped.
-    async fn attempt(&self, url: &Url, token: Option<&str>, body: Option<&Value>) -> Attempt {
+    async fn attempt(
+        &self,
+        url: &Url,
+        token: Option<&str>,
+        body: Option<&Value>,
+        maximum: usize,
+    ) -> Attempt {
         let Some(wire) = self.wire(url) else {
             return Attempt::Transient("the connection failed".to_owned());
         };
@@ -1160,12 +1173,12 @@ impl Transport {
         };
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let body = match read_body(response, MAX_RESPONSE_BYTES).await {
+        let body = match read_body(response, maximum).await {
             Ok(body) => body,
             Err(_) if !(200..300).contains(&status) => Vec::new(),
             Err(BodyFailure::Cut(reason)) => return Attempt::Transient(reason),
             Err(BodyFailure::TooLarge) => {
-                return Attempt::Refused(SpoError::TooLarge(host_of(url)))
+                return Attempt::Refused(SpoError::TooLarge(host_of(url), maximum))
             }
         };
         let from_graph = url.host_str() == Some(hosts::GRAPH_HOST);

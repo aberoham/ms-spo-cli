@@ -226,7 +226,7 @@ pub async fn permissions(
                     .is_none_or(|e| e.kind == ErrorKind::NotFoundOrHidden || e.status == 400)
                     && matches!(
                         error,
-                        SpoError::Api(_) | SpoError::Message(_) | SpoError::TooLarge(_)
+                        SpoError::Api(_) | SpoError::Message(_) | SpoError::TooLarge(..)
                     );
                 if !go_on {
                     return Err(error);

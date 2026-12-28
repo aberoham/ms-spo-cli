@@ -25,9 +25,9 @@ pub enum SpoError {
         source: Box<SpoError>,
     },
 
-    /// An answer over the size limit; the host that sent it.
-    #[error("{0}'s response exceeds {max} bytes", max = crate::http::MAX_RESPONSE_BYTES)]
-    TooLarge(String),
+    /// An answer over the size limit; the host that sent it, and the limit.
+    #[error("{0}'s response exceeds {1} bytes")]
+    TooLarge(String, usize),
 
     #[error("I/O operation failed: {0}")]
     Io(#[from] std::io::Error),
@@ -533,7 +533,7 @@ impl SpoError {
             Self::CredentialLockBusy { .. } => ("CredentialLockBusy", 0),
             Self::CredentialLockFailed { .. } => ("CredentialLockFailed", 0),
             Self::Message(_)
-            | Self::TooLarge(_)
+            | Self::TooLarge(..)
             | Self::Io(_)
             | Self::Json(_)
             | Self::Http(_)
