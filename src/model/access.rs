@@ -37,15 +37,17 @@ RoleDefinitionBindings/RoleTypeKind";
             .get("RoleDefinitionBindings")?
             .as_array()?
             .iter()
-            .map(|role| Role {
-                name: text(role, &["Name"]).unwrap_or_else(|| "[no name given]".to_owned()),
-                // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
-                limited: matches!(
-                    role.get("RoleTypeKind").and_then(Value::as_i64),
-                    Some(1 | 9)
-                ),
+            .map(|role| {
+                let name = text(role, &["Name"]);
+                let kind = role.get("RoleTypeKind").and_then(Value::as_i64);
+                // With neither, it does not say what was given.
+                (name.is_some() || kind.is_some()).then(|| Role {
+                    name: name.unwrap_or_else(|| "[no name given]".to_owned()),
+                    // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
+                    limited: matches!(kind, Some(1 | 9)),
+                })
             })
-            .collect();
+            .collect::<Option<_>>()?;
         // Nobody is given nothing.
         (!roles.is_empty()).then_some(Self { member, roles })
     }
@@ -140,10 +142,12 @@ pub fn kind(member: &Member) -> &'static str {
 /// Whether a SharePoint group is the one behind a sharing link: SharePoint
 /// names them so (Observed).
 pub fn is_link(member: &Member) -> bool {
-    member
-        .title
-        .as_deref()
-        .is_some_and(|title| title.starts_with("SharingLinks."))
+    // Anybody can have such a display name, so it must be a SharePoint group.
+    member.principal_type == Some(8)
+        && member
+            .title
+            .as_deref()
+            .is_some_and(|title| title.starts_with("SharingLinks."))
 }
 
 /// Who can use the link that a group stands for, from the part of its name
@@ -238,6 +242,11 @@ mod tests {
                 ..Member::default()
             };
             assert_eq!(super::kind(&member), wanted);
+            let person = Member {
+                principal_type: Some(1),
+                ..member
+            };
+            assert!(!is_link(&person));
         }
     }
 
@@ -249,6 +258,8 @@ mod tests {
             json!({"Member": {"Id": 1, "PrincipalType": 1}, "RoleDefinitionBindings": null}),
             json!({"Member": {"Id": 1, "PrincipalType": 1}, "RoleDefinitionBindings": []}),
             json!({"Member": {"Id": 1}, "RoleDefinitionBindings": [{"Name": "Read"}]}),
+            json!({"Member": {"Id": 1, "PrincipalType": 1},
+                   "RoleDefinitionBindings": [{"Name": "Read"}, {}]}),
         ] {
             assert!(Assignment::read(&value).is_none(), "{value}");
         }

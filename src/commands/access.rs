@@ -311,7 +311,10 @@ async fn show(
         match rest::defined_at(transport, &web, on, path, &mut env.stderr).await {
             Ok(value) => {
                 let above = defined_at(&value);
-                if above["type"] == "unknown" {
+                let named = ["title", "path", "id"]
+                    .iter()
+                    .any(|key| !above[*key].is_null());
+                if above["type"] == "unknown" || !named {
                     reasons.push(
                         "SharePoint named where its permissions are defined in a form this tool \
                          does not know"
