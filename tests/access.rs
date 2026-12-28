@@ -246,6 +246,9 @@ async fn only_what_is_plain_is_given_or_taken_away() {
     nameless["Member"]["Title"] = Value::Null;
     let mut kindless = sam(&[READ]);
     kindless["RoleDefinitionBindings"][0]["RoleTypeKind"] = Value::Null;
+    let mut two_names = sam(&[READ, EDIT]);
+    two_names["RoleDefinitionBindings"][1]["Id"] = 2.into();
+    let elsewhere = [sam(&[READ]), given(9, "Visitors", 8, &[("Edit", 2, 6)])];
     let twice = [sam(&[READ]), given(12, SAM, 1, &[READ])];
     let person = &["--person", "sam@contoso.example"][..];
     let role = |role: &'static str| [person, &["--role", role]].concat();
@@ -268,6 +271,13 @@ async fn only_what_is_plain_is_given_or_taken_away() {
             &[kindless][..],
             "who was given what",
         ),
+        (
+            "revoke",
+            role("Read"),
+            &[two_names][..],
+            "who was given what",
+        ),
+        ("revoke", role("Read"), &elsewhere[..], "who was given what"),
         ("revoke", person.to_vec(), &two[..], "Read (2), Edit (6)"),
         (
             "revoke",
@@ -596,6 +606,33 @@ async fn a_part_of_the_permissions_or_roles_is_not_taken_as_whole() {
         let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains("could not all be read"), "{message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
+/// Without its rights, or with two meanings, a role is not given.
+#[tokio::test]
+async fn a_role_that_is_not_clear_is_not_given() {
+    let mut empty = role(2, "Read", 2, "1");
+    empty["BasePermissions"] = json!({});
+    let mut half = role(2, "Read", 2, "1");
+    half["BasePermissions"] = json!({"High": "176"});
+    let double = role(2, "Full Control", 5, "4294967295");
+    for roles in [
+        vec![empty],
+        vec![half],
+        vec![role(2, "Read", 2, "1"), double],
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &standing(&file()), own(true)).await;
+        harness
+            .on(TENANT, &assignments(&file()), all(&[owners()]))
+            .await;
+        harness.on(TENANT, &roles_target(), all(&roles)).await;
+        let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("which roles there are"), "{message}");
         assert_eq!(harness.written(TENANT).await, 0);
     }
 }

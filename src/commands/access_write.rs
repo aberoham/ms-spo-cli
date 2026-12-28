@@ -1,7 +1,7 @@
 //! `access grant`, `access revoke`, `access break-inheritance` and
 //! `access restore-inheritance`.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use clap::Args;
 use serde_json::{json, Value};
@@ -20,6 +20,7 @@ use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::access::{self, is_link, Assignment, Role};
 use crate::model::group::Member;
+use crate::model::permission::PermissionMask;
 use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::Place;
 use crate::routes::{GroupRef, Securable, SecurityChange, WriteRoute};
@@ -261,13 +262,20 @@ impl Found {
         }
         let mut ids = HashSet::new();
         let mut logins = HashSet::new();
+        let mut known: HashMap<Option<i64>, Role> = HashMap::new();
         let given: Option<Vec<Assignment>> = listing
             .items
             .iter()
             .map(|item| {
                 let one = whole(item)?;
                 let login = one.member.login.as_ref()?.to_lowercase();
-                (ids.insert(one.member.id) && logins.insert(login)).then_some(one)
+                // A role is the same one wherever it is given, and given once.
+                let mut held = HashSet::new();
+                let clear = one.roles.iter().all(|role| {
+                    held.insert(role.id)
+                        && known.entry(role.id).or_insert_with(|| role.clone()) == role
+                });
+                (clear && ids.insert(one.member.id) && logins.insert(login)).then_some(one)
             })
             .collect();
         let given = given.ok_or_else(|| {
@@ -446,17 +454,19 @@ async fn recipient(
     if let Some(reason) = all.stopped {
         return refuse(&format!("the roles could not all be read: {reason}"));
     }
-    let clear = all
+    // Each with its rights, and each id once.
+    let mut rights = HashMap::new();
+    let roles: Option<Vec<Role>> = all
         .items
         .iter()
-        .all(|role| is_clear(role) && role.get("BasePermissions").is_some_and(Value::is_object));
-    let Some(roles) = all
-        .items
-        .iter()
-        .map(Role::read)
-        .collect::<Option<Vec<_>>>()
-        .filter(|_| clear)
-    else {
+        .map(|item| {
+            let role = Role::read(item).filter(|_| is_clear(item))?;
+            let mask = PermissionMask::from_value(item.get("BasePermissions")?)?;
+            let new = rights.insert(role.id, mask).is_none();
+            new.then_some(role)
+        })
+        .collect();
+    let Some(roles) = roles else {
         return refuse("SharePoint did not say clearly which roles there are");
     };
     let open: Vec<&Role> = roles.iter().filter(|role| !role.limited).collect();
@@ -466,18 +476,9 @@ async fn recipient(
             listed(&open)
         ));
     };
-    let rights = all
-        .items
-        .iter()
-        .find(|item| item.get("Id").and_then(Value::as_i64) == role.id)
-        .map(|item| &item["BasePermissions"]);
+    let rights = rights.get(&role.id).map(|mask| [mask.high(), mask.low()]);
     let member = principal(env, session, web, who).await?;
-    let basis = json!([
-        member_state(&member),
-        role.id,
-        role.name,
-        rights.map(|rights| [&rights["High"], &rights["Low"]])
-    ]);
+    let basis = json!([member_state(&member), role.id, role.name, rights]);
     Ok((member, role.clone(), basis))
 }
 
