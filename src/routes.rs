@@ -164,6 +164,12 @@ pub enum ReadRoute {
         drive: String,
         item: String,
     },
+    /// One of them.
+    ItemPermission {
+        drive: String,
+        item: String,
+        id: String,
+    },
     /// Answers 302 with a pre-authenticated address.
     Content {
         drive: String,
@@ -255,6 +261,7 @@ impl ReadRoute {
             | Self::Children { .. }
             | Self::Versions { .. }
             | Self::ItemPermissions { .. }
+            | Self::ItemPermission { .. }
             | Self::Content { .. }
             | Self::TenantSettings => Resource::Graph,
             Self::WebOf(place)
@@ -328,6 +335,11 @@ impl ReadRoute {
             Self::Children { drive, item: i } => item(drive, i, "children")?,
             Self::Versions { drive, item: i } => item(drive, i, "versions")?,
             Self::ItemPermissions { drive, item: i } => item(drive, i, "permissions")?,
+            Self::ItemPermission {
+                drive,
+                item: i,
+                id: permission,
+            } => item(drive, i, &format!("permissions/{}", id(permission)?))?,
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
             Self::WebOf(_) => "_api/SP.Web.GetWebUrlFromPageUrl(@v)".to_owned(),
@@ -584,6 +596,14 @@ pub enum WriteRoute {
     DeleteItem { drive: String, item: String },
     /// Puts an entry of a recycle bin back where it was.
     Restore { web: Place, whole: bool, id: Uuid },
+    /// Makes a sharing link, or gives an equal one that exists.
+    CreateLink { drive: String, item: String },
+    /// Takes one permission away from an item. Only used for links.
+    DeletePermission {
+        drive: String,
+        item: String,
+        permission: String,
+    },
     /// Makes a row in a list.
     CreateRow { web: Place, list: ListRef },
     /// Changes the columns of a row that its body names, and no others.
@@ -600,9 +620,10 @@ impl WriteRoute {
             | Self::UploadVersion { .. }
             | Self::Restore { .. }
             | Self::CreateRow { .. }
-            | Self::RecycleRow { .. } => "POST",
+            | Self::RecycleRow { .. }
+            | Self::CreateLink { .. } => "POST",
             Self::ChangeRow { .. } => "PATCH",
-            Self::DeleteItem { .. } => "DELETE",
+            Self::DeleteItem { .. } | Self::DeletePermission { .. } => "DELETE",
         }
     }
 
@@ -610,20 +631,29 @@ impl WriteRoute {
     /// Assumption).
     pub fn success(&self) -> u16 {
         match self {
-            Self::CreateChild { .. } | Self::CreateRow { .. } => 201,
+            Self::CreateChild { .. } | Self::CreateRow { .. } | Self::CreateLink { .. } => 201,
             Self::UploadNew { .. }
             | Self::UploadVersion { .. }
             | Self::Restore { .. }
             | Self::RecycleRow { .. } => 200,
-            Self::DeleteItem { .. } | Self::ChangeRow { .. } => 204,
+            Self::DeleteItem { .. } | Self::ChangeRow { .. } | Self::DeletePermission { .. } => 204,
         }
+    }
+
+    /// Whether this status says that it was done.
+    pub fn is_done(&self, status: u16) -> bool {
+        // 200 gives a link that existed (Docs).
+        status == self.success() || (status == 200 && matches!(self, Self::CreateLink { .. }))
     }
 
     /// Whether its success may come without a body.
     pub fn may_say_nothing(&self) -> bool {
         matches!(
             self,
-            Self::DeleteItem { .. } | Self::Restore { .. } | Self::ChangeRow { .. }
+            Self::DeleteItem { .. }
+                | Self::Restore { .. }
+                | Self::ChangeRow { .. }
+                | Self::DeletePermission { .. }
         )
     }
 
@@ -638,7 +668,9 @@ impl WriteRoute {
             Self::CreateChild { .. }
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
-            | Self::DeleteItem { .. } => Resource::Graph,
+            | Self::DeleteItem { .. }
+            | Self::CreateLink { .. }
+            | Self::DeletePermission { .. } => Resource::Graph,
             Self::Restore { web, .. }
             | Self::CreateRow { web, .. }
             | Self::ChangeRow { web, .. }
@@ -672,6 +704,19 @@ impl WriteRoute {
             Self::Restore { web, whole, id } => {
                 api(web, &format!("{}/restore()", bin_entry(*whole, *id)))
             }
+            Self::CreateLink { drive, item } => {
+                format!("v1.0/drives/{}/items/{}/createLink", id(drive)?, id(item)?)
+            }
+            Self::DeletePermission {
+                drive,
+                item,
+                permission,
+            } => format!(
+                "v1.0/drives/{}/items/{}/permissions/{}",
+                id(drive)?,
+                id(item)?,
+                id(permission)?
+            ),
             Self::CreateRow { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::ChangeRow { web, list, id } => {
                 api(web, &format!("web/{}/items({id})", list.segment()))

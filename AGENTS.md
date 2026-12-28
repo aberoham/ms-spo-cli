@@ -4,15 +4,15 @@
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
 settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
 (step 5.1), `file upload` (step 5.2), `file delete`, `folder delete` and `recycle-bin restore` (step 5.4),
-which have worked on a live tenant, and `item create`, `item set` and `item delete` (step 6.1), which have
-not been tried on one. Live checks have begun:
+which have worked on a live tenant, and `item create`, `item set` and `item delete` (step 6.1), and
+`link create` and `link revoke` (step 6.2), which have not been tried on one. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
 
 1. **A write goes through `src/safety.rs`:** plan, approve, send once, read back. It is never sent
    twice. Only the parts of an upload are, to a session that can be completed once. Only a 404 means
-   that something is absent (one exception, for a recycle-bin entry, is in `commands/restore.rs`). Of phase 6 only step 6.1, the rows, has begun, and phase 7 has not: add no stubs, flags or routes for the rest. **Never try a write on a live tenant** unless the maintainer has named the
+   that something is absent (one exception, for a recycle-bin entry, is in `commands/restore.rs`). Of phase 6 only steps 6.1 and 6.2, rows and links, have begun, and phase 7 has not: add no stubs, flags or routes for the rest. **Never try a write on a live tenant** unless the maintainer has named the
    site for it.
 2. **Every request is a `ReadRoute` or a `WriteRoute`** in `src/routes.rs`, and only `src/http.rs`
    sends. A new route also changes `tests/routes.rs` and `docs/api-notes.md`, and a new write
@@ -66,7 +66,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 
 - `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
   one without editing that table.
-- `tests/rows.rs` has the commands that write rows.
+- `tests/rows.rs` has the commands that write rows, and `tests/links.rs` those that write links.
 - `tests/uploads.rs` has `file upload`, with R-22: a failure at every step.
 - `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test
   expects, body included.

@@ -1,0 +1,710 @@
+//! `link create` and `link revoke`.
+
+use clap::{Args, ValueEnum};
+use serde_json::{json, Value};
+
+use super::delete::is_the_document;
+use super::file::{ids, locate, Target, TargetArgs};
+use super::{cell, Session};
+use crate::capability::{Need, GRAPH_FILES_WRITE, SHAREPOINT_READ};
+use crate::cli::Outcome;
+use crate::env::Env;
+use crate::error::{Result, SpoError};
+use crate::hosts::Resource;
+use crate::http::Listing;
+use crate::http::WriteAnswer;
+use crate::model::link::Link;
+use crate::model::wire::{Item, ItemKind};
+use crate::odata::is_moment;
+use crate::output::{hidden_characters, OutputOptions};
+use crate::routes::{Securable, WriteRoute};
+use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::surface::{graph, rest};
+use crate::token::Access;
+
+pub const CREATE: Need = Need {
+    command: "link create",
+    access: Access::Write,
+    resources: &[Resource::Graph],
+    graph: GRAPH_FILES_WRITE,
+    sharepoint: &[],
+    role: None,
+    per_site: true,
+};
+
+pub const REVOKE: Need = Need {
+    command: "link revoke",
+    // SharePoint's own API says whose link it is.
+    resources: &[Resource::Graph, Resource::Tenant],
+    sharepoint: SHAREPOINT_READ,
+    ..CREATE
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Scope {
+    /// Anyone signed in to your organisation who has the link
+    Organization,
+    /// Anyone who has the link, without signing in
+    Anyone,
+}
+
+impl Scope {
+    fn as_sent(self) -> &'static str {
+        match self {
+            Self::Organization => "organization",
+            Self::Anyone => "anonymous",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Kind {
+    /// Read only
+    View,
+    /// Read and change
+    Edit,
+}
+
+impl Kind {
+    fn as_sent(self) -> &'static str {
+        match self {
+            Self::View => "view",
+            Self::Edit => "edit",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct LinkCreate {
+    #[command(flatten)]
+    target: TargetArgs,
+    #[arg(long, value_enum, help = "Who can use the link")]
+    scope: Scope,
+    #[arg(
+        long = "type",
+        value_enum,
+        default_value = "view",
+        help = "What the link allows"
+    )]
+    kind: Kind,
+    #[arg(
+        long,
+        value_name = "TIME",
+        help = "When the link ends, in UTC, such as 2026-01-31T09:00:00Z"
+    )]
+    expires: Option<String>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct LinkRevoke {
+    #[command(flatten)]
+    target: TargetArgs,
+    #[arg(
+        long,
+        value_name = "ID",
+        help = "Id of the link, as 'spo link list --json' shows it"
+    )]
+    id: String,
+}
+
+/// The link to make.
+#[derive(Debug, Clone)]
+pub struct Wanted {
+    scope: Scope,
+    kind: Kind,
+    expires: Option<String>,
+}
+
+impl Wanted {
+    /// Whether a link allows the same to the same people.
+    fn is_like(&self, link: &Link) -> bool {
+        link.kind.as_deref() == Some(self.kind.as_sent())
+            && link.scope.as_deref() == Some(self.scope.as_sent())
+    }
+}
+
+pub enum Ready {
+    Create { target: Target, wanted: Wanted },
+    Revoke { target: Target, id: String },
+}
+
+impl LinkCreate {
+    pub fn check(self) -> Result<Ready> {
+        if self.expires.as_deref().is_some_and(|time| !is_moment(time)) {
+            return Err(SpoError::message(
+                "--expires takes a date and time in UTC, such as 2026-01-31T09:00:00Z",
+            ));
+        }
+        Ok(Ready::Create {
+            target: self.target.check()?,
+            wanted: Wanted {
+                scope: self.scope,
+                kind: self.kind,
+                expires: self.expires,
+            },
+        })
+    }
+}
+
+impl LinkRevoke {
+    pub fn check(self) -> Result<Ready> {
+        let id = self.id.trim();
+        if id.is_empty() || id.contains("://") {
+            return Err(SpoError::message(
+                "--id takes the id that 'spo link list --json' shows, not the address of the link",
+            ));
+        }
+        Ok(Ready::Revoke {
+            id: id.to_owned(),
+            target: self.target.check()?,
+        })
+    }
+}
+
+fn refuse<T>(what: &str) -> Result<T> {
+    Err(SpoError::message(format!(
+        "nothing was sent, because {what}"
+    )))
+}
+
+impl Ready {
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+        approval: &Approval,
+    ) -> Result<Outcome> {
+        let (Self::Create { target, .. } | Self::Revoke { target, .. }) = &self;
+        let item = locate(env, session, target).await?;
+        let library = matches!(target, Target::InLibrary { parts, .. } if parts.is_empty());
+        if library || !item.in_folder {
+            return refuse(
+                "that is a whole library, or SharePoint did not name the folder it is in",
+            );
+        }
+        let Some(e_tag) = item.e_tag.as_deref() else {
+            return refuse("SharePoint did not say which version is there");
+        };
+        if !is_the_document(target, e_tag) {
+            return refuse(
+                "nothing shows that the file found is the document in the address. Give its path",
+            );
+        }
+        match self {
+            Self::Create { target, wanted } => {
+                create(env, options, session, approval, (&target, &item), &wanted).await
+            }
+            Self::Revoke { target, id } => {
+                revoke(env, options, session, approval, (&target, &item), &id).await
+            }
+        }
+    }
+}
+
+fn address(item: &Item) -> &str {
+    item.web_url.as_deref().unwrap_or("[no address given]")
+}
+
+fn unseen(item: &Item) -> Vec<String> {
+    let hidden = item
+        .web_url
+        .as_deref()
+        .map(hidden_characters)
+        .unwrap_or_default();
+    if hidden.is_empty() {
+        return Vec::new();
+    }
+    vec![format!(
+        "the address holds characters that cannot be seen here: {}",
+        hidden.join(", ")
+    )]
+}
+
+async fn create(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    approval: &Approval,
+    (target, item): (&Target, &Item),
+    wanted: &Wanted,
+) -> Result<Outcome> {
+    let (drive, id) = ids(item)?;
+    // Graph gives an equal link that exists instead of a new one (Docs).
+    let before = graph::permissions(&session.transport, drive, id, &mut env.stderr).await?;
+    if let Some(reason) = &before.stopped {
+        return refuse(&format!(
+            "the links that exist could not all be read: {reason}"
+        ));
+    }
+    if before.items.iter().any(Link::unreadable) {
+        return refuse("one of the permissions that exist could not be read, and may be a link");
+    }
+    let equal = before
+        .items
+        .iter()
+        .filter_map(Link::read)
+        .any(|link| wanted.is_like(&link));
+    let what = item.kind.as_str();
+    let mut effects = vec![
+        format!(
+            "Makes a link that lets {} {} the {what} {}",
+            match wanted.scope {
+                Scope::Organization => "anyone signed in to your organisation who has the link",
+                Scope::Anyone => "anyone who has the link, without signing in,",
+            },
+            match wanted.kind {
+                Kind::View => "read",
+                Kind::Edit => "read and change",
+            },
+            address(item)
+        ),
+        match &wanted.expires {
+            Some(time) => format!("Asks for the link to end at {time}"),
+            None => "The link has no end, unless your organisation sets one".to_owned(),
+        },
+        "The item may get permissions of its own by this. spo asks to keep those that it \
+         inherited, but later changes to the permissions above may then not reach it"
+            .to_owned(),
+    ];
+    if item.kind == ItemKind::Folder {
+        effects.push(
+            "The link opens everything in the folder, and what is added to it later".to_owned(),
+        );
+    }
+    effects.push(
+        "If an equal link exists already, Microsoft Graph may give that one. This account may not \
+         be shown every link"
+            .to_owned(),
+    );
+    effects.push("To undo it, revoke the link with 'spo link revoke'".to_owned());
+    let mut warnings = unseen(item);
+    if wanted.scope == Scope::Anyone {
+        warnings.push(
+            "people outside your organisation can use it, and nobody can tell who they are"
+                .to_owned(),
+        );
+    }
+    if equal {
+        warnings.push(
+            "a link of this type for the same people exists already. Microsoft Graph may give that \
+             one, with a new end if you named one. To revoke it would then stop everybody who \
+             has it"
+                .to_owned(),
+        );
+    }
+    let mut body = json!({
+        "type": wanted.kind.as_sent(),
+        // Left out, the tenant's default would apply, which may be anyone.
+        "scope": wanted.scope.as_sent(),
+        "retainInheritedPermissions": true,
+    });
+    if let Some(time) = &wanted.expires {
+        body["expirationDateTime"] = time.as_str().into();
+    }
+    let plan = WritePlan::new(
+        session,
+        PlanInput {
+            command: CREATE.command,
+            route: WriteRoute::CreateLink {
+                drive: drive.to_owned(),
+                item: id.to_owned(),
+            },
+            body,
+            // The request takes no version, so the item is looked at again.
+            if_match: None,
+            version: item.e_tag.clone(),
+            content: None,
+            effects,
+            warnings,
+            preflight: vec![format!(
+                "the {what} is there, in the site {}",
+                item.site_url.as_deref().unwrap_or("[not named]")
+            )],
+        },
+    )?;
+    // Whoever has the link sees what the file holds by then.
+    let look = async |env: &mut Env| {
+        let now = locate(env, session, target).await.map_err(|error| {
+            error.context("nothing was sent, because the item could not be read again")
+        })?;
+        let same = |item: &Item| {
+            (
+                item.id.clone(),
+                item.e_tag.clone(),
+                item.web_url.clone(),
+                item.kind,
+            )
+        };
+        if same(&now) == same(item) {
+            return Ok(());
+        }
+        refuse(
+            "the item has changed since the plan was made. Look at it, then run the command again",
+        )
+    };
+    let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
+        Progress::Done(outcome) => return Ok(outcome),
+        Progress::Sent(sent) => sent,
+    };
+    let made = match &sent.answer {
+        WriteAnswer::Accepted(answer) => {
+            Link::read(answer).and_then(|link| link.id.clone().map(|id| (id, link)))
+        }
+        WriteAnswer::Unclear(_) => None,
+    };
+    let (check, link) = match made {
+        Some((made, link)) => {
+            let found =
+                graph::permission(&session.transport, drive, id, &made, &mut env.stderr).await;
+            let check = compare(&found, &made, wanted);
+            // As it was read back, whatever the check says; else as Graph
+            // answered. The address may come only with the answer.
+            let link = found
+                .ok()
+                .and_then(|value| Link::read(&value))
+                .filter(|found| found.id == link.id)
+                .map_or(link.clone(), |found| Link {
+                    address: found.address.or(link.address),
+                    ..found
+                });
+            (check, Some(link))
+        }
+        None => {
+            let why = match &sent.answer {
+                WriteAnswer::Unclear(reason) => {
+                    format!("the request got no clear answer ({reason})")
+                }
+                WriteAnswer::Accepted(_) => {
+                    "Microsoft Graph accepted the request, but did not say which link it made"
+                        .to_owned()
+                }
+            };
+            let after = graph::permissions(&session.transport, drive, id, &mut env.stderr).await;
+            (unnamed(&why, &before.items, &after, wanted), None)
+        }
+    };
+    // Known only for the links that this account is shown.
+    let existed = link.as_ref().is_some_and(|link| {
+        before
+            .items
+            .iter()
+            .filter_map(Link::read)
+            .any(|old| old.id == link.id)
+    });
+    let mut fields = vec![
+        ("Site", cell(&item.site_url)),
+        ("Item", cell(&item.web_url)),
+    ];
+    if let Some(link) = &link {
+        fields.push(("Link", cell(&link.address)));
+        fields.push(("Who", link.who()));
+        fields.push(("Expires", cell(&link.expires)));
+        fields.push(("Id", cell(&link.id)));
+        if existed {
+            fields.push(("Note", "this link existed before".to_owned()));
+        }
+    }
+    let result = link.map(|link| {
+        let mut value = link.to_json();
+        value["existedBefore"] = if existed { true.into() } else { Value::Null };
+        value
+    });
+    safety::report(env, options, sent, &check, result, fields)
+}
+
+/// What the item's links say about a link whose id is not known.
+fn unnamed(why: &str, before: &[Value], after: &Result<Listing>, wanted: &Wanted) -> Check {
+    let after = match after {
+        Ok(after) if after.stopped.is_none() => after,
+        Ok(_) => {
+            return Check::Unverified(format!(
+                "{why}, and the links of the item could not all be read. Look with 'spo link list' \
+                 before you repeat the command"
+            ))
+        }
+        Err(error) => {
+            return Check::Unverified(format!(
+                "{why}, and the links of the item could not be read: {error}. Look with 'spo link \
+                 list' before you repeat the command"
+            ))
+        }
+    };
+    let known: Vec<Option<String>> = before
+        .iter()
+        .filter_map(Link::read)
+        .map(|link| link.id)
+        .collect();
+    let new = after
+        .items
+        .iter()
+        .filter_map(Link::read)
+        .any(|link| wanted.is_like(&link) && !known.contains(&link.id));
+    Check::Unverified(if new {
+        format!(
+            "{why}. The item has a new link of this type now. This request may have made it, or \
+             someone else. 'spo link list' shows it"
+        )
+    } else {
+        format!(
+            "{why}, and the item shows no new link of this type. It may still appear, so look with \
+             'spo link list' before you repeat the command"
+        )
+    })
+}
+
+/// Whether what Graph shows under the new link's id is what was asked for.
+fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
+    let value = match found {
+        Ok(value) => value,
+        Err(error) => {
+            return Check::Unverified(format!(
+                "Microsoft Graph accepted the request, but the link could not be read back: {error}"
+            ))
+        }
+    };
+    let Some(link) = Link::read(value).filter(|link| link.id.as_deref() == Some(id)) else {
+        return Check::Unverified(
+            "Microsoft Graph accepted the request, but answered about something else when the link \
+             was read back"
+                .to_owned(),
+        );
+    };
+    let mut wrong = Vec::new();
+    let mut silent = Vec::new();
+    let mut check = |what, found: Option<&str>, wanted: &str| match found {
+        None => silent.push(what),
+        Some(found) if found != wanted => wrong.push(what),
+        Some(_) => {}
+    };
+    check(
+        "what it allows",
+        link.kind.as_deref(),
+        wanted.kind.as_sent(),
+    );
+    check(
+        "who can use it",
+        link.scope.as_deref(),
+        wanted.scope.as_sent(),
+    );
+    // An end that nobody asked for is the organisation's own rule.
+    if let Some(time) = &wanted.expires {
+        // Graph may add a fraction of a second.
+        let found = link.expires.as_deref().map(|found| {
+            found
+                .split_once('.')
+                .filter(|(_, rest)| rest.trim_end_matches('Z').bytes().all(|byte| byte == b'0'))
+                .map_or(found.to_owned(), |(whole, _)| format!("{whole}Z"))
+        });
+        // Graph's word for no end is a difference; saying nothing is not.
+        let said = value.get("expirationDateTime").and_then(Value::as_str);
+        check(
+            "when it ends",
+            found.as_deref().or(said.map(|_| "never")),
+            time,
+        );
+    }
+    if wrong.is_empty() && !silent.is_empty() {
+        return Check::Unverified(format!(
+            "the link was made, but Microsoft Graph does not show {}",
+            silent.join(" and ")
+        ));
+    }
+    if wrong.is_empty() {
+        Check::Verified
+    } else {
+        Check::Different(format!(
+            "the link was made, but differs in {}. Look at it, and revoke it if it is not what you \
+             want",
+            wrong.join(" and ")
+        ))
+    }
+}
+
+async fn revoke(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    approval: &Approval,
+    (target, item): (&Target, &Item),
+    link_id: &str,
+) -> Result<Outcome> {
+    let (drive, id) = ids(item)?;
+    let transport = &session.transport;
+    let link = current(env, session, drive, id, link_id).await?;
+    has_its_own(env, session, target, item).await?;
+    let mut effects = vec![format!(
+        "Revokes a link that lets {} {} the {} {}",
+        link.who(),
+        match link.kind.as_deref() {
+            Some("view") => "read",
+            Some("edit") => "read and change",
+            _ => "use",
+        },
+        item.kind.as_str(),
+        address(item)
+    )];
+    if !link.people.is_empty() {
+        let people: Vec<String> = link
+            .people
+            .iter()
+            .map(|person| cell(&person.email.clone().or(person.name.clone())))
+            .collect();
+        effects.push(format!("It was made for {}", people.join(", ")));
+    }
+    effects.push(
+        "Whoever has access only through this link loses it. The link cannot be brought back"
+            .to_owned(),
+    );
+    let plan = WritePlan::new(
+        session,
+        PlanInput {
+            command: REVOKE.command,
+            route: WriteRoute::DeletePermission {
+                drive: drive.to_owned(),
+                item: id.to_owned(),
+                permission: link_id.to_owned(),
+            },
+            body: Value::Null,
+            // A version would be that of the file, not of the link.
+            if_match: None,
+            version: None,
+            content: None,
+            effects,
+            warnings: unseen(item),
+            preflight: vec![
+                "the link is there, and the item has permissions of its own, so the link is not \
+                 only that of a folder above"
+                    .to_owned(),
+            ],
+        },
+    )?;
+    let look = async |env: &mut Env| {
+        let now = current(env, session, drive, id, link_id).await?;
+        if now.to_json() != link.to_json() {
+            return refuse("the link has changed since the plan was made. Run the command again");
+        }
+        // The path has to lead to the same item still, and the link to be its
+        // own.
+        let again = locate(env, session, target).await.map_err(|error| {
+            error.context("nothing was sent, because the item could not be read again")
+        })?;
+        if (&again.id, &again.web_url) != (&item.id, &item.web_url) {
+            return refuse("the item has changed since the plan was made. Run the command again");
+        }
+        has_its_own(env, session, target, &again).await
+    };
+    let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
+        Progress::Done(outcome) => return Ok(outcome),
+        Progress::Sent(sent) => sent,
+    };
+    let found = graph::permission(transport, drive, id, link_id, &mut env.stderr).await;
+    let check = gone(&sent.answer, &found, link_id);
+    let fields = vec![
+        ("Site", cell(&item.site_url)),
+        ("Item", cell(&item.web_url)),
+        ("Who", link.who()),
+        ("Id", cell(&link.id)),
+    ];
+    safety::report(env, options, sent, &check, Some(link.to_json()), fields)
+}
+
+/// The link with this id, if it belongs to the item itself.
+async fn current(
+    env: &mut Env,
+    session: &Session,
+    drive: &str,
+    item: &str,
+    id: &str,
+) -> Result<Link> {
+    let value = graph::permission(&session.transport, drive, item, id, &mut env.stderr)
+        .await
+        .map_err(|error| {
+            if error.is_absent() {
+                error.context("nothing was sent. The item has no link with that id, or hides it")
+            } else {
+                error.context("nothing was sent, because the link could not be read")
+            }
+        })?;
+    let Some(link) = Link::read(&value).filter(|link| link.kind.is_some() || link.scope.is_some())
+    else {
+        return refuse("nothing shows that this id is a link and not another permission");
+    };
+    if link.id.as_deref() != Some(id) {
+        return refuse("Microsoft Graph's answer is not about the id that was asked for");
+    }
+    if value
+        .get("inheritedFrom")
+        .is_some_and(|from| !from.is_null())
+    {
+        return refuse("the link belongs to a folder above. Name that folder to revoke it");
+    }
+    Ok(link)
+}
+
+/// Stops unless the item has permissions of its own. Graph does not say for
+/// SharePoint that a permission comes from above (Docs), and an item without
+/// its own has only such ones.
+async fn has_its_own(env: &mut Env, session: &Session, target: &Target, item: &Item) -> Result<()> {
+    let on = match item.kind {
+        ItemKind::File => Securable::File,
+        ItemKind::Folder => Securable::Folder,
+        _ => return refuse("that is neither a file nor a folder"),
+    };
+    let own = async {
+        let place = super::link::place_of(env, session, target, item).await?;
+        let web = rest::web_of(&session.transport, &place, &mut env.stderr).await?;
+        rest::inheritance(&session.transport, &web, on, &place.path, &mut env.stderr).await
+    }
+    .await
+    .map_err(|error| {
+        error.context(
+            "nothing was sent, because whether the link belongs to the item could not be read",
+        )
+    })?;
+    match own {
+        Some(true) => Ok(()),
+        Some(false) => refuse(
+            "the item has no permissions of its own, so the link belongs to a folder above. Name \
+             that folder to revoke it",
+        ),
+        None => refuse("SharePoint did not say whether the link belongs to the item"),
+    }
+}
+
+/// What the read after a revocation says about it. Only a 404 counts as gone,
+/// and only the link itself as still there.
+fn gone(answer: &WriteAnswer, found: &Result<Value>, id: &str) -> Check {
+    let sent = match answer {
+        WriteAnswer::Accepted(_) => "Microsoft Graph accepted the request".to_owned(),
+        WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
+    };
+    let accepted = matches!(answer, WriteAnswer::Accepted(_));
+    match found {
+        Err(error) if error.is_absent() && accepted => Check::Verified,
+        Err(error) if error.is_absent() => Check::Unverified(format!(
+            "{sent}. The link is no longer shown. This request may have revoked it, or someone \
+             else"
+        )),
+        Err(error) => Check::Unverified(format!(
+            "{sent}, but whether the link is gone could not be read: {error}"
+        )),
+        Ok(value) => {
+            let there = Link::read(value).is_some_and(|link| link.id.as_deref() == Some(id));
+            if !there {
+                Check::Unverified(format!(
+                    "{sent}, but the answer to whether the link is gone was about something else"
+                ))
+            } else if accepted {
+                Check::Different(format!(
+                    "{sent}, but still shows the link. It may still work"
+                ))
+            } else {
+                Check::Unverified(format!(
+                    "{sent}, and the link is still there and may work. Look again before you \
+                     repeat the command"
+                ))
+            }
+        }
+    }
+}

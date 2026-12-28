@@ -162,6 +162,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
+| `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
 | `access show` | `read` | – | `AllSites.Read` | – | yes |
 | `access mine` | `read` | – | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |

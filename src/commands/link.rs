@@ -1,8 +1,9 @@
-//! `link list`.
+//! `link list`. `link_write.rs` has the commands that write.
 
 use clap::{Args, Subcommand};
 
 use super::file::{ids, locate, Target, TargetArgs};
+use super::link_write::{self, LinkCreate, LinkRevoke};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES, SHAREPOINT_READ};
 use crate::cli::Outcome;
@@ -10,20 +11,26 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::link::Link;
+use crate::model::wire::Item;
 use crate::output::OutputOptions;
-use crate::path::{Named, Typed};
+use crate::path::{Named, Place, Typed};
+use crate::safety::Approval;
 use crate::surface::graph;
 use crate::token::Access;
 
-pub const NEEDS: &[Need] = &[Need {
-    command: "link list",
-    access: Access::Read,
-    resources: &[Resource::Graph, Resource::Tenant],
-    graph: GRAPH_FILES,
-    sharepoint: SHAREPOINT_READ,
-    role: None,
-    per_site: true,
-}];
+pub const NEEDS: &[Need] = &[
+    Need {
+        command: "link list",
+        access: Access::Read,
+        resources: &[Resource::Graph, Resource::Tenant],
+        graph: GRAPH_FILES,
+        sharepoint: SHAREPOINT_READ,
+        role: None,
+        per_site: true,
+    },
+    link_write::CREATE,
+    link_write::REVOKE,
+];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum LinkCommand {
@@ -46,6 +53,34 @@ Examples:
   spo link list --site /sites/finance --library Documents --path 2026 --json"
     )]
     List(LinkList),
+    #[command(
+        about = "Create a sharing link",
+        long_about = "\
+Create a link that opens a file or folder, for anyone in your organisation or \
+for anyone at all. You always say which: spo never uses the organisation's \
+default. If an equal link exists already, Microsoft Graph may give that one \
+instead of a new one.
+
+A link can be all that somebody needs to open the item. Take care where you \
+put the output.",
+        after_help = "\
+Examples:
+  spo link create '/sites/finance/Shared Documents/Q1 report.xlsx' --scope organization --dry-run
+  spo link create /sites/finance/Docs/a.pdf --scope organization --type edit --expires 2027-01-31T09:00:00Z"
+    )]
+    Create(LinkCreate),
+    #[command(
+        about = "Revoke a sharing link, for good",
+        long_about = "\
+Revoke one sharing link of a file or folder. Whoever has access only through \
+that link loses it. A revoked link cannot be brought back. A link on \
+a folder is revoked on that folder.",
+        after_help = "\
+Examples:
+  spo link list /sites/finance/Docs/a.pdf --json
+  spo link revoke /sites/finance/Docs/a.pdf --id 00000000-0000-4000-8000-000000000061"
+    )]
+    Revoke(LinkRevoke),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -54,18 +89,64 @@ pub struct LinkList {
     target: TargetArgs,
 }
 
+pub enum Ready {
+    List(Target),
+    Write(link_write::Ready),
+}
+
 impl LinkCommand {
     pub fn name(&self) -> &'static str {
-        "link list"
+        match self {
+            Self::List(_) => "link list",
+            Self::Create(_) => link_write::CREATE.command,
+            Self::Revoke(_) => link_write::REVOKE.command,
+        }
     }
 
-    pub fn check(self) -> Result<Target> {
-        let Self::List(list) = self;
-        list.target.check()
+    pub fn check(self) -> Result<Ready> {
+        Ok(match self {
+            Self::List(list) => Ready::List(list.target.check()?),
+            Self::Create(args) => Ready::Write(args.check()?),
+            Self::Revoke(args) => Ready::Write(args.check()?),
+        })
     }
 }
 
-pub async fn list(
+impl Ready {
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+        approval: &Approval,
+    ) -> Result<Outcome> {
+        match self {
+            Self::List(target) => list(env, options, session, &target).await,
+            Self::Write(ready) => ready.run(env, options, session, approval).await,
+        }
+    }
+}
+
+/// The path of an item that `target` named: what was typed, when that is
+/// enough; else the address that the item came with. Nothing is looked up
+/// twice.
+pub async fn place_of(
+    env: &mut Env,
+    session: &Session,
+    target: &Target,
+    item: &Item,
+) -> Result<Place> {
+    let typed = match (target, item.web_url.as_deref()) {
+        (Target::Typed(typed), _) if !matches!(typed.what, Named::Link(_)) => typed.clone(),
+        (_, Some(address)) => Typed::parse("the item's address", address)?,
+        (_, None) => {
+            return Err(SpoError::message("Microsoft Graph gave no address for it"));
+        }
+    };
+    super::file::place(env, session, &Target::Typed(typed)).await
+}
+
+async fn list(
     env: &mut Env,
     options: &OutputOptions,
     session: &Session,
@@ -87,17 +168,7 @@ pub async fn list(
              be links"
         ));
     }
-    // What was typed, when that is enough; else the address that the item
-    // came with. Nothing is looked up twice.
-    let typed = match (target, item.web_url.as_deref()) {
-        (Target::Typed(typed), _) if !matches!(typed.what, Named::Link(_)) => Ok(typed.clone()),
-        (_, Some(address)) => Typed::parse("the item's address", address),
-        (_, None) => Err(SpoError::message("Microsoft Graph gave no address for it")),
-    };
-    let place = match typed {
-        Ok(typed) => super::file::place(env, session, &Target::Typed(typed)).await,
-        Err(error) => Err(error),
-    };
+    let place = place_of(env, session, target, &item).await;
     let mask = match place {
         Ok(place) => super::access::permissions(env, session, &place).await,
         Err(error) => Err(error),

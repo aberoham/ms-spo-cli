@@ -679,7 +679,7 @@ impl Transport {
             200..=299 => {
                 let expected = route.success();
                 let nothing = reply.body.is_empty() && route.may_say_nothing();
-                if cut.is_none() && status == expected && nothing {
+                if cut.is_none() && route.is_done(status) && nothing {
                     return Ok((plan, WriteAnswer::Accepted(Value::Null)));
                 }
                 let read = if route.is_the_change() {
@@ -690,7 +690,7 @@ impl Transport {
                 let answer = match (cut, read) {
                     (Some(reason), _) => WriteAnswer::Unclear(reason),
                     // 202, say, would mean that it is still to be done.
-                    (None, Ok(_)) if status != expected => WriteAnswer::Unclear(format!(
+                    (None, Ok(_)) if !route.is_done(status) => WriteAnswer::Unclear(format!(
                         "{host} answered HTTP {status} where HTTP {expected} means that it was done"
                     )),
                     (None, Ok(value)) => WriteAnswer::Accepted(value),

@@ -157,6 +157,11 @@ fn the_routes_are_exactly_these() {
             drive: drive(),
             item: id(),
         },
+        ReadRoute::ItemPermission {
+            drive: drive(),
+            item: id(),
+            id: "P/1".into(),
+        },
         ReadRoute::Content {
             drive: drive(),
             item: id(),
@@ -236,6 +241,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
             | ReadRoute::ItemPermissions { .. }
+            | ReadRoute::ItemPermission { .. }
             | ReadRoute::Content { .. }
             | ReadRoute::TenantSettings
             | ReadRoute::WebOf(_)
@@ -281,6 +287,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I/children",
             "graph /v1.0/drives/D/items/I/versions",
             "graph /v1.0/drives/D/items/I/permissions",
+            "graph /v1.0/drives/D/items/I/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/content",
             "graph /v1.0/admin/sharepoint/settings",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
@@ -434,6 +441,15 @@ fn the_writes_are_exactly_these() {
         },
         restore(true),
         restore(false),
+        WriteRoute::CreateLink {
+            drive: "D".into(),
+            item: "I".into(),
+        },
+        WriteRoute::DeletePermission {
+            drive: "D".into(),
+            item: "I".into(),
+            permission: "P/1".into(),
+        },
         WriteRoute::CreateRow {
             web: web(),
             list: list(),
@@ -457,6 +473,8 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::UploadVersion { .. }
             | WriteRoute::DeleteItem { .. }
             | WriteRoute::Restore { .. }
+            | WriteRoute::CreateLink { .. }
+            | WriteRoute::DeletePermission { .. }
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
             | WriteRoute::RecycleRow { .. } => {}
@@ -473,6 +491,8 @@ fn the_writes_are_exactly_these() {
             "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/site/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
+            "POST https://graph.microsoft.com/v1.0/drives/D/items/I/createLink",
+            "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I/permissions/P%2F1",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
@@ -491,6 +511,7 @@ fn only_an_approved_plan_can_be_sent() {
         [
             "commands/delete.rs",
             "commands/folder.rs",
+            "commands/link_write.rs",
             "commands/restore.rs",
             "commands/row_write.rs",
             "commands/upload.rs"

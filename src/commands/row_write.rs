@@ -12,7 +12,7 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::list::{row_json, Column, List};
-use crate::odata::ODataField;
+use crate::odata::{is_moment, ODataField};
 use crate::output::{hidden_characters, OutputOptions};
 use crate::path::Place;
 use crate::routes::{ListRef, WriteRoute};
@@ -612,17 +612,6 @@ fn number(text: &str) -> Option<Value> {
     let value: Value = serde_json::from_str(text).ok()?;
     let finite = value.as_f64().is_some_and(f64::is_finite);
     (digits <= 15 && finite && text.trim() == text).then_some(value)
-}
-
-/// `2026-01-31T09:00:00Z`, by its form. SharePoint refuses a day that does
-/// not exist.
-fn is_moment(text: &str) -> bool {
-    const FORM: &[u8] = b"0000-00-00T00:00:00Z";
-    text.len() == FORM.len()
-        && text.bytes().zip(FORM).all(|(byte, form)| match form {
-            b'0' => byte.is_ascii_digit(),
-            _ => byte == *form,
-        })
 }
 
 /// Whether SharePoint shows what was sent. It keeps no difference between

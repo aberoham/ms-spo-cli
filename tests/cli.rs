@@ -354,7 +354,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "item" => &["list", "get", "create", "set", "delete", "help"],
             "recycle-bin" => &["list", "restore", "help"],
             "group" => &["list", "members", "help"],
-            "link" => &["list", "help"],
+            "link" => &["list", "create", "revoke", "help"],
             "access" => &["show", "mine", "broken", "help"],
             _ => &["settings", "site", "deleted-site", "help"],
         };

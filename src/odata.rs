@@ -72,6 +72,17 @@ impl ODataField {
     }
 }
 
+/// `2026-01-31T09:00:00Z`, by its form. The service refuses a day that
+/// does not exist.
+pub fn is_moment(text: &str) -> bool {
+    const FORM: &[u8] = b"0000-00-00T00:00:00Z";
+    text.len() == FORM.len()
+        && text.bytes().zip(FORM).all(|(byte, form)| match form {
+            b'0' => byte.is_ascii_digit(),
+            _ => byte == *form,
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
