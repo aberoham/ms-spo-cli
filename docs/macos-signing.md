@@ -22,7 +22,8 @@ Pull requests from forks always run on GitHub's. The Intel program is tested thr
 
 **If a step fails,** run the failed jobs again; the unsigned archives are kept for that. If only the
 last step failed, look at the release page first, and delete a release that is not whole. The tag
-stays.
+stays. `errSecInternalComponent` from `codesign` is retried three times by the script. If it still fails,
+look at the machine before you run the job again.
 
 **Homebrew.** The tap [aberoham/homebrew-tap](https://github.com/aberoham/homebrew-tap) looks for
 stable releases on weekdays. A pre-release is published there only by name. The tap installs each
