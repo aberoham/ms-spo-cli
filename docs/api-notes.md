@@ -1,7 +1,7 @@
 # How SharePoint behaves
 
-What `spo` relies on, and what has been seen. **Nothing here has been observed in a live tenant
-yet.** The labels are those of [the specification](SPEC.md).
+What `spo` relies on, and what has been seen. **Only what is marked Observed has been
+seen in a live tenant.** The labels are those of [the specification](SPEC.md).
 
 ## Requests
 
@@ -20,6 +20,10 @@ yet.** The labels are those of [the specification](SPEC.md).
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Community |
 
 `tests/routes.rs` holds the exact addresses.
+
+The two APIs want different `Accept` headers (Observed). Graph answers 400 `BadRequest` to
+`application/json;odata=nometadata` and accepts `application/json`. SharePoint REST uses the first form
+to leave out the metadata it otherwise adds to every object (Docs).
 
 ## Where the code accepts more than one answer
 

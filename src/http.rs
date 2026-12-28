@@ -648,9 +648,7 @@ impl Transport {
             .0
             .get(wire)
             .timeout(self.settings.timeout)
-            // Graph ignores the parameter; SharePoint answers without the
-            // metadata it would otherwise add to every object.
-            .header(ACCEPT, "application/json;odata=nometadata");
+            .header(ACCEPT, accept_for(url));
         if let Some(token) = token {
             request = request.bearer_auth(token);
         }
@@ -964,6 +962,16 @@ pub fn register_address(address: &str, redactor: &Redactor) {
         if let Some((_, value)) = pair.split_once('=').filter(|(_, value)| value.len() >= 16) {
             redactor.register(value);
         }
+    }
+}
+
+/// The `Accept` header for a JSON request. SharePoint adds metadata to every
+/// object unless it is told not to, in a form that Graph answers with 400.
+fn accept_for(url: &Url) -> &'static str {
+    if url.host_str() == Some(hosts::GRAPH_HOST) {
+        "application/json"
+    } else {
+        "application/json;odata=nometadata"
     }
 }
 

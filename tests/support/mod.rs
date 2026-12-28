@@ -422,6 +422,15 @@ impl Harness {
                         ),
                         "{host} got a token that is not its own for {target}"
                     );
+                    // Graph answers 400 to SharePoint's older form of the
+                    // metadata parameter.
+                    let accept = if host == GRAPH {
+                        "application/json"
+                    } else {
+                        "application/json;odata=nometadata"
+                    };
+                    let sent: Vec<_> = request.headers.get_all("accept").iter().collect();
+                    assert_eq!(sent, [accept], "{host}{target}");
                 }
             }
         }
