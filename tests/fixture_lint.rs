@@ -1,6 +1,6 @@
 //! The public-data lint. This is a public repository, so tracked text may
 //! hold only synthetic data and well-known Microsoft constants. The lint
-//! scans `tests/`, `docs/`, `contrib/`, `src/`, `.github/ISSUE_TEMPLATE/`,
+//! scans `tests/`, `docs/`, `contrib/`, `man/`, `src/`, `.github/ISSUE_TEMPLATE/`,
 //! `README.md`, `SKILL.md`, `AGENTS.md`, `CHANGELOG.md`, `CONTRIBUTING.md`
 //! and `SECURITY.md`, and fails on:
 //!

@@ -209,8 +209,17 @@ fn missing_from(page: &str) -> Vec<String> {
             missing.push(path);
             continue;
         };
-        // The options that name a target are explained once for all commands.
-        let text = format!("{entry}{}", section("NAMING A TARGET"));
+        // The options that name a target are explained once for the commands
+        // that take one.
+        let takes_target = command
+            .get_arguments()
+            .any(|argument| argument.get_long() == Some("library"));
+        let shared = if takes_target {
+            section("NAMING A TARGET")
+        } else {
+            ""
+        };
+        let text = format!("{entry}{shared}");
         let options = lacks(&command, false, &text);
         missing.extend(options.iter().map(|option| format!("{path}: {option}")));
     }
@@ -242,9 +251,11 @@ fn the_manual_page_names_every_command_and_option() {
         let changed = page.replace(from, to).replace(".Fl r\nor\n", "");
         assert!(missing_from(&changed).contains(&lack.to_owned()), "{lack}");
     }
-    let entry = part(&page, ".It Cm file list", &[".It Cm "]).unwrap();
-    let changed = page.replace(entry, &entry.replace("Fl Fl jsonl", ""));
-    assert_eq!(missing_from(&changed), ["file list: Fl Fl jsonl"]);
+    for (path, option) in [("file list", "Fl Fl jsonl"), ("doctor", "Fl Fl site")] {
+        let entry = part(&page, &format!(".It Cm {path}"), &[".It Cm ", ".El"]).unwrap();
+        let changed = page.replace(entry, &entry.replace(option, ""));
+        assert_eq!(missing_from(&changed), [format!("{path}: {option}")]);
+    }
 }
 
 #[test]
