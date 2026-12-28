@@ -14,6 +14,7 @@
 - `--wrap-untrusted` also marks the message of an error under `--json`.
 - `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
   administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
+  With `--with-onedrive` SharePoint can leave sites out. The command notices that and exits 4.
 - `file rename`, `file move` and `file copy`. A move stays within one library, and a copy can go to any
   library or site. A name that is taken is an error. A copy holds only the latest version, and `spo` waits up
   to five minutes for it, then looks at the copy and at the original.

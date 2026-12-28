@@ -1,6 +1,8 @@
 //! `admin`: everything that needs a tenant role, kept under one word so
 //! that the role is visible in the command.
 
+use std::collections::HashSet;
+
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
@@ -92,7 +94,10 @@ pub struct AdminSites {
         help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0"
     )]
     template: Option<String>,
-    #[arg(long, help = "Ask for OneDrive sites too")]
+    #[arg(
+        long,
+        help = "Ask for OneDrive sites too. SharePoint may leave some out, and the command then exits 4"
+    )]
     with_onedrive: bool,
 }
 
@@ -210,6 +215,12 @@ impl AdminCommand {
                         *template = template.trim().to_owned();
                         if template.is_empty() {
                             return Err(SpoError::message("--template is empty"));
+                        }
+                        // They are not asked for, so the answer would be none.
+                        if !which.with_onedrive && is_personal(template) {
+                            return Err(SpoError::message(
+                                "this is a template of OneDrive sites. Add --with-onedrive",
+                            ));
                         }
                     }
                     Ready::Sites(which)
@@ -346,6 +357,37 @@ fn readable(
     (sites, reasons)
 }
 
+/// Whether sites with this template are somebody's OneDrive.
+fn is_personal(template: &str) -> bool {
+    template
+        .get(..7)
+        .is_some_and(|start| start.eq_ignore_ascii_case("SPSPERS"))
+}
+
+/// Adds what only the list with OneDrive sites has. SharePoint cuts that list
+/// short without a sign (Observed), and gives nothing to ask for the rest
+/// with. It has to hold every ordinary site too, so a missing one shows it.
+fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> {
+    let key = |site: &Value| {
+        text(site, &["SiteId"])
+            .or_else(|| text(site, &["Url"]))
+            .unwrap_or_else(|| site.to_string())
+            .to_ascii_lowercase()
+    };
+    let known: HashSet<String> = ordinary.iter().map(key).collect();
+    let sent: HashSet<String> = with_onedrive.iter().map(key).collect();
+    ordinary.extend(
+        with_onedrive
+            .into_iter()
+            .filter(|site| !known.contains(&key(site))),
+    );
+    (!known.is_subset(&sent)).then(|| {
+        "SharePoint cut the list with the OneDrive sites short, so OneDrive sites are probably \
+         missing. The other sites were asked for on their own"
+            .to_owned()
+    })
+}
+
 const NO_END: &str = "SharePoint does not say whether there are more sites than it sent";
 
 fn number(value: &Value) -> String {
@@ -362,9 +404,21 @@ async fn site_list(
         "TITLE", "TEMPLATE", "OWNER", "USED MB", "SHARING", "LOCK", "URL",
     ];
     crate::output::selected_indices(&options.select, HEADERS)?;
-    let (sent, short) =
-        admin::sites(&session.transport, which.with_onedrive, &mut env.stderr).await?;
+    let (mut sent, short) = admin::sites(&session.transport, false, &mut env.stderr).await?;
+    let mut also = Vec::new();
+    if which.with_onedrive {
+        match admin::sites(&session.transport, true, &mut env.stderr).await {
+            Ok((all, short)) => {
+                also.extend(short);
+                also.extend(join(&mut sent, all));
+            }
+            Err(error) => also.push(format!(
+                "the OneDrive sites are missing, because asking for them failed: {error}"
+            )),
+        }
+    }
     let (mut sites, mut reasons) = readable(&sent, short, listed_site);
+    reasons.extend(also);
     if sent.is_empty() {
         reasons.push("SharePoint sent no site at all, which is not expected".to_owned());
     }

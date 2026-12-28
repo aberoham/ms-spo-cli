@@ -74,7 +74,14 @@ to leave out the metadata it otherwise adds to every object (Docs).
   answer, and nothing about another page (Observed). Whether such a list is complete is
   not known, so both commands say so. They exit 4 if a next page is named after all, or if the number is a
   multiple of 100, which can be a full page (Assumption).
-- `IncludePersonalSite` 1 asks for OneDrive sites too (Community; not tried).
+- With `IncludePersonalSite` 1 the answer has OneDrive sites too, in the same order as without. It was cut
+  short with no sign of it: every ordinary site after one position was missing (Observed, in one tenant). So
+  `--with-onedrive` asks for both lists and joins them by the id of the site. If the longer one lacks an
+  ordinary site, the command says that OneDrive sites are probably missing, and exits 4.
+- `StartIndex` is not a number. `1000` and an empty one were answered with HTTP 500 (Observed). The token for
+  the next page is not in the REST answer, so nothing can ask for the rest.
+- The list without OneDrive sites was the same in a repeat, and held every site that it held for each of six
+  templates (Observed, in one tenant). That does not show that it is whole.
 
 ## Search
 
