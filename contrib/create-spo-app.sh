@@ -1326,7 +1326,15 @@ while [ "$i" -lt "${#a_ids[@]}" ]; do
   i=$((i + 1))
 done
 
-# 6. Consent.
+# 6. Consent. Consent for everyone is safe only while assignment is
+# required, so that is read again just before it.
+if [ "$intended_required" = true ] && [ "${#g_res[@]}" -gt 0 ]; then
+  now=$(read_az "the service principal of application $app_id" \
+    ad sp list --filter "appId eq '$app_id'" --query "$SP_ROW_QUERY" -o tsv)
+  if [ "$(lower "$(field 2 "$(first_line "$now")")")" != true ]; then
+    fail "the application does not require assignment now, so no consent was given. Run the script again to plan from the new state."
+  fi
+fi
 i=0
 while [ "$i" -lt "${#g_res[@]}" ]; do
   if [ "${g_res[$i]}" = graph ]; then

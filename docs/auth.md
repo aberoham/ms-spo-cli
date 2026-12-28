@@ -44,9 +44,9 @@ stand-in for `az`, not yet against a real tenant, so read its plan before you ad
    `Files.Read.All`, `offline_access`, `openid`, `profile`.
 4. **Add a permission > SharePoint > Delegated:** `AllSites.Read`. This is a separate API from
    Graph, and both are needed.
-5. **Grant admin consent.**
-6. **Enterprise applications >** the app **> Properties:** set *Assignment required* to **Yes**,
-   and add the people under *Users and groups*.
+5. **Enterprise applications >** the app **> Properties:** set *Assignment required* to **Yes**,
+   and add the people under *Users and groups*. Do this before the next step.
+6. Back under **API permissions: Grant admin consent.**
 7. Note the application (client) id and the directory (tenant) id.
 
 ## 2. Sign in
@@ -108,7 +108,9 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 <!-- needs:end -->
 
-The permission named is the least that is enough. Your own access counts as well: a permission lets
+The permission named is the least that is enough. A target given by `--library`, by a sharing link or
+by a path that Graph does not take directly is looked up through both APIs, so sign in with all the
+read permissions above. Your own access counts as well: a permission lets
 the app act for you, and never gives you a site you could not open.
 
 ## Four hosts, four tokens

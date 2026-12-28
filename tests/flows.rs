@@ -728,3 +728,83 @@ async fn my_permissions_are_found_on_whatever_the_target_is() {
         assert_eq!(results["siteAdmin"], false);
     }
 }
+
+/// The content host's own wait is kept, and content with nothing to compare
+/// it with is not saved over a file.
+#[tokio::test]
+async fn a_download_waits_as_asked_and_needs_something_to_check() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_file(&harness, "f", 3).await;
+    harness
+        .first(
+            TENANT,
+            SERVED,
+            1,
+            ResponseTemplate::new(429).insert_header("retry-after", "30"),
+        )
+        .await;
+    harness
+        .on(
+            TENANT,
+            SERVED,
+            ResponseTemplate::new(200).set_body_bytes(b"new"),
+        )
+        .await;
+    let out = harness.file("f");
+    let args = ["file", "download", FILE, "--out", out.to_str().unwrap()];
+    let started = harness.now();
+    let run = harness
+        .run(&[&args[..], &["--json"]].concat())
+        .await
+        .expect(0);
+    assert!(harness.now().duration_since(started).as_secs() >= 30);
+    assert_eq!(
+        run.json()["results"]["checked"],
+        "size, length sent by the server"
+    );
+}
+
+/// The two APIs can disagree about a site; each command is judged by the
+/// ones it uses, and a question that could not be asked is not passed over.
+#[tokio::test]
+async fn doctor_judges_a_command_by_the_api_it_uses() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_hosts(&harness).await;
+    mount_site(&harness, false, "176", "138612833").await;
+    harness
+        .first(
+            TENANT,
+            &format!("{SITE}/_api/site"),
+            4,
+            sharepoint_error(503, "-1, Busy"),
+        )
+        .await;
+    let run = harness
+        .run(&["doctor", "--site", SITE, "--json"])
+        .await
+        .expect(4);
+    assert!(run.json()["outcome"]["reasons"][0]
+        .as_str()
+        .unwrap()
+        .contains("site collection"));
+
+    // Graph shows the site and SharePoint refuses it.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_hosts(&harness).await;
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/sites/{TENANT}:{SITE}"),
+            json!({"id": "S1", "webUrl": format!("https://{TENANT}{SITE}")}),
+        )
+        .await;
+    harness.on(TENANT, &format!("{SITE}{WEB}"), denied()).await;
+    let run = harness
+        .run(&["doctor", "--site", SITE, "--json"])
+        .await
+        .expect(0);
+    let value = run.json();
+    assert_eq!(check(&value, "Commands", "file list").0, "have");
+    assert_ne!(check(&value, "Commands", "access mine").0, "have");
+    assert!(check(&value, "Commands", "site get").1.contains("in part"));
+}

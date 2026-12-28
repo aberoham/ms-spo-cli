@@ -1,7 +1,7 @@
 //! `file list`, `get`, `versions` and `download`, and finding the item
 //! that a target names.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
@@ -11,7 +11,7 @@ use super::{cell, deliver, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::wire::{Drive, Item, ItemKind, Version};
 use crate::output::{untrusted_id, untrusted_notice, write_json_line, OutputOptions};
@@ -373,7 +373,12 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
         }
         let found = graph::item_by_address(transport, link.as_str(), &mut env.stderr).await;
         return found.map_err(|error| match error.api() {
-            Some(refusal) if matches!(refusal.status, 401 | 403 | 404) => {
+            Some(refusal)
+                if matches!(
+                    refusal.kind,
+                    ErrorKind::AccessDenied | ErrorKind::NotFoundOrHidden
+                ) =>
+            {
                 SpoError::LinkNeedsRedeeming {
                     status: refusal.status,
                     correlation_id: refusal.correlation_id.clone(),
@@ -558,7 +563,8 @@ async fn list(
     let mut completeness = Completeness::default();
     let mut found: Vec<(String, Item)> = Vec::new();
     let mut count = 0;
-    // Folder by folder, one request at a time.
+    // Folder by folder, one request at a time, and each folder once.
+    let mut visited = HashSet::new();
     let mut waiting = VecDeque::from([(String::new(), root.clone())]);
     while let Some((prefix, folder)) = waiting.pop_front() {
         let left = limit.map(|limit| limit - count);
@@ -575,6 +581,12 @@ async fn list(
         };
         let read = match ids(&folder) {
             Ok((drive, id)) => {
+                if !visited.insert((drive.to_owned(), id.to_owned())) {
+                    completeness.reasons.push(format!(
+                        "{shown}: Graph lists this folder in more than one place; it was read once"
+                    ));
+                    continue;
+                }
                 graph::children(&session.transport, drive, id, left, &mut env.stderr).await
             }
             Err(error) => Err(error),
@@ -663,6 +675,7 @@ async fn get(
     target: &Target,
 ) -> Result<Outcome> {
     let item = locate(env, session, target).await?;
+    ids(&item)?;
     let mut results = item.to_json(None);
     if let Some(object) = results.as_object_mut() {
         object.insert("site".into(), json!(item.site_url));
@@ -771,11 +784,6 @@ async fn download(
         &mut env.stderr,
     )
     .await?;
-    let checked = match (item.size, &item.quick_xor) {
-        (_, Some(_)) => "size and quickXorHash",
-        (Some(_), None) => "size",
-        (None, None) => "length sent by the server",
-    };
     let shown = saved.path.display().to_string();
     let results = json!({
         "site": item.site_url,
@@ -785,7 +793,7 @@ async fn download(
         "size": saved.bytes,
         "sha256": saved.sha256,
         "quickXorHash": saved.quick_xor,
-        "checked": checked,
+        "checked": saved.checked,
         "servedFrom": saved.served_from,
     });
     let mut fields = about(&item);
@@ -793,7 +801,7 @@ async fn download(
         ("Saved to", shown),
         ("Size", saved.bytes.to_string()),
         ("SHA-256", saved.sha256),
-        ("Checked", checked.to_owned()),
+        ("Checked", saved.checked),
         ("Served from", saved.served_from),
     ]);
     deliver(

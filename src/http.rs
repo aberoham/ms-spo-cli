@@ -276,6 +276,9 @@ impl Transport {
         let origin = Origin::of(&own);
         let mut listing = Listing::default();
         let mut seen = HashSet::new();
+        let mut sent = 0;
+        let mut odd = 0;
+        let mut total = None;
         let mut url = own.clone();
         for page in 0..MAX_PAGES {
             seen.insert(url.as_str().to_owned());
@@ -292,7 +295,17 @@ impl Transport {
                 }
             };
             match body.get_mut("value").map(Value::take) {
-                Some(Value::Array(items)) => listing.items.extend(items),
+                Some(Value::Array(items)) => {
+                    // Everything this tool lists is an object with an id.
+                    sent += items.len();
+                    odd += items
+                        .iter()
+                        .filter(|item| !item.get("id").is_some_and(Value::is_string))
+                        .count();
+                    listing
+                        .items
+                        .extend(items.into_iter().filter(Value::is_object));
+                }
                 _ if page == 0 => {
                     return Err(SpoError::message("the server's list has no value array"))
                 }
@@ -301,6 +314,7 @@ impl Transport {
                     return Ok(listing);
                 }
             }
+            total = total.or_else(|| body.get("@odata.count").and_then(Value::as_u64));
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
@@ -313,6 +327,13 @@ impl Transport {
                 }
             }
             let Some(next) = next else {
+                listing.stopped = if odd > 0 {
+                    Some(format!("{odd} entries of the list could not be read"))
+                } else {
+                    total
+                        .filter(|total| *total > sent as u64)
+                        .map(|total| format!("the server counts {total} entries and sent {sent}"))
+                };
                 return Ok(listing);
             };
             let next = next.as_str().and_then(|text| Url::parse(text).ok());
@@ -504,11 +525,14 @@ impl Transport {
                 if let Ok(url) = &public {
                     self.record_exchange(url, None, Some(&reason), &mut *log);
                 }
-                Opened::Again(SpoError::Unreachable {
-                    host,
-                    reason,
-                    attempts: 1,
-                })
+                Opened::Again(
+                    SpoError::Unreachable {
+                        host,
+                        reason,
+                        attempts: 1,
+                    },
+                    None,
+                )
             }
             Ok(response) => {
                 let status = response.status().as_u16();
@@ -544,10 +568,17 @@ impl Transport {
                     },
                 );
                 let error = SpoError::Api(Box::new(error)).context("downloading the content");
+                let asked = header(response.headers(), RETRY_AFTER.as_str())
+                    .and_then(|value| retry_after(&value, self.clock.now()));
+                if asked.is_some_and(|asked| asked > MAX_RETRY_AFTER) {
+                    return Opened::Refused(
+                        error.context("the server asked for a longer wait than this tool makes"),
+                    );
+                }
                 // The address lives for minutes, so a refused one is worth
                 // asking for again.
                 if matches!(status, 401 | 403 | 404 | 408 | 410 | 429 | 500..=599) {
-                    Opened::Again(error)
+                    Opened::Again(error, asked)
                 } else {
                     Opened::Refused(error)
                 }
@@ -556,8 +587,17 @@ impl Transport {
     }
 
     /// Waits between two attempts of a download.
-    pub async fn wait_again(&self, attempt: u32, log: Log<'_>) -> Result<()> {
-        self.wait(backoff(attempt)?, attempt, log).await;
+    pub async fn wait_again(
+        &self,
+        attempt: u32,
+        asked: Option<Duration>,
+        log: Log<'_>,
+    ) -> Result<()> {
+        let wait = match asked {
+            Some(asked) => asked,
+            None => backoff(attempt)?,
+        };
+        self.wait(wait, attempt, log).await;
         Ok(())
     }
 
@@ -664,11 +704,13 @@ impl Transport {
         let kind = header(&reply.headers, CONTENT_TYPE.as_str()).unwrap_or_default();
         let kind = kind.split(';').next().unwrap_or_default().trim().to_owned();
         let unexpected = |kind: String| {
-            let start: String = String::from_utf8_lossy(&reply.body)
+            // Redacted whole, and only then cut: a secret cut in half would
+            // no longer be recognised.
+            let start: String = self
+                .clean(&String::from_utf8_lossy(&reply.body))
                 .chars()
-                .take(400)
+                .take(80)
                 .collect();
-            let start: String = self.clean(&start).chars().take(80).collect();
             SpoError::UnexpectedBody {
                 host: host_of(url),
                 status: reply.status,
@@ -687,6 +729,14 @@ impl Transport {
             return Err(unexpected(self.clean(&kind)));
         }
         match serde_json::from_slice::<Value>(&reply.body) {
+            // An error sent as a success.
+            Ok(Value::Object(object))
+                if ["error", "odata.error"]
+                    .iter()
+                    .any(|key| object.get(*key).is_some_and(Value::is_object)) =>
+            {
+                Err(SpoError::Api(Box::new(self.refusal(&host_of(url), &reply))))
+            }
             Ok(value @ Value::Object(_)) => Ok(value),
             _ => Err(unexpected("something".to_owned())),
         }
@@ -853,8 +903,9 @@ impl std::fmt::Debug for ContentAddress {
 /// What came of asking for a file's content.
 pub enum Opened {
     Content(Content),
-    /// It failed in a way another attempt may not.
-    Again(SpoError),
+    /// It failed in a way another attempt may not, after the wait the
+    /// server asked for, if it did.
+    Again(SpoError, Option<Duration>),
     Refused(SpoError),
 }
 

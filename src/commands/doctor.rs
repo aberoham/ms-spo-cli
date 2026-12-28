@@ -126,7 +126,7 @@ fn judge(error: &SpoError) -> (Status, bool) {
         )
         // Any other refusal by the identity platform: a policy, an
         // unknown host, an app that is not assigned.
-        || error.oauth().is_some_and(|refusal| refusal.status < 500)
+        || error.oauth().is_some_and(|refusal| refusal.status < 500 && refusal.status != 429)
     {
         (Status::Missing, true)
     } else {
@@ -189,7 +189,7 @@ pub async fn run(
 
     for need in capability::needs() {
         if doctor.need.is_none_or(|wanted| wanted == need) {
-            let (status, evidence) = command(need, &credential, &hosts, role, site_status);
+            let (status, evidence) = command(need, &credential, &hosts, role, site_status.as_ref());
             checks.push(Check::new("Commands", need.command, status, evidence));
         }
     }
@@ -347,13 +347,20 @@ async fn settings(
     }
 }
 
-/// What can be told about one site. The status is whether it can be read.
+/// Whether one site can be read through each API, and which host it is on.
+struct SiteStatus {
+    resource: Resource,
+    graph: Status,
+    web: Status,
+}
+
+/// What can be told about one site.
 async fn site(
     env: &mut Env,
     session: &Session,
     place: &Place,
     completeness: &mut Completeness,
-) -> Result<(Vec<Check>, Status, Value)> {
+) -> Result<(Vec<Check>, SiteStatus, Value)> {
     let seen = Seen::look(env, session, place).await;
     let mut checks = Vec::new();
     let mut ask = |name: &str, answer: std::result::Result<String, &SpoError>| {
@@ -385,6 +392,14 @@ async fn site(
     let details = seen.details();
     if seen.web.is_ok() {
         let user = rest::current_user(&session.transport, place, &mut env.stderr).await;
+        for (what, error) in [
+            ("site collection", seen.collection.as_ref().err()),
+            ("site admin", user.as_ref().err()),
+        ] {
+            if let Some(error) = error.filter(|error| !judge(error).1) {
+                completeness.reasons.push(format!("site, {what}: {error}"));
+            }
+        }
         let admin = user
             .as_ref()
             .ok()
@@ -432,15 +447,18 @@ async fn site(
             };
             let evidence = match status {
                 Status::Have => value,
-                _ => "SharePoint did not say".to_owned(),
+                _ => match &seen.collection {
+                    Err(error) if name != "Teams channel site" => error.to_string(),
+                    _ => "SharePoint did not say".to_owned(),
+                },
             };
             checks.push(Check::new("Site", name, status, evidence));
         }
     }
-    let status = match (graph, web) {
-        (Status::Have, _) => Status::Have,
-        (Status::Missing, Status::Missing) => Status::Missing,
-        _ => Status::Unknown,
+    let status = SiteStatus {
+        resource: place.resource,
+        graph,
+        web,
     };
     Ok((checks, status, details))
 }
@@ -452,7 +470,7 @@ fn command(
     credential: &Credential,
     hosts: &[(Resource, Status)],
     role: Status,
-    site: Option<Status>,
+    site: Option<&SiteStatus>,
 ) -> (Status, String) {
     if !credential.access.allows(need.access) {
         return (
@@ -463,10 +481,16 @@ fn command(
             ),
         );
     }
+    // A personal site is on a host of its own.
+    let actual = |resource: Resource| match site {
+        Some(site) if need.per_site && resource == Resource::Tenant => site.resource,
+        _ => resource,
+    };
     let of = |resource: &Resource| {
+        let resource = actual(*resource);
         hosts
             .iter()
-            .find(|(known, _)| known == resource)
+            .find(|(known, _)| *known == resource)
             .map_or(Status::Unknown, |(_, status)| *status)
     };
     for wanted in [Status::Missing, Status::Unknown] {
@@ -475,12 +499,15 @@ fn command(
             .iter()
             .find(|resource| of(resource) == wanted)
         {
-            return (wanted, format!("depends on the {} host", resource.as_str()));
+            return (
+                wanted,
+                format!("depends on the {} host", actual(*resource).as_str()),
+            );
         }
     }
     for (resource, sufficient) in [
         (Resource::Graph, need.graph),
-        (Resource::Tenant, need.sharepoint),
+        (actual(Resource::Tenant), need.sharepoint),
     ] {
         let Some(least) = sufficient.first() else {
             continue;
@@ -503,17 +530,38 @@ fn command(
     if !need.per_site {
         return (Status::Have, String::new());
     }
-    match site {
-        None => (
+    let Some(site) = site else {
+        return (
             Status::Unknown,
             "depends on the site: doctor --site <site>".to_owned(),
-        ),
-        Some(Status::Have) => (Status::Have, "on this site".to_owned()),
+        );
+    };
+    // What the site answered through each API the command uses.
+    let answers: Vec<Status> = need
+        .resources
+        .iter()
+        .map(|resource| match resource {
+            Resource::Graph => site.graph,
+            _ => site.web,
+        })
+        .collect();
+    let any = |status| answers.contains(&status);
+    if !any(Status::Missing) && !any(Status::Unknown) {
+        (Status::Have, "on this site".to_owned())
+    } else if need.command == "site get" && any(Status::Have) {
+        (
+            Status::Have,
+            "on this site, but only in part: one of the two APIs did not show it".to_owned(),
+        )
+    } else if any(Status::Unknown) {
+        (Status::Unknown, "on this site".to_owned())
+    } else if need.command == "site get" {
+        (Status::Missing, "on this site".to_owned())
+    } else {
         // A file can be shared with someone who may not open its site.
-        Some(Status::Missing) if need.command != "site get" => (
+        (
             Status::Unknown,
             "this site is closed to the account; single files in it may be shared".to_owned(),
-        ),
-        Some(status) => (status, "on this site".to_owned()),
+        )
     }
 }

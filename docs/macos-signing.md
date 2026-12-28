@@ -13,12 +13,16 @@ accept the program.
 
 **Who can sign.** The credentials are in the GitHub environment `release`. It accepts only `v*` tags
 and waits for the maintainer's approval, which administrators cannot skip. Only an administrator can
-create such a tag. The job that builds never sees the credentials, and the job that signs runs none
-of the build.
+create such a tag. The job that builds never sees the credentials, and the job that signs
+compiles nothing. It starts the finished program once, after the credentials are gone.
 
 **Where it runs.** The macOS jobs run on the maintainer's own Apple silicon runner, in a clean virtual
 machine for each job, when the variable `MAC_RUNNER` names it, and otherwise on GitHub's machines.
 Pull requests from forks always run on GitHub's. The Intel program is tested through Rosetta.
+
+**If a step fails,** run the failed jobs again; the unsigned archives are kept for that. If only the
+last step failed, look at the release page first, and delete a release that is not whole. The tag
+stays.
 
 **Homebrew.** The tap [aberoham/homebrew-tap](https://github.com/aberoham/homebrew-tap) looks for
 stable releases on weekdays. A pre-release is published there only by name. The tap installs each

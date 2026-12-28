@@ -6,10 +6,15 @@
 mod support;
 
 use std::io::Read;
+use std::sync::Arc;
 use std::time::Duration;
 
+use ms_spo_cli::auth::IdentityClient;
+use ms_spo_cli::hosts::Resource;
+use ms_spo_cli::http::HttpClient;
 use ms_spo_cli::model::permission::PermissionMask;
-use ms_spo_cli::token::Access;
+use ms_spo_cli::redact::Redactor;
+use ms_spo_cli::token::{Access, Credential, SecretString, StoredTokenProvider, TokenProvider};
 use serde_json::{json, Value};
 use support::*;
 use wiremock::matchers::{method, path};
@@ -1500,4 +1505,182 @@ async fn r32_query_options_are_exact_strings() {
             "/v1.0/sites?search=q1%20%26%20q2",
         ]
     );
+}
+
+/// An answer may name the admin host, but no target is ever there, and a
+/// sign-in whose level does not use that host never gets a token for it.
+#[tokio::test]
+async fn r05_an_answer_cannot_lead_to_the_admin_host() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let link = format!("https://{TENANT}/:x:/s/finance/EcanteenLink0001");
+    let mut item = file("F1", "a.xlsx", b"x");
+    item["webUrl"] = json!(format!("https://{ADMIN}/sites/finance/Docs/a.xlsx"));
+    harness.json(GRAPH, &share_target(&link), item).await;
+    harness
+        .run(&["access", "mine", &link, "--json"])
+        .await
+        .expect(1);
+    assert!(harness.asked(ADMIN).await.is_empty());
+
+    let provider = provider(&harness);
+    let refused = provider
+        .token(Resource::Admin, Duration::ZERO)
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("access level read"));
+    assert!(harness
+        .identity
+        .received_requests()
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+fn provider(harness: &Harness) -> StoredTokenProvider {
+    let redactor = Arc::new(Redactor::new());
+    let credential = Credential::load(harness.store.as_ref(), ALEX, &redactor)
+        .unwrap()
+        .unwrap();
+    let identity = IdentityClient::new(
+        HttpClient::new(None).unwrap(),
+        harness.identity.uri().parse().unwrap(),
+        CLIENT_ID,
+        TENANT_ID,
+        Duration::from_secs(5),
+        redactor.clone(),
+    )
+    .unwrap();
+    StoredTokenProvider::new(
+        identity,
+        harness.store.clone(),
+        redactor,
+        harness.clock.clone(),
+        Some(harness.account_locks()),
+        credential,
+    )
+}
+
+/// Two processes that refresh for different hosts keep each other's token.
+#[tokio::test]
+async fn r06_concurrent_refreshes_keep_each_others_tokens() {
+    let harness = Harness::signed_in(Access::Read).await;
+    for (scope, access) in [
+        (
+            ms_spo_cli::auth::graph_scope(Access::Read),
+            "canary-graph-access-0002",
+        ),
+        (
+            format!("https://{TENANT}/.default offline_access"),
+            "canary-tenant-access-0002",
+        ),
+    ] {
+        harness
+            .redeem(&scope, json_response(200, token(access, "", "")))
+            .await;
+    }
+    let (one, two) = (provider(&harness), provider(&harness));
+    one.refresh(Resource::Graph).await.unwrap();
+    two.refresh(Resource::Tenant).await.unwrap();
+    let tokens = &harness.stored(ALEX).unwrap()["tokens"];
+    assert_eq!(tokens["graph"]["access_token"], "canary-graph-access-0002");
+    assert_eq!(
+        tokens["tenant"]["access_token"],
+        "canary-tenant-access-0002"
+    );
+}
+
+#[tokio::test]
+async fn r04_a_named_account_signs_out_past_a_damaged_config() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let config = harness.config_dir().join("config.json");
+    std::fs::write(&config, "{ damaged").unwrap();
+    let run = harness
+        .run(&["auth", "logout", "--account", ALEX])
+        .await
+        .expect(0);
+    assert!(run.stderr().contains("config.json was left as it is"));
+    assert!(harness.store.keys().is_empty());
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "{ damaged");
+}
+
+/// A web page that quotes a long token is cut only after the token has been
+/// removed, or the part before the cut would not be recognised.
+#[tokio::test]
+async fn r13_the_start_of_an_unexpected_body_holds_no_part_of_a_token() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let long = format!("canary-graph-access-{}", "q".repeat(600));
+    let mut credential = Credential::load(harness.store.as_ref(), ALEX, &Redactor::new())
+        .unwrap()
+        .unwrap();
+    credential.tokens.get_mut(&Resource::Graph).unwrap().token = SecretString::new(long.as_str());
+    harness.store_credential(&credential);
+    harness
+        .on(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            ResponseTemplate::new(200)
+                .set_body_raw(format!("Authorization: Bearer {long}"), "text/plain"),
+        )
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(1);
+    assert_eq!(run.json()["error"]["code"], "UnexpectedBody");
+    assert!(!format!("{}{}", run.stdout(), run.stderr()).contains("qqqq"));
+}
+
+#[tokio::test]
+async fn r13_an_error_or_an_empty_answer_with_status_200_is_an_error() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let settings = "/v1.0/admin/sharepoint/settings";
+    harness
+        .first(
+            GRAPH,
+            settings,
+            1,
+            json_response(200, json!({"error": {"code": "accessDenied"}})),
+        )
+        .await;
+    harness
+        .json(GRAPH, settings, json!({"@odata.context": "x"}))
+        .await;
+    for _ in 0..2 {
+        harness.run(&["admin", "settings", "get"]).await.expect(1);
+    }
+}
+
+#[tokio::test]
+async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
+    for value in [
+        json!({"@odata.count": 12, "value": [{"id": "S"}]}),
+        json!({"value": [{"id": "S"}, null, 42]}),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness.json(GRAPH, "/v1.0/sites?search=*", value).await;
+        let run = harness.run(&["site", "list", "--json"]).await.expect(4);
+        assert_eq!(run.json()["count"], 1);
+        assert_eq!(run.json()["outcome"]["complete"], false);
+    }
+}
+
+#[tokio::test]
+async fn r14_a_folder_that_holds_itself_is_read_once() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_docs(&harness, 1).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [folder("ROOT", "again", 1)]}),
+        )
+        .await;
+    let run = harness
+        .run(&[
+            "file",
+            "list",
+            "/sites/finance/Docs",
+            "--recursive",
+            "--json",
+        ])
+        .await
+        .expect(4);
+    assert_eq!(run.json()["count"], 1);
 }

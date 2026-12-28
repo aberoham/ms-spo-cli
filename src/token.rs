@@ -686,9 +686,7 @@ impl StoredTokenProvider {
             }
         };
         self.note(resource, &response, &credential.refresh_token);
-        let mut redeemed = credential.clone();
-        redeemed.accept(resource, &response, self.clock.now(), &scope);
-        self.commit(state, redeemed).await?;
+        self.commit(state, resource, &response, &scope).await?;
         state.invalidated.remove(&resource);
         Ok(())
     }
@@ -712,23 +710,28 @@ impl StoredTokenProvider {
             ));
     }
 
-    /// Stores `redeemed`, then makes it the provider's state. A write the
-    /// store refuses leaves the state as it was, to be reconciled by the
-    /// next call.
-    async fn commit(&self, state: &mut State, redeemed: Credential) -> Result<()> {
+    /// Adds a redemption to the credential the store holds now, which
+    /// another process may have refreshed for another host meanwhile, then
+    /// makes the result the provider's state. A write the store refuses
+    /// leaves the state as it was, to be reconciled by the next call.
+    async fn commit(
+        &self,
+        state: &mut State,
+        resource: Resource,
+        response: &TokenResponse,
+        scope: &str,
+    ) -> Result<()> {
+        let expected = &state.credential;
         let _lock = match &self.account_locks {
-            Some(locks) => Some(locks.lock(&redeemed.email).await?),
+            Some(locks) => Some(locks.lock(&expected.email).await?),
             None => None,
         };
-        let expected = &state.credential;
-        let stored = Credential::load(self.store.as_ref(), &expected.email, &self.redactor)
+        let mut redeemed = Credential::load(self.store.as_ref(), &expected.email, &self.redactor)
             .ok()
-            .flatten();
-        if !stored
-            .is_some_and(|stored| stored.same_owner(expected) && stored.sign_in == expected.sign_in)
-        {
-            return Err(replaced(&expected.email));
-        }
+            .flatten()
+            .filter(|stored| stored.same_owner(expected) && stored.sign_in == expected.sign_in)
+            .ok_or_else(|| replaced(&expected.email))?;
+        redeemed.accept(resource, response, self.clock.now(), scope);
         if let Err(error) = redeemed.save(self.store.as_ref()) {
             state.uncertain = true;
             return Err(error);
@@ -766,6 +769,14 @@ fn replaced(email: &str) -> SpoError {
 impl TokenProvider for StoredTokenProvider {
     async fn token(&self, resource: Resource, min_validity: Duration) -> Result<HostToken> {
         let mut state = self.state.lock().await;
+        let access = state.credential.access;
+        if !access.resources().contains(&resource) {
+            return Err(SpoError::message(format!(
+                "refusing to get a token for the {} host: access level {} does not use it",
+                resource.as_str(),
+                access.as_str()
+            )));
+        }
         self.reconcile(&mut state)?;
         let usable = |state: &State| {
             state

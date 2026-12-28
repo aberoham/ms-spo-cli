@@ -95,6 +95,7 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "description",
     "path",
     "webUrl",
+    "siteCollectionUrl",
     "site",
     "library",
     "lastModifiedBy",
@@ -107,6 +108,8 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     // write.
     "lockIssue",
     "sensitivityLabel",
+    // What `doctor` was told.
+    "evidence",
     // Why part of a result is missing: it can name a folder or a file.
     "reasons",
 ];

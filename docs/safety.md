@@ -43,4 +43,6 @@ chat, and delete them when you are done.
 
 Anyone who can name a file or a site can put words in `spo`'s output. Control characters and
 invisible direction marks are removed for the terminal. For a program or an agent that reads the
-JSON, `--wrap-untrusted` marks each value that people in the tenant could have written.
+JSON, `--wrap-untrusted` marks the names, paths, addresses and messages
+that people in the tenant could have written. It does not cover the `auth` commands, which show your
+own account.

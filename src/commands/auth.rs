@@ -22,7 +22,7 @@ use crate::config::{self, AccountRecord, ClientConfig, Config};
 use crate::env::{Env, LoginWrite};
 use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::{Resource, TenantHosts};
-use crate::http::{HttpClient, Settings, Transport};
+use crate::http::{Settings, Transport};
 use crate::output::{sanitize, write_fields, write_rows, OutputFormat, OutputOptions};
 use crate::secrets::{delete_value, entry_exists, token_key, CredentialLock};
 use crate::surface::graph;
@@ -251,7 +251,7 @@ async fn auth_login(
         env.identity_base.clone(),
         &registration.client_id,
         &registration.tenant_id,
-        env.identity_timeout,
+        env.identity_timeout.min(globals.timeout),
         env.redactor.clone(),
     )?;
     let signed_in = if login.browser {
@@ -651,6 +651,7 @@ async fn store_login(
     }
     // Read again, with the account list: the sign-in may have taken
     // minutes, and another command may have changed either.
+    let _config_lock = account_lock(env, CONFIG_LOCK).await?;
     let mut stored = load_config(env, dir)?;
     let accounts = config::list_accounts(dir, &mut env.stderr)?;
     stored.set_client(
@@ -763,6 +764,10 @@ fn remove_new_credential(env: &Env, email: &str, error: SpoError) -> SpoError {
         }
     }
 }
+
+/// The name under which `config.json`, which all accounts share, is locked
+/// for a read and a write. It is taken after an account's own lock.
+const CONFIG_LOCK: &str = "config.json";
 
 /// Takes the account lock for `email`, when `Env` has locks.
 async fn account_lock(env: &Env, email: &str) -> Result<Option<CredentialLock>> {
@@ -1033,15 +1038,15 @@ fn signed_in_with(
 /// it records.
 pub fn provider(
     env: &Env,
-    http: HttpClient,
+    globals: &Globals,
     credential: Credential,
 ) -> Result<StoredTokenProvider> {
     let identity = IdentityClient::new(
-        http,
+        globals.http()?,
         env.identity_base.clone(),
         &credential.client_id,
         &credential.tenant_id,
-        env.identity_timeout,
+        env.identity_timeout.min(globals.timeout),
         env.redactor.clone(),
     )?;
     Ok(StoredTokenProvider::new(
@@ -1077,7 +1082,7 @@ pub fn open_trace(env: &mut Env, globals: &Globals) -> Result<Option<Arc<TraceSi
 async fn auth_refresh(env: &mut Env, output: &OutputOptions, globals: &Globals) -> Result<Outcome> {
     let (account, credential) = signed_in(env, globals)?;
     let access = credential.access;
-    let provider = provider(env, globals.http()?, credential)?;
+    let provider = provider(env, globals, credential)?;
     let mut completeness = Completeness::default();
     let mut failed = None;
     for resource in access.resources() {
@@ -1194,7 +1199,7 @@ fn auth_list(env: &mut Env, output: &OutputOptions) -> Result<Outcome> {
 /// flags. A signed-out default is replaced by the first remaining account.
 async fn auth_logout(env: &mut Env, output: &OutputOptions, globals: &Globals) -> Result<Outcome> {
     let dir = configuration_dir(env)?;
-    let stored = load_config(env, &dir)?;
+    let loaded = load_config(env, &dir);
     let accounts = config::list_accounts(&dir, &mut env.stderr)?;
     // An explicitly named key that exists as a file or a store entry is
     // that key, before any `upn` matching: the printed remedy for an
@@ -1223,13 +1228,26 @@ async fn auth_logout(env: &mut Env, output: &OutputOptions, globals: &Globals) -
     };
     let email = match exact {
         Some(key) => key,
-        None => select_account(&stored, &accounts, globals.account.as_deref())?.email,
+        None => select_account(&loaded?, &accounts, globals.account.as_deref())?.email,
     };
     // Checked before the lock is taken and before anything is removed.
     config::account_file_path(&dir, &email)?;
     let _lock = account_lock(env, &email).await?;
     // Read again under the lock: another command may have changed either.
-    let stored = load_config(env, &dir)?;
+    let _config_lock = account_lock(env, CONFIG_LOCK).await?;
+    // An account named exactly can be signed out although config.json is
+    // damaged, or its refresh token could not be removed at all (R-04).
+    let stored = match load_config(env, &dir) {
+        Ok(stored) => stored,
+        Err(error) => {
+            writeln!(
+                env.stderr,
+                "warning: config.json was left as it is: {}",
+                sanitize(&error.to_string())
+            )?;
+            config::Config::default()
+        }
+    };
     let accounts = config::list_accounts(&dir, &mut env.stderr)?;
     delete_value(env.credentials.as_ref(), &token_key(&email)).map_err(|error| {
         error.context(format!("deleting the credential for {}", sanitize(&email)))

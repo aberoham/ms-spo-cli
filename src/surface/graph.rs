@@ -38,6 +38,12 @@ pub async fn site(transport: &Transport, place: &Place, log: Log<'_>) -> Result<
         .get(&ReadRoute::SiteByPath(place.clone()), &[], log)
         .await
         .map(|value| Site::read(&value))
+        .and_then(|site| match site.id {
+            Some(_) => Ok(site),
+            None => Err(SpoError::message(
+                "Graph's answer about the site lacks its id",
+            )),
+        })
 }
 
 /// The site's libraries. A list that stopped early is an error here,

@@ -27,6 +27,8 @@ pub struct Saved {
     pub bytes: u64,
     pub sha256: String,
     pub quick_xor: String,
+    /// What the content was compared with, at least one thing.
+    pub checked: String,
     /// The host that served the content.
     pub served_from: String,
 }
@@ -91,8 +93,9 @@ pub fn check_free(path: &Path, force: bool) -> Result<()> {
 
 /// What one attempt came to.
 enum Part {
-    Whole(NamedTempFile, QuickXor, Sha256),
-    Again(SpoError),
+    /// The last value is whether the server gave a length, which matched.
+    Whole(NamedTempFile, QuickXor, Sha256, bool),
+    Again(SpoError, Option<std::time::Duration>),
 }
 
 pub async fn download(
@@ -109,25 +112,25 @@ pub async fn download(
         _ => Path::new("."),
     };
     let mut attempt = 1;
-    let (file, quick_xor, sha256, served_from) = loop {
+    let (file, quick_xor, sha256, length, served_from) = loop {
         // Asked for each time: the address lives for minutes only.
         let address = transport.content_address(content, &mut *log).await?;
         let part = match transport.open_content(&address, &mut *log).await {
             Opened::Refused(error) => return Err(error),
-            Opened::Again(error) => Part::Again(error),
+            Opened::Again(error, asked) => Part::Again(error, asked),
             Opened::Content(body) => receive(body, dir, &address.host()).await?,
         };
         match part {
-            Part::Whole(file, quick_xor, sha256) => {
-                break (file, quick_xor, sha256, address.host())
+            Part::Whole(file, quick_xor, sha256, length) => {
+                break (file, quick_xor, sha256, length, address.host())
             }
-            Part::Again(error) if attempt == MAX_ATTEMPTS => {
+            Part::Again(error, _) if attempt == MAX_ATTEMPTS => {
                 return Err(error.context(format!(
                     "the download failed {attempt} times and nothing was kept"
                 )))
             }
-            Part::Again(_) => {
-                transport.wait_again(attempt, &mut *log).await?;
+            Part::Again(_, asked) => {
+                transport.wait_again(attempt, asked, &mut *log).await?;
                 attempt += 1;
             }
         }
@@ -148,6 +151,21 @@ pub async fn download(
         return Err(SpoError::DownloadMismatch(
             "its hash is not the quickXorHash that Graph gives. The file may have changed \
              meanwhile; run the command again"
+                .to_owned(),
+        ));
+    }
+    let checked: Vec<&str> = [
+        (expected.size.is_some(), "size"),
+        (expected.quick_xor.is_some(), "quickXorHash"),
+        (length, "length sent by the server"),
+    ]
+    .into_iter()
+    .filter_map(|(done, name)| done.then_some(name))
+    .collect();
+    if checked.is_empty() {
+        return Err(SpoError::DownloadMismatch(
+            "neither Graph nor the server gave a size or a hash, so nothing shows that the file \
+             is whole"
                 .to_owned(),
         ));
     }
@@ -176,6 +194,7 @@ pub async fn download(
             .map(|byte| format!("{byte:02x}"))
             .collect(),
         quick_xor,
+        checked: checked.join(", "),
         served_from,
     })
 }
@@ -193,11 +212,14 @@ async fn receive(mut body: crate::http::Content, dir: &Path, host: &str) -> Resu
     let mut quick_xor = QuickXor::default();
     let mut sha256 = Sha256::new();
     let again = |reason: String| {
-        Ok(Part::Again(SpoError::Unreachable {
-            host: host.to_owned(),
-            reason,
-            attempts: 1,
-        }))
+        Ok(Part::Again(
+            SpoError::Unreachable {
+                host: host.to_owned(),
+                reason,
+                attempts: 1,
+            },
+            None,
+        ))
     };
     loop {
         match body.chunk().await {
@@ -218,7 +240,7 @@ async fn receive(mut body: crate::http::Content, dir: &Path, host: &str) -> Resu
     {
         return again("the download was cut off".to_owned());
     }
-    Ok(Part::Whole(file, quick_xor, sha256))
+    Ok(Part::Whole(file, quick_xor, sha256, body.length.is_some()))
 }
 
 #[cfg(test)]

@@ -38,7 +38,7 @@ impl Session {
         credential: Credential,
     ) -> Result<Self> {
         let http = globals.http()?;
-        let provider = Arc::new(auth::provider(env, http.clone(), credential.clone())?);
+        let provider = Arc::new(auth::provider(env, globals, credential.clone())?);
         let trace = auth::open_trace(env, globals)?;
         let transport = Transport::new(
             http,

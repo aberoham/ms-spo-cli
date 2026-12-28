@@ -115,7 +115,8 @@ impl Status {
 }
 
 /// Whether a token's scope holds one of `sufficient`. `None` when it cannot
-/// be told: no scope was returned, or it names only selected sites.
+/// be told: no scope was returned, or it names only selected sites, or it is the request's own `.default`,
+/// kept because the answer named none.
 pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
     let held: Vec<String> = scope
         .split_whitespace()
@@ -132,8 +133,10 @@ pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
     {
         return Some(true);
     }
-    let selected = held.iter().any(|part| part.ends_with(".selected"));
-    (!held.is_empty() && !selected && held != [".default"]).then_some(false)
+    let unclear = held
+        .iter()
+        .any(|part| part.ends_with(".selected") || part == ".default");
+    (!held.is_empty() && !unclear).then_some(false)
 }
 
 /// Adds to a 403 the causes that fit what is known, most likely first
@@ -198,7 +201,7 @@ mod tests {
         assert_eq!(holds("Sites.Selected"), None);
         assert_eq!(holds(""), None);
         assert_eq!(
-            holds("https://contoso.sharepoint.com/.default"),
+            holds("https://contoso.sharepoint.com/.default offline_access"),
             None,
             "the request's own scope says nothing"
         );

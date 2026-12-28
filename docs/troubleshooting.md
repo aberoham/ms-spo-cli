@@ -2,11 +2,14 @@
 
 Start with `spo doctor`, or `spo doctor --site <site>` for trouble with one site. `--verbose` shows
 each request without secrets. With `--json`, an error is
-`{"error": {"code": …, "status": …, "message": …}}`, and `code` is one of those below.
+`{"error": {"code": …, "status": …, "message": …}}`.
 
 ## Signing in
 
-| Code | Meaning | What to do |
+The numbers are in the message. The JSON `code` is `ConsentRequired` for the first row, and otherwise
+Microsoft's own word for the error, such as `invalid_grant`.
+
+| In the message | Meaning | What to do |
 |---|---|---|
 | `AADSTS65001`, `AADSTS90094` | Nobody has agreed to the app's permissions | Send [the request](admin-request.md) |
 | `AADSTS50105` | The app is limited to assigned people | Ask to be assigned to it |

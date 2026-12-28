@@ -47,7 +47,13 @@ echo "==> Running tests"
 cargo test --all-targets --locked
 
 echo "==> Building release binary"
+# Without the old one, a build that goes elsewhere cannot install it.
+rm -f "$RELEASE_BIN"
 cargo build --release --locked
+[ -f "$RELEASE_BIN" ] || {
+  echo "cargo built to another directory; unset CARGO_TARGET_DIR and CARGO_BUILD_TARGET" >&2
+  exit 1
+}
 
 if [ "$(uname -s)" = "Darwin" ]; then
   echo "==> Signing release binary"
