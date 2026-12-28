@@ -40,7 +40,8 @@ pub const VALUES: &str = "\
 Columns go by the names that 'spo list fields' shows. A value is sent as you \
 type it, for the type of its column: text and choices as they are, a number \
 such as 12.5, true or false for a yes/no column, and a date and time in UTC \
-such as 2026-01-31T09:00:00Z. Nothing after the = empties the column. spo \
+such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a \
+yes/no column. spo \
 cannot write other types yet, such as people, lookups and links.";
 
 #[derive(Debug, Clone, Args)]
@@ -238,6 +239,11 @@ impl On<'_> {
             &mut env.stderr,
         )
         .await?;
+        if let Some(reason) = &listing.stopped {
+            return refuse(&format!(
+                "the columns of the list could not all be read: {reason}"
+            ));
+        }
         let columns: Vec<Column> = listing.items.iter().map(Column::read).collect();
         let mut warnings = Vec::new();
         let mut cells = Vec::new();
@@ -247,15 +253,9 @@ impl On<'_> {
                 .iter()
                 .find(|column| column.name.as_deref() == Some(typed))
             else {
-                return refuse(&match &listing.stopped {
-                    Some(reason) => format!(
-                        "the columns of the list could not all be read, and {typed} was not among \
-                         them: {reason}"
-                    ),
-                    None => {
-                        format!("the list has no column {typed}. 'spo list fields' shows the names")
-                    }
-                });
+                return refuse(&format!(
+                    "the list has no column {typed}. 'spo list fields' shows the names"
+                ));
             };
             if column.read_only != Some(false) || column.hidden != Some(false) {
                 return refuse(&format!(
@@ -296,7 +296,11 @@ impl On<'_> {
     }
 
     async fn row(&self, env: &mut Env, id: u32, cells: &[Cell]) -> Result<(Value, Option<String>)> {
-        let fields: Vec<ODataField> = cells.iter().map(|cell| cell.name.clone()).collect();
+        let mut fields: Vec<ODataField> = cells.iter().map(|cell| cell.name.clone()).collect();
+        // Without columns SharePoint sends its own choice, this one included.
+        if !fields.is_empty() {
+            fields.push(ODataField::parse("FileSystemObjectType")?);
+        }
         let (row, e_tag) = rest::versioned_row(
             &self.session.transport,
             &self.place,
@@ -318,7 +322,15 @@ impl On<'_> {
     /// The row as it is now, with its version.
     async fn current(&self, env: &mut Env, id: u32, cells: &[Cell]) -> Result<(Value, String)> {
         match self.row(env, id, cells).await? {
-            (row, Some(e_tag)) => Ok((row, e_tag)),
+            // A weak tag may stay the same when the row changes.
+            (_, Some(e_tag)) if e_tag.starts_with("W/") => {
+                refuse("SharePoint gave a version of the row that does not name one version")
+            }
+            (row, Some(e_tag)) => match row.get("FileSystemObjectType").and_then(Value::as_u64) {
+                Some(0) => Ok((row, e_tag)),
+                // 1 is a folder, which a delete would take with all it holds.
+                _ => refuse("SharePoint does not show it as one row. It may be a folder"),
+            },
             (_, None) => refuse("SharePoint did not say which version of the row is there"),
         }
     }
@@ -386,25 +398,44 @@ impl On<'_> {
     }
 
     async fn set(&self, env: &mut Env, id: u32, values: &Typed) -> Result<Outcome> {
-        let (cells, warnings) = self.cells(env, values).await?;
+        let (mut cells, warnings) = self.cells(env, values).await?;
         let (row, e_tag) = self.current(env, id, &cells).await?;
+        if self.list.base_type != Some(0) && !self.list.is_library() {
+            return refuse("that is neither an ordinary list nor a library");
+        }
+        if let Some(cell) = cells
+            .iter()
+            .find(|cell| row.get(cell.name.as_str()).is_none())
+        {
+            return refuse(&format!(
+                "SharePoint did not show what {} holds now",
+                cell.name.as_str()
+            ));
+        }
         let mut effects = vec![format!(
-            "Changes row {id} of \"{}\" in {}",
+            "Changes {} {id} of \"{}\" in {}",
+            if self.list.is_library() {
+                "the columns of file"
+            } else {
+                "row"
+            },
             self.title(),
             self.site()?
         )];
-        for cell in &cells {
+        // Only what changes is sent.
+        cells.retain(|cell| {
             let name = cell.name.as_str();
-            effects.push(match row.get(name) {
-                None => format!(
-                    "{name}: SharePoint did not show its value, and it will be {}",
-                    said(&cell.value)
-                ),
-                Some(old) if same(&cell.value, old) => {
-                    format!("{name} stays {}", said(&cell.value))
-                }
-                Some(old) => format!("{name}: from {} to {}", said(old), said(&cell.value)),
+            let old = &row[name];
+            let stays = same(&cell.value, old);
+            effects.push(if stays {
+                format!("{name} is {} already and is not sent", said(old))
+            } else {
+                format!("{name}: from {} to {}", said(old), said(&cell.value))
             });
+            !stays
+        });
+        if cells.is_empty() {
+            return refuse("the row has these values already");
         }
         effects.push(
             "The old values can be brought back from the row's version history only if the list \
@@ -450,10 +481,6 @@ impl On<'_> {
     async fn recycle(&self, env: &mut Env, id: u32) -> Result<Outcome> {
         self.only_a_list("Use 'spo file delete' or 'spo folder delete' for a library")?;
         let (row, e_tag) = self.current(env, id, &[]).await?;
-        // 1 is a folder of rows, which would go with all it holds.
-        if row.get("FileSystemObjectType").and_then(Value::as_u64) != Some(0) {
-            return refuse("SharePoint does not show it as one row. It may be a folder of rows");
-        }
         let title = row.get("Title").filter(|title| title.is_string());
         let plan = WritePlan::new(
             self.session,
@@ -555,7 +582,7 @@ fn value(kind: &str, text: &str) -> std::result::Result<Value, String> {
         "Text" | "Note" | "Choice" => Ok(text.into()),
         "Number" | "Currency" | "DateTime" if text.is_empty() => Ok(Value::Null),
         "Number" | "Currency" => number(text).ok_or_else(|| {
-            "holds numbers: give one with a point for decimals, at most 15 digits, and no zeros in \
+            "holds numbers: give one with a point for decimals, at most 15 digits, and no exponent or zeros in \
              front, such as 12.5"
                 .to_owned()
         }),
@@ -577,6 +604,10 @@ fn value(kind: &str, text: &str) -> std::result::Result<Value, String> {
 
 /// A number that SharePoint, which keeps 15 digits (Docs), can hold as typed.
 fn number(text: &str) -> Option<Value> {
+    // An exponent can make a number too small to keep.
+    if text.contains(['e', 'E']) {
+        return None;
+    }
     let digits = text.bytes().filter(u8::is_ascii_digit).count();
     let value: Value = serde_json::from_str(text).ok()?;
     let finite = value.as_f64().is_some_and(f64::is_finite);
@@ -714,6 +745,8 @@ mod tests {
             "\"1\"",
             "1234567890123456",
             "1e999",
+            "1e-999",
+            "1e5",
             "[1]",
         ] {
             assert!(value("Number", bad).is_err(), "{bad}");

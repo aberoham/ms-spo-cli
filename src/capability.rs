@@ -115,6 +115,12 @@ pub fn need(command: &str) -> Option<&'static Need> {
 }
 
 impl Need {
+    /// Whether the command changes the tenant: only one that does asks for a
+    /// level that may.
+    pub fn changes_tenant(&self) -> bool {
+        matches!(self.access, Access::Write | Access::Admin)
+    }
+
     /// Whether it works only for a person. Graph's search wants the region of
     /// the tenant when an app asks (Docs).
     pub fn person_only(&self) -> bool {

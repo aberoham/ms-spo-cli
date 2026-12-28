@@ -38,8 +38,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 
 **Rows of a list.** These commands have been tested against simulated servers, not yet on a real tenant.
 
-- `item set` sends only the columns that you name, and shows the old values in the plan. SharePoint refuses it
-  if the row has changed since. The old values can be brought back later only if the list keeps versions.
+- `item set` sends only the columns that you name, and shows the old values in the plan. The request
+  names the version in the plan, so that SharePoint can refuse it if the row has changed since. The old values can be brought back later only if the list keeps versions.
 - `item delete` moves the row to the recycle bin, and `spo` cannot bring a row back: the site's recycle bin
   page can. `spo` looks at the row again just before the request. **A change that somebody makes in the
   moment after that is not noticed.**

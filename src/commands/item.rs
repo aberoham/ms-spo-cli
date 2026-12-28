@@ -72,7 +72,7 @@ Examples:
     Create(ItemCreate),
     #[command(
         about = "Change columns of one row",
-        long_about = format!("Change the columns that you name in one row, and no others. SharePoint refuses the change if the row has changed since the plan was made. It works in a library too, for the columns of a file.\n\n{}", row_write::VALUES),
+        long_about = format!("Change the columns that you name in one row, and no others. The request names the version in the plan, so that SharePoint can refuse it if the row has changed since. It works in a library too, for the columns of a file.\n\n{}", row_write::VALUES),
         after_help = "\
 Examples:
   spo item set /sites/finance Invoices 7 --field Status=Paid --dry-run

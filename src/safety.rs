@@ -75,10 +75,10 @@ impl WritePlan {
         };
         let account = session.account.email.clone();
         let tenant = session.account.tenant_id.clone();
-        if input
-            .if_match
-            .as_deref()
-            .is_some_and(|e_tag| !is_one_version(e_tag))
+        if [&input.if_match, &input.version]
+            .into_iter()
+            .flatten()
+            .any(|e_tag| !is_one_version(e_tag))
         {
             return Err(SpoError::message(
                 "SharePoint gave a version tag that does not name one version",

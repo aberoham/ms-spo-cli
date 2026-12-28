@@ -137,6 +137,7 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     // folder and a site.
     "effects",
     "preflight",
+    "warnings",
 ];
 
 /// Wraps every non-empty string under a key in `UNTRUSTED_KEYS`, at any

@@ -43,7 +43,7 @@ async fn ready(base_type: u8) -> Harness {
 }
 
 fn row(fields: &Value, e_tag: Option<&str>) -> ResponseTemplate {
-    let mut row = json!({"Id": 7});
+    let mut row = json!({"Id": 7, "FileSystemObjectType": 0});
     for (name, value) in fields.as_object().unwrap() {
         row[name] = value.clone();
     }
@@ -82,7 +82,10 @@ async fn a_row_is_created_with_the_types_of_its_columns_and_read_back() {
                 json_response(201, json!({"Id": 7})),
             )
             .await;
-        let read = format!("{}/items(7)?$select=Id,Title,Amount,Paid,Status", list());
+        let read = format!(
+            "{}/items(7)?$select=Id,Title,Amount,Paid,Status,FileSystemObjectType",
+            list()
+        );
         harness.on(TENANT, &read, row(&shown, None)).await;
         let args = run(
             "create",
@@ -99,6 +102,7 @@ async fn a_row_is_created_with_the_types_of_its_columns_and_read_back() {
         );
         let value = harness.run(&args).await.expect(exit).json();
         assert_eq!(value["results"]["check"], check);
+        assert_eq!(harness.written(TENANT).await, 1);
         assert_eq!(value["results"]["result"]["id"], 7);
         let warnings = value["results"]["plan"]["warnings"].to_string();
         assert!(warnings.contains("not one of the choices"), "{warnings}");
@@ -120,6 +124,7 @@ async fn a_row_that_may_have_been_created_is_not_created_again() {
     let run = harness.run(&run("create", &["--field", "Title=x"])).await;
     let value = run.expect(4).json();
     assert_eq!(value["results"]["check"], "unverified");
+    assert_eq!(harness.written(TENANT).await, 1);
     assert_eq!(value["results"]["applied"], Value::Null);
     let reasons = value["outcome"]["reasons"].to_string();
     assert!(reasons.contains("spo item list"), "{reasons}");
@@ -127,7 +132,10 @@ async fn a_row_that_may_have_been_created_is_not_created_again() {
 
 #[tokio::test]
 async fn a_change_pins_the_version_and_shows_the_old_value() {
-    let read = format!("{}/items(7)?$select=Id,Status,Amount", list());
+    let read = format!(
+        "{}/items(7)?$select=Id,Status,Amount,FileSystemObjectType",
+        list()
+    );
     let target = format!("{}/items(7)", list());
     let body = json!({"Status": "Paid", "Amount": null});
     let args = run(
@@ -146,6 +154,7 @@ async fn a_change_pins_the_version_and_shows_the_old_value() {
         harness.on(TENANT, &read, row(after, Some(NEWER))).await;
         let value = harness.run(&args).await.expect(exit).json();
         assert_eq!(value["results"]["check"], check);
+        assert_eq!(harness.written(TENANT).await, 1);
         let effects = value["results"]["plan"]["effects"].to_string();
         assert!(
             effects.contains(r#"Status: from \"Open\" to \"Paid\""#),
@@ -192,6 +201,7 @@ async fn a_row_is_recycled_only_in_the_version_of_the_plan() {
         harness.on(TENANT, &read, after).await;
         let value = harness.run(&args).await.expect(exit).json();
         assert_eq!(value["results"]["check"], check);
+        assert_eq!(harness.written(TENANT).await, 1);
         assert_eq!(value["results"]["plan"]["version"], TAG);
     }
 
@@ -212,7 +222,7 @@ async fn what_cannot_be_written_safely_is_refused_before_it_is_sent() {
     let there = json!({"Title": "INV", "FileSystemObjectType": 0});
     let folder = json!({"FileSystemObjectType": 1});
     let read = format!("{}/items(7)", list());
-    let title = format!("{read}?$select=Id,Title");
+    let title = format!("{read}?$select=Id,Title,FileSystemObjectType");
     for (base_type, args, says) in [
         (0, run("create", &["--field", "Titel=x"]), "no column Titel"),
         (0, run("create", &["--field", "Modified=x"]), "may write"),
@@ -247,7 +257,25 @@ async fn what_cannot_be_written_safely_is_refused_before_it_is_sent() {
             &read,
             row(&folder, Some(TAG)),
             run("delete", &["7"]),
-            "folder of rows",
+            "be a folder",
+        ),
+        (
+            &title,
+            row(&folder, Some(TAG)),
+            run("set", &["7", "--field", "Title=x"]),
+            "be a folder",
+        ),
+        (
+            &read,
+            row(&there, Some("*")),
+            run("delete", &["7"]),
+            "one version",
+        ),
+        (
+            &read,
+            row(&there, Some("W/\"x\"")),
+            run("delete", &["7"]),
+            "one version",
         ),
     ] {
         let harness = ready(0).await;
@@ -265,5 +293,67 @@ async fn what_cannot_be_written_safely_is_refused_before_it_is_sent() {
     ] {
         let run = harness.run(&run("create", fields)).await.expect(1);
         assert!(run.stdout().contains(says), "{}", run.stdout());
+    }
+}
+
+/// The options that every command which changes the tenant obeys.
+#[tokio::test]
+async fn the_safety_options_hold_for_rows() {
+    let there = json!({"Title": "INV"});
+    let read = format!("{}/items(7)", list());
+    let title = format!("{read}?$select=Id,Title,FileSystemObjectType");
+    for args in [
+        run("create", &["--field", "Title=x"]),
+        run("set", &["7", "--field", "Title=x"]),
+        run("delete", &["7"]),
+    ] {
+        // No write is mounted, so none may be sent.
+        let harness = ready(0).await;
+        for target in [&read, &title] {
+            harness.on(TENANT, target, row(&there, Some(TAG))).await;
+        }
+        let refused = harness.run(&[&args[..], &["--no-write"]].concat()).await;
+        assert_eq!(refused.expect(1).json()["error"]["code"], "WriteRefused");
+        assert!(harness.asked(TENANT).await.is_empty());
+        let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+        assert_eq!(plan.expect(0).json()["results"]["applied"], false);
+        let other = "0".repeat(64);
+        let other = [&args[..], &["--expect-digest", &other]].concat();
+        let shown = harness.run(&other).await.expect(3).json();
+        assert_eq!(shown["error"]["code"], "DigestMismatch");
+    }
+}
+
+#[tokio::test]
+async fn only_what_changes_is_sent() {
+    let read = format!(
+        "{}/items(7)?$select=Id,Status,Amount,FileSystemObjectType",
+        list()
+    );
+    let old = json!({"Status": "Open", "Amount": 3});
+    let harness = ready(0).await;
+    harness.first(TENANT, &read, 1, row(&old, Some(TAG))).await;
+    let target = format!("{}/items(7)", list());
+    let sent = json!({"Status": "Paid"});
+    harness
+        .on_patch(TENANT, &target, TAG, &sent, ResponseTemplate::new(204))
+        .await;
+    let after = format!("{target}?$select=Id,Status,FileSystemObjectType");
+    harness.on(TENANT, &after, row(&sent, Some(NEWER))).await;
+    let args = run(
+        "set",
+        &["7", "--field", "Status=Paid", "--field", "Amount=3"],
+    );
+    harness.run(&args).await.expect(0);
+
+    for (shown, says) in [
+        (json!({"Status": "Paid", "Amount": 3}), "already"),
+        (json!({"Status": "Open"}), "did not show what Amount"),
+    ] {
+        let harness = ready(0).await;
+        harness.on(TENANT, &read, row(&shown, Some(TAG))).await;
+        let error = harness.run(&args).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{message}");
     }
 }

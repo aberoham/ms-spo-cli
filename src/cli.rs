@@ -849,6 +849,26 @@ fn has_flag(args: &[OsString], flag: &str) -> bool {
         .any(|arg| arg == flag)
 }
 
+impl Command {
+    /// The name that a `Need` has, for a command that needs one.
+    fn name(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Version | Self::Auth { .. } | Self::Doctor(_) => return None,
+            Self::Site { command } => command.name(),
+            Self::File { command } => command.name(),
+            Self::Folder { command } => command.name(),
+            Self::List { command } => command.name(),
+            Self::Item { command } => command.name(),
+            Self::Search(_) => "search",
+            Self::RecycleBin { command } => command.name(),
+            Self::Group { command } => command.name(),
+            Self::Link { command } => command.name(),
+            Self::Access { command } => command.name(),
+            Self::Admin { command } => command.name(),
+        })
+    }
+}
+
 /// Runs one command. What a person typed is checked before anything is
 /// sent, sign-in included; then the access level is; then the command runs.
 async fn run(
@@ -870,12 +890,11 @@ async fn run(
         Access(commands::access::Ready),
         Admin(commands::admin::Ready),
     }
-    let changes_tenant = match &command {
-        Command::Folder { .. } => true,
-        Command::File { command } => command.changes_tenant(),
-        Command::RecycleBin { command } => command.changes_tenant(),
-        _ => false,
-    };
+    // By what it declares, so that no list has to be kept.
+    let changes_tenant = command
+        .name()
+        .and_then(capability::need)
+        .is_some_and(capability::Need::changes_tenant);
     if changes_tenant && globals.no_write {
         return Err(SpoError::WriteRefused);
     }

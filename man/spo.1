@@ -302,11 +302,11 @@ Repeat
 .Fl Fl field
 for more columns.
 A value is sent as typed for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026\-01\-31T09:00:00Z.
-Nothing after the = empties the column, and columns of other types are refused.
+Nothing after the = empties any but a yes/no column, and columns of other types are refused.
 .It Cm item set Ar site Ar list Ar id Fl Fl field Ar name=value
 Update named columns on a list row through SharePoint REST, sending only those columns, with values as for
 .Cm item create .
-SharePoint refuses the change if the row has changed since the plan was made.
+The request names the version in the plan, so that SharePoint can refuse it if the row has changed since.
 .It Cm item delete Ar site Ar list Ar id
 Move a list row, with its attachments, to the site recycle bin through SharePoint REST.
 .It Cm link create

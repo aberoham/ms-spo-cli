@@ -261,10 +261,6 @@ impl FileCommand {
             Self::Delete(_) => delete::FILE.command,
         }
     }
-
-    pub fn changes_tenant(&self) -> bool {
-        matches!(self, Self::Upload(_) | Self::Delete(_))
-    }
 }
 
 pub enum Ready {

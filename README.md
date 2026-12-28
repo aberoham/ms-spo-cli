@@ -11,7 +11,8 @@
 
 `spo` is one Rust binary for people who work with SharePoint and OneDrive through Microsoft 365,
 and for the coding agents that work for them. It signs in as you, with your own organisation's app
-registration, and can do no more than you can.
+registration, and can then do no more than you can. For scripts, it can also sign in
+[as an app](docs/auth.md#as-an-app-with-a-certificate), which has permissions of its own.
 
 ## Why another SharePoint client?
 

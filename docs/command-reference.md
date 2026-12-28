@@ -478,7 +478,7 @@ Needs:
 
 Create a row in a list. A library's rows are its files: use 'spo file upload'.
 
-Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties the column. spo cannot write other types yet, such as people, lookups and links.
+Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a yes/no column. spo cannot write other types yet, such as people, lookups and links.
 
 | Option | |
 |---|---|
@@ -500,9 +500,9 @@ Needs:
 
 ## `spo item set`
 
-Change the columns that you name in one row, and no others. SharePoint refuses the change if the row has changed since the plan was made. It works in a library too, for the columns of a file.
+Change the columns that you name in one row, and no others. The request names the version in the plan, so that SharePoint can refuse it if the row has changed since. It works in a library too, for the columns of a file.
 
-Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties the column. spo cannot write other types yet, such as people, lookups and links.
+Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a yes/no column. spo cannot write other types yet, such as people, lookups and links.
 
 | Option | |
 |---|---|
