@@ -9,6 +9,7 @@ pub mod file;
 pub mod folder;
 pub mod item;
 pub mod list;
+pub mod recycle_bin;
 pub mod site;
 
 use std::sync::Arc;

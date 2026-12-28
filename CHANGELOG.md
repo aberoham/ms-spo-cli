@@ -8,6 +8,8 @@
   `--access write`. Not yet tried on a live tenant.
 - `--dry-run`, `--yes`, `--expect-digest` and `--no-write` (or `SPO_NO_WRITE`) for commands that change
   the tenant. Exit code 3 means that a change was not approved and nothing was sent.
+- `recycle-bin list`: what was deleted from a site, by whom and when, with `--stage`. It exits 4
+  unless the account is an administrator of the site, because SharePoint may leave things out.
 - `man spo`: a manual page, in the macOS and Linux archives.
 - The archives hold the program, the manual page, `LICENSE` and `NOTICE`. The documents and scripts
   stay in the repository, and messages that name a document give its web address.

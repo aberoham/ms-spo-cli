@@ -173,6 +173,11 @@ List items in the recycle bin of
 .Ar site ,
 optionally restricted to stage 1 or stage 2 with
 .Fl Fl stage .
+The bin belongs to the whole site collection; if SharePoint refuses it, the command shows the first stage of the bin of
+.Ar site
+alone and exits 4, or fails with
+.Fl Fl stage Cm 2 .
+Unless the account is an administrator of the site, the command exits 4, because SharePoint may leave out what other people deleted.
 .El
 .Ss Who has access
 .Bl -tag -width Ds -compact

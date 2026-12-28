@@ -823,7 +823,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 
 - **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
   **2.3** `site admins`, `group`. **2.4** `access show`, `access broken`, `link list`.
-  **2.5** `search`. **2.6** `recycle-bin list`. **2.7 live:** compare `access show` with the
+  **2.5** `search`. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel.
 
 ### Phase 3: tenant administration (read-only)
@@ -923,6 +923,7 @@ Settled by the maintainer on 27 December 2026.
 | Q12 | Does an unmanaged-device policy block API downloads? | 1.9 |
 | Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? | 1.9 |
 | Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? | 1.9 |
+| Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? | 2.7 |
 | Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
 
 ### 12.3 Risks
@@ -960,7 +961,7 @@ v1.0 they should replace `-admin` routes.
 | 4.2, 4.4 | `ReadPost` in phase 1 | No phase 1 command needs a `POST`, so it arrives in phase 2 |
 | 4.7 | Literals encoded the same way everywhere | Quotes are encoded too in a query |
 | 6.3 | `doctor` tests `-admin` at every level | Only at the admin levels; otherwise `unknown` |
-| 12.2 | 12 questions | 15 |
+| 12.2 | 12 questions | 16 |
 | 7.5 | Query values removed from every address printed | Removed from errors, `--verbose` and `--trace`; results show addresses whole |
 | 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
 | 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |

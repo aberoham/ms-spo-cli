@@ -3,4 +3,5 @@
 
 pub mod list;
 pub mod permission;
+pub mod recycle_bin;
 pub mod wire;

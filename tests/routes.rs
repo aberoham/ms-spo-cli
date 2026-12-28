@@ -162,6 +162,8 @@ fn the_routes_are_exactly_these() {
             list: list(),
             id: 7,
         },
+        ReadRoute::SiteRecycleBin(web()),
+        ReadRoute::WebRecycleBin(web()),
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -187,7 +189,9 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::List { .. }
             | ReadRoute::Columns { .. }
             | ReadRoute::Rows { .. }
-            | ReadRoute::Row { .. } => {}
+            | ReadRoute::Row { .. }
+            | ReadRoute::SiteRecycleBin(_)
+            | ReadRoute::WebRecycleBin(_) => {}
         }
     }
     let shown: Vec<String> = routes
@@ -230,6 +234,8 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/fields",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
+            "contoso /sites/a/_api/site/RecycleBin",
+            "contoso /sites/a/_api/web/RecycleBin",
         ]
     );
 }

@@ -295,8 +295,18 @@ fn help_is_success_and_lists_exactly_the_shipped_commands() {
     assert_eq!(
         commands,
         [
-            "auth", "doctor", "site", "file", "folder", "list", "item", "access", "admin",
-            "version", "help"
+            "auth",
+            "doctor",
+            "site",
+            "file",
+            "folder",
+            "list",
+            "item",
+            "recycle-bin",
+            "access",
+            "admin",
+            "version",
+            "help"
         ],
         "{text}"
     );
@@ -304,7 +314,16 @@ fn help_is_success_and_lists_exactly_the_shipped_commands() {
 
 #[test]
 fn command_groups_list_exactly_their_shipped_commands() {
-    for group in ["site", "file", "folder", "list", "item", "access", "admin"] {
+    for group in [
+        "site",
+        "file",
+        "folder",
+        "list",
+        "item",
+        "recycle-bin",
+        "access",
+        "admin",
+    ] {
         let output = spo()
             .args([group, "--help"])
             .assert()
@@ -326,6 +345,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "folder" => &["create", "help"],
             "list" => &["list", "get", "fields", "help"],
             "item" => &["list", "get", "help"],
+            "recycle-bin" => &["list", "help"],
             "access" => &["mine", "help"],
             _ => &["settings", "help"],
         };

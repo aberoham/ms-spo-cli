@@ -100,6 +100,12 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "lastModifiedBy",
     "loginName",
     "email",
+    // Of a deleted item.
+    "folder",
+    "deletedBy",
+    "deletedByEmail",
+    "author",
+    "authorEmail",
     // `file download`: the local path, whose last part can be made from the
     // file's name in SharePoint.
     "savedTo",
