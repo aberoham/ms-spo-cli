@@ -139,7 +139,7 @@ Show the administrators of a site. They belong to the whole site collection, so 
 
 An administrator can be a group. The owners of a connected Microsoft 365 group usually are one. The people in it are not shown. SharePoint administrators of the tenant do not show here unless they were added.
 
-SharePoint names nobody unless you are an administrator of the site yourself. The command then says so and exits 4.
+SharePoint hides them from somebody who is not one. The command then prints what it got, says so, and exits 4.
 
 | Option | |
 |---|---|

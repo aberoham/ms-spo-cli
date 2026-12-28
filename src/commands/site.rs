@@ -77,8 +77,8 @@ An administrator can be a group. The owners of a connected Microsoft 365 \
 group usually are one. The people in it are not shown. SharePoint \
 administrators of the tenant do not show here unless they were added.
 
-SharePoint names nobody unless you are an administrator of the site \
-yourself. The command then says so and exits 4.",
+SharePoint hides them from somebody who is not one. The command then prints \
+what it got, says so, and exits 4.",
         after_help = "\
 Examples:
   spo site admins /sites/finance
@@ -371,12 +371,28 @@ async fn admins(
              left out",
             sent - admins.len()
         ));
-    } else if admins.is_empty() {
-        reasons.push(
-            "SharePoint named no administrator. It does that when the account asking is not one \
-             itself, so this does not mean that the site has none"
+    }
+    let user = rest::current_user(&session.transport, &place, &mut env.stderr).await;
+    match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
+        // The one who asks is an administrator, so the list cannot be empty.
+        Ok(Some(true)) if admins.is_empty() => reasons.push(
+            "SharePoint calls this account an administrator of the site, but listed none"
                 .to_owned(),
-        );
+        ),
+        Ok(Some(true)) => {}
+        Ok(Some(false)) => reasons.push(
+            "this account is not an administrator of the site, and SharePoint then hides who is"
+                .to_owned(),
+        ),
+        Ok(None) => reasons.push(
+            "SharePoint did not say whether this account is an administrator of the site; if it \
+             is not, administrators may be missing"
+                .to_owned(),
+        ),
+        Err(error) => reasons.push(format!(
+            "whether this account is an administrator of the site could not be read, and if it is \
+             not, administrators may be missing: {error}"
+        )),
     }
     let rows = admins
         .iter()

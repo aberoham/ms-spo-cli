@@ -86,7 +86,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `-2147024891, System.UnauthorizedAccessException` (Observed).
 - To somebody who is not an administrator of the site, `/siteusers` says `IsSiteAdmin: false` of
   everybody, and the filter gives an empty list with 200. Neither says that anything is hidden
-  (Observed). An administrator's view: not seen.
+  (Observed). Assumption: an administrator sees them all.
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
