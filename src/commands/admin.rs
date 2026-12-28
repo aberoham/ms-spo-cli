@@ -366,34 +366,49 @@ fn is_personal(template: &str) -> bool {
 
 /// Adds what only the list with OneDrive sites has. SharePoint cuts that list
 /// short without a sign (Observed), and gives nothing to ask for the rest
-/// with. It has to hold every ordinary site too, so a missing one shows it.
+/// with. It has to hold every ordinary site too, so a missing one shows it. A
+/// site that was deleted between the two requests looks the same.
 fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> {
-    let key = |site: &Value| {
-        // A GUID of zeros is no id, and is read as none.
+    // Either one names a site. A GUID of zeros is no id, and is read as none.
+    let names = |site: &Value| -> Vec<String> {
         let (read, _) = site_json(site);
+        let address = text(&read, &["webUrl"]);
         text(&read, &["id"])
-            .or_else(|| text(&read, &["webUrl"]).map(|address| address.to_lowercase()))
-            .unwrap_or_else(|| site.to_string())
-    };
-    let mut known: HashSet<String> = ordinary.iter().map(key).collect();
-    let sent: HashSet<String> = with_onedrive.iter().map(key).collect();
-    let cut = !known.is_subset(&sent);
-    ordinary.extend(
-        with_onedrive
             .into_iter()
-            .filter(|site| known.insert(key(site))),
-    );
-    cut.then(|| {
-        "SharePoint cut the list with the OneDrive sites short, so OneDrive sites are probably \
-         missing. The other sites were asked for on their own"
-            .to_owned()
+            .chain(address.map(|address| address.trim_end_matches('/').to_lowercase()))
+            .collect()
+    };
+    let sent: HashSet<String> = with_onedrive.iter().flat_map(names).collect();
+    let mut known: HashSet<String> = HashSet::new();
+    let mut missing = 0;
+    for site in ordinary.iter() {
+        let names = names(site);
+        if !names.is_empty() && !names.iter().any(|name| sent.contains(name)) {
+            missing += 1;
+        }
+        known.extend(names);
+    }
+    for site in with_onedrive {
+        let names = names(&site);
+        if !names.iter().any(|name| known.contains(name)) {
+            ordinary.push(site);
+        }
+        known.extend(names);
+    }
+    (missing > 0).then(|| {
+        format!(
+            "the list with the OneDrive sites lacks {missing} of the other sites. SharePoint \
+             probably cut it short, so OneDrive sites are probably missing too. The other sites \
+             were asked for on their own"
+        )
     })
 }
 
 const NO_END: &str = "SharePoint does not say whether there are more sites than it sent";
-const NO_END_WITH_ONEDRIVE: &str = "SharePoint does not say whether there are more sites than it \
-     sent, and has been seen to leave out OneDrive sites. No ordinary site is missing, but that does not show \
-     that the OneDrive sites are all here";
+const NO_END_WITH_ONEDRIVE: &str =
+    "SharePoint does not say whether there are more sites than it sent, and has been seen to leave \
+     out OneDrive sites. Its list with them holds every site that it sent without them, but that does \
+     not show that it is whole";
 
 fn number(value: &Value) -> String {
     value.as_i64().map_or_else(String::new, |n| n.to_string())
@@ -409,14 +424,22 @@ async fn site_list(
         "TITLE", "TEMPLATE", "OWNER", "USED MB", "SHARING", "LOCK", "URL",
     ];
     crate::output::selected_indices(&options.select, HEADERS)?;
+    let template = which.template.as_deref();
+    // Another template leaves out every OneDrive site.
+    let with_onedrive = which.with_onedrive && template.is_none_or(is_personal);
     let (mut sent, short) = admin::sites(&session.transport, false, &mut env.stderr).await?;
     let mut also = Vec::new();
-    if which.with_onedrive {
+    if sent.is_empty() {
+        also.push("SharePoint sent no site at all, which is not expected".to_owned());
+    }
+    if with_onedrive {
         match admin::sites(&session.transport, true, &mut env.stderr).await {
             Ok((all, short)) => {
                 also.extend(short);
                 also.extend(join(&mut sent, all));
             }
+            // Nothing else was asked for.
+            Err(error) if template.is_some() => return Err(error),
             Err(error) => also.push(format!(
                 "the OneDrive sites are missing, because asking for them failed: {error}"
             )),
@@ -424,9 +447,6 @@ async fn site_list(
     }
     let (mut sites, mut reasons) = readable(&sent, short, listed_site);
     reasons.extend(also);
-    if sent.is_empty() {
-        reasons.push("SharePoint sent no site at all, which is not expected".to_owned());
-    }
     // Chosen here and not by SharePoint, whose own filter nobody has tried.
     if let Some(template) = &which.template {
         let unnamed = sites.iter().filter(|site| site["template"].is_null());
@@ -463,7 +483,7 @@ async fn site_list(
         count,
         &Completeness {
             reasons,
-            unknown: Some(if which.with_onedrive {
+            unknown: Some(if with_onedrive {
                 NO_END_WITH_ONEDRIVE
             } else {
                 NO_END
