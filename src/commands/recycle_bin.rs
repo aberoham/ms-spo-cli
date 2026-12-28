@@ -22,7 +22,9 @@ pub enum RecycleBinCommand {
         long_about = "\
 List what is in the recycle bin of a site: files, folders, rows and lists, \
 with who deleted each and when. The bin belongs to the whole site \
-collection, so a subsite shows the same one.
+collection, so a subsite shows the same one. If SharePoint refuses that, the \
+command shows the first stage of the bin of the site you named, says so, and \
+exits 4.
 
 What is deleted goes to the first stage. What is deleted from there goes to \
 the second.
@@ -91,8 +93,12 @@ impl Ready {
             {
                 let own =
                     rest::recycle_bin(transport, &place, false, self.stage, &mut env.stderr).await;
-                // The first refusal is the one to explain.
-                let Ok(own) = own else { return Err(error) };
+                let own = match own {
+                    Ok(own) => own,
+                    // Two refusals: the first is the one to explain.
+                    Err(second) if super::site::is_answer(&second) => return Err(error),
+                    Err(second) => return Err(second),
+                };
                 reasons.push(
                     "SharePoint refused the recycle bin of the whole site collection, so this is \
                      the one of this site alone, without the second stage"
@@ -104,23 +110,35 @@ impl Ready {
         };
         reasons.extend(listing.stopped);
         let user = rest::current_user(transport, &place, &mut env.stderr).await;
-        let admin = user
-            .ok()
-            .and_then(|user| user.get("IsSiteAdmin").and_then(Value::as_bool));
-        match admin {
-            Some(true) => {}
-            Some(false) => reasons.push(
+        match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
+            Ok(Some(true)) => {}
+            Ok(Some(false)) => reasons.push(
                 "this account is not an administrator of the site, so SharePoint may have left \
                  out what other people deleted"
                     .to_owned(),
             ),
-            None => reasons.push(
+            Ok(None) => reasons.push(
                 "SharePoint did not say whether this account is an administrator of the site; if \
                  it is not, what other people deleted may be missing"
                     .to_owned(),
             ),
+            Err(error) => reasons.push(format!(
+                "whether this account is an administrator of the site could not be read, and if \
+                 it is not, what other people deleted may be missing: {error}"
+            )),
         }
-        let items: Vec<Deleted> = listing.items.iter().map(Deleted::read).collect();
+        let mut items: Vec<Deleted> = listing.items.iter().map(Deleted::read).collect();
+        if let Some(stage) = self.stage {
+            let sent = items.len();
+            items.retain(|item| item.stage() == Some(i64::from(stage)));
+            if items.len() < sent {
+                reasons.push(format!(
+                    "SharePoint also sent {} entries that it does not say are in stage {stage}; \
+                     they are left out",
+                    sent - items.len()
+                ));
+            }
+        }
         let rows = items
             .iter()
             .map(|item| {

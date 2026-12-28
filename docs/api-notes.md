@@ -83,7 +83,7 @@ Nothing here has been seen yet.
 | Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
-| An account that is not an administrator of the site may be refused its recycle bin, or sent a part of it | On a refusal it reads the bin of the web. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
+| An account that is not an administrator of the site may be refused its recycle bin, or sent a part of it | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
 

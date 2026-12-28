@@ -1176,6 +1176,32 @@ async fn a_recycle_bin_is_whole_only_for_an_administrator() {
     }
 }
 
+#[tokio::test]
+async fn a_recycle_bin_keeps_to_the_stage_and_marks_what_people_wrote() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let bin = format!("{SITE}/_api/site/RecycleBin?{BIN}&$filter=ItemState%20eq%202");
+    let mixed = json!({"value": [deleted("a.docx", 1), deleted("b.docx", 2)]});
+    harness.json(TENANT, &bin, mixed).await;
+    let user = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness.on(TENANT, &user, denied()).await;
+    let args = [
+        "recycle-bin",
+        "list",
+        SITE,
+        "--stage",
+        "2",
+        "--json",
+        "--wrap-untrusted",
+    ];
+    let answer = harness.run(&args).await.expect(4).json();
+    assert_eq!(answer["count"], 1);
+    assert_eq!(answer["outcome"]["reasons"].as_array().unwrap().len(), 2);
+    for key in ["name", "title", "folder", "deletedBy", "deletedByEmail"] {
+        let text = answer["results"][0][key].to_string();
+        assert!(text.contains("UNTRUSTED"), "{key}: {text}");
+    }
+}
+
 /// The bin of the web is never passed off as the bin of the site.
 #[tokio::test]
 async fn a_refused_recycle_bin_falls_back_to_the_one_of_the_web() {
@@ -1194,6 +1220,14 @@ async fn a_refused_recycle_bin_falls_back_to_the_one_of_the_web() {
     assert_eq!(run.json()["count"], 1);
     let reasons = run.json()["outcome"]["reasons"].to_string();
     assert!(reasons.contains("this site alone"), "{reasons}");
+
+    // A second failure of another kind is not hidden behind the first.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness.on(TENANT, &site, denied()).await;
+    harness.json(TENANT, &web, json!({"other": 1})).await;
+    let run = harness.run(&args).await.expect(1);
+    assert!(run.stdout().contains("value array"), "{}", run.stdout());
+    harness.on(TENANT, &second, denied()).await;
 
     // The web has no second stage to fall back to.
     let args = [&args[..], &["--stage", "2"]].concat();
