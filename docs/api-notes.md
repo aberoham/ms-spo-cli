@@ -16,11 +16,11 @@ labels are those of [the specification](SPEC.md).
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Observed: 200, and 404 for a free name |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
-| Start an upload | Graph `POST …/items/{id}:/{name}:/createUploadSession`, or `…/items/{id}/createUploadSession` with `If-Match` for a new version | Docs |
-| Send a part, ask what is expected, cancel | `PUT`, `GET` and `DELETE` on the session's own address, without a token | Docs |
-| One item, to see whether it is gone | Graph `GET /drives/{id}/items/{id}` | Docs |
-| Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match`: 204, or 412 if it has changed. It goes to the recycle bin | Docs |
-| One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Community |
+| Start an upload | Graph `POST …/items/{id}:/{name}:/createUploadSession`, or `…/items/{id}/createUploadSession` with `If-Match` for a new version | Observed: 200 for both |
+| Send a part, ask what is expected, cancel | `PUT`, `GET` and `DELETE` on the session's own address, without a token | Observed for `PUT`, with one part and with three. The others: Docs |
+| One item, to see whether it is gone | Graph `GET /drives/{id}/items/{id}` | Observed: 404 right after its delete |
+| Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match` | Observed: 204, and it is in the recycle bin at once. 412 if it has changed: Docs |
+| One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
@@ -115,6 +115,8 @@ All Observed:
 - `ItemState` is 1 for the first stage and 2 for the second. The numbers of `ItemType` are in the CSOM
   reference too (Docs). `$filter=ItemState eq 1` works (Community).
 - `Size` comes as text in one published sample and as a number in one client's types. Both are read.
+- Graph's `/shares` answers 403, not 404, for the address of a file that is not there (Observed). So
+  whether a name is free is asked by path.
 - `recycle-bin restore` takes the same `Id`: `POST …/RecycleBin('{id}')/restore()`, on the site
   collection's bin or the web's. A client library sends this (Community), and Microsoft documents the
   method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
@@ -153,14 +155,14 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | Graph's answer to a name that is taken is not documented (nor seen, because the look before it finds the name), and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | Whether SharePoint checks `If-Match` again when an upload ends is not documented | Reads the file's ETag again just before each attempt at the last part | An error and a cancelled upload, or `unverified` if an earlier attempt may have arrived |
-| Opening a session may change the ETag of the file (Assumption: it does not) | Stops, and changes nothing | `--replace` always says that the file has changed |
-| SharePoint may give an Office file a later version by itself after an upload (unknown) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
-| Whether adding a file to a folder changes the folder's ETag is not documented | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
+| Opening a session does not change the ETag of the file (Observed) | Stops if it has changed, and changes nothing | `--replace` would always say that the file has changed |
+| SharePoint may give an Office file a later version by itself after an upload (not seen in the read right after two uploads) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
+| Adding a file to a folder does not change the folder's ETag (Observed) | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
 | The ETag of a file holds its document id (Assumption) | `file delete` refuses the address of an open document if the id is not in the ETag | The error. A path works |
-| What a recycle bin answers about an entry that has left it is not known | Only a 404 counts as gone; anything else is `unverified` | `outcome.reasons` in `--json` |
-| A restore answers 200, with or without a body (Assumption) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
+| A recycle bin answers 400, `-2147024809, System.ArgumentException`, about an entry that has left it (Observed) | Counts that code or a 404 as gone, and nothing else | `outcome.reasons` in `--json` |
+| A restore answers 200 (Observed) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
 | What a restore does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is | `AlreadyExists` |
-| The upload address is on one of the tenant's own hosts (Assumption) | Refuses any other | `ForeignOrigin` |
+| The upload address is on one of the tenant's own hosts (Observed for one tenant) | Refuses any other | `ForeignOrigin` |
 | No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
@@ -189,5 +191,5 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
 | Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one: not seen |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
-| Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | |
-| Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | |
+| Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | In part. Opening a session leaves the ETag alone, and `--replace` works. An edit in between: not seen |
+| Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | It works for a member who does not administer the site, for a file and for a folder with what is in it. Adding a file leaves the folder's ETag alone |

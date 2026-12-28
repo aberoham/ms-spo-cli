@@ -234,6 +234,14 @@ pub enum Named {
 }
 
 impl Typed {
+    /// As if somebody had typed this path.
+    pub fn path(path: ServerRelativePath) -> Self {
+        Self {
+            host: None,
+            what: Named::Path(path),
+        }
+    }
+
     /// Reads an address copied from a browser, or a path. `what` names the
     /// argument in an error; the value itself is never repeated.
     pub fn parse(what: &str, text: &str) -> Result<Self> {
@@ -249,10 +257,7 @@ impl Typed {
         } else if lower.contains("://") {
             Err(SpoError::message("the address must start with https://"))
         } else {
-            ServerRelativePath::from_decoded(text).map(|path| Self {
-                host: None,
-                what: Named::Path(path),
-            })
+            ServerRelativePath::from_decoded(text).map(Self::path)
         };
         parsed.map_err(|error| error.context(what.to_owned()))
     }

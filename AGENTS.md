@@ -3,8 +3,8 @@
 `spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
 settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
-(step 5.1), which has worked on a live tenant, and `file upload` (step 5.2), `file delete`,
-`folder delete` and `recycle-bin restore` (step 5.4), which have not been tried on one. Live checks have begun:
+(step 5.1), `file upload` (step 5.2), `file delete`, `folder delete` and `recycle-bin restore` (step 5.4).
+All of them have worked on a live tenant. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere

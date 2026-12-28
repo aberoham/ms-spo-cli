@@ -346,6 +346,7 @@ impl Harness {
             .push((host.to_owned(), target.to_owned()));
         let mut mock = Mock::given(method(verb))
             .and(Exactly(target.to_owned()))
+            .and(header("content-length", "0"))
             .and(|request: &Request| request.body.is_empty());
         if let Some(e_tag) = e_tag {
             // `header` would split it at its comma.
