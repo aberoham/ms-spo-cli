@@ -2063,7 +2063,8 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
         (page(&[1], false), None, 4, 2),
         (page(&[1, 1], false), None, 4, 2),
         (json!({"value": [{"Id": 1}, {"Id": null}]}), None, 4, 2),
-        (page(&[1], true), Some(page(&[1, 2, 3], false)), 0, 3),
+        (page(&[1], true), Some((200, page(&[1, 2, 3], false))), 0, 3),
+        (page(&[1], true), Some((400, json!({}))), 4, 2),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
         mount_list(&harness, 3).await;
@@ -2071,8 +2072,9 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
         harness.json(TENANT, &rows_target("$top=500"), first).await;
         harness.json(TENANT, &next, large.clone()).await;
         harness.json(TENANT, &rows_target("$top=100"), second).await;
-        if let Some(third) = third {
-            harness.json(TENANT, &rows_target("$top=10"), third).await;
+        if let Some((status, third)) = third {
+            let third = json_response(status, third);
+            harness.on(TENANT, &rows_target("$top=10"), third).await;
         }
         let run = harness
             .run(&[ROWS, &["--json"]].concat())

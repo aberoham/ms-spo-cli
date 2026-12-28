@@ -693,11 +693,14 @@ pub fn urls_in_free_text(text: &str, redactor: &Redactor) -> String {
         output.push_str(&text[position..start]);
         // Another URL can follow without a space. In a query, it goes with
         // the query.
-        let path = &token[..token.find(['?', '#']).unwrap_or(token.len())];
-        let next = path
-            .match_indices("://")
-            .nth(1)
-            .and_then(|(found, _)| path[..found].to_ascii_lowercase().rfind("http"));
+        let path_end = token.find(['?', '#']).unwrap_or(token.len());
+        let next = lower[start + 1..start + path_end.max(1)]
+            .match_indices("http")
+            .map(|(found, _)| found + 1)
+            .find(|found| {
+                let rest = &lower[start + found..start + path_end];
+                rest.starts_with("https://") || rest.starts_with("http://")
+            });
         let token = next.map_or(token, |next| &token[..next]);
         let cut = token.find(['?', '#']);
         let prefix = cut.map_or(token, |cut| &token[..cut]);
@@ -1326,6 +1329,14 @@ mod tests {
             urls_in_text(&joined, &redactor),
             format!("https://a.example/a,{host}/:x:/s/REDACTEDHTTPS://b.example/b")
         );
+        for scheme in ["ftp", "ftphttp:/", "nothttp"] {
+            let mixed = format!("{host}/:x:/s/finance/Eabc,{scheme}://a.example/file");
+            let shown = urls_in_text(&mixed, &redactor);
+            assert!(
+                shown.starts_with(&format!("{host}/:x:/s/REDACTED")),
+                "{shown}"
+            );
+        }
     }
 
     #[test]

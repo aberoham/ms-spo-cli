@@ -254,11 +254,14 @@ pub async fn rows(
             .list(&route, &query, wanted.limit, &mut *log)
             .await
         {
-            Err(error @ SpoError::TooLarge(_)) => best.stopped = Some(error.to_string()),
+            Err(error @ SpoError::TooLarge(_)) => {
+                best.stopped.get_or_insert(error.to_string());
+            }
             Err(error) if best.items.is_empty() => return Err(error),
             Err(error) => {
+                let earlier = best.stopped.take().unwrap_or_default();
                 best.stopped = Some(format!(
-                    "a page was too large, and reading in smaller pages failed: {error}"
+                    "{earlier}; reading in smaller pages failed: {error}"
                 ));
                 return Ok(best);
             }
