@@ -27,8 +27,8 @@ use crate::output::{sanitize, write_fields, write_rows, OutputFormat, OutputOpti
 use crate::secrets::{delete_value, entry_exists, token_key, CredentialLock};
 use crate::surface::graph;
 use crate::token::{
-    redemption_scope, Access, AccessToken, Credential, HostToken, StoredPrincipal,
-    StoredTokenProvider, TokenProvider,
+    Access, AccessToken, Credential, HostToken, SecretString, StoredPrincipal, StoredTokenProvider,
+    TokenProvider,
 };
 use crate::trace::TraceSink;
 
@@ -51,18 +51,26 @@ account, and a later sign-in reuses them. This page says how to get one:
 https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md
 
 --browser receives the answer on a loopback address \
-(http://localhost:<port>/callback), so the browser must run on this computer.",
+(http://localhost:<port>/callback), so the browser must run on this computer.
+
+--certificate signs in as the app itself, with no person. The PEM file holds \
+the app's certificate and its private key (PKCS#8, no password). spo stores \
+the path and reads the file each time it needs a token, so leave it there. \
+The app has its own permissions, on every site or on selected ones. There is \
+no option for a client secret, because SharePoint refuses such tokens.",
         after_help = "\
 Examples:
   spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
   spo auth login --browser --tenant-host contoso.sharepoint.com
-  spo auth login --access admin-read"
+  spo auth login --access admin-read
+  spo auth login --certificate app.pem --client-id <id> --tenant-id <id> --tenant-host \
+contoso.sharepoint.com"
     )]
     Login(AuthLogin),
     #[command(
         about = "Get new tokens for every host the access level uses",
         long_about = "\
-Redeem the stored refresh token for a new token for Microsoft Graph and for \
+Get a new token, with the stored refresh token or the app's certificate, for Microsoft Graph and for \
 each SharePoint host the access level uses. If a SharePoint host refuses, the \
 others are kept and the command exits 4. The access level does not change; \
 'spo auth login --access' changes it."
@@ -138,6 +146,13 @@ Microsoft Graph) [env: SPO_TENANT_HOST]"
         help = "Sign in in the system browser on this computer instead of with a device code"
     )]
     browser: bool,
+    #[arg(
+        long,
+        value_name = "PATH",
+        conflicts_with = "browser",
+        help = "Sign in as the app itself, with this PEM file: its certificate and private key"
+    )]
+    certificate: Option<PathBuf>,
     // Accepted only to explain why there is none (R-02). The value is
     // never kept or shown.
     #[arg(long, value_name = "SECRET", hide = true, num_args = 0..=1)]
@@ -236,7 +251,21 @@ async fn auth_login(
     )?;
     let access = Access::parse(&login.access)
         .ok_or_else(|| SpoError::message("--access must be read, write, admin-read or admin"))?;
-    if globals.no_input {
+    // Read once here, so that a file that cannot be used ends the command
+    // before anything is sent. The path is kept whole, because the next
+    // command can run in another folder.
+    let certificate = login
+        .certificate
+        .as_deref()
+        .map(|path| {
+            crate::certificate::Certificate::read(path, &env.redactor)?;
+            std::path::absolute(path)?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| SpoError::message("the path of the certificate file is not UTF-8"))
+        })
+        .transpose()?;
+    if globals.no_input && certificate.is_none() {
         return Err(SpoError::message(
             "auth login is interactive (a person signs in in a browser) and --no-input was given",
         ));
@@ -266,8 +295,14 @@ async fn auth_login(
         .unwrap_or_default();
     writeln!(
         env.stderr,
-        "Signing in through app registration {} in tenant {}{reused}",
-        registration.client_id, registration.tenant_id
+        "Signing in {} app registration {} in tenant {}{reused}",
+        if certificate.is_some() {
+            "as"
+        } else {
+            "through"
+        },
+        registration.client_id,
+        registration.tenant_id
     )?;
     let identity = IdentityClient::new(
         http.clone(),
@@ -277,7 +312,9 @@ async fn auth_login(
         env.identity_timeout.min(globals.timeout),
         env.redactor.clone(),
     )?;
-    let signed_in = if login.browser {
+    let signed_in = if let Some(path) = &certificate {
+        app_sign_in(&identity, path, env.clock.now()).await
+    } else if login.browser {
         auth::login_browser(
             &identity,
             access,
@@ -309,9 +346,9 @@ async fn auth_login(
     if let Some(wanted) = &wanted {
         if !wanted.is(&record) {
             return Err(SpoError::message(format!(
-                "the browser signed in as {}, which is not the account that --account or \
-                 SPO_ACCOUNT names; nothing was stored. Sign in as that account in the \
-                 browser, or leave out --account and SPO_ACCOUNT",
+                "this sign-in is for {}, which is not the account that --account or \
+                 SPO_ACCOUNT names; nothing was stored. Sign in as that account, or leave out \
+                 --account and SPO_ACCOUNT",
                 sanitize(&record.email)
             )));
         }
@@ -372,6 +409,7 @@ async fn auth_login(
         hosts: given_hosts.or(discovered),
         access,
         refresh_token: signed_in.refresh_token.clone(),
+        certificate: certificate.clone(),
         tokens: BTreeMap::from([(
             Resource::Graph,
             AccessToken::from_response(&signed_in.token, now, &signed_in.scope),
@@ -390,12 +428,8 @@ async fn auth_login(
             if *resource == Resource::Graph {
                 continue;
             }
-            let scope = redemption_scope(access, *resource, credential.hosts.as_ref())?;
-            let operation = format!("getting a token for the {} host", resource.as_str());
-            match identity
-                .redeem_refresh_token(&credential.refresh_token, &scope, &operation)
-                .await
-            {
+            let scope = credential.scope_to_ask(*resource)?;
+            match credential.ask(&identity, *resource, env.clock.now()).await {
                 Ok(response) => credential.accept(*resource, &response, env.clock.now(), &scope),
                 Err(error) => warnings.push(format!(
                     "no token for {}: {error}",
@@ -448,6 +482,32 @@ async fn auth_login(
     Ok(Outcome::finished(0, None))
 }
 
+/// Gets the first token of an app that signs in as itself. The app stands
+/// for an account under a name of its own, because it has no address.
+async fn app_sign_in(
+    identity: &IdentityClient,
+    certificate: &str,
+    now: jiff::Timestamp,
+) -> Result<auth::SignedIn> {
+    let scope = crate::hosts::app_scope(Resource::Graph, None)?;
+    let token = identity
+        .redeem_certificate(certificate.as_ref(), &scope, now, "signing in as the app")
+        .await?;
+    Ok(auth::SignedIn {
+        token,
+        refresh_token: SecretString::new(""),
+        claims: auth::AccountClaims {
+            account: format!("app-{}", identity.client_id()),
+            // No person has such an object id, so neither can take the place of
+            // the other.
+            oid: format!("app-{}", identity.client_id()),
+            tid: identity.tenant_id().to_owned(),
+            ..auth::AccountClaims::default()
+        },
+        scope,
+    })
+}
+
 fn random_bytes() -> Result<[u8; 16]> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes)
@@ -492,6 +552,8 @@ fn describe(credential: &Credential) -> Value {
         "clientId": credential.client_id,
         "tenantHost": credential.hosts.as_ref().map(|hosts| hosts.host(Resource::Tenant)),
         "access": credential.access.as_str(),
+        "signIn": sign_in(credential),
+        "certificate": credential.certificate,
         "tokens": credential.tokens.iter().map(|(resource, token)| json!({
             "resource": resource.as_str(),
             "host": match resource {
@@ -502,6 +564,15 @@ fn describe(credential: &Credential) -> Value {
             "expiresAt": token.expires_at_text(),
         })).collect::<Vec<_>>(),
     })
+}
+
+/// Whether a person signed in, or the app as itself.
+pub fn sign_in(credential: &Credential) -> &'static str {
+    if credential.is_app() {
+        "app"
+    } else {
+        "delegated"
+    }
 }
 
 fn token_rows(env: &Env, credential: &Credential) -> Vec<Vec<String>> {

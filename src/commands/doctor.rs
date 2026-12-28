@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
-use crate::capability::{self, scope_holds, Need, Status, GRAPH_SETTINGS};
+use crate::capability::{self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -157,8 +157,9 @@ pub async fn run(
                 Status::Unknown,
                 format!(
                     "not tried: access level {} does not use it; 'spo auth login --access \
-                     admin-read' does",
-                    access.as_str()
+                     admin-read{}' does",
+                    access.as_str(),
+                    login_with(&session.credential)
                 ),
                 true,
             )
@@ -196,7 +197,7 @@ pub async fn run(
 
     let results = json!({
         "account": credential.email,
-        "signIn": "delegated",
+        "signIn": super::auth::sign_in(&credential),
         "access": access.as_str(),
         "tenantHost": credential.hosts.as_ref().map(|hosts| hosts.host(Resource::Tenant)),
         "scopes": credential.tokens.iter().map(|(resource, token)| (
@@ -231,8 +232,9 @@ pub async fn run(
                 (
                     "Identity",
                     format!(
-                        "{}, delegated, access level: {}",
+                        "{}, {}, access level: {}",
                         credential.email,
+                        super::auth::sign_in(&credential),
                         access.as_str()
                     ),
                 ),
@@ -304,9 +306,10 @@ async fn settings(
         return check(
             Status::Unknown,
             format!(
-                "not tried: access level is {}; 'spo auth login --access admin-read' tells whether \
-                 the account has a tenant role",
-                credential.access.as_str()
+                "not tried: access level is {}; 'spo auth login --access admin-read{}' tells whether \
+                 the account can",
+                credential.access.as_str(),
+                login_with(credential)
             ),
         );
     }
@@ -324,14 +327,30 @@ async fn settings(
                 check(
                     Status::Missing,
                     format!(
-                        "HTTP 403: the token does not hold {}, so the role is not known",
-                        GRAPH_SETTINGS[0]
+                        "HTTP 403: the token does not hold {}{}",
+                        GRAPH_SETTINGS[0],
+                        if credential.is_app() {
+                            ""
+                        } else {
+                            ", so the role is not known"
+                        }
                     ),
                 )
             } else {
                 check(
                     Status::Missing,
-                    "HTTP 403: needs SharePoint Administrator or Global Reader".into(),
+                    if credential.is_app() {
+                        format!(
+                            "HTTP 403, and the token {}",
+                            match scope_holds(scope, GRAPH_SETTINGS) {
+                                Some(_) => "does hold a permission that is enough".to_owned(),
+                                None =>
+                                    format!("does not show whether it holds {}", GRAPH_SETTINGS[0]),
+                            },
+                        )
+                    } else {
+                        "HTTP 403: needs SharePoint Administrator or Global Reader".into()
+                    },
                 )
             }
         }
@@ -478,11 +497,18 @@ fn command(
     role: Status,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
+    if credential.is_app() && need.person_only() {
+        return (
+            Status::Missing,
+            "works for a person only, not for an app".to_owned(),
+        );
+    }
     if !credential.access.allows(need.access) {
         return (
             Status::Missing,
             format!(
-                "needs access level {level}: 'spo auth login --access {level}'",
+                "needs access level {level}: 'spo auth login --access {level}{}'",
+                login_with(credential),
                 level = need.access.as_str()
             ),
         );
@@ -521,19 +547,44 @@ fn command(
         Resource::Graph => (Resource::Graph, need.graph),
         _ => (actual(*resource), need.sharepoint),
     });
+    // The host whose token does not say whether it holds the permission.
+    let mut untold = None;
     for (resource, sufficient) in scopes {
         let Some(least) = sufficient.first() else {
             continue;
         };
-        if scope_holds(credential.scope(resource).unwrap_or_default(), sufficient) == Some(false) {
+        let holds = scope_holds(credential.scope(resource).unwrap_or_default(), sufficient);
+        if holds.is_none() {
+            untold = Some(format!(
+                "the {} token does not show whether it holds {}",
+                resource.as_str(),
+                capability::named_for(least, credential.is_app())
+            ));
+        }
+        if holds == Some(false) {
             return (
                 Status::Missing,
                 format!(
-                    "the {} token does not hold {least}; an administrator has to consent to it",
-                    resource.as_str()
+                    "the {} token does not hold {}; an administrator has to consent to it",
+                    resource.as_str(),
+                    capability::named_for(least, credential.is_app())
                 ),
             );
         }
+    }
+    // An app has no role. Its permission stands for one.
+    if credential.is_app() && need.role.is_some() {
+        return if need.resources.contains(&Resource::Admin) {
+            (
+                Status::Unknown,
+                untold.unwrap_or_else(|| {
+                    "the app holds the permission; whether that is enough has not been seen"
+                        .to_owned()
+                }),
+            )
+        } else {
+            (role, "from the tenant's settings".to_owned())
+        };
     }
     if let Some(name) = need.role {
         // What was tried also works for a Global Reader, so it does not
@@ -549,6 +600,11 @@ fn command(
         }
     }
     if !need.per_site {
+        // The settings were read, which proves more than the token's words.
+        let proven = need.role.is_some() && role == Status::Have;
+        if let Some(untold) = untold.filter(|_| !proven) {
+            return (Status::Unknown, untold);
+        }
         return (Status::Have, String::new());
     }
     let Some(site) = site else {

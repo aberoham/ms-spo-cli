@@ -220,6 +220,7 @@ impl Harness {
             hosts: Some(TenantHosts::parse(TENANT).unwrap()),
             access,
             refresh_token: SecretString::new("canary-refresh-0001"),
+            certificate: None,
             tokens,
             sign_in: "sign-in-0001".into(),
         });

@@ -4,6 +4,7 @@
 
 pub mod auth;
 pub mod capability;
+pub mod certificate;
 pub mod cli;
 pub mod commands;
 pub mod config;

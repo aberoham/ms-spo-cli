@@ -138,6 +138,12 @@ pub fn unknown() -> SpoError {
     SpoError::TenantHostUnknown
 }
 
+/// The scope that asks for an app's token: everything it was given on that
+/// host. An app gets no refresh token, so there is nothing else to ask for.
+pub fn app_scope(resource: Resource, hosts: Option<&TenantHosts>) -> Result<String> {
+    Ok(format!("{}.default", base(resource, hosts)?.as_str()))
+}
+
 /// The scope that asks for a SharePoint resource's token. The audience is
 /// the host, never a site's address.
 pub fn default_scope(resource: Resource, hosts: Option<&TenantHosts>) -> Result<String> {
