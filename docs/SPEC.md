@@ -1,8 +1,7 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
-Status: v1.1, 2026-12-27. Phases 0 and 1 are built, except for the live checks of PR 1.9. Live
-checks have begun, and only what is marked Observed has been seen. Section 13 lists what changed while
-building.
+Status: v1.2, 2026-12-28. Phases 0 and 1 are built, and the first commands of phase 2. The live checks
+of PR 1.9 have begun: `docs/api-notes.md` has the answers. Section 13 lists what changed while building.
 
 Target repository: `github.com/aberoham/ms-spo-cli`, MIT licence. Binary: `spo`.
 Sibling of `ms-entra-cli` (`entra`), `ms-purview-cli` (`purview`) and `ms-teams-cli` (`teams`).
@@ -154,8 +153,8 @@ Exit 4 matters more here than in `purview`. A list that stopped early, a permiss
 unreadable parts and a write that could not be read back all exit 4, never 0 (R-14, R-20).
 
 JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`.
-Lists too large to hold in memory (`file list --recursive`, `item list`) can stream JSON Lines
-with `--jsonl`.
+Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list` does, and
+`item list` will.
 
 ### 3.4 Naming a target
 
@@ -181,7 +180,7 @@ with `--jsonl`.
 | `version` | local | | 0 |
 | `auth login [--browser] [--access read\|write\|admin-read\|admin]` | auth | | 1 |
 | `auth login --certificate PATH` (app-only) | auth | | 4 |
-| `auth refresh`, `auth status`, `auth list`, `auth logout` | auth/local | | 1 |
+| `auth refresh`, `auth status`, `auth list`, `auth default <email>`, `auth logout` | auth/local | | 1 |
 | `doctor` | read | G, R, A | 1 |
 | `doctor --site <site>`, `doctor --for "<command>"` | read | G, R | 1 |
 
@@ -194,8 +193,8 @@ with `--jsonl`.
 | `file list <target> [--recursive]` | read | G, R | 1 |
 | `file get <target>`, `file versions <target>` | read | G, R | 1 |
 | `file download <target> --out PATH` | read | G, R | 1 |
-| `list list <site>`, `list get`, `list fields` | read | G, R | 2 |
-| `item list <list> [--filter EXPR] [--field NAME]`, `item get` | read | G, R | 2 |
+| `list list <site>`, `list fields <site> <list>`, `list get` | read | R | 2 |
+| `item list <site> <list> [--filter EXPR] [--field NAME]`, `item get` | read | R | 2 |
 | `search <KQL>` | read | G | 2 |
 | `recycle-bin list <site> [--stage 1\|2]` | read | R | 2 |
 
@@ -278,7 +277,7 @@ experience of file transfer through Graph.
 ### 4.2 Crate layout
 
 The layout once every phase is built. Phase 1 has no `poll.rs`, `safety.rs`, `csom.rs`, `admin.rs`,
-`upload.rs`, `ReadPost`, `WriteRoute` or `ODataExpr`: each arrives with its first use.
+`upload.rs`, `ReadPost` or `WriteRoute`: each arrives with its first use.
 
 ```text
 src/
@@ -647,7 +646,10 @@ plan says so when it can tell.
 
 As in `purview`: terminal sanitising, `--wrap-untrusted` for names, field values and file content,
 and a redactor on every output including `--trace`. The redactor also knows pre-authenticated
-URLs, sharing link URLs (possession may be access) and CSOM digests.
+URLs and CSOM digests. Addresses in a command's results are printed whole, sharing links included:
+the caller asked for them and may open them. In errors, `--verbose` and `--trace` an address loses
+the values in its query, because those get pasted into tickets. `redact.rs` lists the few it keeps, such
+as `$filter`.
 
 ---
 
@@ -804,7 +806,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 
 ### Phase 2: lists and access reports (read-only)
 
-- **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27).
+- **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built: `list list`,
+  `list fields` and `item list`. Not yet: `list get` and `item get`.
   **2.3** `site admins`, `group`. **2.4** `access show`, `access broken`, `link list`.
   **2.5** `search`. **2.6** `recycle-bin list`. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel.
@@ -940,3 +943,7 @@ v1.0 they should replace `-admin` routes.
 | 4.7 | Literals encoded the same way everywhere | Quotes are encoded too in a query |
 | 6.3 | `doctor` tests `-admin` at every level | Only at the admin levels; otherwise `unknown` |
 | 12.2 | 12 questions | 14 |
+| 7.5 | Query values removed from every address printed | Removed from errors, `--verbose` and `--trace`; results show addresses whole |
+| 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
+| 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |
+| 4.8 | A short list is found by the server's count of the answer | Rows are also compared with the list's own `ItemCount` |

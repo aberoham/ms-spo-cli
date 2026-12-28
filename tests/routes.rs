@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{ReadRoute, Securable};
+use ms_spo_cli::routes::{ListRef, ReadRoute, Securable};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -90,6 +90,7 @@ fn the_routes_are_exactly_these() {
     let web = || place("/sites/a");
     let id = || "I".to_owned();
     let drive = || "D".to_owned();
+    let list = || ListRef::parse("{00000000-0000-4000-8000-000000000071}").unwrap();
     let mine = |on| ReadRoute::MyPermissions {
         web: web(),
         on,
@@ -136,6 +137,19 @@ fn the_routes_are_exactly_these() {
         mine(Securable::File),
         mine(Securable::Folder),
         mine(Securable::List),
+        ReadRoute::Lists(web()),
+        ReadRoute::List {
+            web: web(),
+            list: ListRef::Title("it's a/b".into()),
+        },
+        ReadRoute::Columns {
+            web: web(),
+            list: list(),
+        },
+        ReadRoute::Rows {
+            web: web(),
+            list: list(),
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -155,7 +169,11 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteCollection(_)
             | ReadRoute::CurrentUser(_)
             | ReadRoute::DocumentPath { .. }
-            | ReadRoute::MyPermissions { .. } => {}
+            | ReadRoute::MyPermissions { .. }
+            | ReadRoute::Lists(_)
+            | ReadRoute::List { .. }
+            | ReadRoute::Columns { .. }
+            | ReadRoute::Rows { .. } => {}
         }
     }
     let shown: Vec<String> = routes
@@ -192,6 +210,10 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
              /ListItemAllFields/EffectiveBasePermissions",
             "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')/EffectiveBasePermissions",
+            "contoso /sites/a/_api/web/lists",
+            "contoso /sites/a/_api/web/lists/getbytitle('it%27%27s%20a%2Fb')",
+            "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/fields",
+            "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
         ]
     );
 }

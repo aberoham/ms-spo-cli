@@ -6,11 +6,13 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
-use crate::http::{Log, Transport};
+use crate::http::{Listing, Log, Transport};
+use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
 use crate::model::wire::{says_something, text};
+use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{ReadRoute, Securable};
+use crate::routes::{ListRef, ReadRoute, Securable};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -131,4 +133,155 @@ pub fn mask(answer: &Value) -> Option<PermissionMask> {
             .iter()
             .find_map(|key| PermissionMask::from_value(answer.get(key)?))
     })
+}
+
+/// Rows in one page, and in the smaller pages tried when one passes the
+/// limit on the size of an answer, as wide columns can make it.
+const PAGES: [usize; 3] = [500, 100, 10];
+
+/// The lists of a web. No `$top`: SharePoint would send that many and no
+/// link to the rest (Observed).
+pub async fn lists(
+    transport: &Transport,
+    web: &Place,
+    hidden: bool,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let mut query = vec![("$select", List::SELECT), ("$expand", "RootFolder")];
+    if !hidden {
+        query.push(("$filter", "Hidden eq false"));
+    }
+    transport
+        .list(&ReadRoute::Lists(web.clone()), &query, None, log)
+        .await
+}
+
+pub async fn list(
+    transport: &Transport,
+    web: &Place,
+    list: &ListRef,
+    log: Log<'_>,
+) -> Result<List> {
+    transport
+        .get(
+            &ReadRoute::List {
+                web: web.clone(),
+                list: list.clone(),
+            },
+            &[("$select", List::SELECT), ("$expand", "RootFolder")],
+            log,
+        )
+        .await
+        .and_then(|answer| filled(answer, "the list"))
+        .map(|answer| List::read(&answer))
+}
+
+pub async fn columns(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    hidden: bool,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let mut query = vec![("$select", Column::SELECT)];
+    if !hidden {
+        query.push(("$filter", "Hidden eq false"));
+    }
+    let route = ReadRoute::Columns {
+        web: web.clone(),
+        list,
+    };
+    transport.list(&route, &query, None, log).await
+}
+
+/// Which rows to read, and what of them.
+pub struct RowQuery<'a> {
+    /// When empty, the columns that SharePoint sends unasked.
+    pub fields: &'a [ODataField],
+    /// Whether the rows are files, whose names SharePoint sends only when
+    /// asked.
+    pub library: bool,
+    pub filter: Option<&'a ODataExpr>,
+    pub limit: Option<usize>,
+}
+
+/// The id is always asked for, so that every row can be told from another.
+pub async fn rows(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    wanted: &RowQuery<'_>,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let mut names = vec!["Id"];
+    let mut expanded: Vec<&str> = Vec::new();
+    for field in wanted.fields {
+        if !names.contains(&field.as_str()) {
+            names.push(field.as_str());
+        }
+        if let Some(column) = field.expanded().filter(|column| !expanded.contains(column)) {
+            expanded.push(column);
+        }
+    }
+    let (names, expanded) = (names.join(","), expanded.join(","));
+    let mut query = Vec::new();
+    if !wanted.fields.is_empty() {
+        query.push(("$select", names.as_str()));
+    } else if wanted.library {
+        query.push(("$select", "*,FileLeafRef,FileRef"));
+    }
+    if !expanded.is_empty() {
+        query.push(("$expand", &expanded));
+    }
+    if let Some(filter) = wanted.filter {
+        query.push(("$filter", filter.as_str()));
+    }
+    let route = ReadRoute::Rows {
+        web: web.clone(),
+        list,
+    };
+    let mut tops = PAGES
+        .map(|page| wanted.limit.map_or(page, |limit| limit.min(page)))
+        .to_vec();
+    tops.dedup();
+    // The longest part read so far, in case no reading gets to the end.
+    let mut best = Listing::default();
+    for top in tops {
+        let top = top.to_string();
+        let mut query = query.clone();
+        query.insert(0, ("$top", &top));
+        match transport
+            .list(&route, &query, wanted.limit, &mut *log)
+            .await
+        {
+            Err(error @ SpoError::TooLarge(_)) => {
+                best.stopped.get_or_insert(error.to_string());
+            }
+            Err(error) if best.items.is_empty() => return Err(error),
+            Err(error) => {
+                let earlier = best.stopped.take().unwrap_or_default();
+                best.stopped = Some(format!(
+                    "{earlier}; reading in smaller pages failed: {error}"
+                ));
+                return Ok(best);
+            }
+            Ok(listing) if listing.distinct_rows() < best.distinct_rows() => {
+                let why = listing.stopped.unwrap_or_else(|| {
+                    "the list probably changed; run the command again".to_owned()
+                });
+                best.stopped = Some(format!(
+                    "a second reading, in smaller pages, got fewer rows: {why}"
+                ));
+                if !listing.too_large {
+                    return Ok(best);
+                }
+            }
+            Ok(listing) if listing.too_large => best = listing,
+            Ok(listing) => return Ok(listing),
+        }
+    }
+    best.stopped = best
+        .stopped
+        .map(|reason| format!("{reason}; name the columns you need with --field"));
+    Ok(best)
 }

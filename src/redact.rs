@@ -86,11 +86,10 @@ impl Redactor {
             Value::Array(items) => {
                 Value::Array(items.iter().map(|item| self.redact_value(item)).collect())
             }
-            Value::Object(map) => Value::Object(
+            Value::Object(map) => Value::Object(with_distinct_keys(
                 map.iter()
-                    .map(|(key, item)| (self.redact(key), self.redact_value(item)))
-                    .collect(),
-            ),
+                    .map(|(key, item)| (self.redact(key), self.redact_value(item))),
+            )),
             other => other.clone(),
         }
     }
@@ -115,19 +114,23 @@ impl Redactor {
     /// are found on the original bytes and overlapping or adjacent matches
     /// are merged, so two secrets that share bytes are both removed whole.
     pub fn redact_bytes(&self, bytes: &[u8]) -> Vec<u8> {
-        let spans = self.spans(bytes);
-        if spans.is_empty() {
-            return bytes.to_vec();
+        replace(bytes, &self.spans(bytes))
+    }
+
+    /// `redact`, and the same for a registered secret with any of its bytes
+    /// percent-encoded, once or several times over. The rest of the text
+    /// stays exactly as it was written.
+    pub fn redact_encoded(&self, text: &str) -> String {
+        let bytes = text.as_bytes();
+        let mut spans = self.spans(bytes);
+        if bytes.contains(&b'%') {
+            for secret in self.read_secrets().iter() {
+                spans.extend((0..bytes.len()).filter_map(|start| {
+                    encoded_match(bytes, start, secret).map(|end| (start, end))
+                }));
+            }
         }
-        let mut output = Vec::with_capacity(bytes.len());
-        let mut position = 0;
-        for (start, end) in spans {
-            output.extend_from_slice(&bytes[position..start]);
-            output.extend_from_slice(REDACTED.as_bytes());
-            position = end;
-        }
-        output.extend_from_slice(&bytes[position..]);
-        output
+        String::from_utf8_lossy(&replace(bytes, &merged(spans))).into_owned()
     }
 
     /// Every match, sorted, with overlapping and adjacent spans merged.
@@ -136,15 +139,7 @@ impl Redactor {
         for secret in self.read_secrets().iter() {
             spans.extend(occurrences(bytes, secret));
         }
-        spans.sort_unstable();
-        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
-        for (start, end) in spans {
-            match merged.last_mut() {
-                Some(last) if start <= last.1 => last.1 = last.1.max(end),
-                _ => merged.push((start, end)),
-            }
-        }
-        merged
+        merged(spans)
     }
 
     /// Where the undecided tail of `bytes` begins: the earliest position
@@ -176,6 +171,90 @@ impl Redactor {
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+}
+
+/// `spans` sorted, with overlapping and adjacent ones joined.
+fn merged(mut spans: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    spans.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
+    for (start, end) in spans {
+        match merged.last_mut() {
+            Some(last) if start <= last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    merged
+}
+
+/// `bytes` with `REDACTED` in place of each of the merged `spans`.
+fn replace(bytes: &[u8], spans: &[(usize, usize)]) -> Vec<u8> {
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut position = 0;
+    for (start, end) in spans {
+        output.extend_from_slice(&bytes[position..*start]);
+        output.extend_from_slice(REDACTED.as_bytes());
+        position = *end;
+    }
+    output.extend_from_slice(&bytes[position..]);
+    output
+}
+
+/// Where `secret` ends in `text` when it begins at `start`, each of its bytes
+/// written as itself or percent-encoded; the furthest end, if there are
+/// several. An escape may be encoded again, so `-` is also `%2D`, `%252D` and
+/// so on. Encoders leave letters and digits alone, so an escape whose own
+/// digits are encoded (`%25%32%44`) is not looked for. The text is compared with the secret
+/// and never decoded as a whole: that would have to guess which `%` begins
+/// an escape.
+fn encoded_match(text: &[u8], start: usize, secret: &[u8]) -> Option<usize> {
+    let first = *secret.first()?;
+    if text[start] != first && text[start] != b'%' {
+        return None;
+    }
+    // Only a `%` in the secret can be read in more than one way.
+    let mut pending = vec![(start, 0)];
+    let mut furthest = None;
+    while let Some((mut at, mut matched)) = pending.pop() {
+        loop {
+            let Some(wanted) = secret.get(matched) else {
+                furthest = furthest.max(Some(at));
+                break;
+            };
+            matched += 1;
+            if text.get(at) == Some(wanted) {
+                if *wanted == b'%' {
+                    let mut end = at + 1;
+                    while text[end..].starts_with(b"25") {
+                        end += 2;
+                        pending.push((end, matched));
+                    }
+                }
+                at += 1;
+            } else if let Some(end) = escape_of(*wanted, text, at) {
+                at = end;
+            } else {
+                break;
+            }
+        }
+    }
+    furthest
+}
+
+/// Where the escape at `at` ends, if there is one and it stands for `wanted`.
+fn escape_of(wanted: u8, text: &[u8], at: usize) -> Option<usize> {
+    if text.get(at) != Some(&b'%') {
+        return None;
+    }
+    let mut digits = at + 1;
+    while text[digits..].starts_with(b"25") {
+        digits += 2;
+    }
+    let hex = |index: usize| {
+        text.get(index)
+            .and_then(|byte| (*byte as char).to_digit(16))
+    };
+    let byte = hex(digits)? * 16 + hex(digits + 1)?;
+    (byte == u32::from(wanted)).then_some(digits + 2)
 }
 
 /// Every occurrence of `needle`, overlapping ones included, as byte spans.
@@ -411,7 +490,8 @@ pub const REDACTED_QUERY_VALUE: &str = "REDACTED";
 /// The parts that are kept are checked against `redactor` decoded, before
 /// they are encoded again: a registered secret holding `+` or `/` would
 /// otherwise pass as `%2B` or `%2F`. A path segment, kept query value or
-/// fragment that holds a secret becomes `REDACTED`.
+/// fragment that holds a secret becomes `REDACTED`, and so does the part of
+/// a sharing link that opens the file.
 /// The result still goes through the Redactor at its sink.
 pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
     let mut clean = value.clone();
@@ -427,8 +507,12 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
     if !keep_fragment {
         clean.set_fragment(None);
     }
-    if let Some(segments) = value.path_segments() {
-        let segments: Vec<String> = segments
+    let segments: Vec<String> = match sharing_link(value) {
+        Some([marker, scope]) => vec![marker, scope, REDACTED_QUERY_VALUE.to_owned()],
+        None => value
+            .path_segments()
+            .into_iter()
+            .flatten()
             .map(|segment| {
                 let decoded = percent_decode(segment);
                 if redactor.recognises(&decoded) || redactor.recognises(segment) {
@@ -437,10 +521,10 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
                     decoded
                 }
             })
-            .collect();
-        if let Ok(mut path) = clean.path_segments_mut() {
-            path.clear().extend(&segments);
-        }
+            .collect(),
+    };
+    if let Ok(mut path) = clean.path_segments_mut() {
+        path.clear().extend(&segments);
     }
     if value.query() == Some(REDACTED_QUERY_VALUE) {
         // A query `urls_in_text` already redacted stays as it is, so that
@@ -498,6 +582,19 @@ pub fn shown(text: &str, redactor: &Redactor) -> String {
     urls_in_text(&redactor.redact(text), redactor)
 }
 
+/// The first two parts of a SharePoint sharing link, `/:x:/s/…`, which can
+/// itself be the permission. `/:x:/r/…` is not one: it holds the file's own
+/// path. The path is decoded first, as `path.rs` does, because its slashes
+/// can be escaped too.
+fn sharing_link(value: &::url::Url) -> Option<[String; 2]> {
+    let path = percent_decode(value.path());
+    let mut parts = path.split('/').filter(|part| !part.is_empty());
+    let (marker, scope) = (parts.next()?, parts.next()?);
+    parts.next()?;
+    let is_marker = marker.len() > 2 && marker.starts_with(':') && marker.ends_with(':');
+    (is_marker && !scope.eq_ignore_ascii_case("r")).then(|| [marker.to_owned(), scope.to_owned()])
+}
+
 /// What `urls_in_text` writes in place of a URL in free text that does not
 /// parse.
 pub const UNREADABLE_URL: &str = "[unreadable URL]";
@@ -510,12 +607,69 @@ pub const UNREADABLE_URL: &str = "[unreadable URL]";
 /// whitespace becomes `?REDACTED`, and a URL that does not parse becomes
 /// `[unreadable URL]`. Free text gives no reliable end to a URL (quotes, brackets
 /// and a second URL can all run on from it), so no part of a query in it
-/// is kept.
+/// is kept. A URL with nothing to remove stays exactly as it was written.
 pub fn urls_in_text(text: &str, redactor: &Redactor) -> String {
     if let Some(parsed) = single_url(text) {
-        return url(&parsed, redactor);
+        return if is_harmless(text, &parsed, redactor) {
+            text.to_owned()
+        } else {
+            url(&parsed, redactor)
+        };
     }
     urls_in_free_text(text, redactor)
+}
+
+/// Whether `text`, which parsed as `parsed`, has no user information, query,
+/// fragment, sharing link or registered secret. `url` would still rewrite it, by adding a
+/// final slash or changing its escapes, and the value of a column must not
+/// change unless something was removed from it.
+fn is_harmless(text: &str, parsed: &::url::Url, redactor: &Redactor) -> bool {
+    parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.query().is_none()
+        && parsed.fragment().is_none()
+        && sharing_link(parsed).is_none()
+        && !redactor.recognises(text)
+        && !redactor.recognises(&percent_decode(text))
+        && !redactor.recognises(parsed.as_str())
+        && !redactor.recognises(&percent_decode(parsed.as_str()))
+}
+
+/// A command's results as they are printed, or a trace in its last step:
+/// whole, addresses included, apart from registered secrets in any encoding.
+pub fn result_value(value: &serde_json::Value, redactor: &Redactor) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::String(text) => Value::String(redactor.redact_encoded(text)),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| result_value(item, redactor))
+            .collect(),
+        Value::Object(map) => {
+            Value::Object(with_distinct_keys(map.iter().map(|(key, item)| {
+                (redactor.redact_encoded(key), result_value(item, redactor))
+            })))
+        }
+        other => other.clone(),
+    }
+}
+
+/// An object from redacted entries. Two keys can redact to one: the later
+/// ones get " (2)", " (3)" and so on, so that no value is lost.
+pub fn with_distinct_keys(
+    entries: impl Iterator<Item = (String, serde_json::Value)>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut out = serde_json::Map::new();
+    for (shown, item) in entries {
+        let mut unique = shown.clone();
+        let mut copy = 1;
+        while out.contains_key(&unique) {
+            copy += 1;
+            unique = format!("{shown} ({copy})");
+        }
+        out.insert(unique, item);
+    }
+    out
 }
 
 /// `text` with every URL as `urls_in_text` treats a URL in other text,
@@ -537,11 +691,23 @@ pub fn urls_in_free_text(text: &str, redactor: &Redactor) -> String {
             .find(char::is_whitespace)
             .map_or(rest, |end| &rest[..end]);
         output.push_str(&text[position..start]);
+        // Another URL can follow without a space. In a query, it goes with
+        // the query.
+        let path_end = token.find(['?', '#']).unwrap_or(token.len());
+        let next = lower[start + 1..start + path_end.max(1)]
+            .match_indices("http")
+            .map(|(found, _)| found + 1)
+            .find(|found| {
+                let rest = &lower[start + found..start + path_end];
+                rest.starts_with("https://") || rest.starts_with("http://")
+            });
+        let token = next.map_or(token, |next| &token[..next]);
         let cut = token.find(['?', '#']);
         let prefix = cut.map_or(token, |cut| &token[..cut]);
         // The part kept still goes through `url`, which removes user
         // information and any path segment holding a secret, encoded or not.
         match ::url::Url::parse(prefix) {
+            Ok(parsed) if is_harmless(prefix, &parsed, redactor) => output.push_str(prefix),
             Ok(parsed) => output.push_str(&url(&parsed, redactor)),
             Err(_) => output.push_str(UNREADABLE_URL),
         }
@@ -1003,7 +1169,7 @@ mod tests {
         assert_eq!(
             shown,
             format!(
-                "Download from {path_only}?REDACTED Or \"http://graph.microsoft.com/v1.0/y?REDACTED \
+                "Download from {path_only}?REDACTED Or \"HTTP://graph.microsoft.com/v1.0/y?REDACTED \
                  or [unreadable URL]?REDACTED now"
             )
         );
@@ -1097,5 +1263,109 @@ mod tests {
             &redactor,
         );
         assert!(!joined.contains("canary"), "{joined}");
+    }
+
+    #[test]
+    fn an_encoded_secret_goes_and_the_text_around_it_stays() {
+        let redactor = Redactor::new();
+        redactor.register("a+b/c-secret-0001");
+        redactor.register("cafe-0001");
+        redactor.register("x%2Dsecret-0002");
+        redactor.register("secret-0003%25");
+        for (text, shown) in [
+            ("a%2Bb%2fc-secret-0001", "[redacted]"),
+            ("/r?k=a%2Bb/c%2Dsecret-0001&n=%41", "/r?k=[redacted]&n=%41"),
+            ("é a%252Bb%252Fc-secret-0001 %C3%A9", "é [redacted] %C3%A9"),
+            (
+                "a+b/c-secret-0001, a%2Bb/c-secret-0001",
+                "[redacted], [redacted]",
+            ),
+            ("100% of a%2Bb, 5%", "100% of a%2Bb, 5%"),
+            // `%a+` and `%ca` look like the start of an escape.
+            ("100%a%2Bb/c-secret-0001%", "100%[redacted]%"),
+            ("100%cafe-0001 %cafe%2D0001", "100%[redacted] %[redacted]"),
+            // A registered secret can hold escapes of its own.
+            ("x%2Dsecret%2D0002", "[redacted]"),
+            ("x%252Dsecret-0002", "[redacted]"),
+            ("secret-0003%2525", "[redacted]"),
+        ] {
+            assert_eq!(redactor.redact_encoded(text), shown, "{text}");
+        }
+        // Neither the time nor the matches grow with the depth of encoding.
+        let deep = format!("%{}{}", "25".repeat(200_000), " %252".repeat(100_000));
+        assert_eq!(redactor.redact_encoded(&deep), deep);
+
+        let keys = serde_json::json!({"cafe%2D0001": 1, "cafe%2d0001": 2});
+        assert_eq!(
+            result_value(&keys, &redactor),
+            serde_json::json!({"[redacted]": 1, "[redacted] (2)": 2})
+        );
+        let keys = serde_json::json!({"cafe-0001": 1, "a+b/c-secret-0001": 2});
+        let shown = redactor.redact_value(&keys);
+        let mut values: Vec<_> = shown.as_object().unwrap().values().collect();
+        values.sort_by_key(|value| value.as_u64());
+        assert_eq!(values, [1, 2]);
+    }
+
+    #[test]
+    fn a_sharing_link_loses_the_part_that_opens_the_file() {
+        let redactor = Redactor::new();
+        let host = "https://contoso.sharepoint.com";
+        for (path, shown) in [
+            ("/:x:/s/finance/Eabc?e=1", "/:x:/s/REDACTED?e=REDACTED"),
+            ("/:f:/g/personal/x/Eabc", "/:f:/g/REDACTED"),
+            ("/%3Ab%3A/t/a/Eabc", "/:b:/t/REDACTED"),
+            ("/%3Ax%3A%2Fs%2Ffinance%2FEabc", "/:x:/s/REDACTED"),
+            ("/:x:/r/sites/a/b.xlsx", "/:x:/r/sites/a/b.xlsx"),
+        ] {
+            let address = format!("{host}{path}");
+            assert_eq!(urls_in_text(&address, &redactor), format!("{host}{shown}"));
+            let once = urls_in_text(&format!("see {address} now"), &redactor);
+            assert!(!once.contains("Eabc"), "{once}");
+            assert_eq!(urls_in_text(&once, &redactor), once);
+        }
+        let joined = format!("https://a.example/a,{host}/:x:/s/Eabc/x,HTTPS://b.example/b");
+        assert_eq!(
+            urls_in_text(&joined, &redactor),
+            format!("https://a.example/a,{host}/:x:/s/REDACTEDHTTPS://b.example/b")
+        );
+        for scheme in ["ftp", "ftphttp:/", "nothttp"] {
+            let mixed = format!("{host}/:x:/s/finance/Eabc,{scheme}://a.example/file");
+            let shown = urls_in_text(&mixed, &redactor);
+            assert!(
+                shown.starts_with(&format!("{host}/:x:/s/REDACTED")),
+                "{shown}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_address_with_nothing_to_remove_stays_as_written() {
+        let redactor = Redactor::new();
+        redactor.register("a-registered/secret-0001");
+        for text in [
+            "https://Contoso.example",
+            "https://contoso.example/a%2C%20%28b%29",
+            "see https://contoso.example/.",
+            "an address, e.g. \"https://contoso.example/\"",
+        ] {
+            assert_eq!(urls_in_text(text, &redactor), text);
+        }
+        for text in [
+            "https://contoso.example/a-registered%2Fsecret-0001",
+            "https://alex:pass@contoso.example",
+            "https://contoso.example/a?key=1",
+            "see https://contoso.example/a?key=1",
+        ] {
+            assert_ne!(urls_in_text(text, &redactor), text);
+        }
+        // The secret shows only in the address as it is parsed.
+        redactor.register("caf%C3%A9-secret-0001");
+        for address in [
+            "https://contoso.example/café-secret-0001",
+            "https://contoso.example/a-registered/x/../secret%2D0001",
+        ] {
+            assert_ne!(urls_in_text(address, &redactor), address);
+        }
     }
 }

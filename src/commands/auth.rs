@@ -78,6 +78,13 @@ error. 'spo doctor' checks more."
     #[command(about = "List the signed-in accounts; * marks the default")]
     List,
     #[command(
+        about = "Choose the account that commands use without --account",
+        after_help = "\
+Examples:
+  spo auth default alex@contoso.example"
+    )]
+    Default(AuthDefault),
+    #[command(
         about = "Remove an account's stored tokens and account file",
         after_help = "\
 Examples:
@@ -85,6 +92,15 @@ Examples:
   spo auth logout --account alex@contoso.example"
     )]
     Logout,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct AuthDefault {
+    #[arg(
+        value_name = "EMAIL",
+        help = "A signed-in account, by its address or the upn recorded at sign-in"
+    )]
+    email: String,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -138,6 +154,7 @@ pub async fn run(
         AuthCommand::Refresh => auth_refresh(env, options, globals).await,
         AuthCommand::Status => auth_status(env, options, globals).await,
         AuthCommand::List => auth_list(env, options),
+        AuthCommand::Default(chosen) => auth_default(env, options, globals, &chosen.email).await,
         AuthCommand::Logout => auth_logout(env, options, globals).await,
     }
 }
@@ -579,8 +596,8 @@ fn matching_accounts<'a>(
     };
     if matches.len() > 1 {
         return Err(SpoError::message(format!(
-            "the --account or SPO_ACCOUNT value matches several signed-in accounts ({}); \
-             pass the account's address",
+            "the account asked for matches several signed-in accounts ({}); give the address \
+             that 'spo auth list' shows",
             matches
                 .iter()
                 .map(|account| sanitize(&account.email))
@@ -1214,6 +1231,49 @@ fn auth_list(env: &mut Env, output: &OutputOptions) -> Result<Outcome> {
         })
         .collect();
     write_rows(&mut env.stdout, output, ACCOUNT_COLUMNS, &rows)?;
+    Ok(Outcome::finished(0, None))
+}
+
+/// `auth default`: names the account that commands use when neither
+/// `--account` nor `SPO_ACCOUNT` does.
+async fn auth_default(
+    env: &mut Env,
+    output: &OutputOptions,
+    globals: &Globals,
+    wanted: &str,
+) -> Result<Outcome> {
+    let dir = configuration_dir(env)?;
+    let _config_lock = config_lock(env).await?;
+    let mut stored = load_config(env, &dir)?;
+    let accounts = config::list_accounts(&dir, &mut env.stderr)?;
+    let matches = match non_empty(Some(wanted)) {
+        Some(wanted) => matching_accounts(&accounts, wanted)?,
+        None => Vec::new(),
+    };
+    let [chosen] = matches.as_slice() else {
+        return Err(SpoError::message(
+            "no signed-in account has that address; 'spo auth list' shows the accounts",
+        ));
+    };
+    let email = chosen.email.clone();
+    stored.default_account = email.clone();
+    stored
+        .save(&dir, &env.redactor)
+        .map_err(|error| error.context("saving config.json"))?;
+    let overridden = globals.account.is_some()
+        && !select_account(&stored, &accounts, globals.account.as_deref())
+            .is_ok_and(|acting| acting.email.eq_ignore_ascii_case(&email));
+    if overridden {
+        writeln!(
+            env.stderr,
+            "note: --account or SPO_ACCOUNT names another account, and goes before the default"
+        )?;
+    }
+    if output.format == OutputFormat::Json {
+        let result = json!({"account": email, "default": true});
+        return Ok(Outcome::finished(0, Some(output.json_value(&result, 1)?)));
+    }
+    writeln!(env.stdout, "Default account: {}", sanitize(&email))?;
     Ok(Outcome::finished(0, None))
 }
 

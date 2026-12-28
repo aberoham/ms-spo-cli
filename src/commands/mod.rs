@@ -6,6 +6,8 @@ pub mod admin;
 pub mod auth;
 pub mod doctor;
 pub mod file;
+pub mod item;
+pub mod list;
 pub mod site;
 
 use std::sync::Arc;
@@ -114,12 +116,12 @@ impl Completeness {
 }
 
 /// How a result looks outside JSON.
-pub enum Human {
+pub enum Human<'a> {
     Fields(Vec<(&'static str, String)>),
     /// Lines about the whole, which `--plain` leaves out, then a table.
     Table {
         about: Vec<(&'static str, String)>,
-        headers: &'static [&'static str],
+        headers: &'a [&'a str],
         rows: Vec<Vec<String>>,
     },
 }
@@ -132,7 +134,7 @@ pub fn deliver(
     results: Value,
     count: usize,
     completeness: &Completeness,
-    human: Human,
+    human: Human<'_>,
 ) -> Result<Outcome> {
     let exit_code = completeness.exit_code();
     if options.format == OutputFormat::Json {
@@ -147,7 +149,7 @@ pub fn deliver(
         }
         return Ok(Outcome::finished(exit_code, Some(document)));
     }
-    let shown = |text: &String| crate::redact::urls_in_text(text, &env.redactor);
+    let shown = |text: &String| env.redactor.redact_encoded(text);
     let redact = |fields: Vec<(&'static str, String)>| -> Vec<(&'static str, String)> {
         fields
             .into_iter()

@@ -52,6 +52,9 @@ printed. `outcome.reasons` says what is missing.
 **A site is missing from `spo site list`.** That is a search. Search leaves out new sites, hidden
 sites and sites you cannot open. Try `spo site get` with the address.
 
+**`spo item list` says the list holds more rows than it was sent.** SharePoint leaves out rows that
+you may not see, and does not say so. Ask an owner of the list about its item permissions.
+
 **I am an administrator and get "access denied".** An administration role does not give access to a
 site's content (Docs). Add yourself to the site in the SharePoint admin center if policy allows it.
 `spo` will not do it for you.

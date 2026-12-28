@@ -1,7 +1,7 @@
 # How SharePoint behaves
 
-What `spo` relies on, and what has been seen. **Only what is marked Observed has been
-seen in a live tenant.** The labels are those of [the specification](SPEC.md).
+What `spo` relies on, and what has been seen. The first live session was on 28 December 2026. The
+labels are those of [the specification](SPEC.md).
 
 ## Requests
 
@@ -17,13 +17,46 @@ seen in a live tenant.** The labels are those of [the specification](SPEC.md).
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Docs |
-| Your permissions | REST `GET …/EffectiveBasePermissions` | Community |
+| Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
+| Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
+| One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
+| Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
 
 `tests/routes.rs` holds the exact addresses.
 
 The two APIs want different `Accept` headers (Observed). Graph answers 400 `BadRequest` to
 `application/json;odata=nometadata` and accepts `application/json`. SharePoint REST uses the first form
 to leave out the metadata it otherwise adds to every object (Docs).
+
+## Lists and rows
+
+All Observed:
+
+- `/lists` sends every list at once. With `$top` it sends that many and **no link to the rest**, so
+  `spo` does not send `$top` there.
+- `/items` pages with `odata.nextLink`. The link has SharePoint's own spelling of the
+  site, whatever letter case was asked for, and the quotes as `%27`. It keeps `$filter`, with a space
+  as `+`. `spo` does not follow a link without it.
+- `ItemCount` counts folders, and `/items` sends them too.
+- **Rows that the caller may not see are left out without a word.** A library with thousands of rows
+  answered 200 with none. Only `ItemCount`, which counts them all, shows it.
+- A column that can hold several values, once expanded, is an array.
+- A column whose internal name starts with `_` has `OData_` before it in a row, in `$select` and in
+  `$filter`: `_UIVersionString` is `OData__UIVersionString`. The other form gets 400.
+  `EntityPropertyName` of the column is the name to use.
+- Without `$select`, a row lacks some computed columns, a file's name (`FileLeafRef`) and path
+  (`FileRef`) among them. `$select=*,FileLeafRef,FileRef` adds them.
+- `/_api` under a path that is not a site, such as a library's, answers 404. It does not answer for
+  the site above.
+- A row's `Id` is a number, and the same number comes again as `ID`.
+
+| Mistake | Answer |
+|---|---|
+| `$filter` on a column that does not exist | 500, `-2146232832, Microsoft.SharePoint.SPException` |
+| `$select` of a column that does not exist | 400, `-1, Microsoft.SharePoint.SPException` |
+| A filter that cannot be read | 400, `-1, Microsoft.SharePoint.Client.InvalidClientQueryException` |
+| No list with that title | 404, `-1, System.ArgumentException` |
+| A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
 
 ## Where the code accepts more than one answer
 
@@ -46,13 +79,13 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 
 | Question | How to find out | Answer |
 |---|---|---|
-| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | |
-| Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | |
-| Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | |
+| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | In part. `/_api/web/currentuser` on `-admin` answered 200 to an account with Global Reader and without SharePoint Administrator. No tenant data was asked for there |
+| Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Locked and archived: not seen |
+| Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | |
 | Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | |
-| Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | |
+| Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it. OneDrive: not seen |
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
-| Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | |
-| Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | |
+| Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
+| Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
