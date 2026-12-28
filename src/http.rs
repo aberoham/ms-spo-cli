@@ -906,11 +906,11 @@ impl Transport {
                 let refused =
                     matches!(reply.status, 400..=499) && !matches!(reply.status, 408 | 416 | 429);
                 if refused || ErrorKind::is_permanent(reply.status, &error.code) {
-                    return Expects::Never(error.to_string());
+                    return Expects::Never(error.to_string(), None);
                 }
                 let asked = self.asked_wait(&reply.headers);
                 match too_long(asked) {
-                    Some(too_long) => Expects::Never(format!("{too_long}{error}")),
+                    Some(too_long) => Expects::Never(format!("{too_long}{error}"), asked),
                     None => Expects::Unknown(asked),
                 }
             }
@@ -1449,8 +1449,9 @@ pub enum Fragment {
 pub enum Expects {
     From(u64),
     Gone,
-    /// Asking again would only fail again, and why.
-    Never(String),
+    /// Asking again would only fail again, or not before a wait that is longer
+    /// than this tool makes: why, and that wait.
+    Never(String, Option<Duration>),
     /// It did not say, and may have asked for a wait.
     Unknown(Option<Duration>),
 }

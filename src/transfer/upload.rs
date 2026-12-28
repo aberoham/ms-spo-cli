@@ -238,7 +238,7 @@ async fn middle(
                     .wait_again(attempt - 1, asked, &mut env.stderr)
                     .await?;
             }
-            Expects::Never(reason) => {
+            Expects::Never(reason, _) => {
                 return Err(SpoError::message(format!(
                     "the upload stopped at byte {} of {}: {reason}",
                     part.offset, part.total
@@ -270,6 +270,7 @@ async fn last(
     pinned: Option<&Pinned>,
 ) -> Result<WriteAnswer> {
     let mut attempt = 1;
+    // The last answer that was not clear.
     let mut doubt: Option<String> = None;
     // The wait that SharePoint asked for and that was not made yet.
     let mut owed = None;
@@ -295,7 +296,7 @@ async fn last(
             // It cannot expect what lies behind the end.
             Fragment::Next(next) if next >= part.total => {
                 let reason = format!("SharePoint expects byte {next} of {}", part.total);
-                doubt.get_or_insert_with(|| reason.clone());
+                doubt = Some(reason.clone());
                 (reason, None, false)
             }
             Fragment::Next(next) => break lost(next),
@@ -309,7 +310,7 @@ async fn last(
                 again,
             } => {
                 if arrived {
-                    doubt.get_or_insert_with(|| reason.clone());
+                    doubt = Some(reason.clone());
                 }
                 (reason, asked, again)
             }
@@ -330,6 +331,11 @@ async fn last(
             match transport.upload_status(session, &mut env.stderr).await {
                 Expects::From(next) if next == part.offset => {}
                 Expects::Unknown(asked) => {
+                    owed = asked;
+                    break error;
+                }
+                Expects::Never(reason, asked) => {
+                    doubt = Some(reason);
                     owed = asked;
                     break error;
                 }

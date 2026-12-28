@@ -58,11 +58,14 @@ pub struct Ready {
 
 impl FileUpload {
     pub fn check(self) -> Result<Ready> {
-        // An address can have more after its path, such as `?web=1`.
-        let folder = match Url::parse(&self.path) {
-            Ok(address) if address.has_host() => address.path().ends_with('/'),
-            _ => self.path.ends_with('/'),
-        };
+        // An address can have more after its path, such as `?web=1`, and that
+        // of a view names the folder it shows in its query.
+        let folder = self.path.ends_with('/')
+            || Url::parse(&self.path).is_ok_and(|address| {
+                let shown = |value: &str| value.starts_with('/') && value.ends_with('/');
+                address.path().ends_with('/')
+                    || address.query_pairs().any(|(_, value)| shown(&value))
+            });
         if folder {
             return Err(SpoError::message(
                 "PATH: it ends with a slash, as a folder does; give the file's own name at the end",

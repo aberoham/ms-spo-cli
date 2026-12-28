@@ -247,6 +247,8 @@ async fn what_cannot_be_uploaded_is_refused_first() {
     let good = harness.file("good");
     std::fs::write(&good, b"x").unwrap();
     let good = good.display().to_string();
+    let view =
+        |id: &str| format!("https://{TENANT}/sites/finance/Docs/Forms/AllItems.aspx?id={id}");
     for (file, remote) in [
         (&empty, REMOTE),
         (&folder, REMOTE),
@@ -257,6 +259,8 @@ async fn what_cannot_be_uploaded_is_refused_first() {
             &good,
             &format!("https://{TENANT}/sites/finance/Docs/Reports/?web=1"),
         ),
+        (&good, &view("/sites/finance/Docs/Reports/")),
+        (&good, &view("%2Fsites%2Ffinance%2FDocs%2FReports%2F")),
     ] {
         harness
             .run(&["file", "upload", file, remote, "--yes"])
@@ -514,6 +518,28 @@ async fn permanent_errors_and_waits_are_respected() {
     harness.run(&args(&file, &["--yes"])).await.expect(4);
     let sleeps = harness.clock.sleeps();
     assert_eq!(sleeps.iter().filter(|one| **one == asked).count(), 3);
+    // A wait that is too long ends the attempts, whoever asks for it. The read
+    // that looks still waits as long as this tool does.
+    for (second, status) in [
+        (again(), long_wait()),
+        (long_wait(), json_response(200, ranges(0))),
+    ] {
+        let harness = ready("a.pdf").await;
+        let file = local(&harness, b"hello");
+        harness.on_session("PUT", None, 1, again()).await;
+        harness.on_session("PUT", None, 9, second).await;
+        harness.on(TENANT, SESSION, status).await;
+        let there = item("F1", "a.pdf", b"hello");
+        harness.json(GRAPH, &child_target("a.pdf"), there).await;
+        let run = harness.run(&args(&file, &["--yes"])).await.expect(4);
+        assert!(
+            run.stdout().contains("asked for a wait of"),
+            "{}",
+            run.stdout()
+        );
+        let longest = Duration::from_secs(60);
+        assert_eq!(harness.clock.sleeps().last(), Some(&longest));
+    }
 }
 
 #[tokio::test]
