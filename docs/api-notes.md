@@ -24,8 +24,8 @@ labels are those of [the specification](SPEC.md).
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
-| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Community |
-| Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Community |
+| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
+| Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
@@ -49,12 +49,13 @@ to leave out the metadata it otherwise adds to every object (Docs).
 
 - Microsoft does not document `SPO.Tenant` on the `-admin` host. Both existing clients read a site's
   properties and administrators through it with a `POST` that changes nothing (Community).
-- Assumption: it needs no form digest from a signed-in person, as the rest of REST does not.
+- It needs no form digest from a signed-in person (Observed).
 - Assumption: `includeDetail` true fills in more of the properties.
 - The service describes `GetSitePropertiesFromSharePointByFilters` and
   `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry
-  `NextStartIndexFromSharePoint`. Not known: where a REST answer has it. Until that is seen, a list
-  could lose sites without a word, so there is no command for either.
+  `NextStartIndexFromSharePoint`. Over REST both answered with `value` alone, more than 100 sites in one
+  answer, and nothing about another page (Observed). Whether such a list is complete is not known. There
+  is no command for either yet.
 
 ## Search
 

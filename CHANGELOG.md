@@ -7,8 +7,8 @@
 - `list get` and `item get`: one list, and one row of a list by its id.
 - `file upload`: a new file, or a new version with `--replace`. Nothing changes before the last part
   arrives, and an upload that stops earlier is cancelled, or expires if it cannot be. The size and hash
-  are compared afterwards, as far as SharePoint gives them. SharePoint rewrites Office files, so their content cannot be verified;
-  the check says `rewritten-by-service`.
+  are compared afterwards, as far as SharePoint gives them. SharePoint usually rewrites Office files. If one differs
+  afterwards, the check says `rewritten-by-service` and the exit code is 0, but its content was not verified.
 - `file delete`, `folder delete` and `recycle-bin restore`. A delete goes to the recycle bin, and stops if
   the file or folder has changed since the plan. A restore stops if it sees that the name is taken again.
 - `folder create`, the first command that changes anything. It shows its plan and asks, unless

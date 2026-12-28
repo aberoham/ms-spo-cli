@@ -124,7 +124,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success |
+| 0 | Success. After uploading an Office file, `rewritten-by-service` means that its content could not be verified |
 | 1 | Failure |
 | 3 | A change was not approved, so nothing was changed |
 | 4 | Finished, but the answer is incomplete, or a change could not be verified; `outcome.reasons` says why, if the result could be printed |

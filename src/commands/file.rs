@@ -100,9 +100,9 @@ The folder must exist: file upload makes no folder. If the name is taken, the \
 command changes nothing and fails, unless --replace is given. An empty file is \
 refused.
 
-SharePoint rewrites Office files when they arrive. Their size and hash then \
-differ, and the check says rewritten-by-service, with exit code 0. That means \
-that the file is there and not empty. It does not mean that the content was \
+SharePoint rewrites Office files when they arrive. If their size or hash then \
+differs, the check says rewritten-by-service, with exit code 0. That means \
+that a file of that name was made. It does not mean that the content was \
 verified: spo cannot tell a rewrite from damage. Download the file if you \
 have to be sure.",
         after_help = "\
