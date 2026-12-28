@@ -1,0 +1,103 @@
+//! `search`.
+
+use clap::Args;
+
+use super::{cell, deliver, Completeness, Human, Session};
+use crate::capability::{Need, GRAPH_SITES};
+use crate::cli::Outcome;
+use crate::env::Env;
+use crate::error::{Result, SpoError};
+use crate::hosts::Resource;
+use crate::model::hit::Hit;
+use crate::output::OutputOptions;
+use crate::surface::graph;
+use crate::token::Access;
+
+pub const NEEDS: &[Need] = &[Need {
+    command: "search",
+    access: Access::Read,
+    resources: &[Resource::Graph],
+    graph: GRAPH_SITES,
+    sharepoint: &[],
+    role: None,
+    per_site: false,
+}];
+
+pub const LONG_ABOUT: &str = "\
+Search files, folders, rows, lists and sites through Microsoft Graph, with a \
+query in Keyword Query Language (KQL): words, and conditions such as \
+filetype:docx, author:\"Sam Rivera\" or path:\"https://...\".
+
+This is a search result and not an inventory. Search shows only what the \
+account can open, takes a while to notice a change, and leaves out what was \
+hidden from it. Something that is missing here may still exist.
+
+The command exits 4 when Microsoft Graph sends fewer results than it says it \
+found, and after 10,000 results.";
+
+pub const EXAMPLES: &str = "\
+Examples:
+  spo search 'budget filetype:xlsx'
+  spo search 'path:\"https://contoso.sharepoint.com/sites/finance\" budget' --json
+  spo search 'author:\"Sam Rivera\"' --limit 20";
+
+#[derive(Debug, Clone, Args)]
+pub struct SearchArgs {
+    #[arg(value_name = "KQL", help = "What to search for")]
+    query: String,
+    #[arg(long, value_name = "N", value_parser = super::file::limit, help = "Stop after N results")]
+    limit: Option<usize>,
+}
+
+impl SearchArgs {
+    pub fn check(self) -> Result<Self> {
+        if self.query.trim().is_empty() {
+            return Err(SpoError::message(
+                "KQL is empty; give something to search for",
+            ));
+        }
+        Ok(self)
+    }
+
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+    ) -> Result<Outcome> {
+        let found =
+            graph::search(&session.transport, &self.query, self.limit, &mut env.stderr).await?;
+        let rows = found
+            .hits
+            .iter()
+            .map(|hit| {
+                vec![
+                    hit.kind.to_owned(),
+                    cell(&hit.name),
+                    cell(&hit.last_modified),
+                    cell(&hit.last_modified_by),
+                    cell(&hit.web_url),
+                ]
+            })
+            .collect();
+        deliver(
+            env,
+            options,
+            found.hits.iter().map(Hit::to_json).collect(),
+            found.hits.len(),
+            &Completeness {
+                limited: found.limited,
+                reasons: found.reasons,
+                note: Some(
+                    "this is a search result, trimmed to what the account can see; something \
+                     that is missing here may still exist",
+                ),
+            },
+            Human::Table {
+                about: Vec::new(),
+                headers: &["TYPE", "NAME", "MODIFIED", "BY", "URL"],
+                rows,
+            },
+        )
+    }
+}

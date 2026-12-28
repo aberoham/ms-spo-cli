@@ -4,9 +4,10 @@ use serde_json::Value;
 
 use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
+use crate::model::hit::{Hit, Page};
 use crate::model::wire::{says_something, Drive, Item, Site, Version};
 use crate::path::Place;
-use crate::routes::ReadRoute;
+use crate::routes::{ReadPost, ReadRoute};
 
 /// The tenant's root site. An answer proves that the token works.
 pub async fn root_site(transport: &Transport, log: Log<'_>) -> Result<Value> {
@@ -202,4 +203,115 @@ pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Valu
     } else {
         Err(SpoError::message("Graph's answer held no settings"))
     }
+}
+
+/// Microsoft calls 200 a reasonable page (Docs).
+const SEARCH_PAGE: usize = 200;
+/// 10,000 results. A search that finds more needs a narrower query.
+const SEARCH_PAGES: usize = 50;
+
+/// What a search found, and why it may not be all.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub hits: Vec<Hit>,
+    pub reasons: Vec<String>,
+    pub limited: bool,
+}
+
+/// Everything that a query finds, or the first `limit` results. The next
+/// page is asked for by position. The order can change in between, so a
+/// result that comes twice is kept once, and the number is compared with the
+/// one that Graph gives.
+pub async fn search(
+    transport: &Transport,
+    query: &str,
+    limit: Option<usize>,
+    log: Log<'_>,
+) -> Result<Found> {
+    let mut found = Found::default();
+    let mut seen = std::collections::HashSet::new();
+    let mut from = 0;
+    let (mut unread, mut changed) = (0, false);
+    let mut total = None;
+    let mut whole = false;
+    for number in 1..=SEARCH_PAGES {
+        let route = ReadPost::Search {
+            query: query.to_owned(),
+            from,
+            size: limit.map_or(SEARCH_PAGE, |limit| limit.min(SEARCH_PAGE)),
+        };
+        let page = match transport.ask(&route, &mut *log).await.and_then(|answer| {
+            Page::read(&answer).ok_or_else(|| {
+                SpoError::message("Graph's answer to the search has no results in it")
+            })
+        }) {
+            Ok(page) => page,
+            Err(error) if number == 1 => return Err(error),
+            Err(error) => {
+                found.reasons.push(format!("page {number} failed: {error}"));
+                break;
+            }
+        };
+        changed |= page.changed;
+        total = page.total.or(total);
+        from += page.hits.len();
+        let empty = page.hits.is_empty();
+        for value in &page.hits {
+            match Hit::read(value) {
+                Some(hit) if seen.insert(hit.id.clone()) => found.hits.push(hit),
+                Some(_) => {}
+                None => unread += 1,
+            }
+        }
+        if let Some(limit) = limit {
+            if found.hits.len() >= limit {
+                found.limited = found.hits.len() > limit || page.more != Some(false);
+                found.hits.truncate(limit);
+                break;
+            }
+        }
+        match page.more {
+            Some(false) => {
+                whole = true;
+                break;
+            }
+            Some(true) if !empty => {}
+            Some(true) => {
+                found.reasons.push(format!(
+                    "page {number} was empty, although Microsoft Graph says that there is more"
+                ));
+                break;
+            }
+            None => {
+                found
+                    .reasons
+                    .push("Microsoft Graph did not say whether there is more".to_owned());
+                break;
+            }
+        }
+        if number == SEARCH_PAGES {
+            found.reasons.push(format!(
+                "the search did not end within {SEARCH_PAGES} pages; make the query narrower"
+            ));
+        }
+    }
+    if unread > 0 {
+        found
+            .reasons
+            .push(format!("{unread} results could not be read"));
+    }
+    if let Some(total) = total.filter(|total| whole && *total > found.hits.len() + unread) {
+        found.reasons.push(format!(
+            "Microsoft Graph says that it found {total} results and sent {} different ones",
+            found.hits.len() + unread
+        ));
+    }
+    if changed {
+        found.reasons.push(
+            "Microsoft Graph corrected the spelling of the query, so these are the results of \
+             another one"
+                .to_owned(),
+        );
+    }
+    Ok(found)
 }

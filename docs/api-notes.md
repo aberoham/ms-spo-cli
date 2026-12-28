@@ -9,6 +9,7 @@ labels are those of [the specification](SPEC.md).
 |---|---|---|
 | Find the SharePoint host | Graph `GET /sites/root` | Observed |
 | Search sites | Graph `GET /sites?search=…` | Observed |
+| Search content | Graph `POST /search/query` | Docs |
 | One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
@@ -36,6 +37,17 @@ labels are those of [the specification](SPEC.md).
 The two APIs want different `Accept` headers (Observed). Graph answers 400 `BadRequest` to
 `application/json;odata=nometadata` and accepts `application/json`. SharePoint REST uses the first form
 to leave out the metadata it otherwise adds to every object (Docs).
+
+## Search
+
+- Files, folders, rows, lists and sites can be asked for together, one search in a request, and 200
+  results are a reasonable page (Docs). Microsoft gives the most as 500 on one page and 1,000 on
+  another.
+- The next page is asked for by position. Assumption: the order can change in between.
+- Graph's `total` is "the total number of results" (Docs). Not seen: whether it counts what it leaves
+  out as a duplicate. `search` exits 4 when it is higher than the number of different results.
+- Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
+  and exits 4 if an answer says that it was done.
 
 ## Lists and rows
 

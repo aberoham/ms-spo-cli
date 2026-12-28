@@ -3,6 +3,7 @@
 
 pub mod access;
 pub mod group;
+pub mod hit;
 pub mod link;
 pub mod list;
 pub mod permission;

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{GroupRef, ListRef, ReadRoute, Securable, Security, WriteRoute};
+use ms_spo_cli::routes::{GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security, WriteRoute};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -54,10 +54,13 @@ fn files_with(needle: &str) -> Vec<String> {
 fn only_the_transport_sends_http() {
     assert_eq!(files_with(".send()"), ["http.rs"]);
     assert_eq!(files_with("reqwest::Client"), ["http.rs"]);
-    // One POST goes to the identity platform, and one is the approved write.
+    // One POST goes to the identity platform, one is a read that `ReadPost`
+    // describes, and one is the approved write.
     let http = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http.rs"));
-    assert_eq!(http.matches(".post(").count(), 2);
+    assert_eq!(http.matches(".post(").count(), 3);
     assert_eq!(http.matches("write: ApprovedWrite").count(), 1);
+    assert_eq!(http.matches("route: &ReadPost").count(), 1);
+    assert_eq!(files_with("ReadPost::"), ["surface/graph.rs"]);
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
     // The one `.delete(` is on the credential store.
     assert_eq!(files_with(".delete("), ["secrets.rs"]);
@@ -286,6 +289,32 @@ fn the_routes_are_exactly_these() {
 
 /// Every request that changes the tenant. A new one changes this list,
 /// `docs/api-notes.md`, `docs/safety.md` and `docs/SPEC.md`.
+#[test]
+fn the_reads_that_are_posts_are_exactly_these() {
+    let route = ReadPost::Search {
+        query: "a \"b\"".into(),
+        from: 200,
+        size: 100,
+    };
+    // No wildcard arm: a new route does not compile until it is listed.
+    match &route {
+        ReadPost::Search { .. } => {}
+    }
+    assert_eq!(
+        route.url(None).unwrap().as_str(),
+        "https://graph.microsoft.com/v1.0/search/query"
+    );
+    assert_eq!(
+        route.body(),
+        serde_json::json!({"requests": [{
+            "entityTypes": ["driveItem", "listItem", "list", "site"],
+            "query": {"queryString": "a \"b\""},
+            "from": 200,
+            "size": 100,
+        }]})
+    );
+}
+
 #[test]
 fn the_writes_are_exactly_these() {
     let routes = [WriteRoute::CreateChild {

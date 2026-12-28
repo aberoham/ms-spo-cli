@@ -111,6 +111,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `list fields` | `read` | – | `AllSites.Read` | – | yes |
 | `item list` | `read` | – | `AllSites.Read` | – | yes |
 | `item get` | `read` | – | `AllSites.Read` | – | yes |
+| `search` | `read` | `Sites.Read.All` | – | – | – |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |

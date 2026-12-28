@@ -198,6 +198,12 @@ enum Command {
         #[command(subcommand)]
         command: commands::item::ItemCommand,
     },
+    #[command(
+        about = "Search files, folders, rows, lists and sites",
+        long_about = commands::search::LONG_ABOUT,
+        after_help = commands::search::EXAMPLES
+    )]
+    Search(commands::search::SearchArgs),
     #[command(about = "Look into the recycle bin of a site")]
     RecycleBin {
         #[command(subcommand)]
@@ -813,6 +819,7 @@ async fn run(
         Folder(commands::folder::Ready),
         List(commands::list::Ready),
         Item(commands::item::Ready),
+        Search(commands::search::SearchArgs),
         RecycleBin(commands::recycle_bin::Ready),
         Group(commands::group::Ready),
         Links(commands::file::Target),
@@ -846,6 +853,7 @@ async fn run(
         Command::Folder { command } => (command.name(), Ready::Folder(command.check()?)),
         Command::List { command } => (command.name(), Ready::List(command.check()?)),
         Command::Item { command } => (command.name(), Ready::Item(command.check()?)),
+        Command::Search(search) => ("search", Ready::Search(search.check()?)),
         Command::RecycleBin { command } => (command.name(), Ready::RecycleBin(command.check()?)),
         Command::Group { command } => (command.name(), Ready::Group(command.check()?)),
         Command::Link { command } => (command.name(), Ready::Links(command.check()?)),
@@ -869,6 +877,7 @@ async fn run(
         Ready::Folder(ready) => ready.run(env, options, &session, approval).await,
         Ready::List(ready) => ready.run(env, options, &session).await,
         Ready::Item(ready) => ready.run(env, options, &session).await,
+        Ready::Search(search) => search.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session).await,
         Ready::Group(ready) => ready.run(env, options, &session).await,
         Ready::Links(target) => commands::link::list(env, options, &session, &target).await,

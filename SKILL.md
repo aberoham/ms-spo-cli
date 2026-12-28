@@ -33,6 +33,7 @@ that `spo` cannot do it yet.
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |
 | See the sharing links of a file or folder | `spo link list <target> --json`. A link can open the file: do not repeat it without need |
 | Find what has permissions of its own | `spo access broken <site> [--list <list>] --json`. It reads every row, so prefer `--list` on a large site |
+| Search for content | `spo search '<KQL>' --json`. What is missing may still exist |
 | See who can reach something, and how | `spo access show <target> --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
