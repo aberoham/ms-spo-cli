@@ -816,7 +816,7 @@ Needs:
 
 ## `spo link create`
 
-Create a link that opens a file or folder, for anyone in your organisation or for anyone at all. You always say which: spo never uses the organisation's default. If an equal link exists already, Microsoft Graph may give that one instead of a new one.
+Create a link that opens a file or folder, for the people that you name, for anyone in your organisation, or for anyone at all. You always say which: spo never uses the organisation's default. If an equal link exists already, Microsoft Graph may give that one instead of a new one. spo does not ask for a mail to the people named.
 
 A link can be all that somebody needs to open the item. Take care where you put the output.
 
@@ -828,12 +828,14 @@ A link can be all that somebody needs to open the item. Take care where you put 
 | `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
 | `--scope <SCOPE>` | Who can use the link |
 | `--type <KIND>` | What the link allows |
+| `--to <ADDRESS>` | Address that somebody signs in with, for '--scope people'; repeat it for more people |
 | `--expires <TIME>` | When the link ends, in UTC, such as 2026-01-31T09:00:00Z |
 
 ```text
 Examples:
   spo link create '/sites/finance/Shared Documents/Q1 report.xlsx' --scope organization --dry-run
   spo link create /sites/finance/Docs/a.pdf --scope organization --type edit --expires 2027-01-31T09:00:00Z
+  spo link create /sites/finance/Docs/a.pdf --scope people --to sam@contoso.example --to kim@contoso.example
 
 Needs:
   access level   write

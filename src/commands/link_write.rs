@@ -46,6 +46,8 @@ pub enum Scope {
     Organization,
     /// Anyone who has the link, without signing in
     Anyone,
+    /// Only the people named with --to, who have to sign in
+    People,
 }
 
 impl Scope {
@@ -53,6 +55,7 @@ impl Scope {
         match self {
             Self::Organization => "organization",
             Self::Anyone => "anonymous",
+            Self::People => "users",
         }
     }
 }
@@ -88,6 +91,12 @@ pub struct LinkCreate {
     )]
     kind: Kind,
     #[arg(
+        long = "to",
+        value_name = "ADDRESS",
+        help = "Address that somebody signs in with, for '--scope people'; repeat it for more people"
+    )]
+    people: Vec<String>,
+    #[arg(
         long,
         value_name = "TIME",
         help = "When the link ends, in UTC, such as 2026-01-31T09:00:00Z"
@@ -113,10 +122,12 @@ pub struct Wanted {
     scope: Scope,
     kind: Kind,
     expires: Option<String>,
+    /// Whom it is for, in small letters. Only for `Scope::People`.
+    people: Vec<String>,
 }
 
 impl Wanted {
-    /// Whether a link allows the same to the same people.
+    /// Whether Graph may give this link instead of a new one.
     fn is_like(&self, link: &Link) -> bool {
         link.kind.as_deref() == Some(self.kind.as_sent())
             && link.scope.as_deref() == Some(self.scope.as_sent())
@@ -135,12 +146,34 @@ impl LinkCreate {
                 "--expires takes a date and time in UTC, such as 2026-01-31T09:00:00Z",
             ));
         }
+        let mut people: Vec<String> = Vec::new();
+        for typed in &self.people {
+            let address = typed.trim().to_lowercase();
+            let parts: Vec<&str> = address.split('@').collect();
+            if parts.len() != 2
+                || parts.iter().any(|part| part.is_empty())
+                || address.contains(|c: char| c.is_whitespace() || ",;|<>\"".contains(c))
+            {
+                return Err(SpoError::message(
+                    "--to takes one address, such as sam@contoso.example. Repeat it for more people",
+                ));
+            }
+            if !people.contains(&address) {
+                people.push(address);
+            }
+        }
+        if (self.scope == Scope::People) == people.is_empty() {
+            return Err(SpoError::message(
+                "'--scope people' and --to need each other: --to names whom the link is for",
+            ));
+        }
         Ok(Ready::Create {
             target: self.target.check()?,
             wanted: Wanted {
                 scope: self.scope,
                 kind: self.kind,
                 expires: self.expires,
+                people,
             },
         })
     }
@@ -250,8 +283,10 @@ async fn create(
         format!(
             "Makes a link that lets {} {} the {what} {}",
             match wanted.scope {
-                Scope::Organization => "anyone signed in to your organisation who has the link",
-                Scope::Anyone => "anyone who has the link, without signing in,",
+                Scope::Organization =>
+                    "anyone signed in to your organisation who has the link".to_owned(),
+                Scope::Anyone => "anyone who has the link, without signing in,".to_owned(),
+                Scope::People => format!("only {}, signed in,", wanted.people.join(", ")),
             },
             match wanted.kind {
                 Kind::View => "read",
@@ -267,6 +302,9 @@ async fn create(
          inherited, but later changes to the permissions above may then not reach it"
             .to_owned(),
     ];
+    if wanted.scope == Scope::People {
+        effects.push("spo does not ask for a mail to them. Send them the link yourself".to_owned());
+    }
     if item.kind == ItemKind::Folder {
         effects.push(
             "The link opens everything in the folder, and what is added to it later".to_owned(),
@@ -285,12 +323,35 @@ async fn create(
                 .to_owned(),
         );
     }
+    let ending = session.account.email.to_lowercase();
+    let ending = ending.rsplit('@').next().unwrap_or_default();
+    let elsewhere: Vec<&str> = wanted
+        .people
+        .iter()
+        .filter(|person| person.rsplit('@').next() != Some(ending))
+        .map(String::as_str)
+        .collect();
+    if !elsewhere.is_empty() {
+        warnings.push(format!(
+            "these addresses do not end like yours, so they may be outside your organisation: {}",
+            elsewhere.join(", ")
+        ));
+    }
     if equal {
         warnings.push(
-            "a link of this type for the same people exists already. Microsoft Graph may give that \
-             one, with a new end if you named one. To revoke it would then stop everybody who \
-             has it"
-                .to_owned(),
+            match wanted.scope {
+                Scope::People => {
+                    "a link of this type for named people exists already. Microsoft Graph may give \
+                     that one, which may then be for its people and yours. To revoke it would stop \
+                     all of them"
+                }
+                _ => {
+                    "a link of this type for the same people exists already. Microsoft Graph may \
+                     give that one, with a new end if you named one. To revoke it would then stop \
+                     everybody who has it"
+                }
+            }
+            .to_owned(),
         );
     }
     let mut body = json!({
@@ -301,6 +362,16 @@ async fn create(
     });
     if let Some(time) = &wanted.expires {
         body["expirationDateTime"] = time.as_str().into();
+    }
+    if wanted.scope == Scope::People {
+        // In the reference of the beta alone, but others send it to v1.0
+        // (Community). If it is not heeded, the link is for nobody, and the
+        // look afterwards shows that.
+        body["recipients"] = wanted
+            .people
+            .iter()
+            .map(|person| json!({ "email": person }))
+            .collect();
     }
     let plan = WritePlan::new(
         session,
@@ -399,6 +470,9 @@ async fn create(
     if let Some(link) = &link {
         fields.push(("Link", cell(&link.address)));
         fields.push(("Who", link.who()));
+        if !link.people.is_empty() {
+            fields.push(("People", link.named().join(", ")));
+        }
         fields.push(("Expires", cell(&link.expires)));
         fields.push(("Id", cell(&link.id)));
         if existed {
@@ -504,6 +578,61 @@ fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
             time,
         );
     }
+    if wanted.scope == Scope::People && link.scope.as_deref() == Some(wanted.scope.as_sent()) {
+        let missing: Vec<&str> = wanted
+            .people
+            .iter()
+            .filter(|address| !link.people.iter().any(|person| person.is(address)))
+            .map(String::as_str)
+            .collect();
+        let others: Vec<String> = link
+            .people
+            .iter()
+            .filter(|person| !wanted.people.iter().any(|address| person.is(address)))
+            .map(|person| {
+                person
+                    .shown()
+                    .unwrap_or_else(|| "somebody without a name".to_owned())
+            })
+            .collect();
+        let shown = match (missing.is_empty(), others.is_empty()) {
+            (true, true) => None,
+            // Somebody can have more than one address.
+            (false, false) => Some(format!(
+                "Microsoft Graph names {} and not {}. That may be another address of the same person, \
+                 or somebody else",
+                others.join(", "),
+                missing.join(", ")
+            )),
+            (true, false) => Some(format!("it is also for {}", others.join(", "))),
+            (false, true) => Some(format!(
+                "Microsoft Graph does not show that it is for {}",
+                missing.join(", ")
+            )),
+        };
+        if let Some(shown) = shown {
+            let text = format!(
+                "the link was made, but {shown}. Look at it with 'spo link list', and revoke it if it \
+                 is not what you want"
+            );
+            // Whatever else is not as it was asked for is told as well.
+            let mut text = text;
+            if !wrong.is_empty() {
+                text = format!("{text}. It also differs in {}", wrong.join(" and "));
+            }
+            if !silent.is_empty() {
+                text = format!(
+                    "{text}. Nor does Microsoft Graph show {}",
+                    silent.join(" and ")
+                );
+            }
+            return if wrong.is_empty() && !missing.is_empty() {
+                Check::Unverified(text)
+            } else {
+                Check::Different(text)
+            };
+        }
+    }
     if wrong.is_empty() && !silent.is_empty() {
         return Check::Unverified(format!(
             "the link was made, but Microsoft Graph does not show {}",
@@ -545,12 +674,7 @@ async fn revoke(
         address(item)
     )];
     if !link.people.is_empty() {
-        let people: Vec<String> = link
-            .people
-            .iter()
-            .map(|person| cell(&person.email.clone().or(person.name.clone())))
-            .collect();
-        effects.push(format!("It was made for {}", people.join(", ")));
+        effects.push(format!("It was made for {}", link.named().join(", ")));
     }
     effects.push(
         "Whoever has access only through this link loses it. The link cannot be brought back"

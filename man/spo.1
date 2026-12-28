@@ -314,14 +314,19 @@ Update named columns on a list row through SharePoint REST, sending only those c
 The request names the version in the plan, so that SharePoint can refuse it if the row has changed since.
 .It Cm item delete Ar site Ar list Ar id
 Move a list row, with its attachments, to the site recycle bin through SharePoint REST.
-.It Cm link create Ar target Fl Fl scope Ar who Oo Fl Fl type Ar kind Oc Oo Fl Fl expires Ar time Oc
+.It Cm link create Ar target Fl Fl scope Ar who Oo Fl Fl to Ar address ... Oc Oo Fl Fl type Ar kind Oc Oo Fl Fl expires Ar time Oc
 Create a sharing link through Microsoft Graph.
 .Fl Fl scope
 is
-.Cm organization
-or
+.Cm organization ,
 .Cm anyone ,
+or
+.Cm people ,
 and is always sent, never left to the tenant default.
+With
+.Cm people ,
+.Fl Fl to
+names somebody by the address that they sign in with, and can be repeated; no mail to them is asked for.
 .Fl Fl type
 is
 .Cm view ,

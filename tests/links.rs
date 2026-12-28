@@ -231,6 +231,92 @@ async fn a_link_that_may_have_been_made_is_looked_for_and_not_made_again() {
     }
 }
 
+#[tokio::test]
+async fn a_link_for_named_people_says_whom_graph_names() {
+    let body = json!({"type": "view", "scope": "users", "retainInheritedPermissions": true,
+                      "recipients": [{"email": "sam@contoso.example"},
+                                     {"email": "kim@fabrikam.example"}]});
+    let sam = json!({"user": {"email": "Sam@contoso.example"}});
+    let kim = json!({"siteUser": {"displayName": "Kim",
+                     "loginName": "i:0#.f|membership|kim@fabrikam.example"}});
+    let alias = json!({"user": {"email": "k.lee@fabrikam.example"}});
+    let nameless = json!({"user": {}});
+    for (people, scope, exit, check, says) in [
+        (json!([sam, kim]), "users", 0, "verified", ""),
+        (json!([sam, kim, sam]), "users", 0, "verified", ""),
+        (
+            json!([sam]),
+            "users",
+            4,
+            "unverified",
+            "does not show that it is for kim@fabrikam.example",
+        ),
+        // The people were not heeded.
+        (json!([]), "users", 4, "unverified", "sam@contoso.example"),
+        (Value::Null, "users", 4, "unverified", "sam@contoso.example"),
+        (
+            json!([sam, alias]),
+            "users",
+            4,
+            "unverified",
+            "another address of the same person",
+        ),
+        // An equal link had somebody already.
+        (
+            json!([sam, kim, alias]),
+            "users",
+            4,
+            "different",
+            "also for k.lee@fabrikam.example",
+        ),
+        (
+            json!([sam, kim, nameless]),
+            "users",
+            4,
+            "different",
+            "somebody without a name",
+        ),
+        (
+            json!([sam, kim]),
+            "organization",
+            4,
+            "different",
+            "who can use it",
+        ),
+    ] {
+        let harness = ready(false).await;
+        has(&harness, &[link("L0", "view", "users")]).await;
+        let mut made = link("L1", "view", scope);
+        made["grantedToIdentitiesV2"] = people;
+        let target = format!("{ITEM}/createLink");
+        let answer = json_response(201, made.clone());
+        harness.on_write(GRAPH, &target, &body, answer).await;
+        harness.json(GRAPH, &one("L1"), made).await;
+        let args = create(&[
+            "--scope",
+            "people",
+            "--to",
+            "Sam@contoso.example",
+            "--to",
+            "kim@fabrikam.example",
+            "--to",
+            "sam@contoso.example",
+        ]);
+        let value = harness.run(&args).await.expect(exit).json();
+        assert_eq!(value["results"]["check"], check);
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(says), "{reasons}");
+        let plan = &value["results"]["plan"];
+        let effects = plan["effects"].to_string();
+        assert!(effects.contains("only sam@contoso.example, kim@fabrikam.example"));
+        assert!(effects.contains("does not ask for a mail"), "{effects}");
+        let warnings = plan["warnings"].to_string();
+        assert!(warnings.contains("outside your organisation: kim@fabrikam.example"));
+        assert!(warnings.contains("for named people exists"), "{warnings}");
+        assert_eq!(harness.written(GRAPH).await, 1);
+    }
+}
+
 /// No write is mounted: sending one would fail the test.
 #[tokio::test]
 async fn no_link_is_made_on_what_changed_or_was_not_read_whole() {
@@ -444,6 +530,20 @@ async fn the_safety_options_hold_for_links() {
         (
             create(&["--scope", "anyone", "--expires", "tomorrow"]),
             "in UTC",
+        ),
+        (create(&["--scope", "people"]), "need each other"),
+        (
+            create(&["--scope", "anyone", "--to", "sam@contoso.example"]),
+            "need each other",
+        ),
+        (
+            create(&[
+                "--scope",
+                "people",
+                "--to",
+                "a@contoso.example,b@contoso.example",
+            ]),
+            "one address",
         ),
         (
             vec!["link", "revoke", FILE, "--id", LINK, "--json"],

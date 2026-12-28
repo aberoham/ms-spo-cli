@@ -9,6 +9,28 @@ use super::wire::text;
 pub struct Person {
     pub name: Option<String>,
     pub email: Option<String>,
+    /// How SharePoint names them, with the address that they sign in with.
+    pub login: Option<String>,
+}
+
+impl Person {
+    /// Whether this address is theirs, as far as Graph says.
+    pub fn is(&self, address: &str) -> bool {
+        let same = |known: &str| known.to_lowercase() == address.to_lowercase();
+        self.email.as_deref().is_some_and(same)
+            || self
+                .login
+                .as_deref()
+                .and_then(|login| login.strip_prefix("i:0#.f|membership|"))
+                .is_some_and(same)
+    }
+
+    pub fn shown(&self) -> Option<String> {
+        self.email
+            .clone()
+            .or(self.name.clone())
+            .or(self.login.clone())
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -56,6 +78,7 @@ impl Link {
             Person {
                 name: find("displayName"),
                 email: find("email"),
+                login: text(identity, &["siteUser", "loginName"]),
             }
         };
         Some(Self {
@@ -89,6 +112,14 @@ impl Link {
             Some(other) => other.to_owned(),
             None => "unknown".to_owned(),
         }
+    }
+
+    /// The people that it is for, as far as Graph names them.
+    pub fn named(&self) -> Vec<String> {
+        self.people
+            .iter()
+            .map(|person| person.shown().unwrap_or_else(|| "unknown".to_owned()))
+            .collect()
     }
 
     pub fn to_json(&self) -> Value {
