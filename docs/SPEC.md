@@ -366,8 +366,8 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
   because someone else may have made the same change. Any other 4xx, or a connection that could not be
   opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
-  the one status that means it was done, and any other 2xx is unclear too. The read waits for
-  `Retry-After`, but no longer than 60 s.
+  the one status that means it was done, and any other 2xx is unclear too. After a 408, 429 or
+  5xx the read waits for `Retry-After`, but no longer than 60 s.
 - **Throttling.** Honour `Retry-After` on 429 and 503. Do not depend on `RateLimit` headers:
   Microsoft's page recommends them in one place and says SharePoint does not return them in
   another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary

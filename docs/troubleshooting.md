@@ -52,9 +52,9 @@ Access. `spo doctor` gives the reason for each.
 | `InterruptedWrite` | Ctrl-C after a change was sent | Look whether it was made before you repeat it |
 
 **Exit code 4** means the command finished but its answer is not whole. The output is still
-printed. `outcome.reasons` says what is missing. After a change it means that reading it back did not
-show what was asked for, or could not be done, or that the result could not be printed. Look before
-you repeat the command.
+printed, and `outcome.reasons` says what is missing. After a change it means that reading it back did
+not show what was asked for, or could not be done. It also means that the change was sent and its
+result could not be printed; then only a warning on stderr says so. Look before you repeat the command.
 
 **Exit code 3** means that a change was not approved, so nothing was changed.
 
