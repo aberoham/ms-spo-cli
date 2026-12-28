@@ -20,11 +20,13 @@ is a command-line client for SharePoint Online and OneDrive through Microsoft 36
 It answers four questions in order: what the signed-in identity can do, what is in the tenant, who can reach it, and how to change it one planned and approved write at a time.
 .Pp
 .Nm
-is being built in stages, so some commands described here are not in every version.
+is being built in stages, so some commands and options described here are not in every version.
 Run
 .Nm
 .Fl Fl help
-to list the commands present in this copy.
+to list the commands present in this copy, and add
+.Fl Fl help
+to a command for its options.
 .Pp
 .Nm
 does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing, bulk writes or file synchronization.
@@ -140,7 +142,9 @@ Read rows of
 .Ar list
 to the end through SharePoint Representational State Transfer (REST), exiting 4 if incomplete or if fewer rows arrive than the list reports when
 .Fl Fl filter
-is absent.
+is absent and
+.Fl Fl limit
+did not stop the read.
 .Fl Fl field
 selects columns by the names
 .Cm list fields

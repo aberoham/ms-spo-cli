@@ -201,7 +201,11 @@ fn missing_from(page: &str) -> Vec<String> {
     let mut found = Vec::new();
     leaves(&command, "", &mut found);
     for (path, command) in found {
-        let Some(entry) = part(page, &format!(".It Cm {path}"), &[".It Cm ", ".El"]) else {
+        let Some(entry) = part(
+            section("COMMANDS"),
+            &format!(".It Cm {path}"),
+            &[".It Cm ", ".El"],
+        ) else {
             missing.push(path);
             continue;
         };
