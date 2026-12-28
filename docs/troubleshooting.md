@@ -25,7 +25,7 @@ Access. `spo doctor` gives the reason for each.
 
 **macOS asks for the keychain password after every build of your own.** It takes each build for a new
 program, and a self-signed certificate does not change that. The released programs, also from Homebrew,
-are signed by one Apple team, and the answer "Always Allow" lasts. The first lines of
+are signed by one Apple team under one identifier, and the answer "Always Allow" lasts. The first lines of
 `contrib/resign.sh` say more.
 
 **On Linux the sign-in is gone after a restart.** The kernel keyring does not outlast one.

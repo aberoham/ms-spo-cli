@@ -10,7 +10,8 @@
 #
 # A certificate from Apple, such as "Apple Development", has a team, and may
 # therefore stop the questions. Nobody has tried that with spo yet. Set
-# SIGN_IDENTITY to its name to use it.
+# SIGN_IDENTITY to its name to use it, and keep SPO_BUNDLE_ID the same: a
+# changed identifier makes macOS ask again as well.
 #
 # To make a self-signed certificate, if you have none (Keychain
 # Access, about a minute):
