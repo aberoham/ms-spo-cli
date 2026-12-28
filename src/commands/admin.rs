@@ -372,11 +372,12 @@ fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> 
     // Either one names a site. A GUID of zeros is no id, and is read as none.
     let names = |site: &Value| -> Vec<String> {
         let (read, _) = site_json(site);
-        let address = text(&read, &["webUrl"]);
-        text(&read, &["id"])
-            .into_iter()
-            .chain(address.map(|address| address.trim_end_matches('/').to_lowercase()))
-            .collect()
+        // An entry without an address is not shown, so it stands for no site.
+        let Some(address) = text(&read, &["webUrl"]) else {
+            return Vec::new();
+        };
+        let address = address.trim_end_matches('/').to_lowercase();
+        text(&read, &["id"]).into_iter().chain([address]).collect()
     };
     let sent: HashSet<String> = with_onedrive.iter().flat_map(names).collect();
     let mut known: HashSet<String> = HashSet::new();

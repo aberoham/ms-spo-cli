@@ -76,7 +76,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
   multiple of 100, which can be a full page (Assumption).
 - With `IncludePersonalSite` 1 the answer has OneDrive sites too, in the same order as without. It was cut
   short with no sign of it: every ordinary site after one position was missing (Observed, in one tenant). So
-  `--with-onedrive` asks for both lists and joins them by the id of the site. If the longer one lacks an
+  `--with-onedrive` asks for both lists, unless `--template` names ordinary sites, and joins them by the id
+  or the address of the site. If the longer one lacks an
   ordinary site, the command says that OneDrive sites are probably missing, and exits 4. A site that is
   deleted between the two requests has the same effect.
 - `StartIndex` is not a number. `1000` and an empty one were answered with HTTP 500 (Observed). The token for

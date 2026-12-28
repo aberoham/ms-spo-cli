@@ -2360,6 +2360,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let sent = |all: Value| json_response(200, json!({"value": all, "Something new": long}));
     let mut unnumbered = one.clone();
     unnumbered["SiteId"] = "00000000-0000-0000-0000-000000000000".into();
+    unnumbered["Url"] = format!("https://{TENANT}/Sites/1/").into();
     let cases = [
         // The same site, once with its id and once without.
         (
@@ -2384,7 +2385,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             4,
             vec![1, 2, 3],
             json!(false),
-            "cut it short",
+            "probably cut it short",
         ),
         (
             refused(),
@@ -2400,7 +2401,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             4,
             vec![3],
             json!(false),
-            "cut it short",
+            "probably cut it short",
         ),
     ];
     for (answer, more, code, sites, complete, said) in cases {
@@ -2450,6 +2451,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let args = [&list[..], &["--template", "group#0"]].concat();
     let got = harness.run(&args).await.expect(0).json();
     assert_eq!(got["count"], 1);
+    assert!(!got["outcome"].to_string().contains("OneDrive"));
     assert_eq!(harness.asked(ADMIN).await.len(), 1);
 
     // Nothing but OneDrive sites was asked for, and they were refused.
@@ -2460,6 +2462,18 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let args = [&list[..], &["--template", "SPSPERS#10"]].concat();
     let got = harness.run(&args).await.expect(1).json();
     assert_eq!(got["error"]["code"], "AccessDenied");
+
+    // An entry that cannot be shown does not hide one that can.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let mut unplaced = two.clone();
+    unplaced["Url"] = Value::Null;
+    let answer = json_response(200, json!({"value": [one, unplaced]}));
+    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    let answer = json_response(200, json!({"value": [one, two, mine]}));
+    harness.on_write(ADMIN, &target, &ask(1), answer).await;
+    let got = harness.run(&list).await.expect(4).json();
+    assert_eq!(got["count"], 3);
+    assert!(!got["outcome"].to_string().contains("cut it short"));
 
     // No ordinary site at all is never expected.
     let harness = Harness::signed_in(Access::AdminRead).await;
