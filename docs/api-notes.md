@@ -159,7 +159,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | SharePoint may give an Office file a later version by itself after an upload (not seen in the read right after two uploads) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
 | Adding a file to a folder does not change the folder's ETag (Observed) | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
 | The ETag of a file holds its document id (Assumption) | `file delete` refuses the address of an open document if the id is not in the ETag | The error. A path works |
-| A recycle bin answers 400, `-2147024809, System.ArgumentException`, about an entry that has left it (Observed) | Counts that code or a 404 as gone, and nothing else | `outcome.reasons` in `--json` |
+| A recycle bin answers 400, `-2147024809, System.ArgumentException`, about an entry that has left it (Observed) | Assumption: it always means that. Counts that code or a 404 as gone, only for an entry that could be read just before the restore, and only besides the item in its old place | `outcome.reasons` in `--json` |
 | A restore answers 200 (Observed) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
 | What a restore does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is | `AlreadyExists` |
 | The upload address is on one of the tenant's own hosts (Observed for one tenant) | Refuses any other | `ForeignOrigin` |

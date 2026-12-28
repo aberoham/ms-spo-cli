@@ -641,7 +641,7 @@ The fourth step is new. **After every write the tool reads the result back** and
 2. **Never overwrite by default.** `--replace` is explicit, and the plan names what is replaced.
 3. **A failed check is not a "no".** cli-microsoft365 treats *any* error from "does this file
    exist?" as "it does not", then uploads with overwrite on (`file-add.ts`). Only a 404 means
-   absent. Anything else stops the command.
+   absent, and for an entry of a recycle bin also the 400 that SharePoint gives instead (Observed). Anything else stops the command.
 4. **Deletes go to the recycle bin.** The plan says how long it can be undone.
 5. **No hidden side effects.** Never break inheritance, create folders, redeem links, check out
    files or change a group on the way to something else (m365#6555).

@@ -234,11 +234,11 @@ pub enum Named {
 }
 
 impl Typed {
-    /// As if somebody had typed this path.
-    pub fn path(path: ServerRelativePath) -> Self {
+    /// The address of a place, whose host is known.
+    pub fn at(place: &Place, hosts: &TenantHosts) -> Self {
         Self {
-            host: None,
-            what: Named::Path(path),
+            host: Some(hosts.host(place.resource).to_owned()),
+            what: Named::Path(place.path.clone()),
         }
     }
 
@@ -257,7 +257,10 @@ impl Typed {
         } else if lower.contains("://") {
             Err(SpoError::message("the address must start with https://"))
         } else {
-            ServerRelativePath::from_decoded(text).map(Self::path)
+            ServerRelativePath::from_decoded(text).map(|path| Self {
+                host: None,
+                what: Named::Path(path),
+            })
         };
         parsed.map_err(|error| error.context(what.to_owned()))
     }
@@ -524,6 +527,25 @@ mod tests {
             assert!(
                 matches!(typed(&format!("{base}{link}")), Named::Link(_)),
                 "{link}"
+            );
+        }
+    }
+
+    /// The path alone would lead to the other host.
+    #[test]
+    fn a_place_keeps_its_host() {
+        let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+        for (resource, at) in [
+            (Resource::My, "/sites/a"),
+            (Resource::Tenant, "/personal/a"),
+        ] {
+            let place = Place {
+                resource,
+                path: path(at),
+            };
+            assert_eq!(
+                Typed::at(&place, &hosts).resource(&hosts).unwrap(),
+                resource
             );
         }
     }

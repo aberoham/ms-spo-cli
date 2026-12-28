@@ -11,7 +11,7 @@ All of them have worked on a live tenant. Live checks have begun:
 
 1. **A write goes through `src/safety.rs`:** plan, approve, send once, read back. It is never sent
    twice. Only the parts of an upload are, to a session that can be completed once. Only a 404 means
-   that something is absent. Phases 6 and 7 have not begun: add no stubs, flags or routes for them. **Never try a write on a live tenant** unless the maintainer has named the
+   that something is absent (one exception, for a recycle-bin entry, is in `commands/restore.rs`). Phases 6 and 7 have not begun: add no stubs, flags or routes for them. **Never try a write on a live tenant** unless the maintainer has named the
    site for it.
 2. **Every request is a `ReadRoute` or a `WriteRoute`** in `src/routes.rs`, and only `src/http.rs`
    sends. A new route also changes `tests/routes.rs` and `docs/api-notes.md`, and a new write

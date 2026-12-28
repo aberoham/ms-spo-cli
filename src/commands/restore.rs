@@ -134,7 +134,7 @@ impl Ready {
         let address = place.address(session.hosts()?);
         // An address looked up by itself gets 403 when nothing is there
         // (Observed). `locate` then asks by path, which answers 404.
-        let old = Target::Typed(Typed::path(place.path.clone()));
+        let old = Target::Typed(Typed::at(&place, session.hosts()?));
         free(env, session, &old).await?;
         let what = kind.as_str();
         let mut warnings = vec![
@@ -250,8 +250,8 @@ async fn free(env: &mut Env, session: &Session, old: &Target) -> Result<()> {
 }
 
 /// Whether SharePoint's answer is the one for an id that the bin does not hold:
-/// a 404, or 400 with this code (Observed). The id itself is a well-formed one,
-/// so nothing else in the request can be what the code complains of.
+/// a 404, or 400 with this code, which was seen for an entry that had just been
+/// restored. That it always means this is an Assumption.
 fn not_in_bin(error: &SpoError) -> bool {
     const NO_SUCH_ENTRY: &str = "-2147024809, System.ArgumentException";
     error.is_absent()
