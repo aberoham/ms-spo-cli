@@ -1,4 +1,4 @@
-//! `list list` and `list fields`.
+//! `list list`, `list get` and `list fields`.
 
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
@@ -29,7 +29,7 @@ pub const fn need(command: &'static str) -> Need {
     }
 }
 
-pub const NEEDS: &[Need] = &[need("list list"), need("list fields")];
+pub const NEEDS: &[Need] = &[need("list list"), need("list get"), need("list fields")];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum ListCommand {
@@ -41,6 +41,14 @@ Examples:
   spo list list /sites/finance --include-hidden --json"
     )]
     List(SiteLists),
+    #[command(
+        about = "Show one list or library",
+        after_help = "\
+Examples:
+  spo list get /sites/finance Invoices
+  spo list get /sites/finance 00000000-0000-4000-8000-000000000071 --json"
+    )]
+    Get(ListArgs),
     #[command(
         about = "Show the columns of a list, with the names that 'item list' takes",
         after_help = "\
@@ -111,6 +119,7 @@ fn site(text: &str) -> Result<Typed> {
 
 pub enum Ready {
     List { site: Typed, hidden: bool },
+    Get { target: ListTarget },
     Fields { target: ListTarget, hidden: bool },
 }
 
@@ -118,6 +127,7 @@ impl ListCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::List(_) => "list list",
+            Self::Get(_) => "list get",
             Self::Fields(_) => "list fields",
         }
     }
@@ -127,6 +137,9 @@ impl ListCommand {
             Self::List(args) => Ready::List {
                 site: site(&args.site)?,
                 hidden: args.include_hidden,
+            },
+            Self::Get(args) => Ready::Get {
+                target: args.check()?,
             },
             Self::Fields(args) => Ready::Fields {
                 target: args.target.check()?,
@@ -145,6 +158,7 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::List { site, hidden } => lists(env, options, session, &site, hidden).await,
+            Self::Get { target } => get(env, options, session, &target).await,
             Self::Fields { target, hidden } => fields(env, options, session, &target, hidden).await,
         }
     }
@@ -186,6 +200,35 @@ async fn lists(
             headers: &["TITLE", "TYPE", "ITEMS", "MODIFIED", "ID"],
             rows,
         },
+    )
+}
+
+async fn get(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    target: &ListTarget,
+) -> Result<Outcome> {
+    let (place, list) = target.open(env, session).await?;
+    let mut fields = about(session, &place, &list)?;
+    fields.extend([
+        ("Path", cell(&list.path)),
+        ("Type", list.kind().to_owned()),
+        ("Template", cell(&list.template)),
+        // SharePoint counts the rows it hides from the caller, and folders.
+        ("Items", cell(&list.items)),
+        ("Hidden", yes_no(list.hidden)),
+        ("Created", cell(&list.created)),
+        ("Modified", cell(&list.modified)),
+        ("ID", cell(&list.id)),
+    ]);
+    deliver(
+        env,
+        options,
+        list.to_json(),
+        1,
+        &Completeness::default(),
+        Human::Fields(fields),
     )
 }
 

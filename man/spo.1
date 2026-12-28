@@ -135,7 +135,7 @@ and the names accepted by
 .Cm item list ,
 including hidden columns with
 .Fl Fl include\-hidden .
-.It Cm list get
+.It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
 .It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
 Read rows of
@@ -159,8 +159,13 @@ stops after
 rows, and
 .Fl Fl jsonl
 streams JSON Lines.
-.It Cm item get
-Show one row from a list or library.
+.It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
+Show one row of a list or library by the id that
+.Cm item list
+shows.
+.Fl Fl field
+selects columns, as for
+.Cm item list .
 .It Cm search Ar kql
 Search SharePoint content through Microsoft Graph with a Keyword Query Language (KQL) query.
 .It Cm recycle\-bin list Ar site Oo Fl Fl stage Cm 1 | 2 Oc

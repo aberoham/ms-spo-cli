@@ -193,8 +193,8 @@ Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file li
 | `file list <target> [--recursive]` | read | G, R | 1 |
 | `file get <target>`, `file versions <target>` | read | G, R | 1 |
 | `file download <target> --out PATH` | read | G, R | 1 |
-| `list list <site>`, `list fields <site> <list>`, `list get` | read | R | 2 |
-| `item list <site> <list> [--filter EXPR] [--field NAME]`, `item get` | read | R | 2 |
+| `list list <site>`, `list get <site> <list>`, `list fields <site> <list>` | read | R | 2 |
+| `item list <site> <list> [--filter EXPR] [--field NAME]`, `item get <site> <list> <id> [--field NAME]` | read | R | 2 |
 | `search <KQL>` | read | G | 2 |
 | `recycle-bin list <site> [--stage 1\|2]` | read | R | 2 |
 
@@ -806,8 +806,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 
 ### Phase 2: lists and access reports (read-only)
 
-- **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built: `list list`,
-  `list fields` and `item list`. Not yet: `list get` and `item get`.
+- **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
   **2.3** `site admins`, `group`. **2.4** `access show`, `access broken`, `link list`.
   **2.5** `search`. **2.6** `recycle-bin list`. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel.

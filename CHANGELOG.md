@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `list get` and `item get`: one list, and one row of a list by its id.
 - `man spo`: a manual page, in the macOS and Linux archives.
 - The archives hold the program, the manual page, `LICENSE` and `NOTICE`. The documents and scripts
   stay in the repository, and messages that name a document give its web address.

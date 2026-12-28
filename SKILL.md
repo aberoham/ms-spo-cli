@@ -26,6 +26,7 @@ one, say that `spo` cannot do it yet.
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
 | Download | `spo file download <target> --out <path> --json` |
 | See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
+| Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
 | Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |

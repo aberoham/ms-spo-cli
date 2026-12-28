@@ -251,6 +251,27 @@ Needs:
 'spo doctor --for "list list"' checks these for your sign-in.
 ```
 
+## `spo list get`
+
+Show one list or library
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+
+```text
+Examples:
+  spo list get /sites/finance Invoices
+  spo list get /sites/finance 00000000-0000-4000-8000-000000000071 --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "list get"' checks these for your sign-in.
+```
+
 ## `spo list fields`
 
 Show the columns of a list, with the names that 'item list' takes
@@ -298,6 +319,31 @@ Needs:
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "item list"' checks these for your sign-in.
+```
+
+## `spo item get`
+
+Show one row of a list or library, by the id that 'spo item list' shows.
+
+Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<ID>` | Id of the row, a whole number |
+| `--field <NAME>` | Column to read, by the name 'spo list fields' shows; repeat it or separate names with commas (default: those SharePoint sends) |
+
+```text
+Examples:
+  spo item get /sites/finance Invoices 7
+  spo item get /sites/finance Invoices 7 --field Title,Status,Author/Title --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "item get"' checks these for your sign-in.
 ```
 
 ## `spo access mine`
