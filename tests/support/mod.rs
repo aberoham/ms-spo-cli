@@ -429,7 +429,8 @@ impl Harness {
                     } else {
                         "application/json;odata=nometadata"
                     };
-                    assert_eq!(request.headers["accept"], accept, "{host}{target}");
+                    let sent: Vec<_> = request.headers.get_all("accept").iter().collect();
+                    assert_eq!(sent, [accept], "{host}{target}");
                 }
             }
         }

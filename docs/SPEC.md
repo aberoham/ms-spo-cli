@@ -1,7 +1,8 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
-Status: v1.1, 2026-12-27. Phases 0 and 1 are built, except for the live checks of PR 1.9. **Nothing
-here has been checked against a live tenant.** Section 13 lists what changed while building.
+Status: v1.1, 2026-12-27. Phases 0 and 1 are built, except for the live checks of PR 1.9. Live
+checks have begun, and only what is marked Observed has been seen. Section 13 lists what changed while
+building.
 
 Target repository: `github.com/aberoham/ms-spo-cli`, MIT licence. Binary: `spo`.
 Sibling of `ms-entra-cli` (`entra`), `ms-purview-cli` (`purview`) and `ms-teams-cli` (`teams`).
@@ -10,7 +11,7 @@ Sibling of `ms-entra-cli` (`entra`), `ms-purview-cli` (`purview`) and `ms-teams-
 
 | Label | Meaning |
 |---|---|
-| **Observed** | Seen in a live call and recorded in `docs/api-notes.md`. None yet for SharePoint |
+| **Observed** | Seen in a live call and recorded in `docs/api-notes.md` |
 | **Docs** | Microsoft documentation |
 | **Community** | Another project's source, issue tracker or documentation |
 | **Derived** | Inferred from the above |

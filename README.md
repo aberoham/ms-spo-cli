@@ -5,8 +5,8 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
 
-> **Early days.** `spo` is built and tested against mock servers. It has not yet been run against a
-> live tenant. Where it relies on something nobody has confirmed, [the specification](docs/SPEC.md)
+> **Early days.** `spo` is built and tested against mock servers, and checks against a live tenant have
+> only begun. Where it relies on something nobody has confirmed, [the specification](docs/SPEC.md)
 > labels it an Assumption.
 
 `spo` is one Rust binary for people who work with SharePoint and OneDrive through Microsoft 365,
