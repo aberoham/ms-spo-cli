@@ -273,8 +273,41 @@ async fn a_link_for_named_people_says_whom_graph_names() {
             json!([sam, kim, nameless]),
             "users",
             4,
+            "unverified",
+            "without saying who",
+        ),
+        // Whoever is in a group could use it.
+        (
+            json!([sam, {"group": {"email": "kim@fabrikam.example"}}]),
+            "users",
+            4,
             "different",
-            "somebody without a name",
+            "a group or an app",
+        ),
+        (
+            json!([sam, {"siteUser": {"email": "kim@fabrikam.example",
+                                      "loginName": "c:0t.c|tenant|1"}}]),
+            "users",
+            4,
+            "different",
+            "a group or an app",
+        ),
+        // One person for two addresses, and two for one.
+        (
+            json!([{"user": {"email": "sam@contoso.example"},
+                    "siteUser": {"loginName": "i:0#.f|membership|kim@fabrikam.example"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([kim, {"user": {"email": "sam@contoso.example", "id": "1"}},
+                   {"user": {"email": "sam@contoso.example", "id": "2"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
         ),
         (
             json!([sam, kim]),
@@ -285,7 +318,9 @@ async fn a_link_for_named_people_says_whom_graph_names() {
         ),
     ] {
         let harness = ready(false).await;
-        has(&harness, &[link("L0", "view", "users")]).await;
+        let mut old = link("L0", "view", "users");
+        old["grantedToIdentitiesV2"] = json!([{"user": {"email": "lee@contoso.example"}}]);
+        has(&harness, &[old]).await;
         let mut made = link("L1", "view", scope);
         made["grantedToIdentitiesV2"] = people;
         let target = format!("{ITEM}/createLink");
@@ -312,9 +347,47 @@ async fn a_link_for_named_people_says_whom_graph_names() {
         assert!(effects.contains("does not ask for a mail"), "{effects}");
         let warnings = plan["warnings"].to_string();
         assert!(warnings.contains("outside your organisation: kim@fabrikam.example"));
+        assert!(warnings.contains("already for lee@contoso.example"));
+        if check == "verified" {
+            let people = &value["results"]["result"]["people"];
+            assert!(people[1]["loginName"]
+                .as_str()
+                .unwrap()
+                .contains("kim@fabrikam.example"));
+        }
         assert!(warnings.contains("for named people exists"), "{warnings}");
         assert_eq!(harness.written(GRAPH).await, 1);
     }
+}
+
+#[tokio::test]
+async fn an_approval_for_named_people_covers_the_links_that_exist() {
+    let args = create(&["--scope", "people", "--to", "sam#ext#@contoso.example"]);
+    let old = |who: &str| {
+        let mut old = link("L0", "view", "users");
+        old["grantedToIdentitiesV2"] = json!([{"user": {"email": who}}]);
+        old
+    };
+    let mut digests = Vec::new();
+    for who in ["lee@contoso.example", "kim@contoso.example"] {
+        let harness = ready(false).await;
+        has(&harness, &[old(who)]).await;
+        let run = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+        let plan = run.expect(0).json()["results"]["plan"].clone();
+        let warnings = plan["warnings"].to_string();
+        assert!(warnings.contains("outside your organisation: sam#ext#"));
+        digests.push(plan["digest"].clone());
+    }
+    assert_ne!(digests[0], digests[1]);
+    // No write is mounted: sending one would fail the test.
+    let harness = ready(false).await;
+    let target = format!("{ITEM}/permissions");
+    let first = json_response(200, json!({"value": [old("lee@contoso.example")]}));
+    harness.first(GRAPH, &target, 1, first).await;
+    has(&harness, &[old("kim@contoso.example")]).await;
+    let error = harness.run(&args).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("have changed since"), "{message}");
 }
 
 /// No write is mounted: sending one would fail the test.
@@ -543,6 +616,10 @@ async fn the_safety_options_hold_for_links() {
                 "--to",
                 "a@contoso.example,b@contoso.example",
             ]),
+            "one address",
+        ),
+        (
+            create(&["--scope", "people", "--to", "a\u{200b}b@contoso.example"]),
             "one address",
         ),
         (

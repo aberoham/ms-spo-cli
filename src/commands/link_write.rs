@@ -1,10 +1,13 @@
 //! `link create` and `link revoke`.
 
+use std::collections::HashSet;
+
 use clap::{Args, ValueEnum};
 use serde_json::{json, Value};
 
 use super::delete::is_the_document;
 use super::file::{ids, locate, Target, TargetArgs};
+use super::group_write::stand_in;
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE, SHAREPOINT_READ};
 use crate::cli::Outcome;
@@ -13,7 +16,7 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::Listing;
 use crate::http::WriteAnswer;
-use crate::model::link::Link;
+use crate::model::link::{Link, Person};
 use crate::model::wire::{Item, ItemKind};
 use crate::odata::is_moment;
 use crate::output::{hidden_characters, OutputOptions};
@@ -153,6 +156,7 @@ impl LinkCreate {
             if parts.len() != 2
                 || parts.iter().any(|part| part.is_empty())
                 || address.contains(|c: char| c.is_whitespace() || ",;|<>\"".contains(c))
+                || !hidden_characters(&address).is_empty()
             {
                 return Err(SpoError::message(
                     "--to takes one address, such as sam@contoso.example. Repeat it for more people",
@@ -323,19 +327,41 @@ async fn create(
                 .to_owned(),
         );
     }
-    let ending = session.account.email.to_lowercase();
-    let ending = ending.rsplit('@').next().unwrap_or_default();
-    let elsewhere: Vec<&str> = wanted
-        .people
-        .iter()
-        .filter(|person| person.rsplit('@').next() != Some(ending))
-        .map(String::as_str)
-        .collect();
-    if !elsewhere.is_empty() {
-        warnings.push(format!(
-            "these addresses do not end like yours, so they may be outside your organisation: {}",
-            elsewhere.join(", ")
-        ));
+    if wanted.scope == Scope::People {
+        let account = session.account.email.to_lowercase();
+        let ending = account.split_once('@').map(|(_, ending)| ending);
+        // How the directory writes the sign-in address of a guest (Docs).
+        let elsewhere: Vec<&str> = wanted
+            .people
+            .iter()
+            .filter(|person| {
+                person.contains("#ext#") || person.split_once('@').map(|(_, end)| end) != ending
+            })
+            .map(String::as_str)
+            .collect();
+        warnings.push(if elsewhere.is_empty() {
+            "spo cannot tell whether these people belong to your organisation. A guest can have an \
+             address like yours"
+                .to_owned()
+        } else {
+            format!(
+                "these addresses may be of people outside your organisation: {}",
+                elsewhere.join(", ")
+            )
+        });
+        let known: Vec<String> = before
+            .items
+            .iter()
+            .filter_map(Link::read)
+            .filter(|link| wanted.is_like(link))
+            .flat_map(|link| link.named())
+            .collect();
+        if !known.is_empty() {
+            warnings.push(format!(
+                "links of this type exist already for {}",
+                known.join(", ")
+            ));
+        }
     }
     if equal {
         warnings.push(
@@ -364,15 +390,21 @@ async fn create(
         body["expirationDateTime"] = time.as_str().into();
     }
     if wanted.scope == Scope::People {
-        // In the reference of the beta alone, but others send it to v1.0
-        // (Community). If it is not heeded, the link is for nobody, and the
-        // look afterwards shows that.
+        // In the reference of the beta alone. Another tool sends it to v1.0
+        // (Community). That it is heeded there is an Assumption, so the look
+        // afterwards has to show the people.
         body["recipients"] = wanted
             .people
             .iter()
             .map(|person| json!({ "email": person }))
             .collect();
     }
+    // Graph may give one of those links, so the approval is for them too.
+    let alike_before = alike(&before.items, wanted);
+    let version = match wanted.scope {
+        Scope::People => Some(stand_in(&json!([item.e_tag, alike_before]))),
+        _ => item.e_tag.clone(),
+    };
     let plan = WritePlan::new(
         session,
         PlanInput {
@@ -384,7 +416,7 @@ async fn create(
             body,
             // The request takes no version, so the item is looked at again.
             if_match: None,
-            version: item.e_tag.clone(),
+            version,
             content: None,
             effects,
             warnings,
@@ -407,12 +439,29 @@ async fn create(
                 item.kind,
             )
         };
-        if same(&now) == same(item) {
-            return Ok(());
+        if same(&now) != same(item) {
+            return refuse(
+                "the item has changed since the plan was made. Look at it, then run the command \
+                 again",
+            );
         }
-        refuse(
-            "the item has changed since the plan was made. Look at it, then run the command again",
-        )
+        if wanted.scope == Scope::People {
+            let now = graph::permissions(&session.transport, drive, id, &mut env.stderr)
+                .await
+                .map_err(|error| {
+                    error.context("nothing was sent, because the links could not be read again")
+                })?;
+            if now.stopped.is_some()
+                || now.items.iter().any(Link::unreadable)
+                || alike(&now.items, wanted) != alike_before
+            {
+                return refuse(
+                    "the links of the item have changed since the plan was made, or could not all \
+                     be read again. Run the command again",
+                );
+            }
+        }
+        Ok(())
     };
     let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
         Progress::Done(outcome) => return Ok(outcome),
@@ -527,6 +576,93 @@ fn unnamed(why: &str, before: &[Value], after: &Result<Listing>, wanted: &Wanted
     })
 }
 
+/// How the people that Graph names differ from those asked for, and whether
+/// that is sure. `None` only if each address is one person's and nobody else
+/// is there.
+fn differs_in_people(link: &Link, wanted: &Wanted) -> Option<(bool, String)> {
+    let shown = |people: &[&Person]| {
+        let names: Vec<String> = people.iter().filter_map(|person| person.shown()).collect();
+        names.join(", ")
+    };
+    let many: Vec<&Person> = link.people.iter().filter(|one| one.is_many).collect();
+    if !many.is_empty() {
+        let names = shown(&many);
+        return Some((
+            true,
+            format!("it is for a group or an app, and not only for people: {names}"),
+        ));
+    }
+    let missing: Vec<&str> = wanted
+        .people
+        .iter()
+        .filter(|address| !link.people.iter().any(|person| person.is(address)))
+        .map(String::as_str)
+        .collect();
+    let others: Vec<&Person> = link
+        .people
+        .iter()
+        .filter(|person| !wanted.people.iter().any(|address| person.is(address)))
+        .collect();
+    if !missing.is_empty() {
+        let missing = missing.join(", ");
+        let text = if others.is_empty() {
+            format!("Microsoft Graph does not show that it is for {missing}")
+        } else {
+            // Somebody can have more than one address.
+            format!(
+                "Microsoft Graph names {} and not {missing}. That may be another address of the same \
+                 person, or somebody else",
+                shown(&others)
+            )
+        };
+        return Some((false, text));
+    }
+    if others.iter().any(|person| person.shown().is_none()) {
+        return Some((
+            false,
+            "Microsoft Graph also shows somebody without saying who".to_owned(),
+        ));
+    }
+    if !others.is_empty() {
+        return Some((true, format!("it is also for {}", shown(&others))));
+    }
+    let both = link.people.iter().any(|person| {
+        let theirs = wanted.people.iter().filter(|address| person.is(address));
+        theirs.count() > 1
+    });
+    let shared = wanted.people.iter().any(|address| {
+        let ids: HashSet<&String> = link
+            .people
+            .iter()
+            .filter(|person| person.is(address))
+            .filter_map(|person| person.id.as_ref())
+            .collect();
+        ids.len() > 1
+    });
+    (both || shared).then(|| {
+        (
+            false,
+            "Microsoft Graph's answer does not show one person for each address".to_owned(),
+        )
+    })
+}
+
+/// The links that Graph may give instead of a new one, and whom they are for.
+fn alike(links: &[Value], wanted: &Wanted) -> Vec<String> {
+    let mut found: Vec<String> = links
+        .iter()
+        .filter_map(Link::read)
+        .filter(|link| wanted.is_like(link))
+        .map(|link| {
+            let mut people = link.named();
+            people.sort_unstable();
+            json!([link.id, link.expires, people]).to_string()
+        })
+        .collect();
+    found.sort_unstable();
+    found
+}
+
 /// Whether what Graph shows under the new link's id is what was asked for.
 fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
     let value = match found {
@@ -578,45 +714,14 @@ fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
             time,
         );
     }
-    if wanted.scope == Scope::People && link.scope.as_deref() == Some(wanted.scope.as_sent()) {
-        let missing: Vec<&str> = wanted
-            .people
-            .iter()
-            .filter(|address| !link.people.iter().any(|person| person.is(address)))
-            .map(String::as_str)
-            .collect();
-        let others: Vec<String> = link
-            .people
-            .iter()
-            .filter(|person| !wanted.people.iter().any(|address| person.is(address)))
-            .map(|person| {
-                person
-                    .shown()
-                    .unwrap_or_else(|| "somebody without a name".to_owned())
-            })
-            .collect();
-        let shown = match (missing.is_empty(), others.is_empty()) {
-            (true, true) => None,
-            // Somebody can have more than one address.
-            (false, false) => Some(format!(
-                "Microsoft Graph names {} and not {}. That may be another address of the same person, \
-                 or somebody else",
-                others.join(", "),
-                missing.join(", ")
-            )),
-            (true, false) => Some(format!("it is also for {}", others.join(", "))),
-            (false, true) => Some(format!(
-                "Microsoft Graph does not show that it is for {}",
-                missing.join(", ")
-            )),
-        };
-        if let Some(shown) = shown {
-            let text = format!(
+    // For another kind of link the difference is told already.
+    if wanted.scope == Scope::People && link.scope.as_deref().is_none_or(|scope| scope == "users") {
+        if let Some((sure, shown)) = differs_in_people(&link, wanted) {
+            let mut text = format!(
                 "the link was made, but {shown}. Look at it with 'spo link list', and revoke it if it \
                  is not what you want"
             );
             // Whatever else is not as it was asked for is told as well.
-            let mut text = text;
             if !wrong.is_empty() {
                 text = format!("{text}. It also differs in {}", wrong.join(" and "));
             }
@@ -626,10 +731,10 @@ fn compare(found: &Result<Value>, id: &str, wanted: &Wanted) -> Check {
                     silent.join(" and ")
                 );
             }
-            return if wrong.is_empty() && !missing.is_empty() {
-                Check::Unverified(text)
-            } else {
+            return if sure || !wrong.is_empty() {
                 Check::Different(text)
+            } else {
+                Check::Unverified(text)
             };
         }
     }

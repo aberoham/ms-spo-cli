@@ -11,18 +11,23 @@ pub struct Person {
     pub email: Option<String>,
     /// How SharePoint names them, with the address that they sign in with.
     pub login: Option<String>,
+    /// Their id in the directory.
+    pub id: Option<String>,
+    /// Whether Graph calls it a group or an app, which is never one person.
+    pub is_many: bool,
 }
 
 impl Person {
-    /// Whether this address is theirs, as far as Graph says.
+    /// Whether this address is that of this one person, as far as Graph says.
     pub fn is(&self, address: &str) -> bool {
         let same = |known: &str| known.to_lowercase() == address.to_lowercase();
-        self.email.as_deref().is_some_and(same)
-            || self
-                .login
-                .as_deref()
-                .and_then(|login| login.strip_prefix("i:0#.f|membership|"))
-                .is_some_and(same)
+        let login = self.login.as_ref().map(|login| login.to_lowercase());
+        !self.is_many
+            && (self.email.as_deref().is_some_and(same)
+                || login
+                    .as_deref()
+                    .and_then(|login| login.strip_prefix("i:0#.f|membership|"))
+                    .is_some_and(same))
     }
 
     pub fn shown(&self) -> Option<String> {
@@ -75,10 +80,19 @@ impl Link {
                     .iter()
                     .find_map(|kind| text(identity, &[kind, name]))
             };
+            let login = text(identity, &["siteUser", "loginName"]);
             Person {
                 name: find("displayName"),
                 email: find("email"),
-                login: text(identity, &["siteUser", "loginName"]),
+                // The login name of a group has another claim than "i:".
+                is_many: ["group", "siteGroup", "application"]
+                    .iter()
+                    .any(|kind| identity.get(kind).is_some_and(|value| !value.is_null()))
+                    || login
+                        .as_ref()
+                        .is_some_and(|login| !login.to_lowercase().starts_with("i:")),
+                id: text(identity, &["user", "id"]),
+                login,
             }
         };
         Some(Self {
@@ -133,7 +147,11 @@ impl Link {
             "hasPassword": self.password,
             "preventsDownload": self.prevents_download,
             "people": self.people.iter()
-                .map(|person| json!({"displayName": person.name, "email": person.email}))
+                .map(|person| json!({
+                    "displayName": person.name,
+                    "email": person.email,
+                    "loginName": person.login,
+                }))
                 .collect::<Vec<_>>(),
         })
     }

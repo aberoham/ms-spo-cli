@@ -27,7 +27,7 @@ labels are those of [the specification](SPEC.md).
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. That it is 404 once revoked: Assumption |
 | Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs, and Observed for `organization`: 201, or 200 with an equal link that exists, which has the same id |
-| Make a link for named people | The same request, with `scope` `users` and `recipients`, a list of `email` | Docs name `recipients` for the beta only. That v1.0 heeds it: Community (`cli-microsoft365` sends it). The documented way takes a second write, `POST /shares/{id}/permission/grant` |
+| Make a link for named people | The same request, with `scope` `users` and `recipients`, a list of `email` | Docs name `recipients` for the beta only. `cli-microsoft365` sends it to v1.0 (Community). That it is heeded there: Assumption, Q25. The documented way takes a second write, `POST /shares/{id}/permission/grant` |
 | Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound` |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
