@@ -1294,6 +1294,11 @@ async fn groups_and_their_members() {
         .run(&["group", "members", SITE, "6"])
         .await
         .expect(1);
+    let other = json!({"Id": 5, "Title": "Finance Visitors"});
+    let target = format!("{groups}/getbyname('Finance%20Members')?{select}");
+    harness.json(TENANT, &target, other).await;
+    let args = ["group", "members", SITE, "Finance Members"];
+    harness.run(&args).await.expect(1);
     let closed = json!({"Id": 7, "Title": "Closed", "OnlyAllowMembersViewMembership": true});
     harness
         .json(TENANT, &format!("{groups}(7)?{select}"), closed)
