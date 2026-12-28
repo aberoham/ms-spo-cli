@@ -371,7 +371,7 @@ Needs:
 
 ## `spo recycle-bin list`
 
-List what is in the recycle bin of a site: files, folders, rows and lists, with who deleted each and when. The bin belongs to the whole site collection, so a subsite shows the same one. If SharePoint refuses that, the command shows the first stage of the bin of the site you named, says so, and exits 4.
+List what is in the recycle bin of a site: files, folders, rows and lists, with who deleted each and when. The bin belongs to the whole site collection, so a subsite shows the same one. If SharePoint refuses that, the command shows the first stage of the bin of the site you named, says so, and exits 4. That bin has no second stage, so with --stage 2 a refusal is an error.
 
 What is deleted goes to the first stage. What is deleted from there goes to the second.
 
