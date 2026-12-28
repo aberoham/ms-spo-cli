@@ -232,7 +232,7 @@ Needs:
 
 ## `spo folder create`
 
-Create one folder. The command shows its plan and asks before it sends anything. It sends the request once, then reads the folder back.
+Create one folder. The command shows its plan and asks before it changes anything. It sends the request once, then reads the folder back.
 
 The folder that holds the new one must exist: folder create makes no other folder. If the name is taken, it changes nothing and fails.
 
@@ -427,7 +427,7 @@ Needs:
 | `--wrap-untrusted` | In JSON, wrap text that tenant users wrote (names, titles, descriptions, paths, addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true] |
 | `--ca-bundle <FILE>` | Trust the certificates in this PEM file besides the system's, for a proxy that inspects TLS [env: SPO_CA_BUNDLE] |
 | `--no-write` | Refuse every command that changes the tenant [env: SPO_NO_WRITE=true] |
-| `--dry-run` | For a command that changes the tenant: show the plan and send nothing, even with --yes |
+| `--dry-run` | For a command that changes the tenant: show the plan and change nothing, even with --yes |
 | `--yes` | Approve the change without being asked |
 | `--expect-digest <DIGEST>` | Send the change only if its plan has this digest; it still needs approval |
 

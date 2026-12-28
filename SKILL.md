@@ -37,7 +37,7 @@ browser. Quote it. Type a path as people see it, without `%20`.
 
 ## Changing things
 
-1. `spo folder create '<whole path of the new folder>' --dry-run --json`. It sends nothing.
+1. `spo folder create '<whole path of the new folder>' --dry-run --json`. It only reads.
 2. Show the person `results.plan`: the `effects`, the `warnings` and the account. Ask whether to go on.
 3. Only after a yes, run it again with `--yes --expect-digest <results.plan.digest> --json` in place of
    `--dry-run`. The digest makes sure that what is sent is what the person saw.

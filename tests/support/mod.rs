@@ -191,6 +191,11 @@ impl Harness {
     }
 
     pub fn store_sign_in(&self, access: Access, graph_scope: &str) {
+        self.store_sign_in_of(ALEX_OID, access, graph_scope);
+    }
+
+    /// The same address, for the person with this object id.
+    pub fn store_sign_in_of(&self, oid: &str, access: Access, graph_scope: &str) {
         let expires_at = self.now() + jiff::SignedDuration::from_mins(60);
         let token = |name: &str, scope: &str| AccessToken {
             token: SecretString::new(format!("canary-{name}-access-0001")),
@@ -209,7 +214,7 @@ impl Harness {
         self.store_credential(&Credential {
             email: ALEX.into(),
             tid: TENANT_ID.into(),
-            oid: ALEX_OID.into(),
+            oid: oid.into(),
             client_id: CLIENT_ID.into(),
             tenant_id: TENANT_ID.into(),
             hosts: Some(TenantHosts::parse(TENANT).unwrap()),

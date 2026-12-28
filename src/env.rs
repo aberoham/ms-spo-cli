@@ -396,8 +396,9 @@ pub struct Env {
     pub trace: Option<Arc<crate::trace::TraceSink>>,
     /// Where a person approves a write.
     pub input: Arc<dyn Input>,
-    /// A write was sent and its outcome has not been reported yet.
-    pub unsettled_write: bool,
+    /// A write was sent and not refused, so this run may have changed the
+    /// tenant, whatever happens to its output.
+    pub sent_write: bool,
 }
 
 /// One of the writes that store a sign-in, in the order they are made.
@@ -474,7 +475,7 @@ impl Env {
             interrupt: Arc::new(CtrlC),
             trace: None,
             input: Arc::new(Stdin),
-            unsettled_write: false,
+            sent_write: false,
         }
     }
 
@@ -519,7 +520,7 @@ impl Env {
             interrupt: Arc::new(ManualInterrupt::default()),
             trace: None,
             input: Arc::new(ScriptedInput::default()),
-            unsettled_write: false,
+            sent_write: false,
         }
     }
 }

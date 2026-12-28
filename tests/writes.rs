@@ -65,6 +65,19 @@ async fn a_person_sees_the_plan_and_is_asked() {
             assert!(shown.contains("Not applied:"), "{shown}");
         }
     }
+    // Both streams must be a terminal: a "y" from a pipe is no answer.
+    for (stdin, stderr) in [(true, false), (false, true)] {
+        let harness = ready().await;
+        harness
+            .run_with(RUN, move |env, _| {
+                env.stdin_is_terminal = stdin;
+                env.stderr_is_terminal = stderr;
+                env.input = Arc::new(ScriptedInput::new(&["y"]));
+            })
+            .await
+            .expect(3);
+        assert_eq!(harness.written(GRAPH).await, 0);
+    }
 }
 
 #[tokio::test]
@@ -90,7 +103,7 @@ async fn a_dry_run_sends_nothing_and_its_digest_approves_only_that_plan() {
     let text = ready().await;
     let run = text.run(&[RUN, &["--dry-run"]].concat()).await.expect(0);
     assert!(run.stdout().contains(&digest), "{}", run.stdout());
-    assert!(run.stdout().contains("nothing was sent"));
+    assert!(run.stdout().contains("nothing was changed"));
     assert_eq!(text.written(GRAPH).await, 0);
 
     for (digest, code, sent) in [(digest, 0, 1), ("0".repeat(64), 3, 0)] {
@@ -193,18 +206,20 @@ async fn a_taken_name_a_missing_parent_and_a_failed_check_send_nothing() {
     let run = harness.run(&yes).await.expect(1);
     assert_eq!(run.json()["error"]["code"], "AlreadyExists");
 
-    // Anything but a 404 is no sign that the name is free.
-    let harness = Harness::signed_in(Access::Write).await;
-    harness.json(GRAPH, &holder_target(), library()).await;
-    harness
-        .on(
-            GRAPH,
-            &child_target("2027"),
-            graph_error(403, "accessDenied"),
-        )
-        .await;
-    let run = harness.run(&yes).await.expect(1);
-    assert_eq!(run.json()["error"]["code"], "AccessDenied");
+    // Anything but a 404 is no sign that the name is free, even when its
+    // code speaks of a missing file.
+    let missing = "-2147024894, System.IO.FileNotFoundException";
+    for (answer, code) in [
+        (graph_error(403, "accessDenied"), "AccessDenied"),
+        (sharepoint_error(500, missing), "NotFoundOrHidden"),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        harness.json(GRAPH, &holder_target(), library()).await;
+        harness.on(GRAPH, &child_target("2027"), answer).await;
+        let run = harness.run(&yes).await.expect(1);
+        assert_eq!(run.json()["error"]["code"], code);
+        assert_eq!(harness.written(GRAPH).await, 0);
+    }
 
     // The parent is a file.
     let harness = Harness::signed_in(Access::Write).await;
@@ -238,7 +253,7 @@ async fn a_taken_name_a_missing_parent_and_a_failed_check_send_nothing() {
 
 #[tokio::test]
 async fn an_awkward_name_is_sent_as_typed() {
-    for name in ["Q1 #2 & 100% + 'x'", "a%20b", "דוחות 📁"] {
+    for name in ["Q1 #2 & 100% + 'x'", "a%20b", "דוחות 📁", "Q\u{200B}1"] {
         let harness = Harness::signed_in(Access::Write).await;
         mount_free_name(&harness, name).await;
         let made = new_folder("NEW", name);
@@ -258,8 +273,10 @@ async fn an_awkward_name_is_sent_as_typed() {
             .expect(0);
         let results = &run.json()["results"];
         assert_eq!(results["result"]["name"], *name);
-        let warnings = results["plan"]["warnings"].as_array().unwrap().len();
-        assert_eq!(warnings, usize::from(name == "a%20b"));
+        let warnings = results["plan"]["warnings"].to_string();
+        assert_eq!(warnings.contains("not decoded"), name == "a%20b");
+        assert_eq!(warnings.contains("U+200B"), name.contains('\u{200B}'));
+        assert_eq!(warnings == "[]", !warnings.contains("the name holds"));
     }
 }
 
@@ -284,6 +301,7 @@ async fn an_interrupt_after_sending_says_that_the_change_may_have_been_made() {
     let (run, ()) = tokio::join!(run, press);
     let run = run.expect(130);
     assert_eq!(run.json()["error"]["code"], "InterruptedWrite");
+    assert_eq!(harness.written(GRAPH).await, 1);
 }
 
 #[tokio::test]
@@ -304,4 +322,80 @@ async fn a_trace_holds_the_write_and_no_token() {
         .collect::<Vec<_>>();
     assert_eq!(written.len(), 1);
     assert!(written[0].contains("conflictBehavior"), "{}", written[0]);
+}
+
+/// Exit 1 would say that nothing changed.
+#[tokio::test]
+async fn a_change_whose_outcome_cannot_be_printed_exits_4() {
+    struct Closed;
+    impl std::io::Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+    }
+    for (option, code, sent) in [("--yes", 4, 1), ("--dry-run", 1, 0)] {
+        for json in [&["--json"][..], &[]] {
+            let harness = ready().await;
+            let run = harness
+                .run_with(&[RUN, &[option], json].concat(), |env, _| {
+                    env.stdout = ms_spo_cli::redact::RedactingWriter::new(
+                        Box::new(Closed),
+                        env.redactor.clone(),
+                    );
+                })
+                .await
+                .expect(code);
+            assert_eq!(harness.written(GRAPH).await, sent);
+            let warned = run.stderr().contains("may have been made");
+            assert_eq!(warned, sent == 1, "{}", run.stderr());
+        }
+    }
+}
+
+/// The digest is of the request and of who makes it.
+#[tokio::test]
+async fn another_person_or_another_name_is_another_plan() {
+    async fn digest(oid: &str, name: &str) -> String {
+        let harness = Harness::new().await;
+        harness.store_sign_in_of(oid, Access::Write, &graph_scope(Access::Write));
+        mount_free_name(&harness, name).await;
+        let path = format!("/sites/finance/Docs/{name}");
+        let args = ["folder", "create", &path, "--dry-run", "--json"];
+        let run = harness.run(&args).await.expect(0);
+        let digest = &run.json()["results"]["plan"]["digest"];
+        digest.as_str().unwrap().to_owned()
+    }
+    let base = digest(ALEX_OID, "2027").await;
+    assert_eq!(base, digest(ALEX_OID, "2027").await);
+    assert_ne!(base, digest(ALEX_OID, "2028").await);
+    let other = "00000000-0000-4000-8000-000000000012";
+    assert_ne!(base, digest(other, "2027").await);
+}
+
+#[tokio::test]
+async fn a_plan_is_cleaned_and_its_tenant_text_is_marked() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let mut library = new_folder("ROOT", "Docs");
+    // A registered secret, written in an encoded form.
+    library["webUrl"] = "https://contoso.sharepoint.com/canary%2Drefresh%2D0001".into();
+    harness.json(GRAPH, &holder_target(), library).await;
+    harness
+        .on(
+            GRAPH,
+            &child_target("2027"),
+            graph_error(404, "itemNotFound"),
+        )
+        .await;
+    let run = harness.run(&[RUN, &["--dry-run"]].concat()).await.expect(0);
+    assert!(!run.stdout().contains("canary"), "{}", run.stdout());
+    let args = [RUN, &["--dry-run", "--json", "--wrap-untrusted"]].concat();
+    let run = harness.run(&args).await.expect(0);
+    let effect = run.json()["results"]["plan"]["effects"][0].clone();
+    assert!(
+        effect.as_str().unwrap().starts_with("[UNTRUSTED:"),
+        "{effect}"
+    );
 }

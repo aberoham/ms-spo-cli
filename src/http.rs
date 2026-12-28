@@ -602,13 +602,18 @@ impl Transport {
             cut.as_deref(),
             &mut *log,
         );
-        self.log_reply(&reply, took, log);
+        self.log_reply(&reply, took, &mut *log);
         match status {
             408 | 429 => {}
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
+                let expected = route.success();
                 let answer = match (cut, self.json(&url, reply)) {
                     (Some(reason), _) => WriteAnswer::Unclear(reason),
+                    // 202, say, would mean that it is still to be done.
+                    (None, Ok(_)) if status != expected => WriteAnswer::Unclear(format!(
+                        "{host} answered HTTP {status} where HTTP {expected} means that it was done"
+                    )),
                     (None, Ok(value)) => WriteAnswer::Accepted(value),
                     (None, Err(error)) => WriteAnswer::Unclear(error.to_string()),
                 };
@@ -617,6 +622,17 @@ impl Transport {
             _ => {}
         }
         let reason = self.refusal(&host, &reply).to_string();
+        // For the read that follows; the write is not repeated.
+        if let Some(asked) = header(&reply.headers, RETRY_AFTER.as_str())
+            .and_then(|value| retry_after(&value, self.clock.now()))
+            .filter(|asked| *asked <= MAX_RETRY_AFTER)
+        {
+            self.log(
+                &mut *log,
+                &format!("waiting {} ms before looking", asked.as_millis()),
+            );
+            self.pause(asked).await;
+        }
         Ok((plan, WriteAnswer::Unclear(reason)))
     }
 
@@ -1060,6 +1076,10 @@ impl Transport {
                 attempt + 1
             ),
         );
+        self.pause(wait).await;
+    }
+
+    async fn pause(&self, wait: Duration) {
         *self
             .waited
             .lock()

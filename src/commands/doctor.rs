@@ -352,6 +352,8 @@ struct SiteStatus {
     resource: Resource,
     graph: Status,
     web: Status,
+    /// Read-only or locked: nobody can change anything in it.
+    locked: bool,
 }
 
 /// What can be told about one site.
@@ -460,6 +462,9 @@ async fn site(
         resource: place.resource,
         graph,
         web,
+        locked: ["readOnly", "writeLocked"]
+            .iter()
+            .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true)),
     };
     Ok((checks, status, details))
 }
@@ -547,7 +552,19 @@ fn command(
         })
         .collect();
     let any = |status| answers.contains(&status);
-    if !any(Status::Missing) && !any(Status::Unknown) {
+    if site.locked && need.access.writes() {
+        (
+            Status::Missing,
+            "this site is locked against changes".to_owned(),
+        )
+    } else if !any(Status::Missing) && !any(Status::Unknown) && need.access.writes() {
+        (
+            Status::Unknown,
+            "the site answers; it depends on your permissions on the folder: 'spo access mine \
+             <folder>'"
+                .to_owned(),
+        )
+    } else if !any(Status::Missing) && !any(Status::Unknown) {
         (Status::Have, "on this site".to_owned())
     } else if need.command == "site get" && any(Status::Have) {
         (

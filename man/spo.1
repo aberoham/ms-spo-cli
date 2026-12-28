@@ -519,7 +519,7 @@ A
 or
 .Cm unverified
 result exits 4.
-If a write times out or returns HTTP 408, 429, 5xx or an unreadable body,
+If a write times out, returns HTTP 408, 429 or 5xx, or succeeds with an unreadable body,
 .Nm
 reports an unknown outcome and reads back to see what happened.
 .Pp
@@ -573,7 +573,8 @@ and
 when present), while
 .Fl Fl results\-only
 prints only
-.Li results .
+.Li results ,
+except for a write that was not applied.
 Errors with
 .Fl Fl json
 use

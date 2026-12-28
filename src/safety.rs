@@ -18,6 +18,7 @@ use crate::env::{Env, Input};
 use crate::error::{Result, SpoError};
 use crate::http::WriteAnswer;
 use crate::output::{sanitize, OutputFormat, OutputOptions};
+use crate::redact::Redactor;
 use crate::routes::WriteRoute;
 
 /// What a command gives to build its plan.
@@ -61,6 +62,8 @@ impl WritePlan {
         let digest = digest(&[
             account.to_lowercase().as_bytes(),
             tenant.to_lowercase().as_bytes(),
+            // An address can pass to another person.
+            session.account.oid.to_lowercase().as_bytes(),
             input.route.method().as_bytes(),
             host.as_bytes(),
             path.as_bytes(),
@@ -106,10 +109,11 @@ impl WritePlan {
     }
 
     /// The plan for a person.
-    fn write_text(&self, out: &mut dyn Write) -> Result<()> {
+    fn write_text(&self, out: &mut dyn Write, redactor: &Redactor) -> Result<()> {
+        let clean = |text: &str| sanitize(&redactor.redact_encoded(text));
         writeln!(out, "Plan: spo {}", self.command)?;
         for effect in &self.effects {
-            writeln!(out, "  {}", sanitize(effect))?;
+            writeln!(out, "  {}", clean(effect))?;
         }
         for (label, value) in [
             ("account", self.account.clone()),
@@ -121,13 +125,13 @@ impl WritePlan {
             ("body", String::from_utf8_lossy(&self.body).into_owned()),
             ("digest", self.digest.clone()),
         ] {
-            writeln!(out, "  {:<8} {}", format!("{label}:"), sanitize(&value))?;
+            writeln!(out, "  {:<8} {}", format!("{label}:"), clean(&value))?;
         }
         for line in &self.preflight {
-            writeln!(out, "  checked: {}", sanitize(line))?;
+            writeln!(out, "  checked: {}", clean(line))?;
         }
         for line in &self.warnings {
-            writeln!(out, "  warning: {}", sanitize(line))?;
+            writeln!(out, "  warning: {}", clean(line))?;
         }
         Ok(())
     }
@@ -201,12 +205,12 @@ impl NotApplied {
     fn message(self) -> &'static str {
         match self {
             Self::ConfirmationRequired => {
-                "nothing was sent, because nobody approved the plan. Add --yes to approve it, or \
+                "nothing was changed, because nobody approved the plan. Add --yes to approve it, or \
                  run the command in a terminal without --no-input to be asked"
             }
-            Self::Declined => "nothing was sent, because the plan was declined",
+            Self::Declined => "nothing was changed, because the plan was declined",
             Self::DigestMismatch => {
-                "nothing was sent, because this is not the plan that --expect-digest names. \
+                "nothing was changed, because this is not the plan that --expect-digest names. \
                  Compare it with the one that was approved"
             }
         }
@@ -229,6 +233,7 @@ async fn decide(
     interactive: bool,
     input: &dyn Input,
     prompt: &mut (dyn Write + Send),
+    redactor: &Redactor,
 ) -> Result<Decision> {
     let mismatch = approval
         .expect_digest
@@ -252,7 +257,7 @@ async fn decide(
     if approval.no_input || !interactive {
         return Ok(Decision::NotApplied(plan, NotApplied::ConfirmationRequired));
     }
-    plan.write_text(prompt)?;
+    plan.write_text(prompt, redactor)?;
     write!(prompt, "Apply? [y/N] ")?;
     prompt.flush()?;
     let answer = input.read_line().await?;
@@ -295,15 +300,25 @@ pub async fn begin(
 ) -> Result<Progress> {
     let interactive = env.stdin_is_terminal && env.stderr_is_terminal;
     let input = env.input.clone();
+    let redactor = env.redactor.clone();
     let json = options.format == OutputFormat::Json;
-    match decide(plan, approval, interactive, input.as_ref(), &mut env.stderr).await? {
+    match decide(
+        plan,
+        approval,
+        interactive,
+        input.as_ref(),
+        &mut env.stderr,
+        &redactor,
+    )
+    .await?
+    {
         Decision::DryRun(plan) => {
             if json {
                 let document = document(env, options, &plan)?;
                 return Ok(Progress::Done(Outcome::finished(0, Some(document))));
             }
-            plan.write_text(&mut env.stdout)?;
-            writeln!(env.stdout, "Dry run: nothing was sent.")?;
+            plan.write_text(&mut env.stdout, &redactor)?;
+            writeln!(env.stdout, "Dry run: nothing was changed.")?;
             Ok(Progress::Done(Outcome::finished(0, None)))
         }
         Decision::NotApplied(plan, reason) => {
@@ -320,19 +335,19 @@ pub async fn begin(
                 return Ok(Progress::Done(Outcome::finished(3, Some(document))));
             }
             if reason != NotApplied::Declined {
-                plan.write_text(&mut env.stderr)?;
+                plan.write_text(&mut env.stderr, &redactor)?;
             }
             writeln!(env.stderr, "Not applied: {}", reason.message())?;
             Ok(Progress::Done(Outcome::finished(3, None)))
         }
         Decision::Approved(write) => {
-            // From here to the report, an interrupt must say that the change
-            // may have been made.
-            env.unsettled_write = true;
+            // From here on, whatever stops the command must say that the
+            // change may have been made.
+            env.sent_write = true;
             match session.transport.send(write, &mut env.stderr).await {
                 Ok((plan, answer)) => Ok(Progress::Sent(Box::new(Sent { plan, answer }))),
                 Err(error) => {
-                    env.unsettled_write = false;
+                    env.sent_write = false;
                     Err(error)
                 }
             }
@@ -395,7 +410,6 @@ pub fn report(
     result: Option<Value>,
     mut fields: Vec<(&'static str, String)>,
 ) -> Result<Outcome> {
-    env.unsettled_write = false;
     let (applied, reasons) = match check {
         Check::Verified => (Some(true), Vec::new()),
         Check::Different(reason) | Check::Unverified(reason) => (None, vec![reason.clone()]),
@@ -440,9 +454,16 @@ mod tests {
 
     async fn decided(approval: Approval, interactive: bool, answers: &[&str]) -> (String, usize) {
         let input = ScriptedInput::new(answers);
-        let decision = decide(plan(), &approval, interactive, &input, &mut Vec::new())
-            .await
-            .unwrap();
+        let decision = decide(
+            plan(),
+            &approval,
+            interactive,
+            &input,
+            &mut Vec::new(),
+            &Redactor::new(),
+        )
+        .await
+        .unwrap();
         let name = match decision {
             Decision::DryRun(plan) => format!("dry run, {} warnings", plan.warnings.len()),
             Decision::Approved(_) => "approved".to_owned(),

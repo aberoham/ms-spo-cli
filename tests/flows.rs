@@ -266,6 +266,27 @@ async fn doctor_checks_one_command() {
     assert_eq!(commands[0]["check"], "file list");
 }
 
+/// That a site can be read does not say that a folder can be made in it.
+#[tokio::test]
+async fn doctor_does_not_promise_a_change() {
+    for (locked, wanted) in [(true, "missing"), (false, "unknown")] {
+        let harness = Harness::signed_in(Access::Write).await;
+        mount_hosts(&harness).await;
+        harness
+            .first(
+                TENANT,
+                &format!("{SITE}/_api/site"),
+                9,
+                json_response(200, json!({"ReadOnly": false, "WriteLocked": locked})),
+            )
+            .await;
+        mount_site(&harness, false, "176", "138612833").await;
+        let args = ["doctor", "--for", "folder create", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        assert_eq!(check(&value, "Commands", "folder create").0, wanted);
+    }
+}
+
 /// Graph's permissions and SharePoint's are named alike and are not the
 /// same.
 #[tokio::test]

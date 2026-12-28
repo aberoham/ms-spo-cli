@@ -365,7 +365,9 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
 - **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
   because someone else may have made the same change. Any other 4xx, or a connection that could not be
-  opened, is a plain failure: nothing was changed.
+  opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
+  the one status that means it was done, and any other 2xx is unclear too. The read waits for
+  `Retry-After`, up to 60 s.
 - **Throttling.** Honour `Retry-After` on 429 and 503. Do not depend on `RateLimit` headers:
   Microsoft's page recommends them in one place and says SharePoint does not return them in
   another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary
@@ -602,7 +604,7 @@ whose output includes the exact command to undo it.
 
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
-the account, tenant, host, method, path and body. `--dry-run`,
+the account and its object id, the tenant, host, method, path and body. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
@@ -815,7 +817,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **1.9 Live checks.** Section 11.1. Results go into `docs/api-notes.md`, and labels here are
   updated.
 
-**Release v0.1.0** (read-only).
+**Release v0.1.0** (read-only, apart from `folder create`).
 
 ### Phase 2: lists and access reports (read-only)
 

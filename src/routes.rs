@@ -348,6 +348,13 @@ impl WriteRoute {
         }
     }
 
+    /// The one status that says it was done (Docs).
+    pub fn success(&self) -> u16 {
+        match self {
+            Self::CreateChild { .. } => 201,
+        }
+    }
+
     pub fn resource(&self) -> Resource {
         match self {
             Self::CreateChild { .. } => Resource::Graph,

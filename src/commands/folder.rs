@@ -12,7 +12,7 @@ use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::wire::{Item, ItemKind};
-use crate::output::OutputOptions;
+use crate::output::{hidden_characters, OutputOptions};
 use crate::path::{decode, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
@@ -36,8 +36,8 @@ pub enum FolderCommand {
     #[command(
         about = "Create a folder",
         long_about = "\
-Create one folder. The command shows its plan and asks before it sends \
-anything. It sends the request once, then reads the folder back.
+Create one folder. The command shows its plan and asks before it \
+changes anything. It sends the request once, then reads the folder back.
 
 The folder that holds the new one must exist: folder create makes no other \
 folder. If the name is taken, it changes nothing and fails.",
@@ -126,6 +126,13 @@ impl Ready {
                     .to_owned(),
             );
         }
+        let hidden = hidden_characters(&name);
+        if !hidden.is_empty() {
+            warnings.push(format!(
+                "the name holds characters that cannot be seen here: {}",
+                hidden.join(", ")
+            ));
+        }
         let plan = WritePlan::new(
             session,
             PlanInput {
@@ -161,7 +168,7 @@ impl Ready {
             Progress::Sent(sent) => sent,
         };
         let found = graph::child(transport, drive, folder, &name, &mut env.stderr).await;
-        let check = compare(&sent.answer, &found, &name);
+        let check = compare(&sent.answer, &found, drive, &name);
         let made = found.ok();
         let fields = match &made {
             Some(item) => vec![
@@ -177,7 +184,7 @@ impl Ready {
 }
 
 /// What the read after the write says about it.
-fn compare(answer: &WriteAnswer, found: &Result<Item>, name: &str) -> Check {
+fn compare(answer: &WriteAnswer, found: &Result<Item>, drive: &str, name: &str) -> Check {
     let missing = |error: &SpoError| error.api().is_some_and(|refusal| refusal.status == 404);
     let made = match answer {
         WriteAnswer::Accepted(value) => Item::read(value),
@@ -223,10 +230,19 @@ fn compare(answer: &WriteAnswer, found: &Result<Item>, name: &str) -> Check {
              it made"
                 .to_owned(),
         ),
-        Ok(item) if item.id != made.id => Check::Different(format!(
-            "SharePoint accepted the request, but the folder with that name is not the one it \
+        Ok(item)
+            if item.id != made.id
+                || !called.is_empty()
+                || [&item.drive, &made.drive]
+                    .into_iter()
+                    .flatten()
+                    .any(|found| found != drive) =>
+        {
+            Check::Different(format!(
+                "SharePoint accepted the request, but the folder with that name is not the one it \
              made{called}"
-        )),
+            ))
+        }
         Ok(_) => Check::Verified,
     }
 }

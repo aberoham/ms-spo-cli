@@ -145,7 +145,7 @@ inspects TLS [env: SPO_CA_BUNDLE]"
     #[arg(
         long,
         global = true,
-        help = "For a command that changes the tenant: show the plan and send nothing, even with \
+        help = "For a command that changes the tenant: show the plan and change nothing, even with \
 --yes"
     )]
     dry_run: bool,
@@ -515,7 +515,7 @@ async fn drive<P>(
                     printer.output_failed(&mut env, &error)
                 }
                 Err(error) if env.stdout.has_failed() => printer.output_failed(&mut env, &error),
-                Err(SpoError::Interrupted) if env.unsettled_write => {
+                Err(SpoError::Interrupted) if env.sent_write => {
                     let mut outcome =
                         printer.fail(&mut env, json_mode, &SpoError::InterruptedWrite);
                     outcome.exit_code = 130;
@@ -555,8 +555,19 @@ async fn drive<P>(
             outcome.exit_code = 1;
         }
     }
+    // Exit 1 would say that nothing changed.
+    if env.sent_write && outcome.exit_code == 1 {
+        let _ = writeln!(
+            env.stderr,
+            "warning: the change was sent and may have been made, but its outcome could not be \
+             reported. Look before you repeat the command"
+        );
+    }
     if env.stderr.finish().is_err() {
         outcome.exit_code = 1;
+    }
+    if env.sent_write && outcome.exit_code == 1 {
+        outcome.exit_code = 4;
     }
     outcome
 }

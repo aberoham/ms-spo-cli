@@ -2248,6 +2248,12 @@ async fn r20_a_write_is_read_back_and_a_silent_no_op_exits_4() {
     file["file"] = json!({});
     let mut unnamed = new_folder("NEW", "2027");
     unnamed["id"] = Value::Null;
+    let mut elsewhere = new_folder("NEW", "2027");
+    elsewhere["parentReference"]["driveId"] = "D2".into();
+    let mut odd = new_folder("NEW", "2027");
+    odd["folder"] = false.into();
+    let renamed = json_response(201, new_folder("NEW", "2027 1"));
+    let pending = json_response(202, new_folder("NEW", "2027"));
     for (answer, read, code, check) in [
         (made(), there("NEW", "2027"), 0, "verified"),
         // It said yes and did nothing.
@@ -2256,7 +2262,11 @@ async fn r20_a_write_is_read_back_and_a_silent_no_op_exits_4() {
         (made(), there("OTHER", "2027"), 4, "different"),
         (made(), there("NEW", "2027 1"), 4, "different"),
         (made(), json_response(200, file), 4, "different"),
+        (made(), json_response(200, elsewhere), 4, "different"),
+        (made(), json_response(200, odd), 4, "different"),
+        (renamed, there("NEW", "2027"), 4, "different"),
         // It could not be told.
+        (pending, there("NEW", "2027"), 4, "unverified"),
         (made(), graph_error(403, "accessDenied"), 4, "unverified"),
         (
             json_response(201, unnamed),
@@ -2283,6 +2293,10 @@ async fn r20_a_write_is_read_back_and_a_silent_no_op_exits_4() {
         let reasons = shown["outcome"]["reasons"].as_array().unwrap();
         assert_eq!(reasons.len(), usize::from(code != 0));
         assert_eq!(harness.written(GRAPH).await, 1);
+        let requests = harness.graph.received_requests().await.unwrap();
+        let write = requests.iter().find(|request| request.method == "POST");
+        let bytes = serde_json::to_vec(&create_body("2027")).unwrap();
+        assert_eq!(write.unwrap().body, bytes);
     }
 }
 
@@ -2291,19 +2305,19 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
     let page = ResponseTemplate::new(200).set_body_raw("<html>Sign in</html>", "text/html");
     let late = json_response(201, new_folder("NEW", "2027")).set_delay(Duration::from_secs(5));
     let asked_to_wait = graph_error(429, "activityLimitReached").insert_header("Retry-After", "1");
-    for (answer, code) in [
+    for (answer, code, waits) in [
         // A clear no: nothing changed.
-        (graph_error(400, "invalidRequest"), 1),
-        (graph_error(401, "InvalidAuthenticationToken"), 1),
-        (graph_error(403, "accessDenied"), 1),
-        (graph_error(409, "nameAlreadyExists"), 1),
+        (graph_error(400, "invalidRequest"), 1, false),
+        (graph_error(401, "InvalidAuthenticationToken"), 1, false),
+        (graph_error(403, "accessDenied"), 1, false),
+        (graph_error(409, "nameAlreadyExists"), 1, false),
         // Not a clear answer: it looks, and does not repeat.
-        (graph_error(408, "requestTimeout"), 4),
-        (asked_to_wait, 4),
-        (graph_error(500, "generalException"), 4),
-        (graph_error(503, "serviceNotAvailable"), 4),
-        (page, 4),
-        (late, 4),
+        (graph_error(408, "requestTimeout"), 4, false),
+        (asked_to_wait, 4, true),
+        (graph_error(500, "generalException"), 4, false),
+        (graph_error(503, "serviceNotAvailable"), 4, false),
+        (page, 4, false),
+        (late, 4, false),
     ] {
         for appeared in [true, false] {
             let harness = Harness::signed_in(Access::Write).await;
@@ -2323,7 +2337,13 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
                 .await
                 .expect(code);
             assert_eq!(harness.written(GRAPH).await, 1);
-            assert!(harness.clock.sleeps().is_empty());
+            // Only as long as it was asked to, and only before looking.
+            let waits = if waits {
+                vec![Duration::from_secs(1)]
+            } else {
+                vec![]
+            };
+            assert_eq!(harness.clock.sleeps(), waits);
             let shown = run.json();
             let reads = harness.asked(GRAPH).await.len() - 1;
             if code == 1 {

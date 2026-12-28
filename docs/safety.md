@@ -4,12 +4,13 @@
 
 `spo folder create` creates a folder. No other command changes anything in a tenant.
 
-- **It shows a plan**: the account, the exact request, what it will do and what was checked before.
+- **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
 - **It needs your approval**: `y` at the prompt, or `--yes`. Without either, nothing is sent and the exit
   code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
 - **It sends the request once**, whatever the answer. It never repeats a change by itself.
-- **It reads the result back.** Anything but `verified` exits 4 and says what was found.
+- **It reads the result back**, unless SharePoint plainly refused. Anything but `verified` exits 4 and
+  says what was found. So does a change whose outcome could not be printed.
 - **It does nothing more than the plan says.** It creates no missing parent folders and replaces nothing.
 - **A sign-in at level `read` or `admin-read` cannot run it.** `--no-write`, or `SPO_NO_WRITE=true`,
   refuses it for any sign-in. Both are safety catches inside `spo`, not limits on the token.

@@ -30,7 +30,8 @@ So `spo`:
 - **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
 - **checks what it downloads** against SharePoint's own size and hash;
 - **changes nothing without your yes.** The one command that changes anything, `folder create`, shows
-  its plan, asks, sends the request once and reads the result back. A test holds the full list of
+  its plan and asks, unless you approve it with `--yes`. It sends the request once and reads the result
+  back. A test holds the full list of
   requests it can send.
 
 ```console
