@@ -46,6 +46,8 @@ labels are those of [the specification](SPEC.md).
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to somebody who is not one |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
+| Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
+| Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -208,3 +210,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q20 Does an app sign in with its certificate, and what do `/_api/web/currentuser` and the `-admin` host answer it? | `spo auth login --certificate`, then `spo doctor`, with an app for `Sites.Selected` | |
 | Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` | |
 | Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item always get permissions of its own, which `link revoke` relies on? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` | |
+| Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | |

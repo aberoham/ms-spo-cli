@@ -948,7 +948,7 @@ async fn run(
         Ready::Item(ready) => ready.run(env, options, &session, approval).await,
         Ready::Search(search) => search.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session, approval).await,
-        Ready::Group(ready) => ready.run(env, options, &session).await,
+        Ready::Group(ready) => ready.run(env, options, &session, approval).await,
         Ready::Links(ready) => ready.run(env, options, &session, approval).await,
         Ready::Access(ready) => ready.run(env, options, &session).await,
         Ready::Admin(ready) => ready.run(env, options, &session).await,

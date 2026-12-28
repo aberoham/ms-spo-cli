@@ -121,6 +121,16 @@ impl Need {
         matches!(self.access, Access::Write | Access::Admin)
     }
 
+    /// As `scope_holds`, for this command. An app may have full control of
+    /// selected sites, which is enough for what a command does on a site.
+    pub fn is_held(&self, scope: &str, sufficient: &[&str]) -> Option<bool> {
+        if self.per_site && sufficient == SHAREPOINT_ADMIN {
+            held_by(scope, sufficient, true)
+        } else {
+            scope_holds(scope, sufficient)
+        }
+    }
+
     /// Whether it works only for a person. Graph's search wants the region of
     /// the tenant when an app asks (Docs).
     pub fn person_only(&self) -> bool {
@@ -179,6 +189,12 @@ impl Status {
 /// be told: no scope was returned, or it names only selected sites, or it is the request's own `.default`,
 /// kept because the answer named none.
 pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
+    // Selected sites never include the tenant's administration.
+    let by_site = ![GRAPH_SETTINGS, SHAREPOINT_ADMIN].contains(&sufficient);
+    held_by(scope, sufficient, by_site)
+}
+
+fn held_by(scope: &str, sufficient: &[&str], by_site: bool) -> Option<bool> {
     let held: Vec<String> = scope
         .split_whitespace()
         .map(|part| {
@@ -194,8 +210,6 @@ pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
     {
         return Some(true);
     }
-    // Selected sites never include the tenant's administration.
-    let by_site = ![GRAPH_SETTINGS, SHAREPOINT_ADMIN].contains(&sufficient);
     let unclear = held
         .iter()
         .any(|part| by_site && part.ends_with(".selected") || part == ".default");
@@ -227,7 +241,7 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     };
     let scope = credential.scope(resource).unwrap_or_default();
     let mut causes = Vec::new();
-    if let (Some(least), Some(false)) = (sufficient.first(), scope_holds(scope, sufficient)) {
+    if let (Some(least), Some(false)) = (sufficient.first(), need.is_held(scope, sufficient)) {
         causes.push(format!(
             "the token for this host does not hold {}, so an administrator has to consent \
              to it",
@@ -240,7 +254,7 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     if need.per_site {
         causes.push("the account has no permission on this site or file".to_owned());
         if scope.to_ascii_lowercase().contains(".selected")
-            && scope_holds(scope, sufficient) != Some(true)
+            && need.is_held(scope, sufficient) != Some(true)
         {
             causes.push("the app may use only selected sites, and this is not one".to_owned());
         }
@@ -283,6 +297,12 @@ mod tests {
         assert_eq!(holds("Sites.Selected"), None);
         assert_eq!(scope_holds("Sites.Selected", SHAREPOINT_ADMIN), Some(false));
         assert_eq!(scope_holds("Sites.Selected", GRAPH_SETTINGS), Some(false));
+        let on_a_site = need("group member add").unwrap();
+        let of_the_tenant = need("admin site get").unwrap();
+        for (need, held) in [(on_a_site, None), (of_the_tenant, Some(false))] {
+            assert_eq!(need.is_held("Sites.Selected", need.sharepoint), held);
+            assert_eq!(need.is_held("AllSites.Write", need.sharepoint), Some(false));
+        }
         assert_eq!(holds(""), None);
         assert_eq!(
             holds("https://contoso.sharepoint.com/.default offline_access"),

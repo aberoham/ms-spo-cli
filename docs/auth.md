@@ -122,6 +122,9 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
+`group member add` and `group member remove` also need `AllSites.FullControl` (Assumption, Q23 in
+`docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
+
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
 
@@ -161,6 +164,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `recycle-bin restore` | `write` | `Files.ReadWrite.All` | `AllSites.Write` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
+| `group member add` | `write` | – | `AllSites.FullControl` | – | yes |
+| `group member remove` | `write` | – | `AllSites.FullControl` | – | yes |
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |

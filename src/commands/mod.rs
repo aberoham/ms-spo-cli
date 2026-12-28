@@ -9,6 +9,7 @@ pub mod doctor;
 pub mod file;
 pub mod folder;
 pub mod group;
+pub mod group_write;
 pub mod item;
 pub mod link;
 pub mod link_write;

@@ -626,7 +626,8 @@ whose output includes the exact command to undo it.
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
 the account and its object id, the tenant, host, method, path and body, and for an upload the version it
-replaces and the SHA-256 of the content. `--dry-run`,
+replaces and the SHA-256 of the content. For the members of a group, which has no version, a hash of
+its name and its rights on the site stands in for one. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
@@ -880,7 +881,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
   can name the version (7.2, rule 1; for `PATCH` an Assumption), and SharePoint does not read numbers and dates by the site's language. Columns for
   people, lookups, links and several choices are refused so far. **6.2** `link create`, for the
   organisation or anyone, and `link revoke`. Built. Links for named people are still to come.
-  **6.3** `access` and `group member` writes (R-28). **6.4 live.**
+  **6.3** `group member add` and
+  `remove`. Built. `access` writes (R-28). **6.4 live.**
 
 ### Phase 7: tenant writes
 

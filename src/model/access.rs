@@ -8,6 +8,7 @@ use super::wire::text;
 /// One role on something: Full Control, Edit, Read and the like.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Role {
+    pub id: Option<i64>,
     pub name: String,
     /// Limited Access: what sharing one item leaves on everything above it.
     pub limited: bool,
@@ -42,6 +43,7 @@ RoleDefinitionBindings/RoleTypeKind";
                 let kind = role.get("RoleTypeKind").and_then(Value::as_i64);
                 // With neither, it does not say what was given.
                 (name.is_some() || kind.is_some()).then(|| Role {
+                    id: role.get("Id").and_then(Value::as_i64),
                     name: name.unwrap_or_else(|| "[no name given]".to_owned()),
                     // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
                     limited: matches!(kind, Some(1 | 9)),
@@ -120,7 +122,8 @@ impl Reacher {
 /// What kind of principal it is. The logins that mean "everyone" matter most
 /// in a report like this one (Community, from the clients' source).
 pub fn kind(member: &Member) -> &'static str {
-    let login = member.login.as_deref().unwrap_or_default();
+    // Letter case does not matter in a login name.
+    let login = member.login.as_deref().unwrap_or_default().to_lowercase();
     if is_link(member) {
         return link_audience(member.title.as_deref().unwrap_or_default());
     }
@@ -202,6 +205,7 @@ mod tests {
     fn everyone_is_told_from_a_group() {
         for (login, wanted) in [
             ("c:0(.s|true", "everyone, guests included"),
+            ("C:0(.S|True", "everyone, guests included"),
             (
                 "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002",
                 "everyone except guests",

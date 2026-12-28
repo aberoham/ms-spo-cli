@@ -339,10 +339,11 @@ Revoke permissions through SharePoint REST; the plan records the earlier state a
 Break permission inheritance on an object, recording the earlier state in the plan.
 .It Cm access restore\-inheritance
 Restore inherited permissions on an object, recording the earlier state in the plan.
-.It Cm group member add
-Add a principal to a SharePoint group through SharePoint REST.
-.It Cm group member remove
-Remove a principal from a SharePoint group through SharePoint REST.
+.It Cm group member add Ar site Ar group Ar person
+Add a person or group to a SharePoint group through SharePoint REST.
+The person is named by the address that they sign in with, or by a login name.
+.It Cm group member remove Ar site Ar group Ar person
+Remove a person or group from a SharePoint group through SharePoint REST; they keep the access that they have in any other way.
 .It Cm admin site admin add Ar site Oo Fl Fl me Oc
 Add a site administrator on
 .Ar site

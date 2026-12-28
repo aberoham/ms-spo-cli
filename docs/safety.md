@@ -4,7 +4,8 @@
 
 `folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
 one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete` do the same for the rows of
-a list, and `link create` and `link revoke` make and end sharing links. No other command changes anything
+a list, and `link create` and `link revoke` make and end sharing links, and `group member add` and
+`group member remove` change who is in a SharePoint group. No other command changes anything
 in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
@@ -58,6 +59,18 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   inherited. Later changes to the permissions above may then not reach it.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above.
+
+**SharePoint groups.** Also tested only against simulated servers.
+
+- A member of a group has all the access of the group, in the whole site collection. The plan shows what the
+  group may do on the site itself, and says that it did not look at every library and file.
+- The digest covers the name of the group and what it may do on the site.
+- An address must be the one that somebody signs in with. If it is only the email of a member, such as a guest,
+  `spo` stops and shows the login name to give instead.
+- `spo` reads the group and its rights again just before the request, and stops if they have changed. **A change in the moment
+  after that is not noticed.**
+- Somebody who is removed keeps the access that they have in any other way.
+- The groups behind sharing links are refused.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

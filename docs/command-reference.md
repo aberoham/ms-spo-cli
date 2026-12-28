@@ -667,6 +667,54 @@ Needs:
 'spo doctor --for "group members"' checks these for your sign-in.
 ```
 
+## `spo group member add`
+
+Add one person or group to a SharePoint group of a site. They then have all the access that the group has, in the whole site collection. The plan shows what the group may do on the site; it does not look at every library and file.
+
+PERSON is the address that somebody signs in with, or a login name as 'spo group members' shows it. A guest and a security group need the login name: the address of a guest is not what they sign in to SharePoint with.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<GROUP>` | Name of the group, exactly as 'spo group list' shows it, or its id |
+| `<PERSON>` | Address that they sign in with, or a login name as 'spo group members' shows it |
+
+```text
+Examples:
+  spo group member add /sites/finance "Finance Visitors" sam@contoso.example --dry-run
+  spo group member add /sites/finance 5 sam@contoso.example --yes --json
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "group member add"' checks these for your sign-in.
+```
+
+## `spo group member remove`
+
+Remove one person or group from a SharePoint group of a site. They keep the access that they have in any other way. 'spo access show' tells some of it, for one place at a time.
+
+PERSON is the address that somebody signs in with, or the login name that 'spo group members' shows. An email address that is not also the sign-in address is not enough.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<GROUP>` | Name of the group, exactly as 'spo group list' shows it, or its id |
+| `<PERSON>` | Address that they sign in with, or a login name as 'spo group members' shows it |
+
+```text
+Examples:
+  spo group member remove /sites/finance "Finance Visitors" sam@contoso.example --dry-run
+  spo group member remove /sites/finance 5 sam@contoso.example --yes --json
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "group member remove"' checks these for your sign-in.
+```
+
 ## `spo link list`
 
 Show the sharing links of a file, folder or library: what each allows, who can use it, and when it ends. A link on a folder above it can open it as well; the command does not look for those.
