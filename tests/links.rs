@@ -326,6 +326,15 @@ async fn a_link_for_named_people_says_whom_graph_names() {
             "one person for each address",
         ),
         (
+            json!([{"user": {"email": "sam@contoso.example", "id": "1"}, "siteUser": {"id": "7"}},
+                   {"user": {"email": "kim@partner.contoso.example", "id": "2"},
+                    "siteUser": {"id": "7"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
             json!([sam, kim]),
             "organization",
             4,
@@ -389,7 +398,9 @@ async fn an_approval_for_named_people_covers_the_links_that_exist() {
     let lee = json!({"user": {"email": "lee@contoso.example", "id": "1"}});
     let changed = [
         json!({"user": {"email": "lee@contoso.example", "id": "2"}}),
-        json!({"group": {"email": "lee@contoso.example"}}),
+        json!({"group": {"email": "lee@contoso.example", "id": "1"}}),
+        json!({"group": {"email": "lee@contoso.example", "id": "2"}}),
+        json!({"application": {"email": "lee@contoso.example", "id": "1"}}),
         json!({"user": {"email": "kim@contoso.example", "id": "1"}}),
     ];
     let mut digests = Vec::new();
@@ -402,7 +413,9 @@ async fn an_approval_for_named_people_covers_the_links_that_exist() {
         assert!(warnings.contains("outside your organisation: sam#ext#"));
         digests.push(plan["digest"].clone());
     }
-    assert!(digests[1..].iter().all(|digest| *digest != digests[0]));
+    let different: std::collections::HashSet<String> =
+        digests.iter().map(ToString::to_string).collect();
+    assert_eq!(different.len(), digests.len());
     // No write is mounted: sending one would fail the test.
     for who in changed {
         let harness = ready(false).await;

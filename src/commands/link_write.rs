@@ -650,7 +650,8 @@ fn differs_in_people(link: &Link, wanted: &Wanted) -> Option<(bool, String)> {
             let theirs = wanted.people.iter().filter(|address| person.is(address));
             theirs.count() != 1
         })
-        || twice(|person| person.id.clone())
+        || twice(|person| person.ids[0].clone())
+        || twice(|person| person.ids[1].clone())
         || twice(|person| person.login.clone());
     unclear.then(|| {
         (
@@ -671,7 +672,7 @@ fn alike(links: &[Value], wanted: &Wanted) -> Vec<String> {
             let mut people: Vec<String> = link
                 .people
                 .iter()
-                .map(|one| json!([one.id, one.login, one.email, one.name, one.is_many]).to_string())
+                .map(|one| one.whole.to_string())
                 .collect();
             people.sort_unstable();
             json!([link.id, link.expires, people]).to_string()

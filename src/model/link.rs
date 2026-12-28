@@ -11,8 +11,10 @@ pub struct Person {
     pub email: Option<String>,
     /// How SharePoint names them, with the address that they sign in with.
     pub login: Option<String>,
-    /// Their id in the directory, or else in the site.
-    pub id: Option<String>,
+    /// Their id in the directory, and the one in the site.
+    pub ids: [Option<String>; 2],
+    /// All that Graph said of them.
+    pub whole: Value,
     /// Whether Graph calls it a group or an app, which is never one person.
     pub is_many: bool,
 }
@@ -91,7 +93,13 @@ impl Link {
                     || login
                         .as_ref()
                         .is_some_and(|login| !login.to_lowercase().starts_with("i:")),
-                id: text(identity, &["user", "id"]).or_else(|| text(identity, &["siteUser", "id"])),
+                ids: ["user", "siteUser"].map(|kind| {
+                    let id = identity.get(kind)?.get("id")?;
+                    id.as_str()
+                        .map(str::to_owned)
+                        .or(id.as_i64().map(|id| id.to_string()))
+                }),
+                whole: identity.clone(),
                 login,
             }
         };
