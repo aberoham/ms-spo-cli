@@ -405,6 +405,12 @@ async fn a_copy_that_is_not_seen_to_be_whole_is_not_called_done() {
         ok(item)
     };
     let other = || with(|item| item["size"] = 7.into());
+    let unsaid = |field: &[&str]| {
+        let mut item = file("F1", "a.pdf", "ROOT");
+        let last = field.iter().fold(&mut item, |item, key| &mut item[*key]);
+        *last = Value::Null;
+        ok(item)
+    };
     let failed = json_response(
         200,
         json!({"status": "failed", "error": {"code": "nameAlreadyExists"}}),
@@ -463,6 +469,26 @@ async fn a_copy_that_is_not_seen_to_be_whole_is_not_called_done() {
             source(),
             "different",
         ),
+        // What is not said is not known.
+        (
+            done("C1"),
+            with(|item| item["name"] = Value::Null),
+            source(),
+            "unverified",
+        ),
+        (
+            done("C1"),
+            with(|item| item["file"] = Value::Null),
+            source(),
+            "unverified",
+        ),
+        (done("C1"), good(), unsaid(&["name"]), "unverified"),
+        (
+            done("C1"),
+            good(),
+            unsaid(&["parentReference", "id"]),
+            "unverified",
+        ),
         // The original has to be where it was (py#162).
         (done("C1"), good(), absent(), "different"),
         (
@@ -497,6 +523,9 @@ async fn a_copy_that_is_not_seen_to_be_whole_is_not_called_done() {
 #[tokio::test]
 async fn an_office_copy_with_another_hash_says_that_it_was_not_verified() {
     let harness = ready("D2").await;
+    harness
+        .json(GRAPH, &at("a.docx"), file("F1", "a.docx", "ROOT"))
+        .await;
     let target = child("D2", "NEW", "b.docx");
     harness.first(GRAPH, &target, 2, absent()).await;
     let mut made = copy_of("b.docx");
@@ -506,11 +535,14 @@ async fn an_office_copy_with_another_hash_says_that_it_was_not_verified() {
     harness.on_write(GRAPH, COPY, &body, started(TENANT)).await;
     harness.on(TENANT, MONITOR, done("C1")).await;
     harness
-        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .json(GRAPH, &by_id(), file("F1", "a.docx", "ROOT"))
         .await;
     let args = [
-        &COPY_ARGS[..3],
-        &["/sites/finance/Docs/2027/b.docx"],
+        &COPY_ARGS[..2],
+        &[
+            "/sites/finance/Docs/a.docx",
+            "/sites/finance/Docs/2027/b.docx",
+        ],
         &COPY_ARGS[4..],
     ]
     .concat();
@@ -786,4 +818,75 @@ async fn a_busy_new_place_is_asked_no_sooner_than_it_wants() {
         assert_eq!(looks, 2 + reads, "{asked}");
         assert!(run.stderr().contains(waited), "{asked}: {}", run.stderr());
     }
+}
+
+/// A request names the folder by its id, which would follow it to another place.
+#[tokio::test]
+async fn a_folder_that_was_moved_or_replaced_after_the_plan_gets_nothing() {
+    for args in [MOVE, COPY_ARGS] {
+        for (now, said) in [
+            (ok(new_folder("OTHER", "2027")), "leads to another folder"),
+            (absent(), "could not be found again"),
+        ] {
+            let harness = Harness::signed_in(Access::Write).await;
+            harness
+                .json(GRAPH, &at("a.pdf"), file("F1", "a.pdf", "ROOT"))
+                .await;
+            harness
+                .first(GRAPH, &at("2027"), 1, ok(new_folder("NEW", "2027")))
+                .await;
+            harness.on(GRAPH, &at("2027"), now).await;
+            harness
+                .on(GRAPH, &child("D1", "NEW", "b.pdf"), absent())
+                .await;
+            let run = harness.run(args).await.expect(1);
+            assert!(message(&run).contains(said), "{}", message(&run));
+            assert_eq!(harness.written(GRAPH).await, 0);
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_original_of_a_copy_is_looked_at_last() {
+    let harness = copying("b.pdf", started(TENANT), ok(copy_of("b.pdf"))).await;
+    harness.on(TENANT, MONITOR, done("C1")).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    harness.run(COPY_ARGS).await.expect(0);
+    let asked = harness.asked(GRAPH).await;
+    let sent = asked
+        .iter()
+        .position(|line| line.ends_with(COPY))
+        .unwrap_or_else(|| panic!("{asked:?}"));
+    assert!(asked[sent - 1].contains(&by_id()), "{asked:?}");
+}
+
+/// Only an Office file that stays one can be rewritten, and only a size that
+/// is known shows it.
+#[tokio::test]
+async fn another_file_that_is_given_an_office_name_is_not_called_rewritten() {
+    let harness = ready("D2").await;
+    harness
+        .first(GRAPH, &child("D2", "NEW", "b.docx"), 2, absent())
+        .await;
+    let mut made = copy_of("b.docx");
+    made["size"] = 7.into();
+    harness
+        .json(GRAPH, &child("D2", "NEW", "b.docx"), made)
+        .await;
+    let body = json!({"name": "b.docx", "parentReference": {"driveId": "D2", "id": "NEW"}});
+    harness.on_write(GRAPH, COPY, &body, started(TENANT)).await;
+    harness.on(TENANT, MONITOR, done("C1")).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    let args = [
+        &COPY_ARGS[..3],
+        &["/sites/finance/Docs/2027/b.docx"],
+        &COPY_ARGS[4..],
+    ]
+    .concat();
+    let run = harness.run(&args).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "different");
 }

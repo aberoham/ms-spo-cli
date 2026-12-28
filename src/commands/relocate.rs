@@ -146,6 +146,7 @@ impl Ready {
                     "To undo it, rename it back".to_owned(),
                 ];
                 let to = Destination {
+                    typed: None,
                     drive: source.drive.clone(),
                     folder,
                     warnings: name_warnings(&name, "the address it has now", &source.item),
@@ -290,6 +291,8 @@ impl Source {
 }
 
 struct Destination {
+    /// What the plan calls the folder, unless it is the file's own.
+    typed: Option<Typed>,
     drive: String,
     folder: String,
     name: String,
@@ -300,6 +303,7 @@ impl Destination {
     /// The place, and the address of the folder in it.
     async fn find(env: &mut Env, session: &Session, place: NewPlace) -> Result<(Self, String)> {
         let NewPlace { parent, name } = place;
+        let typed = Some(parent.clone());
         let parent = holder(env, session, parent, "file").await?;
         let (drive, folder) = ids(&parent)?;
         let address = parent
@@ -307,6 +311,7 @@ impl Destination {
             .clone()
             .unwrap_or_else(|| "[no address given]".to_owned());
         let to = Self {
+            typed,
             drive: drive.to_owned(),
             folder: folder.to_owned(),
             warnings: name_warnings(
@@ -328,6 +333,28 @@ impl Destination {
             &mut env.stderr,
         )
         .await
+    }
+
+    /// Whether the path in the plan still leads to the folder in the plan. The
+    /// request names the folder by its id, and so would follow it elsewhere.
+    async fn still_there(&self, env: &mut Env, session: &Session) -> Result<()> {
+        let Some(typed) = &self.typed else {
+            return Ok(());
+        };
+        let now = holder(env, session, typed.clone(), "file")
+            .await
+            .map_err(|error| {
+                error.context(
+                    "nothing was sent, because the folder in the plan could not be found again",
+                )
+            })?;
+        if ids(&now)? != (self.drive.as_str(), self.folder.as_str()) {
+            return refuse(
+                "the new path leads to another folder than when the plan was made. Look at it, \
+                 then run the command again",
+            );
+        }
+        Ok(())
     }
 
     /// Only a 404 means that the name is free. `own` is the file that may have
@@ -428,7 +455,10 @@ async fn update(
             ],
         },
     )?;
-    let look = async |env: &mut Env| to.free(env, session, Some(&source.id)).await;
+    let look = async |env: &mut Env| {
+        to.still_there(env, session).await?;
+        to.free(env, session, Some(&source.id)).await
+    };
     let progress = safety::begin_after(env, options, session, approval, plan, look)
         .await
         .map_err(explain)?;
@@ -488,6 +518,12 @@ fn compare_update(
     if !source.is(item) {
         return Check::Unverified(format!(
             "{said}, but the answer to the read afterwards is not about that file"
+        ));
+    }
+    if item.name.is_none() || item.parent.is_none() {
+        return Check::Unverified(format!(
+            "{said}, but the answer to the read afterwards does not say what the file is called \
+             and where it is"
         ));
     }
     let there = item.name.as_ref() == Some(&to.name) && item.parent.as_ref() == Some(&to.folder);
@@ -562,6 +598,10 @@ async fn copy(
         },
     )?;
     let look = async |env: &mut Env| {
+        to.still_there(env, session).await?;
+        to.free(env, session, None).await?;
+        // Last, because the request cannot name the version. SharePoint itself
+        // refuses a name that has been taken.
         let now = source.read(env, session).await.map_err(|error| {
             error.context("nothing was sent, because the file could not be read again")
         })?;
@@ -571,7 +611,7 @@ async fn copy(
                  again",
             );
         }
-        to.free(env, session, None).await
+        Ok(())
     };
     let progress = safety::begin_after(env, options, session, approval, plan, look)
         .await
@@ -753,6 +793,11 @@ fn compare_copy(
             "the copy is there, but the answer to the read of the original is not about that file"
                 .to_owned(),
         ),
+        Ok(item) if item.name.is_none() || item.parent.is_none() => Check::Unverified(
+            "the copy is there, but the answer to the read of the original does not say what it \
+             is called and where it is"
+                .to_owned(),
+        ),
         Ok(_) => Check::Different(
             "the copy is there, but the original no longer has its old name and place".to_owned(),
         ),
@@ -835,6 +880,12 @@ fn compare_made(
             ))
         }
     };
+    if item.kind == ItemKind::Other || item.name.is_none() {
+        return Check::Unverified(
+            "SharePoint said that the copy is finished, but does not say what is there now"
+                .to_owned(),
+        );
+    }
     if item.kind != ItemKind::File || item.name.as_ref() != Some(&to.name) {
         return Check::Different(format!(
             "SharePoint said that the copy is finished, but what is there is a {} called \"{}\"",
@@ -888,8 +939,9 @@ fn compare_made(
                 .to_owned(),
         );
     }
-    if is_office(&to.name) && item.size != Some(0) {
-        // That a copy is rewritten as an upload is has not been seen.
+    // That a copy is rewritten as an upload is has not been seen.
+    let could_be_rewritten = is_office(&source.name) && is_office(&to.name);
+    if could_be_rewritten && size.is_some() && item.size != Some(0) {
         Check::Rewritten
     } else {
         Check::Different(

@@ -88,6 +88,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   looks at the copy, and whether the original is still in its place. If it stops waiting, **the copy may
   still appear**. The address that tells how far it is counts as a secret, must be on one of the tenant's own
   hosts, and gets no token. Without a usable one, `spo` looks in the new place instead.
+  It then takes a file with that name, size and hash for the copy, although somebody else could have put the
+  same file there.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.
