@@ -49,7 +49,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 
-**Sharing links.** Also tested only against simulated servers.
+**Sharing links.** Links for an organisation have been made and revoked on a live tenant, on one file. The rest is
+tested only against simulated servers.
 
 - `link create` always says who may use the link: your organisation or anyone. It never leaves that to the
   tenant's default. The plan warns if people outside the organisation can use it.
@@ -82,8 +83,10 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   the same afterwards, it says so and exits 4.
 - `access restore-inheritance` cannot be undone by a command. The plan lists the old permissions, who loses access and
   who gains it. Keep it.
-- What is below the target and has permissions of its own keeps them.
-- The digest covers the permissions that the plan was made from. `spo` reads them again just before the
+- What is below the target and follows its permissions changes with it. That what has permissions of its own keeps them
+  is an Assumption.
+- After each of them, who has which role must be exactly what the plan says, or `spo` exits 4.
+- The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on

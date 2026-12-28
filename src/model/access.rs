@@ -15,7 +15,7 @@ pub struct Role {
 }
 
 impl Role {
-    pub const SELECT: &'static str = "Id,Name,RoleTypeKind";
+    pub const SELECT: &'static str = "Id,Name,RoleTypeKind,BasePermissions";
 
     pub fn read(role: &Value) -> Option<Self> {
         let name = text(role, &["Name"]);

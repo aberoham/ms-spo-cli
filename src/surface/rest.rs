@@ -307,23 +307,25 @@ pub async fn inheritance(
         .map(|answer| answer.get(UNIQUE).and_then(Value::as_bool))
 }
 
-/// The id of something, and whether it has permissions of its own. Both, or
-/// an error.
+/// What tells something from anything else that is at its path later, and
+/// whether it has permissions of its own. Both, or an error.
 pub async fn identity(
     transport: &Transport,
     web: &Place,
     on: Securable,
     path: &ServerRelativePath,
     log: Log<'_>,
-) -> Result<(Value, bool)> {
+) -> Result<(Uuid, bool)> {
     let route = security(web, on, path, Security::Inheritance);
-    let query = [("$select", "Id,HasUniqueRoleAssignments")];
-    let answer = transport.get(&route, &query, log).await?;
-    match (
-        answer.get("Id"),
-        answer.get(UNIQUE).and_then(Value::as_bool),
-    ) {
-        (Some(id), Some(own)) if id.is_number() || id.is_string() => Ok((id.clone(), own)),
+    // The number of a row is that of another row in another library.
+    let (id, select) = match on {
+        Securable::File | Securable::Folder => ("GUID", "GUID,HasUniqueRoleAssignments"),
+        Securable::List | Securable::Web => ("Id", "Id,HasUniqueRoleAssignments"),
+    };
+    let answer = transport.get(&route, &[("$select", select)], log).await?;
+    let id = text(&answer, &[id]).and_then(|id| Uuid::parse_str(&id).ok());
+    match (id, answer.get(UNIQUE).and_then(Value::as_bool)) {
+        (Some(id), Some(own)) => Ok((id, own)),
         _ => Err(unreadable("whether it has permissions of its own")),
     }
 }

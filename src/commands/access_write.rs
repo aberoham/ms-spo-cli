@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use clap::Args;
 use serde_json::{json, Value};
+use uuid::Uuid;
 
 use super::access::{kind_name, permissions};
 use super::file::{Target, TargetArgs};
@@ -203,11 +204,35 @@ struct Found {
     place: Place,
     web: Place,
     on: Securable,
-    /// Of the row, the list or the web: another thing at the same path has
-    /// another.
-    id: Value,
+    /// Another thing at the same path has another.
+    id: Uuid,
     own: bool,
     given: Vec<Assignment>,
+}
+
+/// An assignment that leaves nothing open: a write is decided by it.
+fn whole(item: &Value) -> Option<Assignment> {
+    let filled = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.trim().is_empty());
+    let one = Assignment::read(item)?;
+    let same = item.get("PrincipalId").and_then(Value::as_u64) == one.member.id.map(u64::from);
+    // The name of a SharePoint group tells whether it stands for a link.
+    let named = one.member.principal_type != Some(8) || filled(&one.member.title);
+    let roles = item.get("RoleDefinitionBindings")?.as_array()?;
+    (same && named && filled(&one.member.login) && roles.iter().all(is_clear)).then_some(one)
+}
+
+/// Whether a role has its id, its name and its kind.
+fn is_clear(role: &Value) -> bool {
+    role.get("Id").is_some_and(Value::is_i64)
+        && role.get("RoleTypeKind").is_some_and(Value::is_i64)
+        && role
+            .get("Name")
+            .and_then(Value::as_str)
+            .is_some_and(|name| !name.trim().is_empty())
+}
+
+fn member_state(member: &Member) -> Value {
+    json!([member.id, member.login, member.title, member.principal_type])
 }
 
 /// A principal and a role, by id.
@@ -234,14 +259,18 @@ impl Found {
                 "the permissions could not all be read: {reason}"
             )));
         }
-        let given: Option<Vec<Assignment>> = listing.items.iter().map(Assignment::read).collect();
-        let whole = given.filter(|given| {
-            let mut ids = HashSet::new();
-            given.iter().all(|one| {
-                ids.insert(one.member.id) && one.roles.iter().all(|role| role.id.is_some())
+        let mut ids = HashSet::new();
+        let mut logins = HashSet::new();
+        let given: Option<Vec<Assignment>> = listing
+            .items
+            .iter()
+            .map(|item| {
+                let one = whole(item)?;
+                let login = one.member.login.as_ref()?.to_lowercase();
+                (ids.insert(one.member.id) && logins.insert(login)).then_some(one)
             })
-        });
-        let given = whole.ok_or_else(|| {
+            .collect();
+        let given = given.ok_or_else(|| {
             SpoError::message("SharePoint did not say clearly who was given what")
         })?;
         Ok(Self {
@@ -272,20 +301,19 @@ impl Found {
 
     /// All that an approval is about.
     fn state(&self) -> Value {
-        let logins: BTreeSet<_> = self
+        let mut given: Vec<Value> = self
             .given
             .iter()
-            .map(|one| (one.member.id, &one.member.login))
+            .filter(|one| roles(one).next().is_some())
+            .map(|one| {
+                let mut roles: Vec<_> = roles(one).map(|role| (role.id, &role.name)).collect();
+                roles.sort_unstable();
+                json!([member_state(&one.member), roles])
+            })
             .collect();
-        json!([self.id, self.own, self.pairs(), logins, self.names()])
-    }
-
-    fn names(&self) -> BTreeSet<&str> {
-        self.given
-            .iter()
-            .flat_map(roles)
-            .map(|role| role.name.as_str())
-            .collect()
+        // SharePoint promises no order.
+        given.sort_by_cached_key(Value::to_string);
+        json!([self.id.to_string(), self.own, given])
     }
 
     /// Those of its pairs that `other` lacks, for a person to read.
@@ -406,6 +434,53 @@ async fn principal(
     Ok(member)
 }
 
+/// Whom a grant names, and the role with the rights that it holds now.
+async fn recipient(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    who: &Principal,
+    wanted: &str,
+) -> Result<(Member, Role, Value)> {
+    let all = rest::roles(&session.transport, web, &mut env.stderr).await?;
+    if let Some(reason) = all.stopped {
+        return refuse(&format!("the roles could not all be read: {reason}"));
+    }
+    let clear = all
+        .items
+        .iter()
+        .all(|role| is_clear(role) && role.get("BasePermissions").is_some_and(Value::is_object));
+    let Some(roles) = all
+        .items
+        .iter()
+        .map(Role::read)
+        .collect::<Option<Vec<_>>>()
+        .filter(|_| clear)
+    else {
+        return refuse("SharePoint did not say clearly which roles there are");
+    };
+    let open: Vec<&Role> = roles.iter().filter(|role| !role.limited).collect();
+    let Some(role) = pick_role(&open, wanted)? else {
+        return refuse(&format!(
+            "the site has no such role that can be given. It has: {}",
+            listed(&open)
+        ));
+    };
+    let rights = all
+        .items
+        .iter()
+        .find(|item| item.get("Id").and_then(Value::as_i64) == role.id)
+        .map(|item| &item["BasePermissions"]);
+    let member = principal(env, session, web, who).await?;
+    let basis = json!([
+        member_state(&member),
+        role.id,
+        role.name,
+        rights.map(|rights| [&rights["High"], &rights["Low"]])
+    ]);
+    Ok((member, role.clone(), basis))
+}
+
 /// What was given to `who` directly.
 fn holder<'a>(found: &'a Found, who: &Principal) -> Option<&'a Assignment> {
     found.given.iter().find(|one| match who {
@@ -434,37 +509,32 @@ fn no_link(member: &Member) -> Result<()> {
     Ok(())
 }
 
-/// What the request should bring about.
-enum Goal {
-    Has(Pair),
-    HasNot(Pair),
-    /// Permissions of its own, and these.
-    Own(BTreeSet<Pair>),
-    Follows,
+/// What the request should bring about: whether the target has permissions of
+/// its own, and who then has which role.
+struct Goal {
+    own: bool,
+    pairs: BTreeSet<Pair>,
 }
 
 impl Goal {
     /// `None` when it is so, or else what is the case.
     fn missed(&self, found: &Found) -> Option<&'static str> {
-        match self {
-            Self::Has(_) | Self::HasNot(_) if !found.own => {
-                Some("the target has no permissions of its own any more")
-            }
-            Self::Has(pair) => {
-                (!found.pairs().contains(pair)).then_some("they do not have that role there")
-            }
-            Self::HasNot(pair) => found
-                .pairs()
-                .contains(pair)
-                .then_some("they still have that role there"),
-            Self::Own(_) if !found.own => Some("the target has no permissions of its own"),
-            Self::Own(before) => (found.pairs() != *before).then_some(
-                "who has access is not the same as before, although the target has permissions of \
-                 its own now",
-            ),
-            Self::Follows => found
-                .own
-                .then_some("the target still has permissions of its own"),
+        if found.own != self.own {
+            return Some(if found.own {
+                "the target has permissions of its own"
+            } else {
+                "the target has no permissions of its own"
+            });
+        }
+        let pairs = found.pairs();
+        if pairs == self.pairs {
+            None
+        } else if self.pairs.is_subset(&pairs) {
+            Some("more roles are given there than the plan says")
+        } else if self.pairs.is_superset(&pairs) {
+            Some("fewer roles are given there than the plan says")
+        } else {
+            Some("other roles are given there than the plan says")
         }
     }
 }
@@ -474,6 +544,8 @@ struct Draft {
     command: &'static str,
     change: SecurityChange,
     goal: Goal,
+    /// Whom and what a grant names, as the site has them.
+    basis: Value,
     effects: Vec<String>,
     warnings: Vec<String>,
 }
@@ -511,21 +583,8 @@ impl Ready {
         let mut warnings = Vec::new();
         Ok(match &self.change {
             Change::Grant(who, wanted) => {
-                let all = rest::roles(&session.transport, &found.web, &mut env.stderr).await?;
-                if let Some(reason) = all.stopped {
-                    return refuse(&format!("the roles could not all be read: {reason}"));
-                }
-                let Some(all) = all.items.iter().map(Role::read).collect::<Option<Vec<_>>>() else {
-                    return refuse("SharePoint did not say clearly which roles there are");
-                };
-                let all: Vec<&Role> = all.iter().filter(|role| !role.limited).collect();
-                let Some(role) = pick_role(&all, wanted)? else {
-                    return refuse(&format!(
-                        "the site has no such role that can be given. It has: {}",
-                        listed(&all)
-                    ));
-                };
-                let member = principal(env, session, &found.web, who).await?;
+                let (member, role, basis) =
+                    recipient(env, session, &found.web, who, wanted).await?;
                 no_link(&member)?;
                 let (Some(id), Some(role_id)) = (member.id, role.id) else {
                     return refuse("SharePoint did not give the id of the person or role");
@@ -555,7 +614,12 @@ impl Ready {
                         principal: id,
                         role: role_id,
                     },
-                    goal: Goal::Has((id, role_id)),
+                    goal: {
+                        let mut pairs = found.pairs();
+                        pairs.insert((id, role_id));
+                        Goal { own: true, pairs }
+                    },
+                    basis,
                     effects,
                     warnings,
                 }
@@ -614,7 +678,12 @@ impl Ready {
                         principal: id,
                         role: role_id,
                     },
-                    goal: Goal::HasNot((id, role_id)),
+                    goal: {
+                        let mut pairs = found.pairs();
+                        pairs.remove(&(id, role_id));
+                        Goal { own: true, pairs }
+                    },
+                    basis: Value::Null,
                     effects,
                     warnings,
                 }
@@ -622,7 +691,11 @@ impl Ready {
             Change::Break => Draft {
                 command: BREAK.command,
                 change: SecurityChange::Break,
-                goal: Goal::Own(found.pairs()),
+                goal: Goal {
+                    own: true,
+                    pairs: found.pairs(),
+                },
+                basis: Value::Null,
                 effects: vec![
                     format!("Gives {what} permissions of its own, a copy of those it follows now"),
                     "Nobody gains or loses access now".to_owned(),
@@ -635,9 +708,15 @@ impl Ready {
                 let Some(above) = above else {
                     return refuse("what holds the target could not be read");
                 };
-                let mut effects = vec![format!(
-                    "Makes {what} follow the permissions of what holds it again. Its own are lost"
-                )];
+                let holder = format!(
+                    "the {} {}",
+                    kind_name(above.on),
+                    above.place.address(session.hosts()?)
+                );
+                let mut effects = vec![
+                    format!("Makes {what} follow the permissions of {holder}. Its own are lost"),
+                    below.to_owned(),
+                ];
                 let mut say = |verb: &str, changes: Vec<(&Member, Vec<&str>)>| {
                     if changes.is_empty() {
                         effects.push(format!("Nobody {verb} a role there"));
@@ -663,7 +742,11 @@ impl Ready {
                 Draft {
                     command: RESTORE.command,
                     change: SecurityChange::Restore,
-                    goal: Goal::Follows,
+                    goal: Goal {
+                        own: false,
+                        pairs: above.pairs(),
+                    },
+                    basis: Value::Null,
                     effects,
                     warnings,
                 }
@@ -725,10 +808,10 @@ impl Ready {
         let draft = self
             .draft(env, session, &found, above.as_ref(), &what)
             .await?;
-        let states = |found: &Found, above: Option<&Found>| {
-            stand_in(&json!([found.state(), above.map(Found::state)]))
+        let states = |found: &Found, above: Option<&Found>, basis: &Value| {
+            stand_in(&json!([found.state(), above.map(Found::state), basis]))
         };
-        let version = states(&found, above.as_ref());
+        let version = states(&found, above.as_ref(), &draft.basis);
         let mut preflight = vec![format!(
             "the target {}",
             if found.own {
@@ -772,11 +855,19 @@ impl Ready {
                     Some(above) => Some(above.again(env, session).await?),
                     None => None,
                 };
-                Ok(states(&now, above.as_ref()))
+                let basis = match &self.change {
+                    Change::Grant(who, wanted) => {
+                        recipient(env, session, &now.web, who, wanted).await?.2
+                    }
+                    _ => Value::Null,
+                };
+                Ok(states(&now, above.as_ref(), &basis))
             }
             .await
             .map_err(|error: SpoError| {
-                error.context("nothing was sent, because the permissions could not be read again")
+                error.context(
+                    "nothing was sent, because the permissions could not all be read again",
+                )
             })?;
             if read == version {
                 return Ok(());
@@ -788,7 +879,7 @@ impl Ready {
             Progress::Sent(sent) => sent,
         };
         let after = found.again(env, session).await;
-        let check = compare(&sent.answer, &after, &found.id, &draft.goal);
+        let check = compare(&sent.answer, &after, found.id, &draft.goal);
         let fields = vec![
             ("Target", address.clone()),
             (
@@ -807,7 +898,7 @@ impl Ready {
 }
 
 /// What the permissions after the request say about it.
-fn compare(answer: &WriteAnswer, after: &Result<Found>, id: &Value, goal: &Goal) -> Check {
+fn compare(answer: &WriteAnswer, after: &Result<Found>, id: Uuid, goal: &Goal) -> Check {
     let sent = match answer {
         WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
@@ -821,7 +912,7 @@ fn compare(answer: &WriteAnswer, after: &Result<Found>, id: &Value, goal: &Goal)
             ))
         }
     };
-    if after.id != *id {
+    if after.id != id {
         return Check::Unverified(format!("{sent}, but something else is at that path now"));
     }
     match (accepted, goal.missed(after)) {
