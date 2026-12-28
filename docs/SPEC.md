@@ -459,7 +459,8 @@ neither a session for one, nor any protection against replacing a file with the 
 - Afterwards, compare size and hash, as far as Graph gives them. Without both, the result is `verified`
   only if the version is known to be the new one, and never if neither is given. **Office files are the exception**: SharePoint rewrites them
   on arrival, changing both (Community, widely reported by `rclone` users). A mismatch there is
-  reported as `rewritten-by-service`. It is not treated as corruption and never causes a retry.
+  reported as `rewritten-by-service` if the version is the one that was made, and otherwise as
+  `unverified`. It is not treated as corruption and never causes a retry.
 
 ---
 
