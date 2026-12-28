@@ -23,8 +23,9 @@ labels are those of [the specification](SPEC.md).
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
-| One row | REST `GET …/lists(guid'…')/items(<id>)` | Docs, with the list by its title |
-| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Community; the properties are in Microsoft's CSOM reference (Docs) |
+| One row | REST `GET …/lists(guid'…')/items(<id>)` | Observed, with the list by its title |
+| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
+| SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -60,17 +61,32 @@ All Observed:
 | `$select` of a column that does not exist | 400, `-1, Microsoft.SharePoint.SPException` |
 | A filter that cannot be read | 400, `-1, Microsoft.SharePoint.Client.InvalidClientQueryException` |
 | No list with that title | 404, `-1, System.ArgumentException` |
+| No row with that id | 404, `-2130575338, System.ArgumentException` |
+| No group with that id | 404, `-2146232832, Microsoft.SharePoint.SPException` |
 | A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
 
 ## Recycle bin
 
-Nothing here has been seen yet.
-
+- To a member who is not an administrator of the site, `site/RecycleBin` answers 403,
+  `-2147024891, System.UnauthorizedAccessException`, and `web/RecycleBin` answers 200 with entries of
+  the first stage (Observed). Whether it leaves any out is not known. An administrator's view: not
+  seen.
 - `ItemState` is 1 for the first stage and 2 for the second. The numbers of `ItemType` are in the CSOM
   reference too (Docs). `$filter=ItemState eq 1` works (Community).
 - `Size` comes as text in one published sample and as a number in one client's types. Both are read.
 - The restore of phase 5 takes the same `Id` (Community): `POST …/site/RecycleBin/RestoreByIds`.
 - Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
+
+## SharePoint groups
+
+Microsoft documents the addresses, the properties and the numbers of `PrincipalType` (Docs).
+
+- With `OnlyAllowMembersViewMembership`, `/users` answers 403 to somebody who is not a member,
+  `-2147024891, System.UnauthorizedAccessException` (Observed).
+- `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
+  `/users` does too, or sends a link to the rest.
+- SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
+  files, these are nearly all of the groups (Observed).
 
 ## Where the code accepts more than one answer
 
@@ -83,7 +99,7 @@ Nothing here has been seen yet.
 | Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
-| An account that is not an administrator of the site may be refused its recycle bin, or sent a part of it | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
+| An account that is not an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
 
@@ -106,5 +122,5 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
-| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | |
+| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one: not seen |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |

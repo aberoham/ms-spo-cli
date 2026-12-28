@@ -10,6 +10,7 @@
   the tenant. Exit code 3 means that a change was not approved and nothing was sent.
 - `recycle-bin list`: what was deleted from a site, by whom and when, with `--stage`. It exits 4
   unless the account is an administrator of the site, because SharePoint may leave things out.
+- `group list` and `group members`: the SharePoint groups of a site, and who is in one.
 - `man spo`: a manual page, in the macOS and Linux archives.
 - The archives hold the program, the manual page, `LICENSE` and `NOTICE`. The documents and scripts
   stay in the repository, and messages that name a document give its web address.

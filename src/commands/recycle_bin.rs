@@ -87,8 +87,8 @@ impl Ready {
         let whole = rest::recycle_bin(transport, &place, true, self.stage, &mut env.stderr).await;
         let mut reasons = Vec::new();
         let listing = match whole {
-            // Nobody has seen yet what an ordinary member gets here. The bin
-            // of the web is the other one there is; it has no second stage.
+            // An ordinary member is refused here (Observed). The bin of the
+            // web is the other one there is; it has no second stage.
             Err(error)
                 if error.kind() == Some(ErrorKind::AccessDenied) && self.stage != Some(2) =>
             {

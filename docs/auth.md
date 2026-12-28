@@ -111,6 +111,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `item list` | `read` | – | `AllSites.Read` | – | yes |
 | `item get` | `read` | – | `AllSites.Read` | – | yes |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
+| `group list` | `read` | – | `AllSites.Read` | – | yes |
+| `group members` | `read` | – | `AllSites.Read` | – | yes |
 | `access mine` | `read` | – | `AllSites.Read` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 <!-- needs:end -->

@@ -203,6 +203,11 @@ enum Command {
         #[command(subcommand)]
         command: commands::recycle_bin::RecycleBinCommand,
     },
+    #[command(about = "Show the SharePoint groups of a site and who is in them")]
+    Group {
+        #[command(subcommand)]
+        command: commands::group::GroupCommand,
+    },
     #[command(about = "Show who may do what")]
     Access {
         #[command(subcommand)]
@@ -804,6 +809,7 @@ async fn run(
         List(commands::list::Ready),
         Item(commands::item::Ready),
         RecycleBin(commands::recycle_bin::Ready),
+        Group(commands::group::Ready),
         AccessMine(commands::file::Target),
         AdminSettings,
     }
@@ -835,6 +841,7 @@ async fn run(
         Command::List { command } => (command.name(), Ready::List(command.check()?)),
         Command::Item { command } => (command.name(), Ready::Item(command.check()?)),
         Command::RecycleBin { command } => (command.name(), Ready::RecycleBin(command.check()?)),
+        Command::Group { command } => (command.name(), Ready::Group(command.check()?)),
         Command::Access { command } => (command.name(), Ready::AccessMine(command.check()?)),
         Command::Admin { command } => (command.name(), Ready::AdminSettings),
     };
@@ -856,6 +863,7 @@ async fn run(
         Ready::List(ready) => ready.run(env, options, &session).await,
         Ready::Item(ready) => ready.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session).await,
+        Ready::Group(ready) => ready.run(env, options, &session).await,
         Ready::AccessMine(target) => commands::access::mine(env, options, &session, &target).await,
         Ready::AdminSettings => commands::admin::settings_get(env, options, &session).await,
     };

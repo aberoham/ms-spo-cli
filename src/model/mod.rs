@@ -1,6 +1,7 @@
 //! What SharePoint and Graph send, read tolerantly (`docs/SPEC.md`
 //! section 8).
 
+pub mod group;
 pub mod list;
 pub mod permission;
 pub mod recycle_bin;

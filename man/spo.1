@@ -201,7 +201,9 @@ List the SharePoint groups defined on
 .Ar site .
 .It Cm group members Ar site Ar group
 List the members of one SharePoint group on
-.Ar site .
+.Ar site ,
+named exactly or by its id; a whole number is always taken as an id.
+A security group or Microsoft 365 group in it counts as one member.
 .It Cm link list Ar target
 List the sharing links on
 .Ar target

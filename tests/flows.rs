@@ -1239,6 +1239,83 @@ async fn a_refused_recycle_bin_falls_back_to_the_one_of_the_web() {
         .expect(1);
 }
 
+#[tokio::test]
+async fn groups_and_their_members() {
+    let select = "$select=Id,Title,Description,OwnerTitle,OnlyAllowMembersViewMembership";
+    let groups = format!("{SITE}/_api/web/sitegroups");
+    let owners = json!({"Id": 5, "Title": "Finance Owners", "OwnerTitle": "Finance Owners",
+                        "OnlyAllowMembersViewMembership": false});
+    let users = "users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin";
+    let sam = json!({"Id": 11, "Title": "Sam Rivera", "Email": "sam@contoso.example",
+                     "LoginName": "i:0#.f|membership|sam@contoso.example", "PrincipalType": 1,
+                     "IsSiteAdmin": true});
+    let team = json!({"Id": 12, "Title": "Finance Team", "PrincipalType": 4});
+
+    let harness = Harness::signed_in(Access::Read).await;
+    let all = json!({ "value": [owners] });
+    harness
+        .json(TENANT, &format!("{groups}?{select}"), all)
+        .await;
+    let run = harness.run(&["group", "list", SITE, "--json"]).await;
+    let answer = run.expect(0).json();
+    assert_eq!(answer["results"][0]["id"], 5);
+    assert_eq!(answer["results"][0]["onlyMembersSeeMembers"], false);
+    let args = ["group", "list", SITE, "--json", "--wrap-untrusted"];
+    let owner = harness.run(&args).await.expect(0).json()["results"][0]["owner"].to_string();
+    assert!(owner.contains("UNTRUSTED"), "{owner}");
+
+    // By name, exactly, and by id.
+    let by_name = format!("{groups}/getbyname('Finance%20Owners')?{select}");
+    harness.json(TENANT, &by_name, owners.clone()).await;
+    let by_id = format!("{groups}(5)?{select}");
+    harness.json(TENANT, &by_id, owners.clone()).await;
+    let both = json!({ "value": [sam, team] });
+    harness
+        .json(TENANT, &format!("{groups}(5)/{users}"), both)
+        .await;
+    for name in ["Finance Owners", "5"] {
+        let args = ["group", "members", SITE, name];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let answer = run.expect(0).json();
+        assert_eq!(answer["results"][0]["type"], "user");
+        assert_eq!(answer["results"][1]["type"], "security group");
+        // The people inside the second one are not known.
+        let note = answer["outcome"]["note"].to_string();
+        assert!(note.contains("not shown"), "{note}");
+        let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
+        assert!(run.expect(0).stdout().starts_with("Sam Rivera\tuser\t"));
+    }
+
+    // Another group is not the one asked for, and a refusal is an error.
+    harness
+        .json(TENANT, &format!("{groups}(6)?{select}"), owners)
+        .await;
+    harness
+        .run(&["group", "members", SITE, "6"])
+        .await
+        .expect(1);
+    let other = json!({"Id": 5, "Title": "Finance Visitors"});
+    let target = format!("{groups}/getbyname('Finance%20Members')?{select}");
+    harness.json(TENANT, &target, other).await;
+    let args = ["group", "members", SITE, "Finance Members"];
+    harness.run(&args).await.expect(1);
+    let closed = json!({"Id": 7, "Title": "Closed", "OnlyAllowMembersViewMembership": true});
+    harness
+        .json(TENANT, &format!("{groups}(7)?{select}"), closed)
+        .await;
+    harness
+        .on(TENANT, &format!("{groups}(7)/{users}"), denied())
+        .await;
+    let run = harness
+        .run(&["group", "members", SITE, "7", "--json"])
+        .await;
+    assert!(run.expect(1).stdout().contains("AccessDenied"));
+    harness
+        .run(&["group", "members", SITE, " "])
+        .await
+        .expect(1);
+}
+
 /// Refused before anything is sent.
 #[tokio::test]
 async fn a_row_id_is_a_whole_number() {

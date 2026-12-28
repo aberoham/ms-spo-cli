@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{ListRef, ReadRoute, Securable, WriteRoute};
+use ms_spo_cli::routes::{GroupRef, ListRef, ReadRoute, Securable, WriteRoute};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -164,6 +164,19 @@ fn the_routes_are_exactly_these() {
         },
         ReadRoute::SiteRecycleBin(web()),
         ReadRoute::WebRecycleBin(web()),
+        ReadRoute::Groups(web()),
+        ReadRoute::Group {
+            web: web(),
+            group: GroupRef::parse("it's a/b").unwrap(),
+        },
+        ReadRoute::Group {
+            web: web(),
+            group: GroupRef::parse("5").unwrap(),
+        },
+        ReadRoute::Members {
+            web: web(),
+            group: 5,
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -191,7 +204,10 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Rows { .. }
             | ReadRoute::Row { .. }
             | ReadRoute::SiteRecycleBin(_)
-            | ReadRoute::WebRecycleBin(_) => {}
+            | ReadRoute::WebRecycleBin(_)
+            | ReadRoute::Groups(_)
+            | ReadRoute::Group { .. }
+            | ReadRoute::Members { .. } => {}
         }
     }
     let shown: Vec<String> = routes
@@ -236,6 +252,10 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "contoso /sites/a/_api/site/RecycleBin",
             "contoso /sites/a/_api/web/RecycleBin",
+            "contoso /sites/a/_api/web/sitegroups",
+            "contoso /sites/a/_api/web/sitegroups/getbyname('it%27%27s%20a%2Fb')",
+            "contoso /sites/a/_api/web/sitegroups(5)",
+            "contoso /sites/a/_api/web/sitegroups(5)/users",
         ]
     );
 }

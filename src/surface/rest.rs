@@ -7,13 +7,14 @@ use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
+use crate::model::group::{Group, Member};
 use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
 use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{ListRef, ReadRoute, Securable};
+use crate::routes::{GroupRef, ListRef, ReadRoute, Securable};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -215,6 +216,45 @@ pub async fn recycle_bin(
         query.push(("$filter", filter));
     }
     transport.list(&route, &query, None, log).await
+}
+
+pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
+    let route = ReadRoute::Groups(web.clone());
+    transport
+        .list(&route, &[("$select", Group::SELECT)], None, log)
+        .await
+}
+
+pub async fn group(
+    transport: &Transport,
+    web: &Place,
+    group: &GroupRef,
+    log: Log<'_>,
+) -> Result<Group> {
+    let route = ReadRoute::Group {
+        web: web.clone(),
+        group: group.clone(),
+    };
+    transport
+        .get(&route, &[("$select", Group::SELECT)], log)
+        .await
+        .and_then(|answer| filled(answer, "the group"))
+        .map(|answer| Group::read(&answer))
+}
+
+pub async fn members(
+    transport: &Transport,
+    web: &Place,
+    group: u32,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::Members {
+        web: web.clone(),
+        group,
+    };
+    transport
+        .list(&route, &[("$select", Member::SELECT)], None, log)
+        .await
 }
 
 /// Which rows to read, and what of them.

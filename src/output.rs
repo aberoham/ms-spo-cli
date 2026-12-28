@@ -100,6 +100,8 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "lastModifiedBy",
     "loginName",
     "email",
+    // Of a SharePoint group.
+    "owner",
     // Of a deleted item.
     "folder",
     "deletedBy",

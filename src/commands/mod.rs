@@ -7,6 +7,7 @@ pub mod auth;
 pub mod doctor;
 pub mod file;
 pub mod folder;
+pub mod group;
 pub mod item;
 pub mod list;
 pub mod recycle_bin;

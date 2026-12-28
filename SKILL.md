@@ -29,6 +29,7 @@ that `spo` cannot do it yet.
 | Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
 | Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
 | See what was deleted from a site | `spo recycle-bin list <site> [--stage 1\|2] --json` |
+| See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
 | Create a folder | See "Changing things" |
