@@ -414,9 +414,10 @@ async fn site(
             "Site",
             "site admin",
             flag(admin),
-            match &user {
-                Ok(_) => "from SharePoint's record of you on the site".to_owned(),
-                Err(error) => error.to_string(),
+            match (&user, admin) {
+                (Ok(_), Some(_)) => "from SharePoint's record of you on the site".to_owned(),
+                (Ok(_), None) => "SharePoint's answer did not say".to_owned(),
+                (Err(error), _) => error.to_string(),
             },
         ));
         let permissions = text(&details, &["permissions", "summary"]);

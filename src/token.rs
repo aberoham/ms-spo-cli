@@ -370,8 +370,16 @@ impl Credential {
         if !entry_exists(store, &key)? {
             return Ok(StoredPrincipal::Absent);
         }
-        let Ok(Some(text)) = find_value(store, &key) else {
-            return Ok(StoredPrincipal::Unreadable);
+        let text = match find_value(store, &key) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Ok(StoredPrincipal::Unreadable),
+            // The store did not answer, which says nothing about the entry.
+            Err(
+                error @ (SpoError::CredentialLockBusy { .. }
+                | SpoError::CredentialLockFailed { .. }
+                | SpoError::Keyring(_)),
+            ) => return Err(error),
+            Err(_) => return Ok(StoredPrincipal::Unreadable),
         };
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
             return Ok(StoredPrincipal::Unreadable);
@@ -453,6 +461,12 @@ impl Credential {
                 error.column()
             ))
         })?;
+        // Before anything can refuse the record: its tokens are secrets
+        // whatever else is wrong with it.
+        redactor.register(record.refresh_token.expose());
+        for token in record.tokens.values() {
+            redactor.register(token.access_token.expose());
+        }
         if record.version != CREDENTIAL_VERSION {
             return Err(damaged(format!(
                 "has version {}, which this release cannot read",
@@ -487,7 +501,6 @@ impl Credential {
                 })
                 .collect(),
         };
-        credential.register(redactor);
         if credential.email.trim().is_empty() {
             return Err(damaged("names no account".to_owned()));
         }
@@ -732,9 +745,7 @@ impl StoredTokenProvider {
             Some(locks) => Some(locks.lock(&expected.email).await?),
             None => None,
         };
-        let mut redeemed = Credential::load(self.store.as_ref(), &expected.email, &self.redactor)
-            .ok()
-            .flatten()
+        let mut redeemed = Credential::load(self.store.as_ref(), &expected.email, &self.redactor)?
             .filter(|stored| stored.same_owner(expected) && stored.sign_in == expected.sign_in)
             .ok_or_else(|| replaced(&expected.email))?;
         redeemed.accept(resource, response, received, scope);
@@ -859,6 +870,18 @@ mod tests {
                 },
             )]),
             sign_in: "sign-in-0001".into(),
+        }
+    }
+
+    #[test]
+    fn the_tokens_of_an_unusable_record_are_registered() {
+        let redactor = Redactor::new();
+        let text = r#"{"version": 999, "email": "a", "client_id": "c", "tenant_id": "t",
+            "refresh_token": "canary-refresh-0009",
+            "tokens": {"other": {"access_token": "canary-access-0009"}}}"#;
+        assert!(Credential::from_json(text, &redactor).is_err());
+        for secret in ["canary-refresh-0009", "canary-access-0009"] {
+            assert_eq!(redactor.redact(secret), "[redacted]");
         }
     }
 

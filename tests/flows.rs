@@ -879,3 +879,50 @@ async fn doctor_judges_a_command_by_the_api_it_uses() {
     assert_ne!(check(&value, "Commands", "access mine").0, "have");
     assert!(check(&value, "Commands", "site get").1.contains("in part"));
 }
+
+/// What stops a command is found before it prints, signs in or deletes.
+#[tokio::test]
+async fn refusals_come_before_effects() {
+    let harness = Harness::signed_in(Access::Read).await;
+    harness.json(GRAPH, ROOT_SITE, json!({"id": "R"})).await;
+    let run = harness
+        .run(&["auth", "status", "--select", "BOGUS"])
+        .await
+        .expect(1);
+    assert_eq!(run.stdout(), "");
+
+    // An account file that is no file.
+    let file = harness.account_file(ALEX);
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    let keys = harness.store.keys();
+    harness
+        .run(&["auth", "logout", "--account", ALEX])
+        .await
+        .expect(1);
+    assert_eq!(harness.store.keys(), keys);
+
+    // A trace folder that cannot be used. No sign-in endpoint is mounted.
+    let harness = Harness::new().await;
+    let taken = harness.file("taken");
+    std::fs::write(&taken, "x").unwrap();
+    harness
+        .run(&[
+            "auth",
+            "login",
+            "--client-id",
+            CLIENT_ID,
+            "--tenant-id",
+            TENANT_ID,
+            "--trace",
+            taken.to_str().unwrap(),
+        ])
+        .await
+        .expect(1);
+    assert!(harness
+        .identity
+        .received_requests()
+        .await
+        .unwrap()
+        .is_empty());
+}

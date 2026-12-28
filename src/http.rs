@@ -402,7 +402,7 @@ impl Transport {
                 Attempt::Refused(error) => return Err(error),
                 Attempt::Transient(reason) => {
                     self.log(&mut *log, &format!("{reason} after {took} ms"));
-                    if attempt == MAX_ATTEMPTS {
+                    if attempt >= MAX_ATTEMPTS {
                         return Err(SpoError::Unreachable {
                             host,
                             reason,
@@ -431,15 +431,17 @@ impl Transport {
                 return Ok(reply);
             }
             let error = self.refusal(&host, &reply);
-            if attempt == MAX_ATTEMPTS {
-                return Err(SpoError::Api(Box::new(error)));
-            }
+            // Once, and even after the last attempt: only a new token can tell
+            // whether the old one was the trouble.
             if error.kind == ErrorKind::TokenRefused && !renewed {
                 renewed = true;
                 self.log(&mut *log, "getting a new token after HTTP 401");
                 self.tokens.invalidate(resource).await;
                 attempt += 1;
                 continue;
+            }
+            if attempt >= MAX_ATTEMPTS {
+                return Err(SpoError::Api(Box::new(error)));
             }
             let again = match reply.status {
                 429 | 502 | 503 | 504 => true,
@@ -955,6 +957,12 @@ pub fn register_address(address: &str, redactor: &Redactor) {
             redactor.register(&value);
         }
     }
+    // Also as they are written, because decoding changes `%2B` and `+`.
+    for pair in url.query().unwrap_or_default().split('&') {
+        if let Some((_, value)) = pair.split_once('=').filter(|(_, value)| value.len() >= 16) {
+            redactor.register(value);
+        }
+    }
 }
 
 fn host_of(url: &Url) -> String {
@@ -1049,5 +1057,12 @@ mod tests {
         );
         assert_eq!(redactor.redact("canary-tempauth-0001"), "[redacted]");
         assert_eq!(redactor.redact("UniqueId=1"), "UniqueId=1");
+        register_address(
+            "https://contoso.sharepoint.com/x?sig=canary%2Bsignature%2F0001",
+            &redactor,
+        );
+        for form in ["canary%2Bsignature%2F0001", "canary+signature/0001"] {
+            assert_eq!(redactor.redact(form), "[redacted]");
+        }
     }
 }

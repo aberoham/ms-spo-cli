@@ -483,6 +483,33 @@ async fn r06_a_refused_token_is_renewed_once() {
     let run = harness.run(&["site", "list", "--json"]).await.expect(1);
     assert_eq!(run.json()["error"]["code"], "TokenRefused");
     assert_eq!(harness.asked(GRAPH).await.len(), 2);
+
+    // Refused on the last attempt: a new token is still tried.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Read),
+            json_response(
+                200,
+                token("canary-graph-access-0002", "canary-refresh-0002", ""),
+            ),
+        )
+        .await;
+    let list = "/v1.0/sites?search=*";
+    harness
+        .first(GRAPH, list, 2, graph_error(503, "serviceNotAvailable"))
+        .await;
+    harness
+        .first(
+            GRAPH,
+            list,
+            1,
+            graph_error(401, "InvalidAuthenticationToken"),
+        )
+        .await;
+    harness.json(GRAPH, list, json!({"value": []})).await;
+    harness.run(&["site", "list"]).await.expect(0);
+    assert_eq!(harness.asked(GRAPH).await.len(), 4);
 }
 
 /// Names that break naive clients, each as a file called `<name>.txt`.

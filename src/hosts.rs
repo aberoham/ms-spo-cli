@@ -56,12 +56,11 @@ impl TenantHosts {
     /// trailing slash. The `-admin` and `-my` hosts are refused rather than
     /// corrected, because the same text could name another tenant.
     pub fn parse(text: &str) -> Result<Self> {
-        let text = text.trim();
+        let text = text.trim().to_ascii_lowercase();
         let host = text
             .strip_prefix("https://")
-            .unwrap_or(text)
-            .trim_end_matches('/')
-            .to_ascii_lowercase();
+            .unwrap_or(&text)
+            .trim_end_matches('/');
         let refuse = |why: &str| {
             Err(SpoError::message(format!(
                 "invalid tenant host: {why}. It is the host of the tenant's SharePoint sites, \
@@ -189,6 +188,10 @@ mod tests {
     #[test]
     fn a_download_may_lead_only_to_the_tenants_own_https_hosts() {
         let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+        assert_eq!(
+            TenantHosts::parse("HTTPS://Contoso.SharePoint.com/").unwrap(),
+            hosts
+        );
         let owns = |text: &str| hosts.owns(&Url::parse(text).unwrap());
         assert!(owns("https://contoso.sharepoint.com/x?tempauth=1"));
         assert!(owns("https://contoso-my.sharepoint.com/x"));

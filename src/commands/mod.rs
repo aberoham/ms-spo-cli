@@ -168,6 +168,8 @@ pub fn deliver(
                 .iter()
                 .map(|row| row.iter().map(shown).collect())
                 .collect();
+            // Checked first, so that a refusal prints nothing.
+            crate::output::selected_indices(&options.select, headers)?;
             if options.format == OutputFormat::Table && !about.is_empty() {
                 let about = redact(about);
                 write_fields(&mut env.stdout, &about)?;

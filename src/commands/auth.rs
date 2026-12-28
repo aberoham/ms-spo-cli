@@ -236,6 +236,9 @@ async fn auth_login(
         wanted.as_ref().map(|wanted| wanted.key.as_str()),
     )?;
     let http = globals.http()?;
+    // Before a person signs in, because a folder that cannot be used ends
+    // the command.
+    let trace = open_trace(env, globals)?;
     let reused = registration
         .saved_with
         .as_deref()
@@ -293,7 +296,6 @@ async fn auth_login(
             )));
         }
     }
-    let trace = open_trace(env, globals)?;
     let transport = Transport::new(
         http,
         Settings {
@@ -471,7 +473,10 @@ fn describe(credential: &Credential) -> Value {
         "access": credential.access.as_str(),
         "tokens": credential.tokens.iter().map(|(resource, token)| json!({
             "resource": resource.as_str(),
-            "host": credential.hosts.as_ref().map(|hosts| hosts.host(*resource)),
+            "host": match resource {
+                Resource::Graph => Some(crate::hosts::GRAPH_HOST.to_owned()),
+                _ => credential.hosts.as_ref().map(|hosts| hosts.host(*resource)),
+            },
             "scope": token.scope,
             "expiresAt": token.expires_at_text(),
         })).collect::<Vec<_>>(),
@@ -1114,6 +1119,8 @@ async fn auth_refresh(env: &mut Env, output: &OutputOptions, globals: &Globals) 
         let mut result = output.json_value(&describe(&credential), 1)?;
         if !output.results_only {
             result["outcome"] = completeness.to_json();
+        } else {
+            super::warn(env, &completeness)?;
         }
         return Ok(Outcome::finished(completeness.exit_code(), Some(result)));
     }
@@ -1148,6 +1155,7 @@ async fn auth_status(env: &mut Env, output: &OutputOptions, globals: &Globals) -
         return Ok(Outcome::finished(0, Some(output.json_value(&result, 1)?)));
     }
     if output.format == OutputFormat::Table {
+        crate::output::selected_indices(&output.select, TOKEN_COLUMNS)?;
         write_fields(
             &mut env.stdout,
             &[
@@ -1215,10 +1223,10 @@ async fn auth_logout(env: &mut Env, output: &OutputOptions, globals: &Globals) -
             // Inspected without following links: a link is refused here,
             // before anything is deleted.
             let file_exists = match std::fs::symlink_metadata(&path) {
-                Ok(metadata) if metadata.file_type().is_symlink() => {
+                Ok(metadata) if config::is_link_like(&metadata) || !metadata.is_file() => {
                     return Err(SpoError::message(
-                        "the account file for the --account or SPO_ACCOUNT value is a \
-                         link; refusing to sign it out",
+                        "the account file for the --account or SPO_ACCOUNT value is not a \
+                         plain file; refusing to sign it out",
                     ));
                 }
                 Ok(_) => true,

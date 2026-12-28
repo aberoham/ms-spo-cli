@@ -338,9 +338,11 @@ impl Typed {
     /// The folder or file a view's query names. The query decoding is the
     /// one decoding it gets.
     fn shown_folder(query: &impl Fn(&str) -> Option<String>) -> Result<Option<ServerRelativePath>> {
-        query("id")
-            .or_else(|| query("RootFolder"))
-            .filter(|value| value.starts_with('/'))
+        // An `id` that is not a path names a list item, not a folder.
+        ["id", "RootFolder"]
+            .into_iter()
+            .filter_map(query)
+            .find(|value| value.starts_with('/'))
             .map(|value| ServerRelativePath::from_decoded(&value))
             .transpose()
     }
@@ -451,6 +453,10 @@ mod tests {
             (
                 "/sites/a/Docs/Forms/All%20Items.aspx?RootFolder=%2Fsites%2Fa%2FDocs%2FC%23",
                 "/sites/a/Docs/C#",
+            ),
+            (
+                "/sites/a/Docs/Forms/AllItems.aspx?id=42&RootFolder=%2Fsites%2Fa%2FDocs%2FD",
+                "/sites/a/Docs/D",
             ),
             (
                 "/sites/a/Lists/Tasks/AllItems.aspx#x",
