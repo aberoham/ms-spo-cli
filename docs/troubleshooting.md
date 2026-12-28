@@ -46,16 +46,17 @@ Access. `spo doctor` gives the reason for each.
 | `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
 | `TargetExists` | The local file exists | `--force` replaces it |
 | `AlreadyExists` | Something in SharePoint has that name. Nothing was changed | Choose another name |
-| `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was sent | Answer `y`, or add `--yes` |
-| `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was sent | Compare it with the plan that was approved |
+| `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was changed | Answer `y`, or add `--yes` |
+| `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was changed | Compare it with the plan that was approved |
 | `WriteRefused` | `--no-write` or `SPO_NO_WRITE` is set | Leave it out if you want the change |
 | `InterruptedWrite` | Ctrl-C after a change was sent | Look whether it was made before you repeat it |
 
 **Exit code 4** means the command finished but its answer is not whole. The output is still
 printed. `outcome.reasons` says what is missing. After a change it means that reading it back did not
-show what was asked for, or could not be done. Look before you repeat the command.
+show what was asked for, or could not be done, or that the result could not be printed. Look before
+you repeat the command.
 
-**Exit code 3** means that a change was not approved, so nothing was sent.
+**Exit code 3** means that a change was not approved, so nothing was changed.
 
 **A site is missing from `spo site list`.** That is a search. Search leaves out new sites, hidden
 sites and sites you cannot open. Try `spo site get` with the address.

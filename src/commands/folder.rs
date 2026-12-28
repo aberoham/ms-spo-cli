@@ -36,8 +36,8 @@ pub enum FolderCommand {
     #[command(
         about = "Create a folder",
         long_about = "\
-Create one folder. The command shows its plan and asks before it \
-changes anything. It sends the request once, then reads the folder back.
+Create one folder. Without --yes, the command shows its plan and asks \
+first. It sends the request once, then reads the folder back.
 
 The folder that holds the new one must exist: folder create makes no other \
 folder. If the name is taken, it changes nothing and fails.",
@@ -75,6 +75,12 @@ impl FolderCommand {
 
     pub fn check(self) -> Result<Ready> {
         let Self::Create(create) = self;
+        // Trimming could drop the last part, and so create another folder.
+        if create.path.trim() != create.path {
+            return Err(SpoError::message(
+                "PATH: it begins or ends with a space; leave the space out",
+            ));
+        }
         let (parent, name) = Typed::parse("PATH", &create.path)?.split("PATH")?;
         Ok(Ready { parent, name })
     }
@@ -190,9 +196,10 @@ fn compare(answer: &WriteAnswer, found: &Result<Item>, drive: &str, name: &str) 
         WriteAnswer::Accepted(value) => Item::read(value),
         WriteAnswer::Unclear(reason) => {
             return Check::Unverified(match found {
-                Ok(_) => format!(
-                    "the request got no clear answer ({reason}). Something with that name is \
-                     there now, and was not before, so the folder was probably created"
+                Ok(item) => format!(
+                    "the request got no clear answer ({reason}). A {} with that name is there \
+                     now, and was not before. This request may have made it, or someone else",
+                    item.kind.as_str()
                 ),
                 Err(error) if missing(error) => format!(
                     "the request got no clear answer ({reason}), and SharePoint shows no such \
@@ -233,6 +240,7 @@ fn compare(answer: &WriteAnswer, found: &Result<Item>, drive: &str, name: &str) 
         Ok(item)
             if item.id != made.id
                 || !called.is_empty()
+                || matches!(made.kind, ItemKind::File | ItemKind::Package)
                 || [&item.drive, &made.drive]
                     .into_iter()
                     .flatten()

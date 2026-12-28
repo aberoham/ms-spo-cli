@@ -412,7 +412,10 @@ pub fn report(
 ) -> Result<Outcome> {
     let (applied, reasons) = match check {
         Check::Verified => (Some(true), Vec::new()),
-        Check::Different(reason) | Check::Unverified(reason) => (None, vec![reason.clone()]),
+        // It can quote a name from the tenant.
+        Check::Different(reason) | Check::Unverified(reason) => {
+            (None, vec![env.redactor.redact_encoded(reason)])
+        }
     };
     fields.push(("Check", check.as_str().to_owned()));
     deliver(

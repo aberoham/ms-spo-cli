@@ -148,7 +148,7 @@ The same as `purview`:
 | 0 | Success, or `--dry-run` |
 | 1 | Failure, including argument errors and refusals |
 | 3 | Write not applied: not confirmed, declined, or digest mismatch |
-| 4 | Finished but incomplete or unverified. The output is printed whole with `outcome.reasons` |
+| 4 | Finished but incomplete or unverified. The output is printed whole with `outcome.reasons`, unless a write was sent and its result could not be printed |
 | 5 | Wait deadline reached; `resume` says how to continue |
 | 130 | Interrupted |
 
@@ -367,7 +367,7 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   because someone else may have made the same change. Any other 4xx, or a connection that could not be
   opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
   the one status that means it was done, and any other 2xx is unclear too. The read waits for
-  `Retry-After`, up to 60 s.
+  `Retry-After`, but no longer than 60 s.
 - **Throttling.** Honour `Retry-After` on 429 and 503. Do not depend on `RateLimit` headers:
   Microsoft's page recommends them in one place and says SharePoint does not return them in
   another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary

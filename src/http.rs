@@ -625,8 +625,8 @@ impl Transport {
         // For the read that follows; the write is not repeated.
         if let Some(asked) = header(&reply.headers, RETRY_AFTER.as_str())
             .and_then(|value| retry_after(&value, self.clock.now()))
-            .filter(|asked| *asked <= MAX_RETRY_AFTER)
         {
+            let asked = asked.min(MAX_RETRY_AFTER);
             self.log(
                 &mut *log,
                 &format!("waiting {} ms before looking", asked.as_millis()),

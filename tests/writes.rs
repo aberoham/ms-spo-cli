@@ -327,22 +327,26 @@ async fn a_trace_holds_the_write_and_no_token() {
 /// Exit 1 would say that nothing changed.
 #[tokio::test]
 async fn a_change_whose_outcome_cannot_be_printed_exits_4() {
-    struct Closed;
+    /// Fails at once, or only when it is flushed.
+    struct Closed(bool);
     impl std::io::Write for Closed {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::ErrorKind::BrokenPipe.into())
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.0 {
+                return Err(std::io::ErrorKind::BrokenPipe.into());
+            }
+            Ok(bytes.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
             Err(std::io::ErrorKind::BrokenPipe.into())
         }
     }
     for (option, code, sent) in [("--yes", 4, 1), ("--dry-run", 1, 0)] {
-        for json in [&["--json"][..], &[]] {
+        for (json, at_once) in [(&["--json"][..], true), (&[], true), (&[], false)] {
             let harness = ready().await;
             let run = harness
-                .run_with(&[RUN, &[option], json].concat(), |env, _| {
+                .run_with(&[RUN, &[option], json].concat(), move |env, _| {
                     env.stdout = ms_spo_cli::redact::RedactingWriter::new(
-                        Box::new(Closed),
+                        Box::new(Closed(at_once)),
                         env.redactor.clone(),
                     );
                 })
@@ -398,4 +402,45 @@ async fn a_plan_is_cleaned_and_its_tenant_text_is_marked() {
         effect.as_str().unwrap().starts_with("[UNTRUSTED:"),
         "{effect}"
     );
+}
+
+#[tokio::test]
+async fn a_path_that_ends_in_a_space_is_refused() {
+    let harness = Harness::signed_in(Access::Write).await;
+    for path in [
+        "/sites/finance/Docs/Absent/ ",
+        "/sites/finance/Docs/2027\u{A0}",
+    ] {
+        let run = harness
+            .run(&["folder", "create", path, "--yes"])
+            .await
+            .expect(1);
+        assert!(run.stderr().contains("a space"), "{}", run.stderr());
+    }
+    assert!(harness.graph.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_reason_that_quotes_the_tenant_holds_no_secret() {
+    for json in [&["--json"][..], &[]] {
+        let harness = Harness::signed_in(Access::Write).await;
+        mount_free_name(&harness, "2027").await;
+        harness
+            .on_write(
+                GRAPH,
+                CREATE,
+                &create_body("2027"),
+                json_response(201, new_folder("NEW", "2027")),
+            )
+            .await;
+        let odd = new_folder("NEW", "canary%2Drefresh%2D0001");
+        harness.json(GRAPH, &child_target("2027"), odd).await;
+        let run = harness
+            .run(&[RUN, &["--yes"], json].concat())
+            .await
+            .expect(4);
+        let shown = run.stdout() + &run.stderr();
+        assert!(shown.contains("what is there is a folder"), "{shown}");
+        assert!(!shown.contains("canary%2D"), "{shown}");
+    }
 }

@@ -487,6 +487,12 @@ fn command(
             ),
         );
     }
+    if need.access.writes() && site.is_some_and(|site| site.locked) {
+        return (
+            Status::Missing,
+            "this site is locked against changes".to_owned(),
+        );
+    }
     // A personal site is on a host of its own.
     let actual = |resource: Resource| match site {
         Some(site) if need.per_site && resource == Resource::Tenant => site.resource,
@@ -552,12 +558,7 @@ fn command(
         })
         .collect();
     let any = |status| answers.contains(&status);
-    if site.locked && need.access.writes() {
-        (
-            Status::Missing,
-            "this site is locked against changes".to_owned(),
-        )
-    } else if !any(Status::Missing) && !any(Status::Unknown) && need.access.writes() {
+    if !any(Status::Missing) && !any(Status::Unknown) && need.access.writes() {
         (
             Status::Unknown,
             "the site answers; it depends on your permissions on the folder: 'spo access mine \

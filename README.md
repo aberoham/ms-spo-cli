@@ -125,7 +125,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 |---|---|
 | 0 | Success |
 | 1 | Failure |
-| 3 | A change was not approved, so nothing was sent |
+| 3 | A change was not approved, so nothing was changed |
 | 4 | Finished, but the answer is incomplete, or a change could not be verified; `outcome.reasons` says why |
 | 130 | Interrupted |
 

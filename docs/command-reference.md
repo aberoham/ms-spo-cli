@@ -232,7 +232,7 @@ Needs:
 
 ## `spo folder create`
 
-Create one folder. The command shows its plan and asks before it changes anything. It sends the request once, then reads the folder back.
+Create one folder. Without --yes, the command shows its plan and asks first. It sends the request once, then reads the folder back.
 
 The folder that holds the new one must exist: folder create makes no other folder. If the name is taken, it changes nothing and fails.
 

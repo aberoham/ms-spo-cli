@@ -6,8 +6,8 @@
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
-- **It needs your approval**: `y` at the prompt, or `--yes`. Without either, nothing is sent and the exit
-  code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
+- **It needs your approval**: `y` at the prompt, or `--yes`, which skips the prompt. Without either,
+  nothing is changed and the exit code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
 - **It sends the request once**, whatever the answer. It never repeats a change by itself.
 - **It reads the result back**, unless SharePoint plainly refused. Anything but `verified` exits 4 and
   says what was found. So does a change whose outcome could not be printed.
