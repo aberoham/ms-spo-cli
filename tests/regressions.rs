@@ -2062,6 +2062,7 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
     for (second, third, exit, count) in [
         (page(&[1], false), None, 4, 2),
         (page(&[1, 1], false), None, 4, 2),
+        (json!({"value": [{"Id": 1}, {"Id": null}]}), None, 4, 2),
         (page(&[1], true), Some(page(&[1, 2, 3], false)), 0, 3),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
@@ -2079,6 +2080,8 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
             .expect(exit);
         assert_eq!(run.json()["count"], count);
         assert_eq!(run.json()["results"][1]["id"], 2);
+        let reasons = run.json()["outcome"]["reasons"].to_string();
+        assert_eq!(reasons.contains("got fewer rows"), exit == 4, "{reasons}");
     }
 }
 
@@ -2136,8 +2139,17 @@ async fn r31_an_encoded_secret_in_a_row_is_not_printed() {
     }
 
     let trace = harness.file("trace");
-    let args = ["--field", "Title", "--trace", trace.to_str().unwrap()];
-    harness.run(&[ROWS, &args].concat()).await.expect(0);
+    let args = [
+        "--field",
+        "Title",
+        "--json",
+        "--verbose",
+        "--trace",
+        trace.to_str().unwrap(),
+    ];
+    let run = harness.run(&[ROWS, &args].concat()).await.expect(0);
+    assert!(run.stdout().contains(link), "{}", run.stdout());
+    assert!(!run.stderr().contains("Eshared0001"), "{}", run.stderr());
     let files: Vec<_> = std::fs::read_dir(&trace).unwrap().collect();
     assert_eq!(files.len(), 2);
     for file in files {

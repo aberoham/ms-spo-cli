@@ -507,27 +507,24 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
     if !keep_fragment {
         clean.set_fragment(None);
     }
-    if let Some(segments) = value.path_segments() {
-        let shown = if is_sharing_link(value) {
-            2
-        } else {
-            usize::MAX
-        };
-        let segments: Vec<String> = segments
-            .take(shown.saturating_add(1))
-            .enumerate()
-            .map(|(index, segment)| {
+    let segments: Vec<String> = match sharing_link(value) {
+        Some([marker, scope]) => vec![marker, scope, REDACTED_QUERY_VALUE.to_owned()],
+        None => value
+            .path_segments()
+            .into_iter()
+            .flatten()
+            .map(|segment| {
                 let decoded = percent_decode(segment);
-                if index >= shown || redactor.recognises(&decoded) || redactor.recognises(segment) {
+                if redactor.recognises(&decoded) || redactor.recognises(segment) {
                     REDACTED_QUERY_VALUE.to_owned()
                 } else {
                     decoded
                 }
             })
-            .collect();
-        if let Ok(mut path) = clean.path_segments_mut() {
-            path.clear().extend(&segments);
-        }
+            .collect(),
+    };
+    if let Ok(mut path) = clean.path_segments_mut() {
+        path.clear().extend(&segments);
     }
     if value.query() == Some(REDACTED_QUERY_VALUE) {
         // A query `urls_in_text` already redacted stays as it is, so that
@@ -585,23 +582,17 @@ pub fn shown(text: &str, redactor: &Redactor) -> String {
     urls_in_text(&redactor.redact(text), redactor)
 }
 
-/// Whether `value` is a SharePoint sharing link, `/:x:/s/…`, which can itself
-/// be the permission. `/:x:/r/…` is not: it holds the file's own path.
-fn is_sharing_link(value: &::url::Url) -> bool {
-    let mut segments = value
-        .path_segments()
-        .into_iter()
-        .flatten()
-        .map(percent_decode);
-    let kind = segments.next().unwrap_or_default();
-    let kind = kind
-        .strip_prefix(':')
-        .and_then(|kind| kind.strip_suffix(':'));
-    kind.is_some_and(|kind| !kind.is_empty())
-        && segments
-            .next()
-            .is_some_and(|scope| !scope.eq_ignore_ascii_case("r"))
-        && segments.next().is_some()
+/// The first two parts of a SharePoint sharing link, `/:x:/s/…`, which can
+/// itself be the permission. `/:x:/r/…` is not one: it holds the file's own
+/// path. The path is decoded first, as `path.rs` does, because its slashes
+/// can be escaped too.
+fn sharing_link(value: &::url::Url) -> Option<[String; 2]> {
+    let path = percent_decode(value.path());
+    let mut parts = path.split('/').filter(|part| !part.is_empty());
+    let (marker, scope) = (parts.next()?, parts.next()?);
+    parts.next()?;
+    let is_marker = marker.len() > 2 && marker.starts_with(':') && marker.ends_with(':');
+    (is_marker && !scope.eq_ignore_ascii_case("r")).then(|| [marker.to_owned(), scope.to_owned()])
 }
 
 /// What `urls_in_text` writes in place of a URL in free text that does not
@@ -637,7 +628,7 @@ fn is_harmless(text: &str, parsed: &::url::Url, redactor: &Redactor) -> bool {
         && parsed.password().is_none()
         && parsed.query().is_none()
         && parsed.fragment().is_none()
-        && !is_sharing_link(parsed)
+        && sharing_link(parsed).is_none()
         && !redactor.recognises(text)
         && !redactor.recognises(&percent_decode(text))
         && !redactor.recognises(parsed.as_str())
@@ -700,6 +691,14 @@ pub fn urls_in_free_text(text: &str, redactor: &Redactor) -> String {
             .find(char::is_whitespace)
             .map_or(rest, |end| &rest[..end]);
         output.push_str(&text[position..start]);
+        // Another URL can follow without a space. In a query, it goes with
+        // the query.
+        let path = &token[..token.find(['?', '#']).unwrap_or(token.len())];
+        let next = path
+            .match_indices("://")
+            .nth(1)
+            .and_then(|(found, _)| path[..found].to_ascii_lowercase().rfind("http"));
+        let token = next.map_or(token, |next| &token[..next]);
         let cut = token.find(['?', '#']);
         let prefix = cut.map_or(token, |cut| &token[..cut]);
         // The part kept still goes through `url`, which removes user
@@ -1313,6 +1312,7 @@ mod tests {
             ("/:x:/s/finance/Eabc?e=1", "/:x:/s/REDACTED?e=REDACTED"),
             ("/:f:/g/personal/x/Eabc", "/:f:/g/REDACTED"),
             ("/%3Ab%3A/t/a/Eabc", "/:b:/t/REDACTED"),
+            ("/%3Ax%3A%2Fs%2Ffinance%2FEabc", "/:x:/s/REDACTED"),
             ("/:x:/r/sites/a/b.xlsx", "/:x:/r/sites/a/b.xlsx"),
         ] {
             let address = format!("{host}{path}");
@@ -1321,6 +1321,11 @@ mod tests {
             assert!(!once.contains("Eabc"), "{once}");
             assert_eq!(urls_in_text(&once, &redactor), once);
         }
+        let joined = format!("https://a.example/a,{host}/:x:/s/Eabc/x,HTTPS://b.example/b");
+        assert_eq!(
+            urls_in_text(&joined, &redactor),
+            format!("https://a.example/a,{host}/:x:/s/REDACTEDHTTPS://b.example/b")
+        );
     }
 
     #[test]

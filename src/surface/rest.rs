@@ -263,13 +263,12 @@ pub async fn rows(
                 return Ok(best);
             }
             Ok(listing) if listing.distinct_rows() < best.distinct_rows() => {
-                best.stopped = listing.stopped.or_else(|| {
-                    Some(
-                        "a second reading, in smaller pages, got fewer rows, so the list probably \
-                         changed; run the command again"
-                            .to_owned(),
-                    )
+                let why = listing.stopped.unwrap_or_else(|| {
+                    "the list probably changed; run the command again".to_owned()
                 });
+                best.stopped = Some(format!(
+                    "a second reading, in smaller pages, got fewer rows: {why}"
+                ));
                 if !listing.too_large {
                     return Ok(best);
                 }

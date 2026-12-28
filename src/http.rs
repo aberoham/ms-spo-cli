@@ -217,7 +217,9 @@ impl Listing {
         let ids: HashSet<String> = self
             .items
             .iter()
-            .filter_map(|row| row.get("Id").map(Value::to_string))
+            .filter_map(|row| row.get("Id"))
+            .filter(|id| id.is_number() || id.is_string())
+            .map(Value::to_string)
             .collect();
         ids.len()
     }
