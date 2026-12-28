@@ -923,7 +923,7 @@ Settled by the maintainer on 27 December 2026.
 | Q12 | Does an unmanaged-device policy block API downloads? | 1.9 |
 | Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? | 1.9 |
 | Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? | 1.9 |
-| Q15 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
+| Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
 
 ### 12.3 Risks
 
