@@ -1974,11 +1974,15 @@ async fn permissions_that_are_refused_are_an_error() {
     assert_eq!(run.expect(1).json()["error"]["code"], "AccessDenied");
 }
 
-fn search_body(query: &str, from: usize, size: usize) -> Value {
-    json!({"requests": [{
+fn search_body(query: &str, from: usize, size: usize, newest_first: bool) -> Value {
+    let mut search = json!({
         "entityTypes": ["driveItem", "listItem", "list", "site"],
         "query": {"queryString": query}, "from": from, "size": size,
-    }]})
+    });
+    if newest_first {
+        search["sortProperties"] = json!([{"name": "lastModifiedDateTime", "isDescending": true}]);
+    }
+    json!({"requests": [search]})
 }
 
 fn hits(names: &[&str], total: usize, more: bool) -> Value {
@@ -2006,7 +2010,7 @@ async fn a_search_reads_every_page_and_counts() {
             (0, hits(&["a.txt", "b.txt"], 4, true)),
             (2, hits(&last, 4, false)),
         ] {
-            let body = search_body(query, from, 200);
+            let body = search_body(query, from, 200, true);
             let answer = json_response(200, answer);
             harness.on_write(GRAPH, SEARCH, &body, answer).await;
         }
@@ -2027,7 +2031,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     const SEARCH: &str = "/v1.0/search/query";
     let harness = Harness::signed_in(Access::Read).await;
     let mut answer = hits(&["a.txt", "b.txt"], 9, true);
-    let body = search_body("budget", 0, 2);
+    let body = search_body("budget", 0, 2, false);
     harness
         .on_write(GRAPH, SEARCH, &body, json_response(200, answer.clone()))
         .await;
@@ -2037,7 +2041,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     assert_eq!(limited["outcome"]["limited"], true);
 
     answer["value"][0]["queryAlterationResponse"] = json!({"queryAlterationType": "modification"});
-    let body = search_body("budgett", 0, 2);
+    let body = search_body("budgett", 0, 2, false);
     harness
         .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
         .await;
@@ -2052,7 +2056,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     assert_eq!(harness.written(GRAPH).await, sent);
 
     // The limit is reached and cuts nothing off: what is missing is said.
-    let body = search_body("short", 0, 2);
+    let body = search_body("short", 0, 2, false);
     let answer = hits(&["a.txt", "b.txt"], 9, false);
     harness
         .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
@@ -2060,6 +2064,21 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     let args = ["search", "short", "--limit", "2", "--json"];
     let short = harness.run(&args).await.expect(4).json();
     assert_eq!(short["outcome"]["limited"], false);
+}
+
+/// The best matches come first only when one page is enough.
+#[tokio::test]
+async fn a_search_of_one_page_has_the_best_matches_first() {
+    for (limit, newest_first) in [("200", false), ("201", true)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let body = search_body("budget", 0, 200, newest_first);
+        let answer = json_response(200, hits(&["a.txt"], 1, false));
+        harness
+            .on_write(GRAPH, "/v1.0/search/query", &body, answer)
+            .await;
+        let args = ["search", "budget", "--limit", limit];
+        harness.run(&args).await.expect(0);
+    }
 }
 
 /// A server that sends the same page again and again, or a total that falls.
@@ -2073,7 +2092,7 @@ async fn a_search_that_gets_nowhere_stops() {
     ] {
         let harness = Harness::signed_in(Access::Read).await;
         for (from, answer) in [(0, first.clone()), (2, second)] {
-            let body = search_body("budget", from, 200);
+            let body = search_body("budget", from, 200, true);
             let answer = json_response(200, answer);
             harness.on_write(GRAPH, SEARCH, &body, answer).await;
         }
@@ -2088,7 +2107,7 @@ async fn a_search_that_gets_nowhere_stops() {
 async fn a_search_is_repeated_when_the_server_is_busy() {
     use wiremock::matchers::{body_json, method, path};
     let harness = Harness::signed_in(Access::Read).await;
-    let body = search_body("budget", 0, 200);
+    let body = search_body("budget", 0, 200, true);
     harness
         .on_write(
             GRAPH,

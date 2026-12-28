@@ -428,7 +428,8 @@ for almost four years (m365#7552).
   total is known, compare it.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
-  (m365#5710). This applies to REST search. Graph search has only a position (Docs), so `search`
+  (m365#5710). This applies to REST search. Graph search has only a position (Docs), and loses
+  rows when it sorts by best match (Observed). `search` sorts by date when it needs more than one page,
   drops what comes twice and compares the number with Graph's total.
 - Items are read by indexed column or ID above the 5,000-item threshold.
 
@@ -846,8 +847,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 5: file writes
 
-- **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and checked
-  against mock servers only.
+- **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and worked
+  on a live tenant.
   **5.2** `file upload` (R-17, R-22). **5.3** Rename, move, copy (R-23).
   **5.4** Delete and `recycle-bin restore`. **5.5 live**, on a disposable site.
 

@@ -457,6 +457,10 @@ pub enum ReadPost {
         query: String,
         from: usize,
         size: usize,
+        /// The last changed first, and not the best match. By best match,
+        /// results were lost from page to page, and in this order none were
+        /// (Observed).
+        newest_first: bool,
     },
     /// What the tenant administration keeps about one site. SharePoint makes
     /// it a `POST` because the address is in the body; it returns the
@@ -491,12 +495,24 @@ impl ReadPost {
         match self {
             // `drive` is left out: it finds nothing without a word of the
             // library's name, and `list` finds libraries (Docs).
-            Self::Search { query, from, size } => json!({"requests": [{
-                "entityTypes": ["driveItem", "listItem", "list", "site"],
-                "query": {"queryString": query},
-                "from": from,
-                "size": size,
-            }]}),
+            Self::Search {
+                query,
+                from,
+                size,
+                newest_first,
+            } => {
+                let mut search = json!({
+                    "entityTypes": ["driveItem", "listItem", "list", "site"],
+                    "query": {"queryString": query},
+                    "from": from,
+                    "size": size,
+                });
+                if *newest_first {
+                    search["sortProperties"] =
+                        json!([{"name": "lastModifiedDateTime", "isDescending": true}]);
+                }
+                json!({"requests": [search]})
+            }
             Self::SiteProperties { address } => json!({"url": address, "includeDetail": true}),
             Self::SiteAdministrators { site } => json!({"siteId": site.to_string()}),
         }

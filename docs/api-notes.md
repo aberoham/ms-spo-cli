@@ -14,8 +14,8 @@ labels are those of [the specification](SPEC.md).
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
-| What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Docs |
-| Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Docs |
+| What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Observed: 200, and 404 for a free name |
+| Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
@@ -59,9 +59,10 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - The next page is asked for by position, and the order changes in between (Observed). A later page
   repeated results of an earlier one, so others were never sent. `total` changed on the way too. The
   same query gave another number of different results a minute later.
-- `search` therefore exits 4 when Graph's highest `total` is above the number of different results. A
-  search of one page has nothing to lose this way. Assumption: a fixed order, by `sortProperties`,
-  would help. It has not been tried.
+- With `sortProperties` by `lastModifiedDateTime`, the same search gave no result twice, and as many as
+  Graph's `total`; a larger one gave none twice over 50 pages (Observed). Assumption: that order always
+  holds. So `search` sorts that way unless `--limit` keeps it to one page. It still exits 4 when Graph's
+  highest `total` is above the number of different results, unless `--limit` cut the search short.
 - A row has an address and no name in the answer (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
@@ -140,7 +141,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | "No access" may be 401, 403 or 404 | Classifies by code, and words 404 as "missing or hidden" | `status` in `--json` |
 | A download may be served by any of the tenant's hosts | Accepts those and refuses others by name | `servedFrom`, or a `ForeignOrigin` error |
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |
-| Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
+| Graph's answer to a name that is taken is not documented (nor seen, because the look before it finds the name), and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |

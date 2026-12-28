@@ -32,6 +32,10 @@ This is a search result and not an inventory. Search shows only what the \
 account can open, takes a while to notice a change, and leaves out what was \
 hidden from it. Something that is missing here may still exist.
 
+With a --limit of up to 200, the best matches come first. Otherwise the last \
+changed come first, because Microsoft Graph loses results between the pages of \
+a long search by best match.
+
 Without a --limit that cuts it short, the command exits 4 when Microsoft Graph \
 sends fewer results than it says it found. It also exits 4 when the search \
 does not end within 50 pages, which hold up to 10,000 results.";
