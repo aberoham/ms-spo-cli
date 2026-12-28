@@ -150,6 +150,11 @@ fn the_routes_are_exactly_these() {
             web: web(),
             list: list(),
         },
+        ReadRoute::Row {
+            web: web(),
+            list: list(),
+            id: 7,
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -173,7 +178,8 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Lists(_)
             | ReadRoute::List { .. }
             | ReadRoute::Columns { .. }
-            | ReadRoute::Rows { .. } => {}
+            | ReadRoute::Rows { .. }
+            | ReadRoute::Row { .. } => {}
         }
     }
     let shown: Vec<String> = routes
@@ -214,6 +220,7 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/lists/getbytitle('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/fields",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
+            "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
         ]
     );
 }

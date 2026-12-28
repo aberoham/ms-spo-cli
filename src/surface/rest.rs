@@ -205,17 +205,12 @@ pub struct RowQuery<'a> {
     pub limit: Option<usize>,
 }
 
-/// The id is always asked for, so that every row can be told from another.
-pub async fn rows(
-    transport: &Transport,
-    web: &Place,
-    list: ListRef,
-    wanted: &RowQuery<'_>,
-    log: Log<'_>,
-) -> Result<Listing> {
+/// The `$select` and `$expand` that read `fields`, and always the id, so that
+/// every row can be told from another.
+fn row_options(fields: &[ODataField], library: bool) -> Vec<(&'static str, String)> {
     let mut names = vec!["Id"];
     let mut expanded: Vec<&str> = Vec::new();
-    for field in wanted.fields {
+    for field in fields {
         if !names.contains(&field.as_str()) {
             names.push(field.as_str());
         }
@@ -223,16 +218,56 @@ pub async fn rows(
             expanded.push(column);
         }
     }
-    let (names, expanded) = (names.join(","), expanded.join(","));
-    let mut query = Vec::new();
-    if !wanted.fields.is_empty() {
-        query.push(("$select", names.as_str()));
-    } else if wanted.library {
-        query.push(("$select", "*,FileLeafRef,FileRef"));
+    let mut options = Vec::new();
+    if !fields.is_empty() {
+        options.push(("$select", names.join(",")));
+    } else if library {
+        options.push(("$select", "*,FileLeafRef,FileRef".to_owned()));
     }
     if !expanded.is_empty() {
-        query.push(("$expand", &expanded));
+        options.push(("$expand", expanded.join(",")));
     }
+    options
+}
+
+/// One row by its id.
+pub async fn row(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    id: u32,
+    fields: &[ODataField],
+    library: bool,
+    log: Log<'_>,
+) -> Result<Value> {
+    let options = row_options(fields, library);
+    let query: Vec<(&str, &str)> = options
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let route = ReadRoute::Row {
+        web: web.clone(),
+        list,
+        id,
+    };
+    transport
+        .get(&route, &query, log)
+        .await
+        .and_then(|answer| filled(answer, "the row"))
+}
+
+pub async fn rows(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    wanted: &RowQuery<'_>,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let options = row_options(wanted.fields, wanted.library);
+    let mut query: Vec<(&str, &str)> = options
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
     if let Some(filter) = wanted.filter {
         query.push(("$filter", filter.as_str()));
     }

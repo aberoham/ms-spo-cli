@@ -121,6 +121,11 @@ pub enum ReadRoute {
         web: Place,
         list: ListRef,
     },
+    Row {
+        web: Place,
+        list: ListRef,
+        id: u32,
+    },
 }
 
 /// One query option. Names and values are written once, here and in
@@ -149,7 +154,8 @@ impl ReadRoute {
             | Self::MyPermissions { web, .. }
             | Self::List { web, .. }
             | Self::Columns { web, .. }
-            | Self::Rows { web, .. } => web.resource,
+            | Self::Rows { web, .. }
+            | Self::Row { web, .. } => web.resource,
         }
     }
 
@@ -212,6 +218,7 @@ impl ReadRoute {
             Self::List { web, list } => api(web, &format!("web/{}", list.segment())),
             Self::Columns { web, list } => api(web, &format!("web/{}/fields", list.segment())),
             Self::Rows { web, list } => api(web, &format!("web/{}/items", list.segment())),
+            Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
             Self::MyPermissions { web, on, path } => {
                 let at = ODataLiteral::new(path.as_str()).encoded();

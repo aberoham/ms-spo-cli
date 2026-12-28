@@ -21,6 +21,7 @@ labels are those of [the specification](SPEC.md).
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
+| One row | REST `GET …/lists(guid'…')/items(<id>)` | Docs, with the list by its title |
 
 `tests/routes.rs` holds the exact addresses.
 

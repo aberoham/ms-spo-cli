@@ -1026,6 +1026,96 @@ async fn lists_and_their_columns() {
     }
 }
 
+#[tokio::test]
+async fn one_list_and_one_row() {
+    let id = "00000000-0000-4000-8000-000000000071";
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let harness = Harness::signed_in(Access::Read).await;
+    let by_title = format!("{SITE}/_api/web/lists/getbytitle('Papers')?{query}");
+    let list = json!({"Id": id, "Title": "Papers", "BaseType": 1, "BaseTemplate": 101,
+                      "ItemCount": 3, "Hidden": false,
+                      "RootFolder": {"ServerRelativeUrl": "/sites/finance/Papers"}});
+    harness.json(TENANT, &by_title, list).await;
+    let run = harness
+        .run(&["list", "get", SITE, "Papers", "--json"])
+        .await
+        .expect(0);
+    assert_eq!(run.json()["results"]["path"], "/sites/finance/Papers");
+    assert_eq!(run.json()["results"]["itemCount"], 3);
+    let run = harness.run(&["list", "get", SITE, "Papers"]).await;
+    let text = run.expect(0).stdout();
+    assert!(
+        text.contains("library") && text.contains("Papers"),
+        "{text}"
+    );
+
+    let rows = format!("{SITE}/_api/web/lists(guid'{id}')/items");
+    // A library's file names have to be asked for, for one row too.
+    let row = json!({"Id": 7, "ID": 7, "Title": null, "FileLeafRef": "a.docx"});
+    let target = format!("{rows}(7)?$select=*,FileLeafRef,FileRef");
+    harness.json(TENANT, &target, row).await;
+    let get = ["item", "get", SITE, "Papers"];
+    let run = harness.run(&[&get[..], &["7", "--json"]].concat()).await;
+    let answer = run.expect(0).json();
+    assert_eq!(answer["results"]["id"], 7);
+    assert_eq!(answer["results"]["fields"]["FileLeafRef"], "a.docx");
+    let run = harness.run(&[&get[..], &["7", "--plain"]].concat()).await;
+    let mut lines: Vec<String> = run.expect(0).stdout().lines().map(str::to_owned).collect();
+    lines.sort();
+    assert_eq!(lines, ["FileLeafRef\ta.docx", "Id\t7", "Title\t"]);
+
+    let people = json!({"Id": 7, "Author": {"Title": "Sam Rivera"}});
+    let target = format!("{rows}(7)?$select=Id,Author%2FTitle&$expand=Author");
+    harness.json(TENANT, &target, people).await;
+    let args = ["7", "--field", "Author/Title", "--plain"];
+    let run = harness.run(&[&get[..], &args].concat()).await.expect(0);
+    assert_eq!(run.stdout(), "Id\t7\nAuthor/Title\tSam Rivera\n");
+
+    // Another row, or none, is not the one asked for.
+    for (asked, answer) in [
+        ("8", json!({"Id": 7})),
+        ("9", json!({"Title": "x"})),
+        ("10", json!({"ID": 10})),
+    ] {
+        let target = format!("{rows}({asked})?$select=*,FileLeafRef,FileRef");
+        harness.json(TENANT, &target, answer).await;
+        harness.run(&[&get[..], &[asked]].concat()).await.expect(1);
+    }
+}
+
+#[tokio::test]
+async fn an_answer_about_another_list_is_refused() {
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let asked = "00000000-0000-4000-8000-000000000071";
+    for answer in [
+        json!({"value": []}),
+        json!({"Id": "00000000-0000-4000-8000-000000000072", "Title": "Other"}),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let target = format!("{SITE}/_api/web/lists(guid'{asked}')?{query}");
+        harness.json(TENANT, &target, answer).await;
+        for args in [
+            &["list", "get", SITE, asked][..],
+            &["item", "get", SITE, asked, "7"],
+        ] {
+            harness.run(args).await.expect(1);
+        }
+    }
+}
+
+/// Refused before anything is sent.
+#[tokio::test]
+async fn a_row_id_is_a_whole_number() {
+    let harness = Harness::signed_in(Access::Read).await;
+    for id in ["", "0", "-1", "1.5", "7)/x", "a"] {
+        let args = ["item", "get", SITE, "Papers", "--", id];
+        harness.run(&args).await.expect(1);
+    }
+    assert!(harness.asked(TENANT).await.is_empty());
+}
+
 /// Results are data and keep their addresses; a registered secret still
 /// never gets out, which every run checks.
 #[tokio::test]

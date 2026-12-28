@@ -1,4 +1,4 @@
-//! `item list`.
+//! `item list` and `item get`.
 
 use clap::{Args, Subcommand};
 use serde_json::Value;
@@ -8,14 +8,14 @@ use super::{deliver, Completeness, Human, Session};
 use crate::capability::Need;
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::Result;
+use crate::error::{Result, SpoError};
 use crate::model::list::{row_json, List};
 use crate::odata::{ODataExpr, ODataField};
 use crate::output::OutputOptions;
 use crate::path::Place;
 use crate::surface::rest;
 
-pub const NEEDS: &[Need] = &[need("item list")];
+pub const NEEDS: &[Need] = &[need("item list"), need("item get")];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum ItemCommand {
@@ -38,12 +38,40 @@ Examples:
   spo item list /sites/finance Invoices --filter \"Modified ge datetime'2026-01-31T00:00:00Z'\""
     )]
     List(ItemList),
+    #[command(
+        about = "Show one row of a list or library",
+        long_about = "\
+Show one row of a list or library, by the id that 'spo item list' shows.
+
+Columns go by the names that 'spo list fields' shows. A person or lookup \
+column needs the part of it that you want: Author/Title. Without --field, \
+SharePoint chooses the columns, and leaves out some that it computes; for a \
+library, spo adds the file's name (FileLeafRef) and path (FileRef).",
+        after_help = "\
+Examples:
+  spo item get /sites/finance Invoices 7
+  spo item get /sites/finance Invoices 7 --field Title,Status,Author/Title --json"
+    )]
+    Get(ItemGet),
 }
 
 #[derive(Debug, Clone, Args)]
-pub struct ItemList {
+pub struct ItemGet {
     #[command(flatten)]
     target: ListArgs,
+    #[arg(
+        value_name = "ID",
+        value_parser = clap::value_parser!(u32).range(1..),
+        help = "Id of the row, a whole number"
+    )]
+    id: u32,
+    #[command(flatten)]
+    columns: Columns,
+}
+
+/// The columns to read, as typed.
+#[derive(Debug, Clone, Args)]
+pub struct Columns {
     #[arg(
         long = "field",
         value_name = "NAME",
@@ -52,6 +80,23 @@ pub struct ItemList {
 with commas (default: those SharePoint sends)"
     )]
     fields: Vec<String>,
+}
+
+impl Columns {
+    fn check(&self) -> Result<Vec<ODataField>> {
+        self.fields
+            .iter()
+            .map(|name| ODataField::parse(name))
+            .collect()
+    }
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct ItemList {
+    #[command(flatten)]
+    target: ListArgs,
+    #[command(flatten)]
+    columns: Columns,
     #[arg(
         long,
         value_name = "EXPR",
@@ -62,7 +107,16 @@ with commas (default: those SharePoint sends)"
     limit: Option<usize>,
 }
 
-pub struct Ready {
+pub enum Ready {
+    List(Rows),
+    Get {
+        target: ListTarget,
+        id: u32,
+        fields: Vec<ODataField>,
+    },
+}
+
+pub struct Rows {
     target: ListTarget,
     fields: Vec<ODataField>,
     filter: Option<ODataExpr>,
@@ -73,26 +127,99 @@ impl ItemCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::List(_) => "item list",
+            Self::Get(_) => "item get",
         }
     }
 
     pub fn check(self) -> Result<Ready> {
-        let Self::List(args) = self;
-        Ok(Ready {
-            target: args.target.check()?,
-            fields: args
-                .fields
-                .iter()
-                .map(|name| ODataField::parse(name))
-                .collect::<Result<_>>()?,
-            filter: args.filter.as_deref().map(ODataExpr::parse).transpose()?,
-            limit: args.limit,
+        Ok(match self {
+            Self::List(args) => Ready::List(Rows {
+                target: args.target.check()?,
+                fields: args.columns.check()?,
+                filter: args.filter.as_deref().map(ODataExpr::parse).transpose()?,
+                limit: args.limit,
+            }),
+            Self::Get(args) => Ready::Get {
+                target: args.target.check()?,
+                id: args.id,
+                fields: args.columns.check()?,
+            },
         })
     }
 }
 
 impl Ready {
     pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+    ) -> Result<Outcome> {
+        match self {
+            Self::List(rows) => rows.run(env, options, session).await,
+            Self::Get { target, id, fields } => {
+                get(env, options, session, &target, id, &fields).await
+            }
+        }
+    }
+}
+
+async fn get(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    target: &ListTarget,
+    id: u32,
+    fields: &[ODataField],
+) -> Result<Outcome> {
+    let (place, list) = target.open(env, session).await?;
+    let row = rest::row(
+        &session.transport,
+        &place,
+        list.reference()?,
+        id,
+        fields,
+        list.is_library(),
+        &mut env.stderr,
+    )
+    .await?;
+    if row.get("Id").and_then(Value::as_u64) != Some(u64::from(id)) {
+        return Err(SpoError::message(format!(
+            "SharePoint's answer is not row {id}; run the command again with --trace to record it"
+        )));
+    }
+    let names: Vec<String> = if fields.is_empty() {
+        let sent = row.as_object().into_iter().flat_map(|row| row.keys());
+        // The id is sent twice, as `Id` and `ID`.
+        sent.filter(|name| *name != "ID" || row.get("ID") != row.get("Id"))
+            .cloned()
+            .collect()
+    } else {
+        table(fields, false, &[]).0
+    };
+    let rows = names
+        .into_iter()
+        .map(|name| {
+            let value = cell(&row, &name.split('/').collect::<Vec<_>>());
+            vec![name, value]
+        })
+        .collect();
+    deliver(
+        env,
+        options,
+        row_json(&row),
+        1,
+        &Completeness::default(),
+        Human::Table {
+            about: about(session, &place, &list)?,
+            headers: &["NAME", "VALUE"],
+            rows,
+        },
+    )
+}
+
+impl Rows {
+    async fn run(
         self,
         env: &mut Env,
         options: &OutputOptions,

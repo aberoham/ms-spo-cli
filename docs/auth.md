@@ -105,8 +105,10 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `file versions` | `read` | `Files.Read.All` | – | – | yes |
 | `file download` | `read` | `Files.Read.All` | – | – | yes |
 | `list list` | `read` | – | `AllSites.Read` | – | yes |
+| `list get` | `read` | – | `AllSites.Read` | – | yes |
 | `list fields` | `read` | – | `AllSites.Read` | – | yes |
 | `item list` | `read` | – | `AllSites.Read` | – | yes |
+| `item get` | `read` | – | `AllSites.Read` | – | yes |
 | `access mine` | `read` | – | `AllSites.Read` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 <!-- needs:end -->
