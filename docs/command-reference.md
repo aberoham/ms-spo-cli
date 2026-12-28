@@ -1122,7 +1122,7 @@ SharePoint does not say whether there are more sites than it sent, so 'complete'
 | Option | |
 |---|---|
 | `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0 |
-| `--with-onedrive` | Ask for OneDrive sites too |
+| `--with-onedrive` | Ask for OneDrive sites too; a template of OneDrive sites needs this. If the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4 |
 
 ```text
 Examples:

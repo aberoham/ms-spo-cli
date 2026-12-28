@@ -2337,25 +2337,166 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
             }
         }
     }
+}
 
-    let harness = Harness::signed_in(Access::AdminRead).await;
-    let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-                      "IncludePersonalSite": 1, "StartIndex": "0", "Template": ""}});
+#[tokio::test]
+async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
+    let site = |number: usize, template: &str| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"), "Title": "Finance",
+               "SiteId": format!("00000000-0000-4000-8000-{number:012}"), "Template": template})
+    };
+    let [one, two] = [site(1, "GROUP#0"), site(2, "STS#3")];
+    let mine = site(3, "SPSPERS#10");
+    // SharePoint's way to say that there is no id.
+    let nameless = |number: usize| {
+        let mut site = site(number, "SPSPERS#10");
+        site["SiteId"] = "00000000-0000-0000-0000-000000000000".into();
+        site
+    };
     let target = admin_target("GetSitePropertiesFromSharePointByFilters");
     // More than another host may send.
     let long = "x".repeat(9 * 1024 * 1024);
-    let answer = json_response(200, json!({"value": some(), "Something new": long}));
-    harness.on_write(ADMIN, &target, &body, answer).await;
-    let args = [
-        "admin",
-        "site",
-        "list",
-        "--with-onedrive",
-        "--template",
-        "group#0",
-        "--json",
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    let sent = |all: Value| json_response(200, json!({"value": all, "Something new": long}));
+    let mut unnumbered = one.clone();
+    unnumbered["SiteId"] = "00000000-0000-0000-0000-000000000000".into();
+    unnumbered["Url"] = format!("https://{TENANT}/Sites/1/").into();
+    let cases = [
+        // The same site, once with its id and once without.
+        (
+            sent(json!([unnumbered, two, mine])),
+            vec![],
+            0,
+            vec![1, 2, 3],
+            Value::Null,
+            "",
+        ),
+        (
+            sent(json!([one, mine, mine, two, nameless(4), nameless(5)])),
+            vec![],
+            0,
+            vec![1, 2, 3, 4, 5],
+            Value::Null,
+            "",
+        ),
+        (
+            sent(json!([one, mine])),
+            vec![],
+            4,
+            vec![1, 2, 3],
+            json!(false),
+            "probably cut it short",
+        ),
+        (
+            refused(),
+            vec![],
+            4,
+            vec![1, 2],
+            json!(false),
+            "OneDrive sites are missing",
+        ),
+        (
+            sent(json!([one, mine])),
+            vec!["--template", "spspers#10"],
+            4,
+            vec![3],
+            json!(false),
+            "probably cut it short",
+        ),
     ];
+    for (answer, more, code, sites, complete, said) in cases {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        for (personal, answer) in [
+            (0, json_response(200, json!({"value": [one, two]}))),
+            (1, answer),
+        ] {
+            let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+                              "IncludePersonalSite": personal, "StartIndex": "0",
+                              "Template": ""}});
+            harness.on_write(ADMIN, &target, &body, answer).await;
+        }
+        let args = ["admin", "site", "list", "--with-onedrive", "--json"];
+        let run = harness.run(&[&args[..], &more].concat()).await;
+        let got = run.expect(code).json();
+        let shown: Vec<&str> = got["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|site| site["webUrl"].as_str().unwrap())
+            .collect();
+        let expected: Vec<String> = sites
+            .iter()
+            .map(|number| format!("https://{TENANT}/sites/{number}"))
+            .collect();
+        assert_eq!(shown, expected);
+        assert_eq!(got["outcome"]["complete"], complete);
+        assert!(
+            got["outcome"]["reasons"].to_string().contains(said),
+            "{got}"
+        );
+        let note = got["outcome"]["note"].as_str().unwrap_or_default();
+        assert_eq!(note.contains("OneDrive"), code == 0, "{got}");
+    }
+
+    let ask = |personal: u8| {
+        json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+               "IncludePersonalSite": personal, "StartIndex": "0", "Template": ""}})
+    };
+    let list = ["admin", "site", "list", "--with-onedrive", "--json"];
+
+    // An ordinary template leaves out OneDrive sites, so they are not asked for.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let answer = json_response(200, json!({"value": [one, two]}));
+    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    let args = [&list[..], &["--template", "group#0"]].concat();
     let got = harness.run(&args).await.expect(0).json();
     assert_eq!(got["count"], 1);
-    assert_eq!(got["results"][0]["template"], "GROUP#0");
+    assert!(!got["outcome"].to_string().contains("OneDrive"));
+    assert_eq!(harness.asked(ADMIN).await.len(), 1);
+
+    // Nothing but OneDrive sites was asked for, and they were refused.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let answer = json_response(200, json!({"value": [one, two]}));
+    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    harness.on_write(ADMIN, &target, &ask(1), refused()).await;
+    let args = [&list[..], &["--template", "SPSPERS#10"]].concat();
+    let got = harness.run(&args).await.expect(1).json();
+    assert_eq!(got["error"]["code"], "AccessDenied");
+
+    // An entry that cannot be shown does not hide one that can.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let mut unplaced = two.clone();
+    unplaced["Url"] = Value::Null;
+    let answer = json_response(200, json!({"value": [one, unplaced]}));
+    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    let answer = json_response(200, json!({"value": [one, two, mine]}));
+    harness.on_write(ADMIN, &target, &ask(1), answer).await;
+    let got = harness.run(&list).await.expect(4).json();
+    assert_eq!(got["count"], 3);
+    assert!(!got["outcome"].to_string().contains("cut it short"));
+
+    // No ordinary site at all is never expected.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let answer = json_response(200, json!({"value": []}));
+    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    let answer = json_response(200, json!({"value": [mine]}));
+    harness.on_write(ADMIN, &target, &ask(1), answer).await;
+    let got = harness.run(&list).await.expect(4).json();
+    assert_eq!(got["count"], 1);
+
+    // Without the ordinary sites there is nothing to show.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
+                      "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}});
+    harness.on_write(ADMIN, &target, &body, refused()).await;
+    let args = ["admin", "site", "list", "--with-onedrive"];
+    harness.run(&args).await.expect(1);
+    assert_eq!(harness.asked(ADMIN).await.len(), 1);
+
+    // Without the option nobody has asked for them.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let args = ["admin", "site", "list", "--template", "SPSPERS#10"];
+    let run = harness.run(&args).await.expect(1);
+    assert!(run.stderr().contains("--with-onedrive"));
+    assert!(harness.asked(ADMIN).await.is_empty());
 }
