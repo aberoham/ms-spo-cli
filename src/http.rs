@@ -588,7 +588,7 @@ impl Transport {
             .body(plan.body().to_vec());
         if body.is_some() {
             request = request.header(CONTENT_TYPE, "application/json");
-        } else {
+        } else if method == "POST" {
             // SharePoint answers 411 to a `POST` without it (Observed).
             request = request.header(CONTENT_LENGTH, "0");
         }
