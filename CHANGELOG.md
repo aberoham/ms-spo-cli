@@ -5,7 +5,7 @@
 - `list get` and `item get`: one list, and one row of a list by its id.
 - `folder create`, the first command that changes anything. It shows its plan and asks, unless
   `--yes` is given, sends the request once, and reads the folder back. It needs a sign-in with
-  `--access write`. Not yet tried on a live tenant.
+  `--access write`.
 - `--dry-run`, `--yes`, `--expect-digest` and `--no-write` (or `SPO_NO_WRITE`) for commands that change
   the tenant. Exit code 3 means that a change was not approved and nothing was sent.
 - `recycle-bin list`: what was deleted from a site, by whom and when, with `--stage`. It exits 4
