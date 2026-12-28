@@ -2374,6 +2374,51 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
     }
 }
 
+/// R-24: what looks like a number, a truth value or nothing stays the text
+/// that was typed.
+#[tokio::test]
+async fn r24_a_text_is_stored_as_typed() {
+    use ms_spo_cli::model::list::{Column, List};
+    let list = "/sites/finance/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')";
+    for text in ["007", "1.0", "1e5", "true", "null", ""] {
+        let harness = Harness::signed_in(Access::Write).await;
+        let id = "00000000-0000-4000-8000-000000000071";
+        let select = List::SELECT.replace('/', "%2F");
+        harness
+            .json(
+                TENANT,
+                &format!("{list}?$select={select}&$expand=RootFolder"),
+                json!({"Id": id, "Title": "Invoices", "BaseType": 0}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{list}/fields?$select={}", Column::SELECT),
+                json!({"value": [{"Id": "1", "EntityPropertyName": "Title", "Hidden": false,
+                                  "TypeAsString": "Text", "ReadOnlyField": false}]}),
+            )
+            .await;
+        let body = json!({ "Title": text });
+        let made = json_response(201, json!({"Id": 7}));
+        harness
+            .on_write(TENANT, &format!("{list}/items"), &body, made)
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{list}/items(7)?$select=Id,Title,FileSystemObjectType"),
+                json!({"Id": 7, "Title": text}),
+            )
+            .await;
+        let field = format!("Title={text}");
+        let args = ["item", "create", "/sites/finance", id, "--field", &field];
+        let run = harness.run(&[&args[..], &["--yes"]].concat()).await;
+        run.expect(0);
+        assert_eq!(harness.written(TENANT).await, 1);
+    }
+}
+
 /// R-29: a filter that matches nothing gives an empty list, and never all.
 #[tokio::test]
 async fn r29_a_template_that_no_site_has_gives_an_empty_list() {

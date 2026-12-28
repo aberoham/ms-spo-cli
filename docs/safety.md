@@ -3,8 +3,8 @@
 ## It changes a few things, and asks first
 
 `folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
-one to the recycle bin, and `recycle-bin restore` puts one back. No other command changes anything in a
-tenant.
+one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete` do the same for the rows of
+a list. No other command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -35,6 +35,16 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   stops if something with the same name is there. **What SharePoint does if the name is taken in the
   moment after that is not documented.** SharePoint makes the folder that held it again, if that was
   deleted too.
+
+**Rows of a list.** These commands have been tested against simulated servers, not yet on a real tenant.
+
+- `item set` sends only the columns that you name, and shows the old values in the plan. The request
+  names the version in the plan, so that SharePoint can refuse it if the row has changed since. The old values can be brought back later only if the list keeps versions.
+- `item delete` moves the row to the recycle bin, and `spo` cannot bring a row back: the site's recycle bin
+  page can. `spo` looks at the row again just before the request. **A change that somebody makes in the
+  moment after that is not noticed.**
+- A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
+  `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

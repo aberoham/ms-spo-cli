@@ -36,6 +36,10 @@ labels are those of [the specification](SPEC.md).
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
 | One row | REST `GET …/lists(guid'…')/items(<id>)` | Observed, with the list by its title |
+| Its version | The `ETag` header of that answer, or `odata.etag` in it | Assumption. Without either, `item set` and `item delete` send nothing |
+| Create a row | REST `POST …/lists(guid'…')/items` with the columns as JSON | Docs, with the type of the row in the body. Without it: Assumption |
+| Change a row | REST `PATCH …/items(<id>)` with `If-Match` | Docs for `MERGE` in an `X-HTTP-Method` header, which `spo` never sends, and for 412. `PATCH`: Community |
+| Recycle a row | REST `POST …/items(<id>)/recycle()`, which answers the entry's id | Community. Nothing says that it obeys `If-Match`, so none is sent |
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to somebody who is not one |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
@@ -199,3 +203,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | In part. Opening a session leaves the ETag alone, and `--replace` works. An edit in between: not seen |
 | Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | It works for a member who does not administer the site, for a file and for a folder with what is in it. Adding a file leaves the folder's ETag alone |
 | Q20 Does an app sign in with its certificate, and what do `/_api/web/currentuser` and the `-admin` host answer it? | `spo auth login --certificate`, then `spo doctor`, with an app for `Sites.Selected` | |
+| Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` | |

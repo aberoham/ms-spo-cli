@@ -313,6 +313,22 @@ impl Transport {
         self.json(&url, reply)
     }
 
+    /// One read, with the version that the answer names: in its `ETag`, or in
+    /// the object (either is an Assumption for a row).
+    pub async fn get_versioned(
+        &self,
+        route: &ReadRoute,
+        query: Query<'_>,
+        log: Log<'_>,
+    ) -> Result<(Value, Option<String>)> {
+        let url = route.url(self.hosts(), query)?;
+        let reply = self.fetch(route.resource(), &url, None, log).await?;
+        let e_tag = header(&reply.headers, reqwest::header::ETAG.as_str());
+        let value = self.json(&url, reply)?;
+        let e_tag = e_tag.or_else(|| value.get("odata.etag")?.as_str().map(str::to_owned));
+        Ok((value, e_tag))
+    }
+
     /// One read that is a `POST`. It is repeated like any other read. The
     /// correlation id comes with the answer, for an error about its form.
     pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<(Value, String)> {
@@ -583,10 +599,10 @@ impl Transport {
             return Err(unreachable("the connection failed".to_owned()));
         };
         let started = self.clock.elapsed();
-        let request = if method == "DELETE" {
-            self.http.0.delete(wire)
-        } else {
-            self.http.0.post(wire)
+        let request = match method {
+            "DELETE" => self.http.0.delete(wire),
+            "PATCH" => self.http.0.patch(wire),
+            _ => self.http.0.post(wire),
         };
         let mut request = request
             .timeout(self.settings.timeout)

@@ -474,6 +474,77 @@ Needs:
 'spo doctor --for "item get"' checks these for your sign-in.
 ```
 
+## `spo item create`
+
+Create a row in a list. A library's rows are its files: use 'spo file upload'.
+
+Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a yes/no column. spo cannot write other types yet, such as people, lookups and links.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `--field <NAME=VALUE>` | Column to write and its new value; repeat it for more columns |
+
+```text
+Examples:
+  spo item create /sites/finance Invoices --field Title=INV-007 --field Amount=12.5 --dry-run
+  spo item create /sites/finance Invoices --field Title=INV-007 --yes --json
+
+Needs:
+  access level   write
+  SharePoint     AllSites.Write
+  and permission on the site or file itself
+'spo doctor --for "item create"' checks these for your sign-in.
+```
+
+## `spo item set`
+
+Change the columns that you name in one row, and no others. The request names the version in the plan, so that SharePoint can refuse it if the row has changed since. It works in a library too, for the columns of a file.
+
+Columns go by the names that 'spo list fields' shows. A value is sent as you type it, for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a yes/no column. spo cannot write other types yet, such as people, lookups and links.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<ID>` | Id of the row, a whole number |
+| `--field <NAME=VALUE>` | Column to write and its new value; repeat it for more columns |
+
+```text
+Examples:
+  spo item set /sites/finance Invoices 7 --field Status=Paid --dry-run
+  spo item set /sites/finance Invoices 7 --field Status=Paid --field Note= --yes
+
+Needs:
+  access level   write
+  SharePoint     AllSites.Write
+  and permission on the site or file itself
+'spo doctor --for "item set"' checks these for your sign-in.
+```
+
+## `spo item delete`
+
+Move one row of a list to the recycle bin of the site, with its attachments. A library's rows are its files: use 'spo file delete'. spo cannot restore a row yet; the site's recycle bin page can.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<ID>` | Id of the row, a whole number |
+
+```text
+Examples:
+  spo item delete /sites/finance Invoices 7 --dry-run
+  spo item delete /sites/finance Invoices 7 --yes
+
+Needs:
+  access level   write
+  SharePoint     AllSites.Write
+  and permission on the site or file itself
+'spo doctor --for "item delete"' checks these for your sign-in.
+```
+
 ## `spo search`
 
 Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx, author:"Sam Rivera" or path: with an address.

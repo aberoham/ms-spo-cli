@@ -68,6 +68,8 @@ fn only_the_transport_sends_http() {
     // One is the approved write, and one is on the credential store.
     assert_eq!(files_with(".delete("), ["http.rs", "secrets.rs"]);
     assert_eq!(http.matches(".delete(").count(), 1);
+    assert_eq!(files_with(".patch("), ["http.rs"]);
+    assert_eq!(http.matches(".patch(").count(), 1);
     // The three requests to an upload session, which take no token.
     assert_eq!(files_with("Method::"), ["http.rs"]);
     assert_eq!(http.matches(".request(").count(), 2);
@@ -79,7 +81,7 @@ fn only_the_transport_sends_http() {
         assert_eq!(http.matches(method).count(), count, "{method}");
     }
     assert_eq!(http.matches("Method::").count(), 3);
-    for word in [".put(", ".patch(", "X-HTTP-Method"] {
+    for word in [".put(", "X-HTTP-Method"] {
         assert_eq!(files_with(word), [""; 0], "{word}");
     }
 }
@@ -402,11 +404,13 @@ fn the_reads_that_are_posts_are_exactly_these() {
 #[test]
 fn the_writes_are_exactly_these() {
     let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+    let web = || Place {
+        resource: Resource::Tenant,
+        path: ServerRelativePath::from_decoded("/sites/a b").unwrap(),
+    };
+    let list = || ListRef::parse("00000000-0000-4000-8000-000000000071").unwrap();
     let restore = |whole| WriteRoute::Restore {
-        web: Place {
-            resource: Resource::Tenant,
-            path: ServerRelativePath::from_decoded("/sites/a b").unwrap(),
-        },
+        web: web(),
         whole,
         id: uuid::Uuid::parse_str("00000000-0000-4000-8000-000000000031").unwrap(),
     };
@@ -430,6 +434,20 @@ fn the_writes_are_exactly_these() {
         },
         restore(true),
         restore(false),
+        WriteRoute::CreateRow {
+            web: web(),
+            list: list(),
+        },
+        WriteRoute::ChangeRow {
+            web: web(),
+            list: list(),
+            id: 7,
+        },
+        WriteRoute::RecycleRow {
+            web: web(),
+            list: list(),
+            id: 7,
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -438,7 +456,10 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::UploadNew { .. }
             | WriteRoute::UploadVersion { .. }
             | WriteRoute::DeleteItem { .. }
-            | WriteRoute::Restore { .. } => {}
+            | WriteRoute::Restore { .. }
+            | WriteRoute::CreateRow { .. }
+            | WriteRoute::ChangeRow { .. }
+            | WriteRoute::RecycleRow { .. } => {}
         }
     }
     let shown =
@@ -452,6 +473,9 @@ fn the_writes_are_exactly_these() {
             "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/site/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/RecycleBin('00000000-0000-4000-8000-000000000031')/restore()",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
+            "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
         ]
     );
 }
@@ -468,6 +492,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/delete.rs",
             "commands/folder.rs",
             "commands/restore.rs",
+            "commands/row_write.rs",
             "commands/upload.rs"
         ]
     );

@@ -153,6 +153,7 @@ impl Ready {
                     "@microsoft.graph.conflictBehavior": "fail",
                 }),
                 if_match: None,
+                version: None,
                 content: None,
                 effects: vec![
                     format!(

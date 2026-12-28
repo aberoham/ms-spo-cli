@@ -331,6 +331,35 @@ impl Harness {
             .await;
     }
 
+    /// Answers a `PATCH` with exactly this body, which has to pin this
+    /// version, and lets a run send it.
+    pub async fn on_patch(
+        &self,
+        host: &str,
+        target: &str,
+        e_tag: &str,
+        body: &Value,
+        response: ResponseTemplate,
+    ) {
+        self.writes
+            .lock()
+            .unwrap()
+            .push((host.to_owned(), target.to_owned()));
+        // `header` would split it at its comma.
+        let e_tag = e_tag.to_owned();
+        Mock::given(method("PATCH"))
+            .and(Exactly(target.to_owned()))
+            .and(header("content-type", "application/json"))
+            .and(body_json(body))
+            .and(move |request: &Request| {
+                let sent = request.headers.get("if-match");
+                sent.is_some_and(|sent| *sent == *e_tag)
+            })
+            .respond_with(response)
+            .mount(self.server(host))
+            .await;
+    }
+
     /// Answers a change that has no body, and lets a run send it. A `DELETE`
     /// has to pin this version.
     pub async fn on_change(
@@ -509,7 +538,9 @@ impl Harness {
                 let write = (host.to_owned(), target.clone());
                 let expected = match request.method.as_str() {
                     "GET" => true,
-                    "POST" | "PUT" | "DELETE" => self.writes.lock().unwrap().contains(&write),
+                    "POST" | "PUT" | "PATCH" | "DELETE" => {
+                        self.writes.lock().unwrap().contains(&write)
+                    }
                     _ => false,
                 };
                 assert!(expected, "{} {host}{target}", request.method);

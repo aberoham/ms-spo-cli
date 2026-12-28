@@ -170,6 +170,7 @@ impl Ready {
                 body: Value::Null,
                 // The recycle bin has no versions.
                 if_match: None,
+                version: None,
                 content: None,
                 effects,
                 warnings,

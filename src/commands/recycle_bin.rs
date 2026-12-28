@@ -91,10 +91,6 @@ impl RecycleBinCommand {
         }
     }
 
-    pub fn changes_tenant(&self) -> bool {
-        matches!(self, Self::Restore(_))
-    }
-
     pub fn check(self) -> Result<Ready> {
         Ok(match self {
             Self::List(args) => Ready::List(List {

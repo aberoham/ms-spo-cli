@@ -457,6 +457,28 @@ pub async fn row(
         .and_then(|answer| filled(answer, "the row"))
 }
 
+/// One row with its version.
+pub async fn versioned_row(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    id: u32,
+    fields: &[ODataField],
+    log: Log<'_>,
+) -> Result<(Value, Option<String>)> {
+    let options = row_options(fields, false);
+    let query: Vec<(&str, &str)> = options
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let route = ReadRoute::Row {
+        web: web.clone(),
+        list,
+        id,
+    };
+    transport.get_versioned(&route, &query, log).await
+}
+
 pub async fn rows(
     transport: &Transport,
     web: &Place,

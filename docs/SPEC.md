@@ -762,7 +762,7 @@ rule may not be dropped without editing this table.
 | R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 |
 | R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 |
 | R-25 | CSOM XML survives `& < > " '` and newlines; one `Method` per field | m365#6430, #4167 | 3.1 |
-| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`, field `HasException` | m365#511, #5685 | 3.1, 6.1 |
+| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`, field `HasException`. No request of 6.1 answers that way | m365#511, #5685 | 3.1 |
 | R-27 | A CAML or filter mistake cannot widen a result | py#290, #608, #706 | 2.2 |
 | R-28 | Granting access never breaks inheritance as a side effect | m365#6555 | 6.3 |
 | R-29 | No match means empty, never "everything" | m365#7126 | 3.2 |
@@ -876,7 +876,9 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 6: item, link and permission writes
 
-- **6.1** `item` writes (R-24, R-26). **6.2** `link create` and `revoke`.
+- **6.1** `item` writes (R-24). Built. They send JSON to `items`, not `ValidateUpdateListItem`: that request
+  can name the version (7.2, rule 1; for `PATCH` an Assumption), and SharePoint does not read numbers and dates by the site's language. Columns for
+  people, lookups, links and several choices are refused so far. **6.2** `link create` and `revoke`.
   **6.3** `access` and `group member` writes (R-28). **6.4 live.**
 
 ### Phase 7: tenant writes

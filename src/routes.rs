@@ -584,6 +584,12 @@ pub enum WriteRoute {
     DeleteItem { drive: String, item: String },
     /// Puts an entry of a recycle bin back where it was.
     Restore { web: Place, whole: bool, id: Uuid },
+    /// Makes a row in a list.
+    CreateRow { web: Place, list: ListRef },
+    /// Changes the columns of a row that its body names, and no others.
+    ChangeRow { web: Place, list: ListRef, id: u32 },
+    /// Moves a row to the recycle bin.
+    RecycleRow { web: Place, list: ListRef, id: u32 },
 }
 
 impl WriteRoute {
@@ -592,7 +598,10 @@ impl WriteRoute {
             Self::CreateChild { .. }
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
-            | Self::Restore { .. } => "POST",
+            | Self::Restore { .. }
+            | Self::CreateRow { .. }
+            | Self::RecycleRow { .. } => "POST",
+            Self::ChangeRow { .. } => "PATCH",
             Self::DeleteItem { .. } => "DELETE",
         }
     }
@@ -601,15 +610,21 @@ impl WriteRoute {
     /// Assumption).
     pub fn success(&self) -> u16 {
         match self {
-            Self::CreateChild { .. } => 201,
-            Self::UploadNew { .. } | Self::UploadVersion { .. } | Self::Restore { .. } => 200,
-            Self::DeleteItem { .. } => 204,
+            Self::CreateChild { .. } | Self::CreateRow { .. } => 201,
+            Self::UploadNew { .. }
+            | Self::UploadVersion { .. }
+            | Self::Restore { .. }
+            | Self::RecycleRow { .. } => 200,
+            Self::DeleteItem { .. } | Self::ChangeRow { .. } => 204,
         }
     }
 
     /// Whether its success may come without a body.
     pub fn may_say_nothing(&self) -> bool {
-        matches!(self, Self::DeleteItem { .. } | Self::Restore { .. })
+        matches!(
+            self,
+            Self::DeleteItem { .. } | Self::Restore { .. } | Self::ChangeRow { .. }
+        )
     }
 
     /// Whether the request itself changes something, or only opens a session
@@ -624,7 +639,10 @@ impl WriteRoute {
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
             | Self::DeleteItem { .. } => Resource::Graph,
-            Self::Restore { web, .. } => web.resource,
+            Self::Restore { web, .. }
+            | Self::CreateRow { web, .. }
+            | Self::ChangeRow { web, .. }
+            | Self::RecycleRow { web, .. } => web.resource,
         }
     }
 
@@ -654,6 +672,14 @@ impl WriteRoute {
             Self::Restore { web, whole, id } => {
                 api(web, &format!("{}/restore()", bin_entry(*whole, *id)))
             }
+            Self::CreateRow { web, list } => api(web, &format!("web/{}/items", list.segment())),
+            Self::ChangeRow { web, list, id } => {
+                api(web, &format!("web/{}/items({id})", list.segment()))
+            }
+            Self::RecycleRow { web, list, id } => api(
+                web,
+                &format!("web/{}/items({id})/recycle()", list.segment()),
+            ),
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }

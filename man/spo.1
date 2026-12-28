@@ -296,12 +296,19 @@ Move a file to the site recycle bin through Microsoft Graph.
 Move a folder to the site recycle bin through Microsoft Graph.
 .It Cm recycle\-bin restore
 Restore an item from a site recycle bin through SharePoint REST.
-.It Cm item create
+.It Cm item create Ar site Ar list Fl Fl field Ar name=value
 Create a row in a list through SharePoint REST.
-.It Cm item set Fl Fl field Ar name=value
-Update named columns on a list row through SharePoint REST, sending only changed fields and keeping values as strings until each column's type is known.
-.It Cm item delete
-Move a list row to the site recycle bin through SharePoint REST.
+Repeat
+.Fl Fl field
+for more columns.
+A value is sent as typed for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026\-01\-31T09:00:00Z.
+Nothing after the = empties any but a yes/no column, and columns of other types are refused.
+.It Cm item set Ar site Ar list Ar id Fl Fl field Ar name=value
+Update named columns on a list row through SharePoint REST, sending only those columns, with values as for
+.Cm item create .
+The request names the version in the plan, so that SharePoint can refuse it if the row has changed since.
+.It Cm item delete Ar site Ar list Ar id
+Move a list row, with its attachments, to the site recycle bin through SharePoint REST.
 .It Cm link create
 Create a sharing link through Microsoft Graph, always sending the scope explicitly rather than using the tenant default.
 .It Cm link revoke
