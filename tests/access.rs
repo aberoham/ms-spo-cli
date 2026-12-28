@@ -248,12 +248,14 @@ async fn only_what_is_plain_is_given_or_taken_away() {
     kindless["RoleDefinitionBindings"][0]["RoleTypeKind"] = Value::Null;
     let mut two_names = sam(&[READ, EDIT]);
     two_names["RoleDefinitionBindings"][1]["Id"] = 2.into();
+    let renamed = [given(9, "Visitors", 8, &[("Full Control", 2, 5)])];
     let elsewhere = [sam(&[READ]), given(9, "Visitors", 8, &[("Edit", 2, 6)])];
     let twice = [sam(&[READ]), given(12, SAM, 1, &[READ])];
     let person = &["--person", "sam@contoso.example"][..];
     let role = |role: &'static str| [person, &["--role", role]].concat();
     for (verb, rest, there, says) in [
         ("grant", role("Read"), &two[..], "there already"),
+        ("grant", role("Read"), &renamed[..], "another name there"),
         ("grant", role("Limited Access"), &two[..], "no such role"),
         ("grant", role("Nothing"), &two[..], "Read (2), Edit (6)"),
         ("grant", role("Read"), &same[..], "who was given what"),

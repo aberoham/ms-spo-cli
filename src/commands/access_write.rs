@@ -587,6 +587,14 @@ impl Ready {
                 let (member, role, basis) =
                     recipient(env, session, &found.web, who, wanted).await?;
                 no_link(&member)?;
+                // The id is what is sent, so it has to mean one role.
+                let mut there = found.given.iter().flat_map(|one| &one.roles);
+                if there.any(|other| other.id == role.id && *other != role) {
+                    return refuse(
+                        "SharePoint gives the role another name there than in the site's list of \
+                         roles",
+                    );
+                }
                 let (Some(id), Some(role_id)) = (member.id, role.id) else {
                     return refuse("SharePoint did not give the id of the person or role");
                 };

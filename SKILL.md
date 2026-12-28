@@ -59,20 +59,24 @@ browser. Quote it. Type a path as people see it, without `%20`.
 3. Only after a yes, run it again with `--yes --expect-digest <results.plan.digest> --json` in place of
    `--dry-run`. The digest makes sure that what is sent is what the person saw.
 
-- It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
+- It needs a sign-in with `--access write` or `admin`. Changing groups or permissions probably needs the
+  SharePoint permission `AllSites.FullControl` too. If something is missing, say so, and leave it to the person.
 - `results.check` is `verified` only when a look afterwards showed the change. `rewritten-by-service` exits 0
   too: the Office file is there and differs from the original. SharePoint usually changes such files on
   arrival, but `spo` cannot tell that from damage, so the content was not verified. Say so. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
 - A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
   said to replace that file.
-- A move changes who can open the file, unless it has permissions of its own, and a copy can be opened by
+- A move can change who can open the file, and a copy can probably be opened by
   whoever can open its folder. Say so before you ask. A move stays within one library. To get a file to
-  another one, copy it, and delete the original only if the person asks for that and the copy is `verified`.
+  another one, copy it, and delete the original only if the person asks for that, the copy is `verified`, and
+  the `ifMatch` in the plan of the delete is the `version` in the plan of the copy. If it is not, the original
+  has changed since and the copy may be older: stop and say so.
 - Delete only what the person named. For a folder, tell them how much is in it. A delete goes to the
   recycle bin, and `spo recycle-bin list` gives the id that a restore takes.
 - **Links, groups and permissions change who can see things.** Do it only if the person asked for exactly that,
-  and name who gains or loses access before you ask for the yes. Use `--scope anyone` only if the person said
+  and name who gains or loses access before you ask for the yes. The plan and `verified` are about roles given
+  directly there. They do not show everybody who can reach it: `spo access show` shows more. Use `--scope anyone` only if the person said
   that people without a sign-in should have the link.
 - `access grant` refuses a target that follows the permissions above it. Do not break inheritance to get
   round that: tell the person, and let them choose. `access restore-inheritance` cannot be undone by a

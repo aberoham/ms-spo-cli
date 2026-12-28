@@ -67,7 +67,8 @@ tested only against simulated servers.
 
 - A member of a group has all the access of the group, in the whole site collection. The plan shows what the
   group may do on the site itself, and says that it did not look at every library and file.
-- The digest covers the name of the group and what it may do on the site.
+- The digest covers the name of the group and the names of its roles on the site. If a role is changed and keeps its
+  name, or the roles cannot be read, `spo` does not notice a change. The plan says when they could not be read.
 - An address must be the one that somebody signs in with. If it is only the email of a member, such as a guest,
   `spo` stops and shows the login name to give instead.
 - `spo` reads the group and its rights again just before the request, and stops if they have changed. **A change in the moment
@@ -86,7 +87,8 @@ tested only against simulated servers.
   who gains it. Keep it.
 - What is below the target and follows its permissions changes with it. That what has permissions of its own keeps them
   is an Assumption.
-- After each of them, who has which role must be exactly what the plan says, or `spo` exits 4.
+- After each of them, who has which role there must be exactly what the plan says, or `spo` exits 4. That is about roles
+  given directly, without Limited Access. It is not a list of everybody who can reach the target.
 - The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
@@ -137,11 +139,12 @@ throttling limits** that your other tools share.
 
 Other changes are planned, and will work the same way (`docs/SPEC.md` section 7).
 
-## It never gives you access
+## It never gives access without being asked
 
 - A sharing link that has to be accepted first is reported and left alone. Accepting one can grant
   lasting access, so `spo` never sends the header that does it.
-- An administrator without access to a site is told so. `spo` never adds anyone to a site.
+- An administrator without access to a site is told so. `spo` gives nobody access on the way to something else:
+  only the commands named above do, with a plan and an approval.
 
 ## Where secrets go
 
