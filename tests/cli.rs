@@ -452,3 +452,38 @@ fn logout_with_no_accounts_fails_without_touching_the_store() {
             "Error: no account is signed in; run 'spo auth login' first",
         ));
 }
+
+/// A command line and a variable that are refused before any command runs.
+#[test]
+fn an_early_error_is_marked_too() {
+    let marked = |command: &mut Command| {
+        let output = command.assert().failure().code(1).get_output().clone();
+        let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let message = value["error"]["message"].as_str().unwrap();
+        assert_eq!(
+            message.contains("[UNTRUSTED:"),
+            message.contains("[/UNTRUSTED:")
+        );
+        assert_eq!(
+            message.starts_with("[UNTRUSTED:"),
+            value["untrustedNotice"].is_string()
+        );
+        value["untrustedNotice"].is_string()
+    };
+    assert!(marked(spo().args([
+        "--json",
+        "--wrap-untrusted",
+        "--bogus"
+    ])));
+    assert!(marked(
+        spo()
+            .env("SPO_WRAP_UNTRUSTED", "true")
+            .args(["--json", "--bogus"])
+    ));
+    assert!(marked(spo().env("SPO_PLAIN", "bad").args([
+        "version",
+        "--json",
+        "--wrap-untrusted"
+    ])));
+    assert!(!marked(spo().args(["--json", "--bogus"])));
+}

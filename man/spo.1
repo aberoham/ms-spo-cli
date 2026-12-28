@@ -631,9 +631,10 @@ With
 .Fl Fl wrap\-untrusted ,
 JSON wraps user-authored tenant strings (names, titles, descriptions, paths, addresses, field values and reasons) in
 .Li [UNTRUSTED:<id>]...[/UNTRUSTED:<id>]
-markers using a fresh random identifier per run and adds
+markers using a fresh random identifier per run, marks the whole message of an error, and adds
 .Li untrustedNotice
 to the envelope;
+results of
 .Cm auth
 commands are excluded.
 .Pp

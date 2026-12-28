@@ -17,7 +17,9 @@ use crate::commands::{self, Session};
 use crate::env::Env;
 use crate::error::{describe_wait, Result, SpoError};
 use crate::http::{HttpClient, DEFAULT_TIMEOUT, MAX_TIMEOUT_SECONDS};
-use crate::output::{error_value, sanitize, sanitize_multiline, OutputFormat, OutputOptions};
+use crate::output::{
+    error_value, sanitize, sanitize_multiline, untrusted_error_value, OutputFormat, OutputOptions,
+};
 use crate::safety::{self, Approval};
 
 /// The command line. Clap never reads the process environment here: flag
@@ -526,7 +528,15 @@ async fn drive<P>(
         .vars
         .get("SPO_JSON")
         .is_some_and(|value| value == "true");
-    let mut printer = Printer::default();
+    // A command line or a variable that is refused is an error too.
+    let mut printer = Printer {
+        wrap_untrusted: has_flag(args, "--wrap-untrusted")
+            || env
+                .vars
+                .get("SPO_WRAP_UNTRUSTED")
+                .is_some_and(|value| value == "true"),
+        ..Printer::default()
+    };
     let mut outcome = match (parsed, defaults) {
         (Ok((globals, payload)), Ok(defaults)) => {
             let json_mode = output_format(&globals, &defaults) == OutputFormat::Json;
@@ -664,6 +674,8 @@ fn output_options(cli: &GlobalArgs, defaults: &FlagDefaults) -> Result<OutputOpt
 #[derive(Debug, Default)]
 struct Printer {
     stdout_failed: bool,
+    /// `--wrap-untrusted`.
+    wrap_untrusted: bool,
 }
 
 impl Printer {
@@ -695,7 +707,13 @@ impl Printer {
     /// safely falls back to stderr.
     fn fail(&mut self, env: &mut Env, json_mode: bool, error: &SpoError) -> Outcome {
         if json_mode && !self.stdout_failed {
-            if let Some((value, bytes)) = json_document(env, &error_value(error)) {
+            let document = if self.wrap_untrusted {
+                // Without a marker the message is not shown.
+                untrusted_error_value(error).unwrap_or_else(|failed| error_value(&failed))
+            } else {
+                error_value(error)
+            };
+            if let Some((value, bytes)) = json_document(env, &document) {
                 return match env.stdout.write_all(&bytes) {
                     Ok(()) => Outcome::failure(Some(value)),
                     Err(write_error) => self.output_failed(env, &write_error),
@@ -819,9 +837,16 @@ fn json_document(env: &Env, value: &Value) -> Option<(Value, Vec<u8>)> {
 /// `--`, or `SPO_JSON=true` in `Env` unless `--plain` was given, as in
 /// `output_format`.
 fn json_requested(args: &[OsString], json_default: bool) -> bool {
-    let flags: Vec<&OsString> = args.iter().skip(1).take_while(|arg| *arg != "--").collect();
-    flags.iter().any(|arg| *arg == "--json")
-        || (json_default && !flags.iter().any(|arg| *arg == "--plain"))
+    has_flag(args, "--json") || (json_default && !has_flag(args, "--plain"))
+}
+
+/// Whether `flag` stands before any `--`, in a command line that Clap may
+/// have refused.
+fn has_flag(args: &[OsString], flag: &str) -> bool {
+    args.iter()
+        .skip(1)
+        .take_while(|arg| *arg != "--")
+        .any(|arg| arg == flag)
 }
 
 /// Runs one command. What a person typed is checked before anything is

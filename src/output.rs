@@ -238,6 +238,16 @@ pub fn error_value(error: &SpoError) -> Value {
     })
 }
 
+/// `error_value` for `--wrap-untrusted`. A message can quote a name or what
+/// the service said, so all of it is marked, `spo`'s own words too.
+pub fn untrusted_error_value(error: &SpoError) -> Result<Value> {
+    let id = untrusted_id()?;
+    let mut value = error_value(error);
+    wrap_every_string(&mut value["error"]["message"], &id);
+    value["untrustedNotice"] = Value::String(untrusted_notice(&id));
+    Ok(value)
+}
+
 /// Writes `value` as pretty JSON and a newline. A failure of the writer is
 /// `SpoError::Io`, so callers can tell it from a serialisation error.
 pub fn write_pretty_json(mut writer: impl Write, value: &Value) -> Result<()> {
