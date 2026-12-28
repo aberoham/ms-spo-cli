@@ -516,9 +516,9 @@ impl Transport {
             }
             .context(
                 "the file was not downloaded, because spo expects downloads to come from the \
-                 tenant's own hosts. If the host below belongs to Microsoft, please report it: \
-                 this rule has not been checked against a live tenant. \
-                 https://github.com/aberoham/ms-spo-cli/issues",
+                 tenant's own hosts. If the host below belongs to Microsoft, please report it at \
+                 https://github.com/aberoham/ms-spo-cli/issues because this rule has not been \
+                 checked against a live tenant",
             ));
         }
         Ok(ContentAddress(location))

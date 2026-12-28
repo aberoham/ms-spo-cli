@@ -237,7 +237,20 @@ fn missing_from(page: &str) -> Vec<String> {
 /// also describes commands that are still to come.
 #[test]
 fn the_manual_page_names_every_command_and_option() {
-    let page = read("man/spo.1");
+    // Hyphens that a reader types are `\-`, or groff may print another
+    // character that looks the same.
+    let source = read("man/spo.1");
+    let mut literal = false;
+    for line in source.lines() {
+        literal = (literal || line.starts_with(".Bd")) && !line.starts_with(".Ed");
+        let is_typed = [".It ", ".Cm ", ".Fl ", ".Li ", ".Pa ", ".Lk "]
+            .iter()
+            .any(|name| line.starts_with(name));
+        if is_typed || (literal && !line.starts_with(".Bd")) {
+            assert!(!line.replace("\\-", "").contains('-'), "{line}");
+        }
+    }
+    let page = source.replace("\\-", "-");
     assert_eq!(missing_from(&page), Vec::<String>::new(), "man/spo.1");
 
     // The check notices each kind of gap, in the entry it belongs to.
