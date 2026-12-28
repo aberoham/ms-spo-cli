@@ -64,7 +64,7 @@ pub enum GroupRef {
 }
 
 impl GroupRef {
-    /// A whole number is an id; anything else is a name.
+    /// A whole number is an id; anything else is a name, `007` included.
     pub fn parse(text: &str) -> Result<Self> {
         let text = text.trim();
         if text.is_empty() {
@@ -72,7 +72,7 @@ impl GroupRef {
                 "GROUP is empty; give the name or id of a group",
             ));
         }
-        let digits = text.bytes().all(|byte| byte.is_ascii_digit());
+        let digits = !text.starts_with('0') && text.bytes().all(|byte| byte.is_ascii_digit());
         Ok(match text.parse() {
             Ok(id) if digits => Self::Id(id),
             _ => Self::Name(text.to_owned()),
@@ -434,6 +434,15 @@ impl WriteRoute {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_group_is_named_by_id_only_with_a_plain_number() {
+        assert_eq!(GroupRef::parse(" 5 ").unwrap(), GroupRef::Id(5));
+        for name in ["0", "007", "+5", "5a", "99999999999", "Finance Owners"] {
+            assert_eq!(GroupRef::parse(name).unwrap(), GroupRef::Name(name.into()));
+        }
+        assert!(GroupRef::parse(" ").is_err());
+    }
 
     fn same(own: &str, next: &str) -> bool {
         let base = "https://graph.microsoft.com/v1.0/";
