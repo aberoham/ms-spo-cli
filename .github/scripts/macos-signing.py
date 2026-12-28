@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import zipfile
 
 
@@ -25,6 +26,20 @@ def run(*args):
         # Do not include argv: security import receives the bundle password.
         raise RuntimeError(f"{args[0]} failed: {result.stderr.strip()}")
     return result.stdout if args[0] == "xcrun" else result.stdout + result.stderr
+
+
+def codesign_with_retry(*args, delays=(3, 6, 12)):
+    # In a freshly started machine codesign has failed this way once, moments
+    # after the new keychain listed its identity as valid. Only this error is
+    # retried, and the caller still checks the whole signature afterwards.
+    for delay in (*delays, None):
+        try:
+            return run("codesign", *args)
+        except RuntimeError as error:
+            if delay is None or "errSecInternalComponent" not in str(error):
+                raise
+            print(f"codesign: errSecInternalComponent; trying again in {delay} seconds", flush=True)
+            time.sleep(delay)
 
 
 def required(name):
@@ -86,8 +101,9 @@ def sign(binary, identifier, notarize):
     binary = Path(binary).resolve(strict=True)
     if not re.fullmatch(r"[A-Za-z0-9.-]+", identifier):
         raise RuntimeError("Invalid signing identifier")
-    run("codesign", "--force", "--options", "runtime", "--timestamp", "--keychain",
-        state["keychain"], "--sign", state["identity"], "--identifier", identifier, str(binary))
+    codesign_with_retry("--force", "--options", "runtime", "--timestamp", "--keychain",
+                        state["keychain"], "--sign", state["identity"], "--identifier", identifier,
+                        str(binary))
     run("codesign", "--verify", "--strict", "--verbose=2", str(binary))
     details = run("codesign", "-dvvv", str(binary))
     expected = [f"Identifier={identifier}\n", f"TeamIdentifier={state['team']}\n",

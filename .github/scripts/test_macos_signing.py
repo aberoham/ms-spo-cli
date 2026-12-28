@@ -74,6 +74,36 @@ class NotarizationTests(unittest.TestCase):
             self.assertTrue(set(secrets).isdisjoint(run.call_args.kwargs["env"]))
 
 
+class CodesignRetryTests(unittest.TestCase):
+    INTERNAL = RuntimeError("codesign failed: example: errSecInternalComponent")
+
+    def sign(self, results):
+        with patch.object(signing, "run", side_effect=results) as run, \
+                patch.object(signing.time, "sleep") as sleep, patch("builtins.print"):
+            try:
+                return signing.codesign_with_retry("--sign", "fake", "example"), run, sleep
+            except RuntimeError as error:
+                return error, run, sleep
+
+    def test_internal_error_is_retried(self):
+        result, run, sleep = self.sign([self.INTERNAL, self.INTERNAL, "signed"])
+        self.assertEqual(result, "signed")
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual([call.args for call in sleep.call_args_list], [(3,), (6,)])
+
+    def test_internal_error_that_stays_fails(self):
+        result, run, _ = self.sign([self.INTERNAL] * 4)
+        self.assertIs(result, self.INTERNAL)
+        self.assertEqual(run.call_count, 4)
+
+    def test_other_errors_fail_at_once(self):
+        other = RuntimeError("codesign failed: no identity found")
+        result, run, sleep = self.sign([other])
+        self.assertIs(result, other)
+        self.assertEqual(run.call_count, 1)
+        sleep.assert_not_called()
+
+
 class DecodeSecretTests(unittest.TestCase):
     def test_wrapped_or_newline_terminated_base64_decodes(self):
         encoded = base64.b64encode(b"synthetic bytes " * 8).decode()
