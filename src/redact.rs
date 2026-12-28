@@ -616,8 +616,8 @@ fn is_harmless(text: &str, parsed: &::url::Url, redactor: &Redactor) -> bool {
         && !redactor.recognises(&percent_decode(parsed.as_str()))
 }
 
-/// The value of a command's results, as it is printed: whole, addresses
-/// included, apart from registered secrets in any encoding.
+/// A command's results as they are printed, or a trace in its last step:
+/// whole, addresses included, apart from registered secrets in any encoding.
 pub fn result_value(value: &serde_json::Value, redactor: &Redactor) -> serde_json::Value {
     use serde_json::Value;
     match value {

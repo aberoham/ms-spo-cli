@@ -227,7 +227,7 @@ impl TraceSink {
                 Value::from(redact::urls_in_text(error, &self.redactor)),
             );
         }
-        let safe = self.redactor.redact_value(&Value::Object(record));
+        let safe = redact::result_value(&Value::Object(record), &self.redactor);
         let mut bytes = serde_json::to_vec_pretty(&safe)?;
         bytes.push(b'\n');
         // A match left outside a string (a number, say) cannot be removed

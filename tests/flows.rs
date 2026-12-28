@@ -1013,7 +1013,16 @@ async fn lists_and_their_columns() {
             .await
             .expect(0);
         let choice = run.json()["results"][0]["choices"][0].to_string();
+        let unwrapped = harness
+            .run(&[&args[..], &["--json"]].concat())
+            .await
+            .expect(0);
+        let column = &unwrapped.json()["results"][0];
+        assert_eq!(column["name"], "OData__State");
+        assert_eq!(column["internalName"], "_State");
         assert!(choice.contains("UNTRUSTED"), "{choice}");
+        let name = run.json()["results"][0]["internalName"].to_string();
+        assert!(name.contains("UNTRUSTED"), "{name}");
     }
 }
 

@@ -240,27 +240,40 @@ pub async fn rows(
         web: web.clone(),
         list,
     };
-    let mut last = Listing::default();
-    for page in PAGES {
-        let top = wanted
-            .limit
-            .map_or(page, |limit| limit.min(page))
-            .to_string();
+    let mut tops = PAGES
+        .map(|page| wanted.limit.map_or(page, |limit| limit.min(page)))
+        .to_vec();
+    tops.dedup();
+    // The longest part read so far, in case no reading gets to the end.
+    let mut best = Listing::default();
+    for top in tops {
+        let top = top.to_string();
         let mut query = query.clone();
         query.insert(0, ("$top", &top));
         match transport
             .list(&route, &query, wanted.limit, &mut *log)
             .await
         {
-            Err(SpoError::TooLarge(host)) => {
-                last.stopped = Some(format!(
-                    "{}; name the columns you need with --field",
-                    SpoError::TooLarge(host)
+            Err(error @ SpoError::TooLarge(_)) => best.stopped = Some(error.to_string()),
+            Err(error) if best.items.is_empty() => return Err(error),
+            Err(error) => {
+                best.stopped = Some(format!(
+                    "a page was too large, and reading in smaller pages failed: {error}"
                 ));
+                return Ok(best);
             }
-            Ok(listing) if listing.too_large => last = listing,
-            done => return done,
+            Ok(listing) if listing.items.len() < best.items.len() && listing.stopped.is_some() => {
+                best.stopped = listing.stopped;
+                if !listing.too_large {
+                    return Ok(best);
+                }
+            }
+            Ok(listing) if listing.too_large => best = listing,
+            Ok(listing) => return Ok(listing),
         }
     }
-    Ok(last)
+    best.stopped = best
+        .stopped
+        .map(|reason| format!("{reason}; name the columns you need with --field"));
+    Ok(best)
 }

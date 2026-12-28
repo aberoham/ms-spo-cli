@@ -2000,14 +2000,57 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
         assert_eq!(run.json()["count"], 2);
     }
 
+    // A limit does not ask for the same page twice, and the smallest pages
+    // are tried too.
+    for (limit, tops) in [("600", &["500", "100", "10"][..]), ("50", &["50", "10"])] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 1).await;
+        for top in tops {
+            let last = *top == "10";
+            let page = if last {
+                json!({"value": [{"Id": 1}]})
+            } else {
+                large.clone()
+            };
+            let target = rows_target(&format!("$top={top}"));
+            harness.json(TENANT, &target, page).await;
+        }
+        let args = [ROWS, &["--limit", limit]].concat();
+        harness.run(&args).await.expect(0);
+        let asked = harness.asked(TENANT).await;
+        assert_eq!(asked.len(), 1 + tops.len(), "{asked:?}");
+    }
+
     // One row that is too large on its own: the way out is named.
     let harness = Harness::signed_in(Access::Read).await;
     mount_list(&harness, 1).await;
     for top in ["$top=500", "$top=100", "$top=10"] {
         harness.json(TENANT, &rows_target(top), large.clone()).await;
     }
-    let run = harness.run(ROWS).await.expect(4);
-    assert!(run.stderr().contains("--field"), "{}", run.stderr());
+    let run = harness.run(&[ROWS, &["--json"]].concat()).await.expect(4);
+    let outcome = &run.json()["outcome"];
+    assert_eq!(
+        (&outcome["complete"], &outcome["limited"]),
+        (&json!(false), &json!(false))
+    );
+    assert!(outcome["reasons"][0].as_str().unwrap().contains("--field"));
+
+    // Rows already read are kept when the smaller pages fail, or get less far.
+    let failed = json_response(400, json!({}));
+    let shorter = json!({"value": [], "odata.nextLink": format!("https://{TENANT}{next}")});
+    for again in [failed, json_response(200, shorter)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 2).await;
+        let link =
+            json!({"value": [{"Id": 1}], "odata.nextLink": format!("https://{TENANT}{next}")});
+        harness.json(TENANT, &rows_target("$top=500"), link).await;
+        harness.json(TENANT, &next, large.clone()).await;
+        for top in ["$top=100", "$top=10"] {
+            harness.on(TENANT, &rows_target(top), again.clone()).await;
+        }
+        let run = harness.run(&[ROWS, &["--json"]].concat()).await.expect(4);
+        assert_eq!(run.json()["count"], 1);
+    }
 }
 
 #[tokio::test]
@@ -2059,6 +2102,16 @@ async fn r31_an_encoded_secret_in_a_row_is_not_printed() {
         assert!(!run.stdout().contains("%2Drefresh"), "{}", run.stdout());
         let shown = "https://contoso.example/r?key=[redacted] and /r?key=[redacted]";
         assert!(run.stdout().contains(shown), "{}", run.stdout());
+    }
+
+    let trace = harness.file("trace");
+    let args = ["--field", "Title", "--trace", trace.to_str().unwrap()];
+    harness.run(&[ROWS, &args].concat()).await.expect(0);
+    let files: Vec<_> = std::fs::read_dir(&trace).unwrap().collect();
+    assert_eq!(files.len(), 2);
+    for file in files {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        assert!(!text.contains("%2Drefresh"), "{text}");
     }
 }
 
