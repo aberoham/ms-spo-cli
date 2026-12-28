@@ -330,6 +330,36 @@ impl Harness {
             .await;
     }
 
+    /// Answers a change that has no body, and lets a run send it. A `DELETE`
+    /// has to pin this version.
+    pub async fn on_change(
+        &self,
+        verb: &str,
+        host: &str,
+        target: &str,
+        e_tag: Option<&str>,
+        response: ResponseTemplate,
+    ) {
+        self.writes
+            .lock()
+            .unwrap()
+            .push((host.to_owned(), target.to_owned()));
+        let mut mock = Mock::given(method(verb))
+            .and(Exactly(target.to_owned()))
+            .and(|request: &Request| request.body.is_empty());
+        if let Some(e_tag) = e_tag {
+            // `header` would split it at its comma.
+            let e_tag = e_tag.to_owned();
+            mock = mock.and(move |request: &Request| {
+                request
+                    .headers
+                    .get("if-match")
+                    .is_some_and(|sent| *sent == *e_tag)
+            });
+        }
+        mock.respond_with(response).mount(self.server(host)).await;
+    }
+
     /// Lets a run send bytes to `SESSION`, and cancel it.
     pub async fn on_session(
         &self,

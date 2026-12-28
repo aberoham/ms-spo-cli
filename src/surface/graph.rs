@@ -105,6 +105,20 @@ pub async fn item_by_path(
 }
 
 /// What a folder holds under this name.
+pub async fn item(transport: &Transport, drive: &str, item: &str, log: Log<'_>) -> Result<Item> {
+    transport
+        .get(
+            &ReadRoute::Item {
+                drive: drive.into(),
+                item: item.into(),
+            },
+            &[("$select", Item::SELECT)],
+            log,
+        )
+        .await
+        .map(|value| Item::read(&value))
+}
+
 pub async fn child(
     transport: &Transport,
     drive: &str,

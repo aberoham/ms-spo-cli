@@ -1,8 +1,9 @@
-//! `recycle-bin list`.
+//! `recycle-bin list`, and the way to `recycle-bin restore`.
 
 use clap::{Args, Subcommand};
 use serde_json::Value;
 
+use super::restore::{self, RestoreArgs};
 use super::{cell, deliver, Completeness, Human, Session};
 use crate::capability::Need;
 use crate::cli::Outcome;
@@ -11,9 +12,10 @@ use crate::error::{ErrorKind, Result};
 use crate::model::recycle_bin::Deleted;
 use crate::output::OutputOptions;
 use crate::path::Typed;
+use crate::safety::Approval;
 use crate::surface::rest;
 
-pub const NEEDS: &[Need] = &[super::list::need("recycle-bin list")];
+pub const NEEDS: &[Need] = &[super::list::need("recycle-bin list"), restore::NEED];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum RecycleBinCommand {
@@ -39,6 +41,23 @@ Examples:
   spo recycle-bin list /sites/finance --stage 2 --json"
     )]
     List(BinArgs),
+    #[command(
+        about = "Restore a file or folder from the recycle bin",
+        long_about = "\
+Put one deleted file or folder back where it was. 'spo recycle-bin list' \
+shows the ids. Without --yes, the command shows its plan and asks first. It \
+sends the request once, then reads what is in the old place.
+
+If something with the same name is there again, the command changes nothing \
+and fails. It looks just before it sends the request. What SharePoint does if \
+the name is taken in the moment after that is not documented. It restores only files and folders, not rows, lists or old \
+versions.",
+        after_help = "\
+Examples:
+  spo recycle-bin restore /sites/finance 00000000-0000-4000-8000-000000000031 --dry-run
+  spo recycle-bin restore /sites/finance 00000000-0000-4000-8000-000000000031"
+    )]
+    Restore(RestoreArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -54,7 +73,12 @@ pub struct BinArgs {
     stage: Option<u8>,
 }
 
-pub struct Ready {
+pub enum Ready {
+    List(List),
+    Restore(restore::Ready),
+}
+
+pub struct List {
     site: Typed,
     stage: Option<u8>,
 }
@@ -63,20 +87,42 @@ impl RecycleBinCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::List(_) => "recycle-bin list",
+            Self::Restore(_) => restore::NEED.command,
         }
     }
 
+    pub fn changes_tenant(&self) -> bool {
+        matches!(self, Self::Restore(_))
+    }
+
     pub fn check(self) -> Result<Ready> {
-        let Self::List(args) = self;
-        Ok(Ready {
-            site: Typed::parse("SITE", &args.site)?.site("SITE")?,
-            stage: args.stage,
+        Ok(match self {
+            Self::List(args) => Ready::List(List {
+                site: Typed::parse("SITE", &args.site)?.site("SITE")?,
+                stage: args.stage,
+            }),
+            Self::Restore(args) => Ready::Restore(args.check()?),
         })
     }
 }
 
 impl Ready {
     pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+        approval: &Approval,
+    ) -> Result<Outcome> {
+        match self {
+            Self::List(list) => list.run(env, options, session).await,
+            Self::Restore(restore) => restore.run(env, options, session, approval).await,
+        }
+    }
+}
+
+impl List {
+    async fn run(
         self,
         env: &mut Env,
         options: &OutputOptions,

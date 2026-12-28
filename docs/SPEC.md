@@ -265,6 +265,10 @@ a parent that does not exist stops it, and a name that is taken is an error and 
 `file upload` takes the local file, then the whole path in SharePoint, its name included. A name that is
 taken is an error; `--replace` adds a version to a file, and never touches a folder.
 
+`file delete` and `folder delete` each refuse the other's kind, and a whole library. `recycle-bin restore`
+takes the site and an id from `recycle-bin list`. It restores files and folders only, because only for
+those can it look in the old place before and after.
+
 **Not offered in v1:** permanent delete, emptying a recycle bin, purging a deleted site, version
 trimming, and checking in or discarding someone else's check-out.
 
@@ -862,7 +866,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
   on a live tenant.
   **5.2** `file upload` (R-17, R-22). Built, and checked against mock servers only.
   **5.3** Rename, move, copy (R-23).
-  **5.4** Delete and `recycle-bin restore`. **5.5 live**, on a disposable site.
+  **5.4** Delete and `recycle-bin restore`. Built, and checked against mock servers only.
+  **5.5 live**, on a disposable site.
 
 ### Phase 6: item, link and permission writes
 
@@ -941,6 +946,7 @@ Settled by the maintainer on 27 December 2026.
 | Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? | 2.7 |
 | Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
 | Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? | 5.5 |
+| Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? | 5.5 |
 
 ### 12.3 Risks
 

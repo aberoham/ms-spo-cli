@@ -29,9 +29,9 @@ So `spo`:
   so and exits with code 4;
 - **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
 - **checks what it downloads** against SharePoint's own size and hash;
-- **changes nothing without your yes.** The two commands that change anything, `folder create`
-  and `file upload`, show their plan and ask, unless you approve it with `--yes`. They make the change
-  once and read the result back. A test holds the full list of requests that `spo` can send.
+- **changes nothing without your yes.** The commands that change anything show their plan and
+  ask, unless you approve it with `--yes`. They make the change once and read the result back. What
+  they delete goes to the recycle bin. A test holds the full list of requests that `spo` can send.
 
 ```console
 $ spo doctor --site /sites/finance
@@ -116,6 +116,7 @@ spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo admin settings get                                  # needs --access admin-read and a role
 spo folder create '/sites/finance/Shared Documents/2027'   # needs --access write; asks first
 spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
+spo file delete '/sites/finance/Shared Documents/2027/report.pdf'    # to the recycle bin
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
