@@ -991,18 +991,23 @@ async fn lists_and_their_columns() {
             .json(
                 TENANT,
                 &format!(
-                    "{SITE}/_api/web/lists(guid'{id}')/fields?$select=Id,InternalName,Title,\
+                    "{SITE}/_api/web/lists(guid'{id}')/fields?$select=Id,InternalName,\
+                     EntityPropertyName,Title,\
                      TypeAsString,Required,ReadOnlyField,Hidden,Choices\
                      &$filter=Hidden%20eq%20false"
                 ),
-                json!({"value": [{"Id": id, "InternalName": "State", "Title": "Status",
+                json!({"value": [{"Id": id, "InternalName": "_State",
+                                  "EntityPropertyName": "OData__State", "Title": "Status",
                                   "TypeAsString": "Choice", "Required": true,
                                   "ReadOnlyField": false, "Choices": ["Open", "Closed"]}]}),
             )
             .await;
         let args = ["list", "fields", SITE, typed];
         let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
-        assert_eq!(run.expect(0).stdout(), "State\tStatus\tChoice\tyes\tno\n");
+        assert_eq!(
+            run.expect(0).stdout(),
+            "OData__State\tStatus\tChoice\tyes\tno\n"
+        );
         let run = harness
             .run(&[&args[..], &["--json", "--wrap-untrusted"]].concat())
             .await

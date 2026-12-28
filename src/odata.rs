@@ -43,7 +43,7 @@ impl ODataExpr {
     }
 }
 
-/// A column by its internal name, or one part of a person or lookup column
+/// A column by its name in a row, or one part of a person or lookup column
 /// (`Author/Title`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ODataField(String);
@@ -55,8 +55,8 @@ impl ODataField {
             |part: &str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
         if text.split('/').count() > 2 || !text.split('/').all(name) {
             return Err(SpoError::message(
-                "--field takes a column's internal name, such as Title or Author/Title; \
-                 'spo list fields' shows the names",
+                "--field takes a column's name, such as Title or Author/Title; 'spo list fields' \
+                 shows the names",
             ));
         }
         Ok(Self(text.to_owned()))

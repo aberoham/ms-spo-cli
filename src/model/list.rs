@@ -43,6 +43,10 @@ LastItemModifiedDate,RootFolder/ServerRelativeUrl";
         }
     }
 
+    pub fn is_library(&self) -> bool {
+        self.base_type == Some(1)
+    }
+
     pub fn kind(&self) -> &'static str {
         match self.base_type {
             Some(0) => "list",
@@ -78,8 +82,10 @@ LastItemModifiedDate,RootFolder/ServerRelativeUrl";
 /// A column, which SharePoint calls a field.
 #[derive(Debug, Clone, Default)]
 pub struct Column {
-    /// The internal name, which filters and `--field` take.
+    /// The name in a row, which filters and `--field` take. It is the
+    /// internal name, with `OData_` before one that starts with `_`.
     pub name: Option<String>,
+    pub internal_name: Option<String>,
     pub title: Option<String>,
     pub kind: Option<String>,
     pub required: Option<bool>,
@@ -91,7 +97,7 @@ pub struct Column {
 
 impl Column {
     pub const SELECT: &'static str =
-        "Id,InternalName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices";
+        "Id,InternalName,EntityPropertyName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices";
 
     pub fn read(value: &Value) -> Self {
         let flag = |name: &str| value.get(name).and_then(Value::as_bool);
@@ -102,7 +108,8 @@ impl Column {
                 .or_else(|| at(choices, &["results"])?.as_array())
         });
         Self {
-            name: text(value, &["InternalName"]),
+            name: text(value, &["EntityPropertyName"]).or_else(|| text(value, &["InternalName"])),
+            internal_name: text(value, &["InternalName"]),
             title: text(value, &["Title"]),
             kind: text(value, &["TypeAsString"]),
             required: flag("Required"),
@@ -115,6 +122,7 @@ impl Column {
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,
+            "internalName": self.internal_name,
             "title": self.title,
             "type": self.kind,
             "required": self.required,

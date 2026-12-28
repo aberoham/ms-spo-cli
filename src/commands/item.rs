@@ -29,8 +29,10 @@ the end, it prints what it has, says why, and exits 4. It does the same when \
 SharePoint shows fewer rows than the list says it holds, which can be told \
 only without --filter, and when --limit did not end the read.
 
-Columns go by their internal names, which 'spo list fields' shows. A person \
-or lookup column needs the part of it that you want: Author/Title.",
+Columns go by the names that 'spo list fields' shows. A person or lookup \
+column needs the part of it that you want: Author/Title. Without --field, \
+SharePoint chooses the columns, and leaves out some that it computes; for a \
+library, spo adds the file's name (FileLeafRef) and path (FileRef).",
         after_help = "\
 Examples:
   spo item list /sites/finance Invoices --json
@@ -48,8 +50,8 @@ pub struct ItemList {
         long = "field",
         value_name = "NAME",
         value_delimiter = ',',
-        help = "Column to read, by internal name; repeat it or separate names with commas \
-(default: every column)"
+        help = "Column to read, by the name 'spo list fields' shows; repeat it or separate names \
+with commas (default: those SharePoint sends)"
     )]
     fields: Vec<String>,
     #[arg(
@@ -105,6 +107,7 @@ impl Ready {
             list.reference()?,
             &rest::RowQuery {
                 fields: &self.fields,
+                library: list.is_library(),
                 filter: self.filter.as_ref(),
                 limit: self.limit,
             },
@@ -128,7 +131,7 @@ impl Ready {
         if self.filter.is_none() && !listing.limited && reasons.is_empty() {
             reasons.extend(shortfall(env, session, &place, &list, sent).await);
         }
-        let (headers, rows) = table(&self.fields, &listing.items);
+        let (headers, rows) = table(&self.fields, list.is_library(), &listing.items);
         let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
         deliver(
             env,
@@ -190,10 +193,10 @@ async fn shortfall(
 }
 
 /// The columns asked for, after the id; or the few that every list has.
-fn table(fields: &[ODataField], items: &[Value]) -> (Vec<String>, Vec<Vec<String>>) {
+fn table(fields: &[ODataField], library: bool, items: &[Value]) -> (Vec<String>, Vec<Vec<String>>) {
     let mut names: Vec<&str> = vec!["Id"];
     if fields.is_empty() {
-        names.extend(["Title", "Modified"]);
+        names.extend([if library { "FileLeafRef" } else { "Title" }, "Modified"]);
     } else {
         for name in fields.iter().map(ODataField::as_str) {
             // SharePoint sends the id as `ID` too.

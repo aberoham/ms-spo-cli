@@ -41,6 +41,13 @@ All Observed:
 - **Rows that the caller may not see are left out without a word.** A library with thousands of rows
   answered 200 with none. Only `ItemCount`, which counts them all, shows it.
 - A column that can hold several values, once expanded, is an array.
+- A column whose internal name starts with `_` has `OData_` before it in a row, in `$select` and in
+  `$filter`: `_UIVersionString` is `OData__UIVersionString`. The other form gets 400.
+  `EntityPropertyName` of the column is the name to use.
+- Without `$select`, a row lacks some computed columns, a file's name (`FileLeafRef`) and path
+  (`FileRef`) among them. `$select=*,FileLeafRef,FileRef` adds them.
+- `/_api` under a path that is not a site, such as a library's, answers 404. It does not answer for
+  the site above.
 - A row's `Id` is a number, and the same number comes again as `ID`.
 
 | Mistake | Answer |

@@ -1962,6 +1962,66 @@ async fn a_general_sharepoint_error_is_tried_again_unless_a_filter_caused_it() {
     harness.run(ROWS).await.expect(0);
 }
 
+#[tokio::test]
+async fn a_later_page_of_filtered_rows_is_tried_again() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 9).await;
+    let next = format!(
+        "/sites/finance/_api/web/lists(guid%27{LIST_ID}%27)/items?%24skiptoken=2&%24filter=Id+gt+0"
+    );
+    let first = json!({"value": [{"Id": 1}], "odata.nextLink": format!("https://{TENANT}{next}")});
+    harness
+        .json(TENANT, &rows_target("$top=500&$filter=Id%20gt%200"), first)
+        .await;
+    let error = sharepoint_error(500, "-2146232832, Microsoft.SharePoint.SPException");
+    harness.first(TENANT, &next, 1, error).await;
+    harness
+        .json(TENANT, &next, json!({"value": [{"Id": 2}]}))
+        .await;
+    let args = [ROWS, &["--filter", "Id gt 0", "--json"]].concat();
+    assert_eq!(harness.run(&args).await.expect(0).json()["count"], 2);
+}
+
+/// Wide columns can take a page over the size limit. Smaller pages follow,
+/// from the start, whether it was the first page or a later one.
+#[tokio::test]
+async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
+    let large = json!({"value": [{"Id": 1, "Body": "x".repeat(8 * 1024 * 1024)}]});
+    let next = format!("/sites/finance/_api/web/lists(guid%27{LIST_ID}%27)/items?%24skiptoken=2");
+    let link = json!({"value": [{"Id": 1}], "odata.nextLink": format!("https://{TENANT}{next}")});
+    for first in [large.clone(), link] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_list(&harness, 2).await;
+        harness.json(TENANT, &rows_target("$top=500"), first).await;
+        harness.json(TENANT, &next, large.clone()).await;
+        let small = json!({"value": [{"Id": 1}, {"Id": 2}]});
+        harness.json(TENANT, &rows_target("$top=100"), small).await;
+        let run = harness.run(&[ROWS, &["--json"]].concat()).await.expect(0);
+        assert_eq!(run.json()["count"], 2);
+    }
+
+    // One row that is too large on its own: the way out is named.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_list(&harness, 1).await;
+    for top in ["$top=500", "$top=100", "$top=10"] {
+        harness.json(TENANT, &rows_target(top), large.clone()).await;
+    }
+    let run = harness.run(ROWS).await.expect(4);
+    assert!(run.stderr().contains("--field"), "{}", run.stderr());
+}
+
+#[tokio::test]
+async fn the_rows_of_a_library_name_their_files() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let list = json!({"Id": LIST_ID, "Title": "Invoices", "BaseType": 1, "ItemCount": 1});
+    harness.json(TENANT, &list_target(), list).await;
+    let rows = json!({"value": [{"Id": 1, "Title": null, "FileLeafRef": "a.docx"}]});
+    let target = rows_target("$top=500&$select=*,FileLeafRef,FileRef");
+    harness.json(TENANT, &target, rows).await;
+    let run = harness.run(&[ROWS, &["--plain"]].concat()).await.expect(0);
+    assert_eq!(run.stdout(), "1\ta.docx\t\n");
+}
+
 /// Graph names its ids `id`. An entry with another key has none.
 #[tokio::test]
 async fn r14_an_id_under_sharepoints_name_does_not_count_for_graph() {

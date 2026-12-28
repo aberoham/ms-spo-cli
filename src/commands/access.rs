@@ -113,7 +113,10 @@ pub async fn permissions(
                 let go_on = error
                     .api()
                     .is_none_or(|e| e.kind == ErrorKind::NotFoundOrHidden || e.status == 400)
-                    && matches!(error, SpoError::Api(_) | SpoError::Message(_));
+                    && matches!(
+                        error,
+                        SpoError::Api(_) | SpoError::Message(_) | SpoError::TooLarge(_)
+                    );
                 if !go_on {
                     return Err(error);
                 }

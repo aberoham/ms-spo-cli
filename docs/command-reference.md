@@ -276,13 +276,13 @@ Needs:
 
 Read the rows of a list or library, to the end. If the command cannot reach the end, it prints what it has, says why, and exits 4. It does the same when SharePoint shows fewer rows than the list says it holds, which can be told only without --filter, and when --limit did not end the read.
 
-Columns go by their internal names, which 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title.
+Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
 | `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
-| `--field <NAME>` | Column to read, by internal name; repeat it or separate names with commas (default: every column) |
+| `--field <NAME>` | Column to read, by the name 'spo list fields' shows; repeat it or separate names with commas (default: those SharePoint sends) |
 | `--filter <EXPR>` | OData filter that SharePoint applies, such as "Status eq 'Open'" |
 | `--limit <N>` | Stop after N rows |
 

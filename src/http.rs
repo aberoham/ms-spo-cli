@@ -207,6 +207,8 @@ pub struct Listing {
     pub stopped: Option<String>,
     /// `--limit` left something out.
     pub limited: bool,
+    /// It stopped because a page was over the size limit.
+    pub too_large: bool,
 }
 
 /// A complete response.
@@ -295,6 +297,7 @@ impl Transport {
                 Ok(body) => body,
                 Err(error) if page == 0 => return Err(error),
                 Err(error) => {
+                    listing.too_large = matches!(error, SpoError::TooLarge(_));
                     listing.stopped = Some(format!("page {} failed: {error}", page + 1));
                     return Ok(listing);
                 }
@@ -677,10 +680,7 @@ impl Transport {
             Err(_) if !(200..300).contains(&status) => Vec::new(),
             Err(BodyFailure::Cut(reason)) => return Attempt::Transient(reason),
             Err(BodyFailure::TooLarge) => {
-                return Attempt::Refused(SpoError::message(format!(
-                    "{}'s response exceeds {MAX_RESPONSE_BYTES} bytes",
-                    host_of(url)
-                )))
+                return Attempt::Refused(SpoError::TooLarge(host_of(url)))
             }
         };
         let from_graph = url.host_str() == Some(hosts::GRAPH_HOST);
@@ -993,9 +993,15 @@ fn filters_of(url: &Url) -> Vec<String> {
 
 /// Whether a 500 is SharePoint's way to say that the filter on a list's rows
 /// names a column that does not exist (Observed). The code is a general one,
-/// so on any other request it may pass.
+/// so on any other request it may pass. A later page shows that the filter
+/// is a good one.
 fn refuses_filter(url: &Url, code: &str) -> bool {
-    url.path().ends_with("/items") && !filters_of(url).is_empty() && ErrorKind::is_general(code)
+    url.path().ends_with("/items")
+        && !filters_of(url).is_empty()
+        && !url
+            .query_pairs()
+            .any(|(name, _)| name.eq_ignore_ascii_case("$skiptoken"))
+        && ErrorKind::is_general(code)
 }
 
 /// The `Accept` header for a JSON request. SharePoint adds metadata to every

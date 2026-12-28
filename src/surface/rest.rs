@@ -135,9 +135,9 @@ pub fn mask(answer: &Value) -> Option<PermissionMask> {
     })
 }
 
-/// Rows in one page. With every column, a larger page of a wide list could
-/// pass the limit on the size of an answer.
-const PAGE: usize = 500;
+/// Rows in one page, and in the smaller pages tried when one passes the
+/// limit on the size of an answer, as wide columns can make it.
+const PAGES: [usize; 3] = [500, 100, 10];
 
 /// The lists of a web. No `$top`: SharePoint would send that many and no
 /// link to the rest (Observed).
@@ -196,8 +196,11 @@ pub async fn columns(
 
 /// Which rows to read, and what of them.
 pub struct RowQuery<'a> {
-    /// Every column when empty.
+    /// When empty, the columns that SharePoint sends unasked.
     pub fields: &'a [ODataField],
+    /// Whether the rows are files, whose names SharePoint sends only when
+    /// asked.
+    pub library: bool,
     pub filter: Option<&'a ODataExpr>,
     pub limit: Option<usize>,
 }
@@ -210,7 +213,6 @@ pub async fn rows(
     wanted: &RowQuery<'_>,
     log: Log<'_>,
 ) -> Result<Listing> {
-    let top = wanted.limit.unwrap_or(PAGE).min(PAGE).to_string();
     let mut names = vec!["Id"];
     let mut expanded: Vec<&str> = Vec::new();
     for field in wanted.fields {
@@ -222,9 +224,11 @@ pub async fn rows(
         }
     }
     let (names, expanded) = (names.join(","), expanded.join(","));
-    let mut query = vec![("$top", top.as_str())];
+    let mut query = Vec::new();
     if !wanted.fields.is_empty() {
-        query.push(("$select", &names));
+        query.push(("$select", names.as_str()));
+    } else if wanted.library {
+        query.push(("$select", "*,FileLeafRef,FileRef"));
     }
     if !expanded.is_empty() {
         query.push(("$expand", &expanded));
@@ -236,5 +240,27 @@ pub async fn rows(
         web: web.clone(),
         list,
     };
-    transport.list(&route, &query, wanted.limit, log).await
+    let mut last = Listing::default();
+    for page in PAGES {
+        let top = wanted
+            .limit
+            .map_or(page, |limit| limit.min(page))
+            .to_string();
+        let mut query = query.clone();
+        query.insert(0, ("$top", &top));
+        match transport
+            .list(&route, &query, wanted.limit, &mut *log)
+            .await
+        {
+            Err(SpoError::TooLarge(host)) => {
+                last.stopped = Some(format!(
+                    "{}; name the columns you need with --field",
+                    SpoError::TooLarge(host)
+                ));
+            }
+            Ok(listing) if listing.too_large => last = listing,
+            done => return done,
+        }
+    }
+    Ok(last)
 }
