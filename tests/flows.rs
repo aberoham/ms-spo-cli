@@ -1629,3 +1629,86 @@ async fn a_scan_stops_when_the_next_list_would_fail_too() {
     let outcome = run.expect(4).json()["outcome"].to_string();
     assert!(outcome.contains("2 lists not read"), "{outcome}");
 }
+
+#[tokio::test]
+async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
+    let target = format!("{SITE}/Docs/f.txt");
+    let secret = "EaCanaryLinkToken0001";
+    let address = format!("https://{TENANT}/:t:/s/finance/{secret}?e=abc");
+    // Low with and without `ManagePermissions`.
+    for (low, exit) in [("1044585199", 0), ("1011030767", 4)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let item = json!({"id": "F1", "name": "f.txt", "file": {},
+                          "webUrl": format!("https://{TENANT}{target}"),
+                          "parentReference": {"driveId": DRIVE}});
+        let shares = format!(
+            "/v1.0/shares/{}/driveItem?$select={}",
+            ms_spo_cli::path::share_id(&format!("https://{TENANT}{target}")),
+            ms_spo_cli::model::wire::Item::SELECT
+        );
+        harness.json(GRAPH, &shares, item).await;
+        let drive = DRIVE.replace('!', "%21");
+        let permissions = json!({"value": [
+            {"id": "1", "roles": ["owner"], "grantedToV2": {"user": {"displayName": "Alex"}}},
+            {"id": "2", "roles": ["read"], "shareId": "u!canaryShareId0001",
+             "expirationDateTime": "0001-01-01T00:00:00Z", "hasPassword": false,
+             "link": {"type": "view", "scope": "anonymous", "webUrl": address}},
+            {"id": "3", "roles": ["write"], "expirationDateTime": "2026-03-01T00:00:00Z",
+             "link": {"type": "edit", "scope": "users"},
+             "grantedToIdentitiesV2": [
+                 {"user": {"displayName": "Sam Rivera", "email": "sam@contoso.example"}}]},
+        ]});
+        harness
+            .json(
+                GRAPH,
+                &format!("/v1.0/drives/{drive}/items/F1/permissions"),
+                permissions,
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                     sites%2Ffinance%2FDocs%2Ff.txt%27"
+                ),
+                json!({"value": format!("https://{TENANT}{SITE}")}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{SITE}/_api/web/GetFileByServerRelativePath(decodedUrl=\
+                     '%2Fsites%2Ffinance%2FDocs%2Ff.txt')/ListItemAllFields/\
+                     EffectiveBasePermissions"
+                ),
+                json!({"EffectiveBasePermissions": {"High": "432", "Low": low}}),
+            )
+            .await;
+        let trace = harness.file("trace");
+        let args = ["link", "list", &target, "--trace", trace.to_str().unwrap()];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let answer = run.expect(exit).json();
+        assert_eq!(answer["count"], 2, "a direct permission is not a link");
+        let links = &answer["results"];
+        assert_eq!(links[0]["webUrl"], address, "it was asked for");
+        assert_eq!(links[0]["expiresAt"], Value::Null);
+        assert_eq!(links[1]["people"][0]["email"], "sam@contoso.example");
+        assert_eq!(
+            answer["outcome"]
+                .to_string()
+                .contains("only the links that apply"),
+            exit == 4
+        );
+        let mut files = 0;
+        for entry in std::fs::read_dir(&trace).unwrap() {
+            let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+            assert!(!text.contains(secret) && !text.contains("canaryShareId0001"));
+            files += 1;
+        }
+        assert!(files >= 4, "{files}");
+        let run = harness.run(&["link", "list", &target]).await.expect(exit);
+        assert!(run.stdout().contains("anyone with the link"));
+    }
+}

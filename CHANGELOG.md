@@ -11,6 +11,8 @@
 - `recycle-bin list`: what was deleted from a site, by whom and when, with `--stage`. It exits 4
   unless the account is an administrator of the site, because SharePoint may leave things out.
 - `group list` and `group members`: the SharePoint groups of a site, and who is in one.
+- `link list`: the sharing links of a file, folder or library, and who can use them. `--trace` leaves
+  sharing links out of its files.
 - `access broken`: the lists, folders, files and rows of a site that have permissions of their own.
 - `site admins`: who administers a site.
 - `man spo`: a manual page, in the macOS and Linux archives.

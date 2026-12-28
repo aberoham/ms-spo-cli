@@ -1,0 +1,98 @@
+//! Sharing links, from Graph's `permission` and `sharingLink` (Docs).
+
+use serde_json::{json, Value};
+
+use super::wire::text;
+
+/// Somebody whom a link was made for.
+#[derive(Debug, Clone, Default)]
+pub struct Person {
+    pub name: Option<String>,
+    pub email: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Link {
+    pub id: Option<String>,
+    /// `view` or `edit`.
+    pub kind: Option<String>,
+    /// `anonymous`, `organization`, `users` or `existingAccess`.
+    pub scope: Option<String>,
+    /// Graph leaves it out for somebody who could not have made the link.
+    pub address: Option<String>,
+    pub roles: Vec<String>,
+    pub expires: Option<String>,
+    pub password: Option<bool>,
+    pub prevents_download: Option<bool>,
+    pub people: Vec<Person>,
+}
+
+impl Link {
+    /// `None` for a permission that is not a link.
+    pub fn read(value: &Value) -> Option<Self> {
+        let link = value.get("link").filter(|link| link.is_object())?;
+        let list = |name: &str| {
+            value
+                .get(name)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        };
+        // One identity can come as a user of the directory and of the site.
+        let person = |identity: &Value| {
+            let find = |name: &str| {
+                ["user", "siteUser", "group", "siteGroup", "application"]
+                    .iter()
+                    .find_map(|kind| text(identity, &[kind, name]))
+            };
+            Person {
+                name: find("displayName"),
+                email: find("email"),
+            }
+        };
+        Some(Self {
+            id: text(value, &["id"]),
+            kind: text(link, &["type"]),
+            scope: text(link, &["scope"]),
+            address: text(link, &["webUrl"]),
+            roles: list("roles")
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            // The first moment of the calendar means none (Docs).
+            expires: text(value, &["expirationDateTime"])
+                .filter(|date| !date.starts_with("0001-01-01")),
+            password: value.get("hasPassword").and_then(Value::as_bool),
+            prevents_download: link.get("preventsDownload").and_then(Value::as_bool),
+            people: list("grantedToIdentitiesV2").map(person).collect(),
+        })
+    }
+
+    /// Who can use it, in plain words.
+    pub fn who(&self) -> String {
+        match self.scope.as_deref() {
+            Some("anonymous") => "anyone with the link".to_owned(),
+            Some("organization") => "anyone in the organization".to_owned(),
+            Some("existingAccess") => "people who already have access".to_owned(),
+            Some("users") => "the people named".to_owned(),
+            Some(other) => other.to_owned(),
+            None => "unknown".to_owned(),
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "type": self.kind,
+            "scope": self.scope,
+            "webUrl": self.address,
+            "roles": self.roles,
+            "expiresAt": self.expires,
+            "hasPassword": self.password,
+            "preventsDownload": self.prevents_download,
+            "people": self.people.iter()
+                .map(|person| json!({"displayName": person.name, "email": person.email}))
+                .collect::<Vec<_>>(),
+        })
+    }
+}

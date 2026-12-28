@@ -9,6 +9,7 @@ pub mod file;
 pub mod folder;
 pub mod group;
 pub mod item;
+pub mod link;
 pub mod list;
 pub mod recycle_bin;
 pub mod site;

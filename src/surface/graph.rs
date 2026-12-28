@@ -182,6 +182,19 @@ pub async fn versions(
     Ok((versions, listing))
 }
 
+pub async fn permissions(
+    transport: &Transport,
+    drive: &str,
+    item: &str,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::ItemPermissions {
+        drive: drive.into(),
+        item: item.into(),
+    };
+    transport.list(&route, &[], None, log).await
+}
+
 pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Value> {
     let settings = transport.get(&ReadRoute::TenantSettings, &[], log).await?;
     if says_something(&settings) {

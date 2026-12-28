@@ -127,6 +127,10 @@ fn the_routes_are_exactly_these() {
             drive: drive(),
             item: id(),
         },
+        ReadRoute::ItemPermissions {
+            drive: drive(),
+            item: id(),
+        },
         ReadRoute::Content {
             drive: drive(),
             item: id(),
@@ -191,6 +195,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::ChildByName { .. }
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
+            | ReadRoute::ItemPermissions { .. }
             | ReadRoute::Content { .. }
             | ReadRoute::TenantSettings
             | ReadRoute::WebOf(_)
@@ -234,6 +239,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I:/x%23y",
             "graph /v1.0/drives/D/items/I/children",
             "graph /v1.0/drives/D/items/I/versions",
+            "graph /v1.0/drives/D/items/I/permissions",
             "graph /v1.0/drives/D/items/I/content",
             "graph /v1.0/admin/sharepoint/settings",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
