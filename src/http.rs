@@ -616,6 +616,14 @@ impl Transport {
             headers,
             body: received,
         };
+        // It holds the address of an upload session, whatever its form is.
+        let traced = if !route.is_the_change() && (200..300).contains(&status) {
+            TracedBody::Omitted {
+                bytes: reply.body.len() as u64,
+            }
+        } else {
+            TracedBody::Json(&reply.body)
+        };
         let took = self.clock.elapsed().saturating_sub(started).as_millis();
         self.record_exchange(
             method,
@@ -624,7 +632,7 @@ impl Transport {
             Some(TracedResponse {
                 status,
                 headers: &reply.headers,
-                body: TracedBody::Json(&reply.body),
+                body: traced,
                 location: LocationShown::HostOnly,
             }),
             cut.as_deref(),

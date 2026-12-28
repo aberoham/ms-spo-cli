@@ -793,6 +793,13 @@ async fn an_early_success_is_never_a_no() {
     }
 }
 
+fn no_trace_of(folder: &str, secret: &str) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        assert!(!text.contains(secret), "{text}");
+    }
+}
+
 /// A damaged answer may hold an address that nothing recognised.
 #[tokio::test]
 async fn a_damaged_answer_with_an_upload_address_is_not_shown() {
@@ -810,6 +817,21 @@ async fn a_damaged_answer_with_an_upload_address_is_not_shown() {
     let more = ["--yes", "--verbose", "--trace", &trace_to];
     let run = harness.run(&args(&file, &more)).await.expect(1);
     harness.assert_absent(&run, &["canary-tempauth-0005"]);
+    no_trace_of(&trace_to, "canary-tempauth-0005");
+
+    // Good JSON, but not an object with the key that is looked for.
+    let harness = Harness::signed_in(Access::Write).await;
+    let file = local(&harness, b"hello");
+    mount_free_name(&harness, "a.pdf").await;
+    let bare = json!(format!("https://{TENANT}/u/canary-tempauth-0006"));
+    harness
+        .on_write(GRAPH, NEW, &body("fail"), json_response(200, bare))
+        .await;
+    let trace_to = trace(&harness);
+    let more = ["--yes", "--verbose", "--trace", &trace_to];
+    let run = harness.run(&args(&file, &more)).await.expect(1);
+    harness.assert_absent(&run, &["canary-tempauth-0006"]);
+    no_trace_of(&trace_to, "canary-tempauth-0006");
 
     let harness = ready("a.pdf").await;
     let file = local(&harness, b"hello");
