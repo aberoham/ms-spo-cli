@@ -2422,6 +2422,8 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             got["outcome"]["reasons"].to_string().contains(said),
             "{got}"
         );
+        let note = got["outcome"]["note"].as_str().unwrap_or_default();
+        assert_eq!(note.contains("OneDrive"), code == 0, "{got}");
     }
 
     // Without the ordinary sites there is nothing to show.

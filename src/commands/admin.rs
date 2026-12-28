@@ -391,6 +391,9 @@ fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> 
 }
 
 const NO_END: &str = "SharePoint does not say whether there are more sites than it sent";
+const NO_END_WITH_ONEDRIVE: &str = "SharePoint does not say whether there are more sites than it \
+     sent, and has been seen to leave out OneDrive sites. No ordinary site is missing, but that does not show \
+     that the OneDrive sites are all here";
 
 fn number(value: &Value) -> String {
     value.as_i64().map_or_else(String::new, |n| n.to_string())
@@ -460,7 +463,11 @@ async fn site_list(
         count,
         &Completeness {
             reasons,
-            unknown: Some(NO_END),
+            unknown: Some(if which.with_onedrive {
+                NO_END_WITH_ONEDRIVE
+            } else {
+                NO_END
+            }),
             ..Completeness::default()
         },
         Human::Table {
