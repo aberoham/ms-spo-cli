@@ -223,6 +223,43 @@ fn entry(kind: u8, name: &str) -> Value {
     })
 }
 
+/// The old place, asked by path.
+const OLD_PATH: &str = "/v1.0/drives/D1/root:/a.pdf";
+
+fn old() -> String {
+    format!("{OLD_PATH}?{ITEM_QUERY}")
+}
+
+/// What leads to the old place. The address by itself gets 403, as on a live
+/// tenant when nothing is there.
+async fn leads_to_the_old_place(harness: &Harness) {
+    let refusal = graph_error(403, "accessDenied");
+    harness.on(GRAPH, &at("a.pdf"), refusal).await;
+    let site = format!("https://{TENANT}/sites/finance");
+    harness
+        .json(
+            TENANT,
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
+             %2Fsites%2Ffinance%2FDocs%2Fa.pdf%27",
+            json!({"value": site}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites/contoso.sharepoint.com:/sites/finance",
+            json!({"id": "S1", "webUrl": site}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites/S1/drives?$select=id,name,driveType,webUrl",
+            json!({"value": [{"id": "D1", "name": "Docs", "webUrl": format!("{site}/Docs")}]}),
+        )
+        .await;
+}
+
 /// An entry in the bin whose old place is free until the request, and what
 /// both are like after it.
 async fn deleted(
@@ -233,6 +270,7 @@ async fn deleted(
     left: ResponseTemplate,
 ) -> Harness {
     let harness = Harness::signed_in(Access::Write).await;
+    leads_to_the_old_place(&harness).await;
     if of == "web" {
         let refusal = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
         harness
@@ -243,8 +281,8 @@ async fn deleted(
     let there = json_response(200, entry);
     harness.first(TENANT, &in_bin, 2, there).await;
     harness.on(TENANT, &in_bin, left).await;
-    harness.first(GRAPH, &at("a.pdf"), 2, gone()).await;
-    harness.on(GRAPH, &at("a.pdf"), after).await;
+    harness.first(GRAPH, &old(), 2, gone()).await;
+    harness.on(GRAPH, &old(), after).await;
     let target = format!("{}/restore()", bin(of));
     harness
         .on_change("POST", TENANT, &target, None, answer)
@@ -252,8 +290,9 @@ async fn deleted(
     harness
 }
 
+/// What a live tenant answered about an entry that was restored.
 fn left() -> ResponseTemplate {
-    sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException")
+    sharepoint_error(400, "-2147024809, System.ArgumentException")
 }
 
 #[tokio::test]
@@ -279,6 +318,7 @@ async fn a_restore_uses_the_bin_it_may_and_looks_in_the_old_place() {
 #[tokio::test]
 async fn a_restore_does_not_replace_and_refuses_what_it_cannot_check() {
     let harness = Harness::signed_in(Access::Write).await;
+    leads_to_the_old_place(&harness).await;
     harness
         .json(
             TENANT,
@@ -286,14 +326,13 @@ async fn a_restore_does_not_replace_and_refuses_what_it_cannot_check() {
             entry(1, "a.pdf"),
         )
         .await;
-    harness
-        .json(GRAPH, &at("a.pdf"), thing("a.pdf", None))
-        .await;
+    harness.json(GRAPH, &old(), thing("a.pdf", None)).await;
     let run = harness.run(&restore_args()).await.expect(1);
     assert_eq!(run.json()["error"]["code"], "AlreadyExists");
 
     // A failed look is no sign that the name is free.
     let harness = Harness::signed_in(Access::Write).await;
+    leads_to_the_old_place(&harness).await;
     harness
         .json(
             TENANT,
@@ -302,7 +341,7 @@ async fn a_restore_does_not_replace_and_refuses_what_it_cannot_check() {
         )
         .await;
     harness
-        .on(GRAPH, &at("a.pdf"), graph_error(403, "accessDenied"))
+        .on(GRAPH, &old(), graph_error(403, "accessDenied"))
         .await;
     let run = harness.run(&restore_args()).await.expect(1);
     assert_eq!(run.json()["error"]["code"], "AccessDenied");
@@ -350,6 +389,16 @@ async fn a_restore_that_was_not_seen_to_work_is_not_called_done() {
         // Something is in the old place, and it is not from the bin.
         (null(), there(None), still(), "different"),
         (null(), there(None), failed(), "unverified"),
+        // Another 400 says nothing about the entry.
+        (
+            null(),
+            there(None),
+            sharepoint_error(
+                400,
+                "-1, Microsoft.SharePoint.Client.InvalidClientQueryException",
+            ),
+            "unverified",
+        ),
         // A 404 that speaks of a refusal does not say that it has gone.
         (
             null(),
@@ -372,20 +421,19 @@ async fn a_restore_looks_again_after_the_yes() {
     // The name is taken, or the entry has gone, while the plan is read.
     for taken in [true, false] {
         let harness = Harness::signed_in(Access::Write).await;
+        leads_to_the_old_place(&harness).await;
         let in_bin = format!("{}?{SELECT}", bin("site"));
         let there = json_response(200, entry(1, "a.pdf"));
         let looks = if taken { 2 } else { 1 };
         harness.first(TENANT, &in_bin, looks, there).await;
         harness.on(TENANT, &in_bin, left()).await;
-        harness.first(GRAPH, &at("a.pdf"), 1, gone()).await;
-        harness
-            .json(GRAPH, &at("a.pdf"), thing("a.pdf", None))
-            .await;
+        harness.first(GRAPH, &old(), 1, gone()).await;
+        harness.json(GRAPH, &old(), thing("a.pdf", None)).await;
         let run = harness.run(&restore_args()).await.expect(1);
         let code = if taken {
             "AlreadyExists"
         } else {
-            "NotFoundOrHidden"
+            "ServerError"
         };
         assert_eq!(run.json()["error"]["code"], code);
         assert_eq!(harness.written(TENANT).await, 0);
@@ -396,11 +444,12 @@ async fn a_restore_looks_again_after_the_yes() {
 #[tokio::test]
 async fn a_restore_of_another_entry_than_the_plan_s_is_not_sent() {
     let harness = Harness::signed_in(Access::Write).await;
+    leads_to_the_old_place(&harness).await;
     let in_bin = format!("{}?{SELECT}", bin("site"));
     let first = json_response(200, entry(1, "a.pdf"));
     harness.first(TENANT, &in_bin, 1, first).await;
     harness.json(TENANT, &in_bin, entry(1, "b.pdf")).await;
-    harness.on(GRAPH, &at("a.pdf"), gone()).await;
+    harness.on(GRAPH, &old(), gone()).await;
     harness.run(&restore_args()).await.expect(1);
     assert_eq!(harness.written(TENANT).await, 0);
 }

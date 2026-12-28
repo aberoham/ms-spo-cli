@@ -234,6 +234,14 @@ pub enum Named {
 }
 
 impl Typed {
+    /// The address of a place, whose host is known.
+    pub fn at(place: &Place, hosts: &TenantHosts) -> Self {
+        Self {
+            host: Some(hosts.host(place.resource).to_owned()),
+            what: Named::Path(place.path.clone()),
+        }
+    }
+
     /// Reads an address copied from a browser, or a path. `what` names the
     /// argument in an error; the value itself is never repeated.
     pub fn parse(what: &str, text: &str) -> Result<Self> {
@@ -519,6 +527,25 @@ mod tests {
             assert!(
                 matches!(typed(&format!("{base}{link}")), Named::Link(_)),
                 "{link}"
+            );
+        }
+    }
+
+    /// The path alone would lead to the other host.
+    #[test]
+    fn a_place_keeps_its_host() {
+        let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+        for (resource, at) in [
+            (Resource::My, "/sites/a"),
+            (Resource::Tenant, "/personal/a"),
+        ] {
+            let place = Place {
+                resource,
+                path: path(at),
+            };
+            assert_eq!(
+                Typed::at(&place, &hosts).resource(&hosts).unwrap(),
+                resource
             );
         }
     }

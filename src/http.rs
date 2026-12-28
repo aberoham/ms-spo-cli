@@ -29,8 +29,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::header::{
-    HeaderMap, ACCEPT, ACCEPT_ENCODING, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH, LOCATION,
-    RETRY_AFTER,
+    HeaderMap, ACCEPT, ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH,
+    LOCATION, RETRY_AFTER,
 };
 use reqwest::Method;
 use serde_json::Value;
@@ -588,6 +588,9 @@ impl Transport {
             .body(plan.body().to_vec());
         if body.is_some() {
             request = request.header(CONTENT_TYPE, "application/json");
+        } else if method == "POST" {
+            // SharePoint answers 411 to a `POST` without it (Observed).
+            request = request.header(CONTENT_LENGTH, "0");
         }
         if let Some(e_tag) = plan.if_match() {
             request = request.header(IF_MATCH, e_tag);

@@ -4,20 +4,21 @@ use clap::Args;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::file::{locate, Target};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE, SHAREPOINT_WRITE};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
-use crate::http::{Transport, WriteAnswer};
+use crate::http::WriteAnswer;
 use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{Item, ItemKind};
 use crate::output::{hidden_characters, OutputOptions};
 use crate::path::{Place, ServerRelativePath, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
-use crate::surface::{graph, rest};
+use crate::surface::rest;
 use crate::token::Access;
 
 pub const NEED: Need = Need {
@@ -85,7 +86,15 @@ impl Ready {
                 });
             }
         }
-        let deleted = found?;
+        let deleted = found.map_err(|error| {
+            if not_in_bin(&error) {
+                error.context(
+                    "the recycle bin shows no entry with that id. It may have been restored already",
+                )
+            } else {
+                error
+            }
+        })?;
         let refuse = |what: &str| {
             Err(SpoError::message(format!(
                 "nothing was sent, because {what}"
@@ -123,7 +132,10 @@ impl Ready {
             ))?,
         };
         let address = place.address(session.hosts()?);
-        free(env, transport, &address).await?;
+        // An address looked up by itself gets 403 when nothing is there
+        // (Observed). `locate` then asks by path, which answers 404.
+        let old = Target::Typed(Typed::at(&place, session.hosts()?));
+        free(env, session, &old).await?;
         let what = kind.as_str();
         let mut warnings = vec![
             "if somebody uses the name again in the moment before the request arrives, what \
@@ -189,14 +201,14 @@ impl Ready {
             if same(&again) != same(&deleted) {
                 return Err(SpoError::message("nothing was sent, because the entry in the recycle bin is no longer the one in the plan"));
             }
-            free(env, transport, &address).await
+            free(env, session, &old).await
         };
         let progress = safety::begin_after(env, options, session, approval, plan, look).await?;
         let sent = match progress {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
         };
-        let found = graph::item_by_address(transport, &address, &mut env.stderr).await;
+        let found = locate(env, session, &old).await;
         let mut check = compare(&sent.answer, &found, kind, name);
         if check == Check::Verified {
             // The file in the old place could be somebody else's.
@@ -226,8 +238,8 @@ impl Ready {
 
 /// Whether the old place is free. What a restore does to something with the
 /// same name is not documented. Only a 404 means that the name is free.
-async fn free(env: &mut Env, transport: &Transport, address: &str) -> Result<()> {
-    match graph::item_by_address(transport, address, &mut env.stderr).await {
+async fn free(env: &mut Env, session: &Session, old: &Target) -> Result<()> {
+    match locate(env, session, old).await {
         Ok(there) => Err(SpoError::AlreadyExists(format!(
             "nothing was sent, because a {} with that name is there again. Rename or move it first",
             there.kind.as_str()
@@ -237,11 +249,22 @@ async fn free(env: &mut Env, transport: &Transport, address: &str) -> Result<()>
     }
 }
 
+/// Whether SharePoint's answer is the one for an id that the bin does not hold:
+/// a 404, or 400 with this code, which was seen for an entry that had just been
+/// restored. That it always means this is an Assumption.
+fn not_in_bin(error: &SpoError) -> bool {
+    const NO_SUCH_ENTRY: &str = "-2147024809, System.ArgumentException";
+    error.is_absent()
+        || error
+            .api()
+            .is_some_and(|refusal| refusal.status == 400 && refusal.code == NO_SUCH_ENTRY)
+}
+
 /// Whether the entry has left the recycle bin, once something is in its old
 /// place.
 fn has_left(entry: &Result<Deleted>, what: &str) -> Check {
     match entry {
-        Err(error) if error.is_absent() => Check::Verified,
+        Err(error) if not_in_bin(error) => Check::Verified,
         Err(error) => Check::Unverified(format!(
             "a {what} with that name is there now, but whether the entry has left the recycle bin \
              could not be read: {error}"

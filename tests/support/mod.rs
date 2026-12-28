@@ -347,6 +347,9 @@ impl Harness {
         let mut mock = Mock::given(method(verb))
             .and(Exactly(target.to_owned()))
             .and(|request: &Request| request.body.is_empty());
+        if verb == "POST" {
+            mock = mock.and(header("content-length", "0"));
+        }
         if let Some(e_tag) = e_tag {
             // `header` would split it at its comma.
             let e_tag = e_tag.to_owned();

@@ -5,10 +5,9 @@
 - `list get` and `item get`: one list, and one row of a list by its id.
 - `file upload`: a new file, or a new version with `--replace`. Nothing changes before the last part
   arrives, and an upload that stops earlier is cancelled, or expires if it cannot be. The size and hash
-  are compared afterwards, as far as SharePoint gives them. Not yet tried on a live tenant.
+  are compared afterwards, as far as SharePoint gives them.
 - `file delete`, `folder delete` and `recycle-bin restore`. A delete goes to the recycle bin, and stops if
-  the file or folder has changed since the plan. A restore stops if it sees that the name is taken again. Not yet
-  tried on a live tenant.
+  the file or folder has changed since the plan. A restore stops if it sees that the name is taken again.
 - `folder create`, the first command that changes anything. It shows its plan and asks, unless
   `--yes` is given, sends the request once, and reads the folder back. It needs a sign-in with
   `--access write`.
