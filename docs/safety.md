@@ -4,7 +4,8 @@
 
 `folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
 one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete` do the same for the rows of
-a list. No other command changes anything in a tenant.
+a list, and `link create` and `link revoke` make and end sharing links. No other command changes anything
+in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -45,6 +46,16 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   moment after that is not noticed.**
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
+
+**Sharing links.** Also tested only against simulated servers.
+
+- `link create` always says who may use the link: your organisation or anyone. It never leaves that to the
+  tenant's default. The plan warns if people outside the organisation can use it.
+- If an equal link exists, Microsoft Graph may give that one instead of a new one. The plan warns of it, as far
+  as your account is shown the item's links.
+- Sharing an item for the first time can give it permissions of its own. `spo` asks to keep the ones that it
+  inherited. Later changes to the permissions above may then not reach it.
+- `link revoke` is final. A new link has another address.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

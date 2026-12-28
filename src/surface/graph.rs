@@ -210,6 +210,22 @@ pub async fn permissions(
     transport.list(&route, &[], None, log).await
 }
 
+/// One permission of an item, which may be a link.
+pub async fn permission(
+    transport: &Transport,
+    drive: &str,
+    item: &str,
+    id: &str,
+    log: Log<'_>,
+) -> Result<Value> {
+    let route = ReadRoute::ItemPermission {
+        drive: drive.into(),
+        item: item.into(),
+        id: id.into(),
+    };
+    transport.get(&route, &[], log).await
+}
+
 pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Value> {
     let settings = transport.get(&ReadRoute::TenantSettings, &[], log).await?;
     if says_something(&settings) {

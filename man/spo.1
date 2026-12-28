@@ -309,10 +309,28 @@ Update named columns on a list row through SharePoint REST, sending only those c
 The request names the version in the plan, so that SharePoint can refuse it if the row has changed since.
 .It Cm item delete Ar site Ar list Ar id
 Move a list row, with its attachments, to the site recycle bin through SharePoint REST.
-.It Cm link create
-Create a sharing link through Microsoft Graph, always sending the scope explicitly rather than using the tenant default.
-.It Cm link revoke
-Revoke a sharing link through Microsoft Graph; a revoked link cannot be restored.
+.It Cm link create Ar target Fl Fl scope Ar who Oo Fl Fl type Ar kind Oc Oo Fl Fl expires Ar time Oc
+Create a sharing link through Microsoft Graph.
+.Fl Fl scope
+is
+.Cm organization
+or
+.Cm anyone ,
+and is always sent, never left to the tenant default.
+.Fl Fl type
+is
+.Cm view ,
+the default, or
+.Cm edit ,
+and
+.Fl Fl expires
+is a date and time in UTC such as 2027\-01\-31T09:00:00Z.
+If an equal link exists, Microsoft Graph may give that one.
+.It Cm link revoke Ar target Fl Fl id Ar id
+Revoke a sharing link, by the id that
+.Cm link list
+.Fl Fl json
+shows, through Microsoft Graph; a revoked link cannot be restored.
 .It Cm access grant
 Grant permissions through SharePoint REST without breaking inheritance as a side effect; the plan records the earlier state and who gains access.
 .It Cm access revoke

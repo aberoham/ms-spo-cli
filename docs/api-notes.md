@@ -22,6 +22,9 @@ labels are those of [the specification](SPEC.md).
 | Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match` | Observed: 204, and it is in the recycle bin at once. 412 if it has changed: Docs |
 | One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
+| One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. That it is 404 once revoked: Assumption |
+| Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs: 201, or 200 with an equal link that exists |
+| Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs: 204 |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
@@ -204,3 +207,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | It works for a member who does not administer the site, for a file and for a folder with what is in it. Adding a file leaves the folder's ETag alone |
 | Q20 Does an app sign in with its certificate, and what do `/_api/web/currentuser` and the `-admin` host answer it? | `spo auth login --certificate`, then `spo doctor`, with an app for `Sites.Selected` | |
 | Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` | |
+| Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item get permissions of its own? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` | |

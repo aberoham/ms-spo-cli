@@ -886,7 +886,7 @@ async fn run(
         Search(commands::search::SearchArgs),
         RecycleBin(commands::recycle_bin::Ready),
         Group(commands::group::Ready),
-        Links(commands::file::Target),
+        Links(commands::link::Ready),
         Access(commands::access::Ready),
         Admin(commands::admin::Ready),
     }
@@ -949,7 +949,7 @@ async fn run(
         Ready::Search(search) => search.run(env, options, &session).await,
         Ready::RecycleBin(ready) => ready.run(env, options, &session, approval).await,
         Ready::Group(ready) => ready.run(env, options, &session).await,
-        Ready::Links(target) => commands::link::list(env, options, &session, &target).await,
+        Ready::Links(ready) => ready.run(env, options, &session, approval).await,
         Ready::Access(ready) => ready.run(env, options, &session).await,
         Ready::Admin(ready) => ready.run(env, options, &session).await,
     };

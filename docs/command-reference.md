@@ -695,6 +695,58 @@ Needs:
 'spo doctor --for "link list"' checks these for your sign-in.
 ```
 
+## `spo link create`
+
+Create a link that opens a file or folder, for anyone in your organisation or for anyone at all. You always say which: spo never uses the organisation's default. If an equal link exists already, Microsoft Graph may give that one instead of a new one.
+
+A link can be all that somebody needs to open the item. Take care where you put the output.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--scope <SCOPE>` | Who can use the link |
+| `--type <KIND>` | What the link allows |
+| `--expires <TIME>` | When the link ends, in UTC, such as 2026-01-31T09:00:00Z |
+
+```text
+Examples:
+  spo link create '/sites/finance/Shared Documents/Q1 report.xlsx' --scope organization --dry-run
+  spo link create /sites/finance/Docs/a.pdf --scope organization --type edit --expires 2027-01-31T09:00:00Z
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "link create"' checks these for your sign-in.
+```
+
+## `spo link revoke`
+
+Revoke one sharing link of a file or folder. Whoever has access only through that link loses it. A revoked link cannot be brought back: a new one has another address. A link on a folder is revoked on that folder.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--id <ID>` | Id of the link, as 'spo link list --json' shows it |
+
+```text
+Examples:
+  spo link list /sites/finance/Docs/a.pdf --json
+  spo link revoke /sites/finance/Docs/a.pdf --id 00000000-0000-4000-8000-000000000061
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "link revoke"' checks these for your sign-in.
+```
+
 ## `spo access show`
 
 Show who can reach a site, library, folder, file or list: their rights, every way by which those reach them (given directly, through a SharePoint group, through a sharing link, or as an administrator of the site), and where the permissions are defined.
