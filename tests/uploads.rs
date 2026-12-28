@@ -480,6 +480,7 @@ async fn permanent_errors_and_waits_are_respected() {
             false,
         ),
         (again(), sharepoint_error(500, THRESHOLD), 1, 1, false),
+        (again(), graph_error(403, "accessDenied"), 1, 1, false),
         (again(), wait(), 3, 2, true),
     ] {
         let harness = ready("a.pdf").await;
@@ -511,7 +512,7 @@ async fn permanent_errors_and_waits_are_respected() {
 #[tokio::test]
 async fn every_size_around_the_edge_of_a_part_arrives_whole() {
     let part = FRAGMENT_BYTES;
-    for total in [1, part - 1, part, part + 1, 2 * part] {
+    for total in [1, part - 1, part, part + 1, 2 * part, 2 * part + 1] {
         let bytes: Vec<u8> = (0..total).map(|at| (at * 31 % 251) as u8).collect();
         let harness = ready("a.pdf").await;
         let file = local(&harness, &bytes);
@@ -633,19 +634,26 @@ async fn an_old_version_is_not_taken_for_the_new_one() {
         item
     };
     let whole = item("F1", "a.pdf", b"hello");
-    for (there, code) in [(bare(E_TAG), 4), (bare("\"{0A},4\""), 0), (whole, 0)] {
+    let mut untold = bare("");
+    untold["eTag"] = Value::Null;
+    let new = || bare("\"{0A},4\"");
+    // What the last part is answered, and what is there then.
+    for (made, there, code) in [
+        (bare(E_TAG), bare(E_TAG), 4),
+        (untold, new(), 4),
+        (new(), new(), 0),
+        (whole.clone(), whole, 0),
+    ] {
         let harness = taken().await;
         let file = local(&harness, b"hello");
         let old = json_response(200, item("F1", "a.pdf", b"olden"));
         harness.first(GRAPH, &child_target("a.pdf"), 2, old).await;
-        harness
-            .json(GRAPH, &child_target("a.pdf"), there.clone())
-            .await;
+        harness.json(GRAPH, &child_target("a.pdf"), there).await;
         harness
             .on_write(GRAPH, VERSION, &body("replace"), opened())
             .await;
         harness
-            .on_session("PUT", None, 1, json_response(200, there))
+            .on_session("PUT", None, 1, json_response(200, made))
             .await;
         let run = harness.run(&args(&file, &["--yes", "--replace"])).await;
         let run = run.expect(code);

@@ -454,8 +454,10 @@ neither a session for one, nor any protection against replacing a file with the 
 - **Never create a placeholder first.** The Python client writes an empty file over the target
   and then uploads. If the upload fails, 0 bytes remain (verified in source).
 - After a dropped connection, ask the session which ranges it has, then continue. Cancel the
-  session on failure or Ctrl-C.
-- Afterwards, compare size and hash. **Office files are the exception**: SharePoint rewrites them
+  session on failure or Ctrl-C, but not once the last fragment may have arrived. A session that cannot be
+  cancelled expires.
+- Afterwards, compare size and hash, as far as Graph gives them. Without both, the result is `verified`
+  only if the version is known to be the new one, and never if neither is given. **Office files are the exception**: SharePoint rewrites them
   on arrival, changing both (Community, widely reported by `rclone` users). A mismatch there is
   reported as `rewritten-by-service`. It is not treated as corruption and never causes a retry.
 

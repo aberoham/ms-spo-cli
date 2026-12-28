@@ -903,7 +903,9 @@ impl Transport {
             Ok(reply) if reply.status == 404 => Expects::Gone,
             Ok(reply) => {
                 let error = self.refusal(&session.host(), &reply);
-                if reply.status >= 500 && ErrorKind::is_permanent(reply.status, &error.code) {
+                let refused =
+                    matches!(reply.status, 400..=499) && !matches!(reply.status, 408 | 416 | 429);
+                if refused || ErrorKind::is_permanent(reply.status, &error.code) {
                     Expects::Never(error.to_string())
                 } else {
                     Expects::Unknown(self.asked_wait(&reply.headers))

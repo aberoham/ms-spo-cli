@@ -361,7 +361,18 @@ impl Wanted<'_> {
                     .to_owned(),
             );
         }
-        if matches!((&made.e_tag, &item.e_tag), (Some(made), Some(there)) if made != there) {
+        let version = match (&made.e_tag, &item.e_tag) {
+            (Some(made), Some(there)) => Some(made == there),
+            _ => None,
+        };
+        if version.is_none() && self.replaced.is_some() {
+            return Check::Unverified(
+                "the file was made, but SharePoint did not say which version, so nothing shows that \
+                 it is the one that is there now"
+                    .to_owned(),
+            );
+        }
+        if version == Some(false) {
             return Check::Unverified(
                 "the file was made, but there is a later version of it now, so its content could \
                  not be compared. Someone may have changed it, or SharePoint itself"
