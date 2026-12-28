@@ -125,7 +125,8 @@ pub trait TokenProvider: Send + Sync {
     /// or refreshed first if there is none.
     async fn token(&self, resource: Resource, min_validity: Duration) -> Result<HostToken>;
     /// Forgets a token the host refused, so the next call obtains another.
-    async fn invalidate(&self, resource: Resource);
+    /// False when this provider can give no other.
+    async fn invalidate(&self, resource: Resource) -> bool;
     /// What the provider did since the last call, one line each, for
     /// `--verbose`: each redemption, the scope it returned and whether the
     /// refresh token rotated. Never a token.
@@ -374,11 +375,7 @@ impl Credential {
             Ok(Some(text)) => text,
             Ok(None) => return Ok(StoredPrincipal::Unreadable),
             // The store did not answer, which says nothing about the entry.
-            Err(
-                error @ (SpoError::CredentialLockBusy { .. }
-                | SpoError::CredentialLockFailed { .. }
-                | SpoError::Keyring(_)),
-            ) => return Err(error),
+            Err(error) if error.is_store_failure() => return Err(error),
             Err(_) => return Ok(StoredPrincipal::Unreadable),
         };
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -825,7 +822,7 @@ impl TokenProvider for StoredTokenProvider {
         })
     }
 
-    async fn invalidate(&self, resource: Resource) {
+    async fn invalidate(&self, resource: Resource) -> bool {
         let mut state = self.state.lock().await;
         if let Some(token) = state
             .credential
@@ -835,6 +832,7 @@ impl TokenProvider for StoredTokenProvider {
         {
             state.invalidated.insert(resource, token);
         }
+        true
     }
 
     fn take_notes(&self) -> Vec<String> {
@@ -871,6 +869,36 @@ mod tests {
             )]),
             sign_in: "sign-in-0001".into(),
         }
+    }
+
+    /// Has an entry, and does not let it be read.
+    struct Locked;
+
+    impl CredentialStore for Locked {
+        fn get_password(&self, _key: &str) -> Result<Option<String>> {
+            let refused = keyring::Error::NoStorageAccess("locked".into());
+            Err(SpoError::from(refused).context("retrieving stored credential"))
+        }
+        fn set_password(&self, _key: &str, _value: &str) -> Result<()> {
+            unreachable!("nothing may be written")
+        }
+        fn get_secret(&self, _key: &str) -> Result<Option<Vec<u8>>> {
+            Ok(Some(b"{}".to_vec()))
+        }
+        fn set_secret(&self, _key: &str, _value: &[u8]) -> Result<()> {
+            unreachable!("nothing may be written")
+        }
+        fn delete(&self, _key: &str) -> Result<bool> {
+            unreachable!("nothing may be deleted")
+        }
+    }
+
+    /// An entry taken for damaged may be replaced, so a store that does not
+    /// answer must not make it look so.
+    #[test]
+    fn a_store_that_does_not_answer_is_not_a_damaged_entry() {
+        let read = Credential::stored_principal(&Locked, "a", &Redactor::new());
+        assert!(read.unwrap_err().is_store_failure());
     }
 
     #[test]

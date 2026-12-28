@@ -161,6 +161,8 @@ async fn r01_a_failed_sign_in_is_a_failure_with_its_code() {
         "{}",
         run.stderr()
     );
+    // The same token is not tried twice.
+    assert_eq!(harness.asked(GRAPH).await.len(), 1);
     assert!(harness.store.keys().is_empty());
     assert!(!harness.account_file(ALEX).exists());
 }

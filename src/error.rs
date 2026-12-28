@@ -294,7 +294,7 @@ impl ErrorKind {
                 "Conditional Access wants a new sign-in for this host; run 'spo auth login \
                  --browser' again"
             }
-            Self::TokenRefused => "the token was refused, and so was a new one",
+            Self::TokenRefused => "the host refused the token",
             Self::Other => "",
         }
     }
@@ -530,6 +530,18 @@ impl SpoError {
                     .strip_prefix("AADSTS65001")
                     .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
         })
+    }
+
+    /// Whether the credential store did not answer, which says nothing about
+    /// the entry asked for.
+    pub fn is_store_failure(&self) -> bool {
+        match self {
+            Self::CredentialLockBusy { .. }
+            | Self::CredentialLockFailed { .. }
+            | Self::Keyring(_) => true,
+            Self::Context { source, .. } => source.is_store_failure(),
+            _ => false,
+        }
     }
 
     /// Whether a stored entry could not be decoded, as opposed to the

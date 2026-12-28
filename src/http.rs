@@ -433,10 +433,12 @@ impl Transport {
             let error = self.refusal(&host, &reply);
             // Once, and even after the last attempt: only a new token can tell
             // whether the old one was the trouble.
-            if error.kind == ErrorKind::TokenRefused && !renewed {
+            if error.kind == ErrorKind::TokenRefused
+                && !renewed
+                && self.tokens.invalidate(resource).await
+            {
                 renewed = true;
                 self.log(&mut *log, "getting a new token after HTTP 401");
-                self.tokens.invalidate(resource).await;
                 attempt += 1;
                 continue;
             }

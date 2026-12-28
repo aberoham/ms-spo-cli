@@ -885,11 +885,25 @@ async fn doctor_judges_a_command_by_the_api_it_uses() {
 async fn refusals_come_before_effects() {
     let harness = Harness::signed_in(Access::Read).await;
     harness.json(GRAPH, ROOT_SITE, json!({"id": "R"})).await;
-    let run = harness
-        .run(&["auth", "status", "--select", "BOGUS"])
+    for command in ["status", "refresh"] {
+        let run = harness
+            .run(&["auth", command, "--select", "BOGUS"])
+            .await
+            .expect(1);
+        assert_eq!(run.stdout(), "");
+        assert!(
+            run.stderr().contains("--select names a column"),
+            "{}",
+            run.stderr()
+        );
+    }
+    assert!(harness.asked(GRAPH).await.is_empty());
+    assert!(harness
+        .identity
+        .received_requests()
         .await
-        .expect(1);
-    assert_eq!(run.stdout(), "");
+        .unwrap()
+        .is_empty());
 
     // An account file that is no file.
     let file = harness.account_file(ALEX);

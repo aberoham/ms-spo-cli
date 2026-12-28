@@ -163,7 +163,9 @@ impl TokenProvider for NewToken {
         Ok(self.0.clone())
     }
 
-    async fn invalidate(&self, _resource: Resource) {}
+    async fn invalidate(&self, _resource: Resource) -> bool {
+        false
+    }
 }
 
 /// `auth login`. Arguments are checked, and `--no-input` refused, before
@@ -1087,8 +1089,17 @@ pub fn open_trace(env: &mut Env, globals: &Globals) -> Result<Option<Arc<TraceSi
     })
 }
 
+/// Refuses a wrong `--select` before a token is asked for.
+fn check_token_columns(output: &OutputOptions) -> Result<()> {
+    if output.format != OutputFormat::Json {
+        crate::output::selected_indices(&output.select, TOKEN_COLUMNS)?;
+    }
+    Ok(())
+}
+
 /// `auth refresh`: every host the level uses.
 async fn auth_refresh(env: &mut Env, output: &OutputOptions, globals: &Globals) -> Result<Outcome> {
+    check_token_columns(output)?;
     let (account, credential) = signed_in(env, globals)?;
     let access = credential.access;
     let provider = provider(env, globals, credential)?;
@@ -1134,6 +1145,7 @@ async fn auth_refresh(env: &mut Env, output: &OutputOptions, globals: &Globals) 
 /// had is the command's error, so that a script that checks only the exit
 /// code sees a broken sign-in.
 async fn auth_status(env: &mut Env, output: &OutputOptions, globals: &Globals) -> Result<Outcome> {
+    check_token_columns(output)?;
     let (account, credential) = signed_in(env, globals)?;
     let session = Session::open(env, globals, account, credential)?;
     let graph = match graph::root_site(&session.transport, &mut env.stderr).await {
@@ -1155,7 +1167,6 @@ async fn auth_status(env: &mut Env, output: &OutputOptions, globals: &Globals) -
         return Ok(Outcome::finished(0, Some(output.json_value(&result, 1)?)));
     }
     if output.format == OutputFormat::Table {
-        crate::output::selected_indices(&output.select, TOKEN_COLUMNS)?;
         write_fields(
             &mut env.stdout,
             &[
