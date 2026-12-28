@@ -1,6 +1,6 @@
 # spo
 
-**SharePoint Online from the terminal. Find out what an account can really do, then look, download files and create folders.**
+**SharePoint Online from the terminal. Find out what an account can really do, then search, download, upload, delete and restore.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
@@ -124,7 +124,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success |
+| 0 | Success. After uploading an Office file, `rewritten-by-service` means that its content could not be verified |
 | 1 | Failure |
 | 3 | A change was not approved, so nothing was changed |
 | 4 | Finished, but the answer is incomplete, or a change could not be verified; `outcome.reasons` says why, if the result could be printed |
@@ -132,8 +132,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Moving and deleting files. Then more about lists, access reports, tenant administration
-and app-only sign-in, and after them sharing links, permissions and tenant settings. Every change is
+Renaming, moving and copying files. Then tenant administration and app-only sign-in, and after them sharing links, permissions and tenant settings. Every change is
 shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 

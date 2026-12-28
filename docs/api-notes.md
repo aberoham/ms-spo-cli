@@ -24,8 +24,8 @@ labels are those of [the specification](SPEC.md).
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
-| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Community |
-| Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Community |
+| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
+| Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
@@ -49,12 +49,13 @@ to leave out the metadata it otherwise adds to every object (Docs).
 
 - Microsoft does not document `SPO.Tenant` on the `-admin` host. Both existing clients read a site's
   properties and administrators through it with a `POST` that changes nothing (Community).
-- Assumption: it needs no form digest from a signed-in person, as the rest of REST does not.
+- It needs no form digest from a signed-in person (Observed).
 - Assumption: `includeDetail` true fills in more of the properties.
 - The service describes `GetSitePropertiesFromSharePointByFilters` and
   `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry
-  `NextStartIndexFromSharePoint`. Not known: where a REST answer has it. Until that is seen, a list
-  could lose sites without a word, so there is no command for either.
+  `NextStartIndexFromSharePoint`. Over REST both answered with `value` alone, more than 100 sites in one
+  answer, and nothing about another page (Observed). Whether such a list is complete is not known. There
+  is no command for either yet.
 
 ## Search
 
@@ -156,6 +157,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | Whether SharePoint checks `If-Match` again when an upload ends is not documented | Reads the file's ETag again just before each attempt at the last part | An error and a cancelled upload, or `unverified` if an earlier attempt may have arrived |
 | Opening a session does not change the ETag of the file (Observed) | Stops if it has changed, and changes nothing | `--replace` would always say that the file has changed |
+| SharePoint rewrites Office files before it answers the last part: that answer already has the new size and hash (Observed for a .docx and an .xlsx). The text and the cells came back the same byte for byte; the package's own lists changed and properties were added | Reports `rewritten-by-service`, exit code 0, and says that the content was not verified | `check` in `--json` |
 | SharePoint may give an Office file a later version by itself after an upload (not seen in the read right after two uploads) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
 | Adding a file to a folder does not change the folder's ETag (Observed) | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
 | The ETag of a file holds its document id (Assumption) | `file delete` refuses the address of an open document if the id is not in the ETag | The error. A path works |

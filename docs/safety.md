@@ -13,7 +13,9 @@ tenant.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself.
 - **It reads the result back**, unless SharePoint plainly refused. Anything but `verified`, or
   `rewritten-by-service` for an Office file, exits 4 and
-  says what was found. So does a change whose outcome could not be printed.
+  says what was found. So does a change whose outcome could not be printed. `rewritten-by-service` exits 0,
+  but **the content was not verified**: SharePoint adds to Office files when they arrive, and `spo` cannot
+  tell that from damage.
 - **It does nothing more than the plan says.** It creates no missing parent folders, apart
   from the one that SharePoint makes for a restore, and replaces a file
   only with `--replace`.

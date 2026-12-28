@@ -604,8 +604,9 @@ pub fn report(
         &Completeness {
             reasons,
             note: (*check == Check::Rewritten).then_some(
-                "SharePoint rewrites Office files when they arrive, so the size or hash there is \
-                 not that of the local file",
+                "the content was not verified: SharePoint rewrites Office files when they arrive, so \
+                 the size or hash there is not that of the local file, and spo cannot tell that \
+                 from damage",
             ),
             ..Completeness::default()
         },
