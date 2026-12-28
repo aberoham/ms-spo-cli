@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+## v0.1.0-rc.2 - 2026-12-28
+
+Replaces v0.1.0-rc.1, which cannot sign in.
+
 - Fix HTTP 400 errors on Microsoft Graph requests, which stopped every sign-in: Graph refuses the
   `Accept` header that SharePoint takes.
+- Build with dependency versions that are at least two weeks old, so that computers with a minimum
+  package age can build the tool.
 
 ## v0.1.0-rc.1 - 2026-12-28
 
