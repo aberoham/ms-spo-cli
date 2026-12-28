@@ -133,6 +133,10 @@ pub enum ReadRoute {
         list: ListRef,
         id: u32,
     },
+    /// The recycle bin of a whole site collection, with both stages.
+    SiteRecycleBin(Place),
+    /// The recycle bin of one web.
+    WebRecycleBin(Place),
 }
 
 /// One query option. Names and values are written once, here and in
@@ -157,7 +161,9 @@ impl ReadRoute {
             | Self::Web(place)
             | Self::SiteCollection(place)
             | Self::CurrentUser(place)
-            | Self::Lists(place) => place.resource,
+            | Self::Lists(place)
+            | Self::SiteRecycleBin(place)
+            | Self::WebRecycleBin(place) => place.resource,
             Self::DocumentPath { web, .. }
             | Self::MyPermissions { web, .. }
             | Self::List { web, .. }
@@ -229,6 +235,8 @@ impl ReadRoute {
             Self::Columns { web, list } => api(web, &format!("web/{}/fields", list.segment())),
             Self::Rows { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
+            Self::SiteRecycleBin(place) => api(place, "site/RecycleBin"),
+            Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
             Self::MyPermissions { web, on, path } => {
                 let at = ODataLiteral::new(path.as_str()).encoded();

@@ -1126,6 +1126,85 @@ async fn an_answer_about_another_list_is_refused() {
     }
 }
 
+const BIN: &str = "$select=Id,Title,LeafName,DirName,ItemType,ItemState,Size,DeletedDate,\
+                   DeletedByName,DeletedByEmail,AuthorName,AuthorEmail";
+
+fn deleted(name: &str, stage: u8) -> Value {
+    json!({"Id": "00000000-0000-4000-8000-000000000081", "Title": name, "LeafName": name,
+           "DirName": "sites/finance/Shared Documents", "ItemType": 1, "ItemState": stage,
+           "Size": "196", "DeletedDate": "2026-12-01T09:00:00Z", "DeletedByName": "Sam Rivera",
+           "DeletedByEmail": "sam@contoso.example"})
+}
+
+async fn mount_user(harness: &Harness, user: Value) {
+    let target =
+        format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness.json(TENANT, &target, user).await;
+}
+
+/// Only an administrator of the site can be told that the list is whole.
+#[tokio::test]
+async fn a_recycle_bin_is_whole_only_for_an_administrator() {
+    for (user, exit) in [
+        (json!({"Id": 9, "IsSiteAdmin": true}), 0),
+        (json!({"Id": 9, "IsSiteAdmin": false}), 4),
+        (json!({"Id": 9}), 4),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_user(&harness, user).await;
+        let bin = format!("{SITE}/_api/site/RecycleBin?{BIN}");
+        let both = json!({"value": [deleted("a.docx", 1), deleted("b.docx", 2)]});
+        harness.json(TENANT, &bin, both).await;
+        let second = format!("{bin}&$filter=ItemState%20eq%202");
+        let one = json!({"value": [deleted("b.docx", 2)]});
+        harness.json(TENANT, &second, one).await;
+
+        let args = ["recycle-bin", "list", SITE];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let answer = run.expect(exit).json();
+        assert_eq!(answer["count"], 2);
+        assert_eq!(answer["outcome"]["complete"], exit == 0);
+        let first = &answer["results"][0];
+        assert_eq!(first["type"], "file");
+        assert_eq!((&first["stage"], &first["size"]), (&json!(1), &json!(196)));
+        assert_eq!(first["id"], "00000000-0000-4000-8000-000000000081");
+        let run = harness
+            .run(&[&args[..], &["--stage", "2", "--plain"]].concat())
+            .await
+            .expect(exit);
+        assert!(run.stdout().starts_with("b.docx\tfile\t"));
+    }
+}
+
+/// The bin of the web is never passed off as the bin of the site.
+#[tokio::test]
+async fn a_refused_recycle_bin_falls_back_to_the_one_of_the_web() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_user(&harness, json!({"Id": 9, "IsSiteAdmin": false})).await;
+    let site = format!("{SITE}/_api/site/RecycleBin?{BIN}");
+    harness.on(TENANT, &site, denied()).await;
+    let second = format!("{site}&$filter=ItemState%20eq%202");
+    harness.on(TENANT, &second, denied()).await;
+    let web = format!("{SITE}/_api/web/RecycleBin?{BIN}");
+    let mine = json!({"value": [deleted("a.docx", 1)]});
+    harness.json(TENANT, &web, mine).await;
+
+    let args = ["recycle-bin", "list", SITE, "--json"];
+    let run = harness.run(&args).await.expect(4);
+    assert_eq!(run.json()["count"], 1);
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("this site alone"), "{reasons}");
+
+    // The web has no second stage to fall back to.
+    let args = [&args[..], &["--stage", "2"]].concat();
+    let run = harness.run(&args).await.expect(1);
+    assert!(run.stdout().contains("AccessDenied"), "{}", run.stdout());
+    harness
+        .run(&["recycle-bin", "list", SITE, "--stage", "3"])
+        .await
+        .expect(1);
+}
+
 /// Refused before anything is sent.
 #[tokio::test]
 async fn a_row_id_is_a_whole_number() {

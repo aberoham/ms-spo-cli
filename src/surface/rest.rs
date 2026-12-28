@@ -9,6 +9,7 @@ use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
 use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
+use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
@@ -191,6 +192,28 @@ pub async fn columns(
         web: web.clone(),
         list,
     };
+    transport.list(&route, &query, None, log).await
+}
+
+/// The recycle bin of the site collection, or of the web alone. No `$top`:
+/// for lists, SharePoint then sends no link to the rest.
+pub async fn recycle_bin(
+    transport: &Transport,
+    place: &Place,
+    whole: bool,
+    stage: Option<u8>,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = if whole {
+        ReadRoute::SiteRecycleBin(place.clone())
+    } else {
+        ReadRoute::WebRecycleBin(place.clone())
+    };
+    let filter = stage.map(|stage| format!("ItemState eq {stage}"));
+    let mut query = vec![("$select", Deleted::SELECT)];
+    if let Some(filter) = &filter {
+        query.push(("$filter", filter));
+    }
     transport.list(&route, &query, None, log).await
 }
 

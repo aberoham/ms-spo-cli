@@ -369,6 +369,31 @@ Needs:
 'spo doctor --for "item get"' checks these for your sign-in.
 ```
 
+## `spo recycle-bin list`
+
+List what is in the recycle bin of a site: files, folders, rows and lists, with who deleted each and when. The bin belongs to the whole site collection, so a subsite shows the same one.
+
+What is deleted goes to the first stage. What is deleted from there goes to the second.
+
+SharePoint may leave out what other people deleted unless you are an administrator of the site, and does not say so. The command then prints what it got, says so, and exits 4.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--stage <1|2>` | Show only this stage of the recycle bin (default: both) |
+
+```text
+Examples:
+  spo recycle-bin list /sites/finance
+  spo recycle-bin list /sites/finance --stage 2 --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "recycle-bin list"' checks these for your sign-in.
+```
+
 ## `spo access mine`
 
 Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.

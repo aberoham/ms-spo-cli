@@ -24,6 +24,7 @@ labels are those of [the specification](SPEC.md).
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
 | One row | REST `GET …/lists(guid'…')/items(<id>)` | Docs, with the list by its title |
+| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Community; the properties are in Microsoft's CSOM reference (Docs) |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -61,6 +62,16 @@ All Observed:
 | No list with that title | 404, `-1, System.ArgumentException` |
 | A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
 
+## Recycle bin
+
+Nothing here has been seen yet.
+
+- `ItemState` is 1 for the first stage and 2 for the second. The numbers of `ItemType` are in the CSOM
+  reference too (Docs). `$filter=ItemState eq 1` works (Community).
+- `Size` comes as text in one published sample and as a number in one client's types. Both are read.
+- The restore of phase 5 takes the same `Id` (Community): `POST …/site/RecycleBin/RestoreByIds`.
+- Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
+
 ## Where the code accepts more than one answer
 
 | Matter | What the code does | How to see which it was |
@@ -72,6 +83,7 @@ All Observed:
 | Graph's answer to a name that is taken is not documented, and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
+| An account that is not an administrator of the site may be refused its recycle bin, or sent a part of it | On a refusal it reads the bin of the web. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
 
@@ -94,4 +106,5 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
+| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
