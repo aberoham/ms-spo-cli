@@ -272,7 +272,7 @@ impl Harness {
         ]
     }
 
-    fn server(&self, host: &str) -> &MockServer {
+    pub fn server(&self, host: &str) -> &MockServer {
         match host {
             GRAPH => &self.graph,
             TENANT => &self.tenant,

@@ -67,8 +67,6 @@ pub async fn run(
     let Some(e_tag) = &item.e_tag else {
         return refuse("SharePoint did not say which version is there");
     };
-    // The address was turned into a path on the way, and another file may have
-    // that path by now. SharePoint's ETag holds the document's id.
     if !is_the_document(target, e_tag) {
         return refuse(
             "nothing shows that the file found is the document in the address. Give its path",
@@ -169,9 +167,10 @@ pub async fn run(
     safety::report(env, options, sent, &check, result, fields)
 }
 
-/// Whether an item with this ETag is the document that the address names by
-/// its id, if it names one.
-pub fn is_the_document(target: &Target, e_tag: &str) -> bool {
+/// Whether an address that names a document by its id led to that document. It
+/// was turned into a path on the way, and another file may have that path by
+/// now. SharePoint's ETag holds the document's id.
+pub(super) fn is_the_document(target: &Target, e_tag: &str) -> bool {
     match target {
         Target::Typed(Typed {
             what: Named::Document { id, .. },

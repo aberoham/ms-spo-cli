@@ -4,9 +4,9 @@
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
 settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
 (step 5.1), `file upload` (step 5.2), `file delete`, `folder delete` and `recycle-bin restore` (step 5.4),
-which have worked on a live tenant, and `item create`, `item set` and `item delete` (step 6.1), and
-`link create` and `link revoke` (step 6.2), and `group member add` and `remove` (step 6.3), which have
-not been tried on one. Live checks have begun:
+which have worked on a live tenant, and `file rename`, `file move` and `file copy` (step 5.3),
+`item create`, `item set` and `item delete` (step 6.1), `link create` and `link revoke` (step 6.2), and
+`group member add` and `remove` (step 6.3), which have not been tried on one. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
@@ -19,8 +19,9 @@ not been tried on one. Live checks have begun:
    sends. A new route also changes `tests/routes.rs` and `docs/api-notes.md`, and a new write
    `docs/safety.md` and `docs/SPEC.md` too.
 3. **A route decides its host, and the host decides the token.** Never build an address from text in
-   an answer. Three exceptions are checked in `http.rs`: a paging link must stay in the same
-   collection, and a download or upload address must be on one of the tenant's hosts and gets no token.
+   an answer. Four exceptions are checked in `http.rs`: a paging link must stay in the same
+   collection, and a download address, an upload address or the status address of a copy must be on one of
+   the tenant's hosts and gets no token.
 4. **Paths:** `ServerRelativePath` holds decoded text. `path::encode` runs once, when a request is
    built. Nothing else escapes or decodes.
 5. **Classify errors by code,** never by message text. Tenants answer in their own language.
@@ -70,6 +71,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 - `tests/rows.rs` has the commands that write rows, `tests/links.rs` those that write links, and
   `tests/groups.rs` those that change groups.
 - `tests/uploads.rs` has `file upload`, with R-22: a failure at every step.
+- `tests/relocations.rs` has `file rename`, `file move` and `file copy`, with R-23.
 - `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test
   expects, body included.
 - `tests/support` runs whole commands against six separate mock hosts. A request that no test

@@ -592,6 +592,12 @@ pub enum WriteRoute {
     },
     /// Opens an upload session for a new version of a file.
     UploadVersion { drive: String, item: String },
+    /// Gives a file another name, another folder in its library, or both. Its
+    /// body says which.
+    UpdateItem { drive: String, item: String },
+    /// Starts a copy, which SharePoint makes afterwards. A name that is taken
+    /// makes it fail.
+    CopyItem { drive: String, item: String },
     /// Moves a file, or a folder with all it holds, to the recycle bin.
     DeleteItem { drive: String, item: String },
     /// Puts an entry of a recycle bin back where it was.
@@ -622,13 +628,14 @@ impl WriteRoute {
             Self::CreateChild { .. }
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
+            | Self::CopyItem { .. }
             | Self::Restore { .. }
             | Self::CreateRow { .. }
             | Self::RecycleRow { .. }
             | Self::AddMember { .. }
             | Self::RemoveMember { .. }
             | Self::CreateLink { .. } => "POST",
-            Self::ChangeRow { .. } => "PATCH",
+            Self::UpdateItem { .. } | Self::ChangeRow { .. } => "PATCH",
             Self::DeleteItem { .. } | Self::DeletePermission { .. } => "DELETE",
         }
     }
@@ -643,9 +650,11 @@ impl WriteRoute {
             | Self::AddMember { .. } => 201,
             Self::UploadNew { .. }
             | Self::UploadVersion { .. }
+            | Self::UpdateItem { .. }
             | Self::Restore { .. }
             | Self::RemoveMember { .. }
             | Self::RecycleRow { .. } => 200,
+            Self::CopyItem { .. } => 202,
             Self::DeleteItem { .. } | Self::ChangeRow { .. } | Self::DeletePermission { .. } => 204,
         }
     }
@@ -660,12 +669,18 @@ impl WriteRoute {
     pub fn may_say_nothing(&self) -> bool {
         matches!(
             self,
-            Self::DeleteItem { .. }
+            Self::CopyItem { .. }
+                | Self::DeleteItem { .. }
                 | Self::Restore { .. }
                 | Self::ChangeRow { .. }
                 | Self::RemoveMember { .. }
                 | Self::DeletePermission { .. }
         )
+    }
+
+    /// Whether its success means only that the work has begun.
+    pub fn is_a_start(&self) -> bool {
+        matches!(self, Self::CopyItem { .. })
     }
 
     /// Whether the request itself changes something, or only opens a session
@@ -679,6 +694,8 @@ impl WriteRoute {
             Self::CreateChild { .. }
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
+            | Self::UpdateItem { .. }
+            | Self::CopyItem { .. }
             | Self::DeleteItem { .. }
             | Self::CreateLink { .. }
             | Self::DeletePermission { .. } => Resource::Graph,
@@ -711,7 +728,12 @@ impl WriteRoute {
                 id(drive)?,
                 id(item)?
             ),
-            Self::DeleteItem { drive, item } => {
+            Self::CopyItem { drive, item } => format!(
+                "v1.0/drives/{}/items/{}/copy?@microsoft.graph.conflictBehavior=fail",
+                id(drive)?,
+                id(item)?
+            ),
+            Self::UpdateItem { drive, item } | Self::DeleteItem { drive, item } => {
                 format!("v1.0/drives/{}/items/{}", id(drive)?, id(item)?)
             }
             Self::Restore { web, whole, id } => {

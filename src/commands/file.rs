@@ -8,6 +8,7 @@ use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
 use super::delete;
+use super::relocate::{self, FileRelocate, FileRename};
 use super::upload::{self, FileUpload};
 use super::{cell, deliver, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES};
@@ -42,6 +43,9 @@ pub const NEEDS: &[Need] = &[
     need("file versions"),
     need("file download"),
     upload::NEED,
+    relocate::RENAME,
+    relocate::MOVE,
+    relocate::COPY,
     delete::FILE,
 ];
 
@@ -112,6 +116,63 @@ Examples:
   spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --replace"
     )]
     Upload(FileUpload),
+    #[command(
+        about = "Rename a file",
+        long_about = "\
+Give one file another name. It stays in its folder. Without --yes, the command \
+shows its plan and asks first. It sends the request once, then looks what the \
+file is called.
+
+If the file has changed since the plan was made, or the new name is seen to be \
+taken, nothing is renamed. What SharePoint does if the name is taken in the \
+moment before the request arrives is not documented.",
+        after_help = "\
+Examples:
+  spo file rename '/sites/finance/Shared Documents/2027/draft.docx' final.docx --dry-run
+  spo file rename '/sites/finance/Shared Documents/2027/draft.docx' final.docx"
+    )]
+    Rename(FileRename),
+    #[command(
+        about = "Move a file to another folder of its library",
+        long_about = "\
+Move one file to another folder of the same library. NEW_PATH is the whole new \
+path, with the file's name at the end, which may be a new name. Without --yes, \
+the command shows its plan and asks first. It sends the request once, then \
+looks where the file is.
+
+The folder must exist: file move makes no folder. If the file has changed since \
+the plan was made, or the new name is seen to be taken, nothing is moved. What \
+SharePoint does if the name is taken in the moment before the request arrives is \
+not documented. Who can open the file can change with its folder.",
+        after_help = "\
+Examples:
+  spo file move '/sites/finance/Shared Documents/draft.docx' \\
+      '/sites/finance/Shared Documents/2027/draft.docx' --dry-run"
+    )]
+    Move(FileRelocate),
+    #[command(
+        about = "Copy a file",
+        long_about = "\
+Copy one file, to any library or site that you may write to. NEW_PATH is the \
+whole path of the copy, with its name at the end. Without --yes, the command \
+shows its plan and asks first. SharePoint makes the copy in its own time: the \
+command waits for it for up to five minutes, then looks at the copy and at the \
+original.
+
+The folder must exist, and the name must be free. The copy holds only the latest \
+version. The earlier versions, permissions that the file has of its own and the \
+values in the library's columns may not come with it.
+
+If the check says rewritten-by-service, with exit code 0, the size or hash of an \
+Office file is not that of the original. spo cannot tell a rewrite from damage. \
+Exit code 4 means that the copy could not be confirmed. Look at the new place \
+before you repeat the command.",
+        after_help = "\
+Examples:
+  spo file copy '/sites/finance/Shared Documents/plan.docx' \\
+      '/sites/audit/Shared Documents/2027/plan.docx' --dry-run"
+    )]
+    Copy(FileRelocate),
     #[command(
         about = "Delete a file",
         long_about = "\
@@ -258,6 +319,9 @@ impl FileCommand {
             Self::Versions(_) => "file versions",
             Self::Download(_) => "file download",
             Self::Upload(_) => upload::NEED.command,
+            Self::Rename(_) => relocate::RENAME.command,
+            Self::Move(_) => relocate::MOVE.command,
+            Self::Copy(_) => relocate::COPY.command,
             Self::Delete(_) => delete::FILE.command,
         }
     }
@@ -278,6 +342,7 @@ pub enum Ready {
         force: bool,
     },
     Upload(upload::Ready),
+    Relocate(relocate::Ready),
     Delete(Target),
 }
 
@@ -291,6 +356,9 @@ impl FileCommand {
                 jsonl: list.jsonl,
             },
             Self::Upload(upload) => Ready::Upload(upload.check()?),
+            Self::Rename(rename) => Ready::Relocate(rename.check()?),
+            Self::Move(places) => Ready::Relocate(places.check_move()?),
+            Self::Copy(places) => Ready::Relocate(places.check_copy()?),
             Self::Delete(one) => Ready::Delete(one.target.check()?),
             Self::Get(one) => Ready::Get(one.target.check()?),
             Self::Versions(one) => Ready::Versions(one.target.check()?),
@@ -324,6 +392,7 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::Upload(upload) => upload.run(env, options, session, approval).await,
+            Self::Relocate(ready) => ready.run(env, options, session, approval).await,
             Self::Delete(target) => {
                 delete::run(env, options, session, approval, &target, ItemKind::File).await
             }

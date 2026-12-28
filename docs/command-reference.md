@@ -285,6 +285,77 @@ Needs:
 'spo doctor --for "file upload"' checks these for your sign-in.
 ```
 
+## `spo file rename`
+
+Give one file another name. It stays in its folder. Without --yes, the command shows its plan and asks first. It sends the request once, then looks what the file is called.
+
+If the file has changed since the plan was made, or the new name is seen to be taken, nothing is renamed. What SharePoint does if the name is taken in the moment before the request arrives is not documented.
+
+| Option | |
+|---|---|
+| `<PATH>` | Path or address of the file |
+| `<NAME>` | New name, its extension included |
+
+```text
+Examples:
+  spo file rename '/sites/finance/Shared Documents/2027/draft.docx' final.docx --dry-run
+  spo file rename '/sites/finance/Shared Documents/2027/draft.docx' final.docx
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "file rename"' checks these for your sign-in.
+```
+
+## `spo file move`
+
+Move one file to another folder of the same library. NEW_PATH is the whole new path, with the file's name at the end, which may be a new name. Without --yes, the command shows its plan and asks first. It sends the request once, then looks where the file is.
+
+The folder must exist: file move makes no folder. If the file has changed since the plan was made, or the new name is seen to be taken, nothing is moved. What SharePoint does if the name is taken in the moment before the request arrives is not documented. Who can open the file can change with its folder.
+
+| Option | |
+|---|---|
+| `<PATH>` | Path or address of the file |
+| `<NEW_PATH>` | Whole new path of the file, its name included, or its address |
+
+```text
+Examples:
+  spo file move '/sites/finance/Shared Documents/draft.docx' \
+      '/sites/finance/Shared Documents/2027/draft.docx' --dry-run
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "file move"' checks these for your sign-in.
+```
+
+## `spo file copy`
+
+Copy one file, to any library or site that you may write to. NEW_PATH is the whole path of the copy, with its name at the end. Without --yes, the command shows its plan and asks first. SharePoint makes the copy in its own time: the command waits for it for up to five minutes, then looks at the copy and at the original.
+
+The folder must exist, and the name must be free. The copy holds only the latest version. The earlier versions, permissions that the file has of its own and the values in the library's columns may not come with it.
+
+If the check says rewritten-by-service, with exit code 0, the size or hash of an Office file is not that of the original. spo cannot tell a rewrite from damage. Exit code 4 means that the copy could not be confirmed. Look at the new place before you repeat the command.
+
+| Option | |
+|---|---|
+| `<PATH>` | Path or address of the file |
+| `<NEW_PATH>` | Whole new path of the file, its name included, or its address |
+
+```text
+Examples:
+  spo file copy '/sites/finance/Shared Documents/plan.docx' \
+      '/sites/audit/Shared Documents/2027/plan.docx' --dry-run
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "file copy"' checks these for your sign-in.
+```
+
 ## `spo file delete`
 
 Delete one file, which moves it to the recycle bin of its site. Without --yes, the command shows its plan and asks first. It sends the request once, then looks whether the file is gone.

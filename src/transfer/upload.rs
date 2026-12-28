@@ -309,7 +309,8 @@ async fn last(
             Fragment::Complete(Ok(value)) => return Ok(WriteAnswer::Accepted(value)),
             Fragment::Complete(Err(reason)) => {
                 doubt = Some(reason.clone());
-                (reason, None, true)
+                // It is there, so what follows is the look at it.
+                (reason, None, false)
             }
             // It cannot expect what lies behind the end.
             Fragment::Next(next) if next >= part.total => {
