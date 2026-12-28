@@ -399,7 +399,12 @@ pub struct Env {
     /// A write was sent and not refused, so this run may have changed the
     /// tenant, whatever happens to its output.
     pub sent_write: bool,
+    /// Undoes what a command left half done, and says what came of it. It
+    /// runs when the command fails or is interrupted before `sent_write`.
+    pub cleanup: Option<Cleanup>,
 }
+
+pub type Cleanup = std::pin::Pin<Box<dyn std::future::Future<Output = String> + Send>>;
 
 /// One of the writes that store a sign-in, in the order they are made.
 #[doc(hidden)]
@@ -476,6 +481,7 @@ impl Env {
             trace: None,
             input: Arc::new(Stdin),
             sent_write: false,
+            cleanup: None,
         }
     }
 
@@ -521,6 +527,7 @@ impl Env {
             trace: None,
             input: Arc::new(ScriptedInput::default()),
             sent_write: false,
+            cleanup: None,
         }
     }
 }

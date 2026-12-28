@@ -15,6 +15,9 @@
 //! - A success is checked for its content type before it is parsed.
 //! - A download's 302 is followed by hand, once, to one of the tenant's own
 //!   hosts, without the token. The address is a secret.
+//! - The bytes of an upload go to the address of a session that an approved
+//!   write opened, on one of the tenant's own hosts, without the token. That
+//!   address is a secret too.
 //! - Certificates are checked against the system's trust store, plus
 //!   `--ca-bundle`. Nothing turns the check off.
 
@@ -25,7 +28,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use reqwest::header::{HeaderMap, ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, LOCATION, RETRY_AFTER};
+use reqwest::header::{
+    HeaderMap, ACCEPT, ACCEPT_ENCODING, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH, LOCATION,
+    RETRY_AFTER,
+};
+use reqwest::Method;
 use serde_json::Value;
 use url::Url;
 
@@ -370,7 +377,7 @@ impl Transport {
                     return Ok(listing);
                 }
             }
-            total = total.or_else(|| body.get("@odata.count").and_then(Value::as_u64));
+            total = total.or_else(|| counted(&body));
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
@@ -565,7 +572,7 @@ impl Transport {
             return Err(unreachable("the connection failed".to_owned()));
         };
         let started = self.clock.elapsed();
-        let sent = self
+        let mut request = self
             .http
             .0
             .post(wire)
@@ -573,9 +580,11 @@ impl Transport {
             .header(ACCEPT, accept_for(&url))
             .header(CONTENT_TYPE, "application/json")
             .bearer_auth(token.expose())
-            .body(plan.body().to_vec())
-            .send()
-            .await;
+            .body(plan.body().to_vec());
+        if let Some(e_tag) = plan.if_match() {
+            request = request.header(IF_MATCH, e_tag);
+        }
+        let sent = request.send().await;
         drop(token);
         let failed = |reason: &str, log: Log<'_>| {
             self.log(&mut *log, reason);
@@ -607,6 +616,14 @@ impl Transport {
             headers,
             body: received,
         };
+        // It holds the address of an upload session, whatever its form is.
+        let traced = if !route.is_the_change() && (200..300).contains(&status) {
+            TracedBody::Omitted {
+                bytes: reply.body.len() as u64,
+            }
+        } else {
+            TracedBody::Json(&reply.body)
+        };
         let took = self.clock.elapsed().saturating_sub(started).as_millis();
         self.record_exchange(
             method,
@@ -615,7 +632,7 @@ impl Transport {
             Some(TracedResponse {
                 status,
                 headers: &reply.headers,
-                body: TracedBody::Json(&reply.body),
+                body: traced,
                 location: LocationShown::HostOnly,
             }),
             cut.as_deref(),
@@ -627,7 +644,12 @@ impl Transport {
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
                 let expected = route.success();
-                let answer = match (cut, self.json(&url, reply)) {
+                let read = if route.is_the_change() {
+                    self.json(&url, reply)
+                } else {
+                    self.session_json(&url, reply)
+                };
+                let answer = match (cut, read) {
                     (Some(reason), _) => WriteAnswer::Unclear(reason),
                     // 202, say, would mean that it is still to be done.
                     (None, Ok(_)) if status != expected => WriteAnswer::Unclear(format!(
@@ -642,15 +664,9 @@ impl Transport {
         }
         let reason = self.refusal(&host, &reply).to_string();
         // For the read that follows; the write is not repeated.
-        if let Some(asked) = header(&reply.headers, RETRY_AFTER.as_str())
-            .and_then(|value| retry_after(&value, self.clock.now()))
-        {
-            let asked = asked.min(MAX_RETRY_AFTER);
-            self.log(
-                &mut *log,
-                &format!("waiting {} ms before looking", asked.as_millis()),
-            );
-            self.pause(asked).await;
+        if plan.route().is_the_change() {
+            self.wait_to_look(self.asked_wait(&reply.headers), log)
+                .await;
         }
         Ok((plan, WriteAnswer::Unclear(reason)))
     }
@@ -793,7 +809,284 @@ impl Transport {
         }
     }
 
-    /// Waits between two attempts of a download.
+    /// Waits as long as the server asked, but no longer than this tool waits,
+    /// before a read that finds out what a write did.
+    pub async fn wait_to_look(&self, asked: Option<Duration>, log: Log<'_>) {
+        if let Some(asked) = asked.map(|asked| asked.min(MAX_RETRY_AFTER)) {
+            self.log(
+                log,
+                &format!("waiting {} ms before looking", asked.as_millis()),
+            );
+            self.pause(asked).await;
+        }
+    }
+
+    /// The wait a server asked for. It may be longer than this tool waits.
+    fn asked_wait(&self, headers: &HeaderMap) -> Option<Duration> {
+        header(headers, RETRY_AFTER.as_str())
+            .and_then(|value| retry_after(&value, self.clock.now()))
+    }
+
+    /// Where to send a file's bytes, from the answer to an approved write.
+    /// The address is a secret, which `send` has registered.
+    pub fn upload_session(&self, answer: &Value) -> Result<UploadSession> {
+        let address = text(answer, &["uploadUrl"])
+            .and_then(|address| Url::parse(&address).ok())
+            .ok_or_else(|| SpoError::message("Graph gave no address to upload to"))?;
+        if !self.hosts().is_some_and(|hosts| hosts.owns(&address)) {
+            return Err(SpoError::ForeignOrigin {
+                what: "upload address",
+                host: host_of(&address),
+            });
+        }
+        Ok(UploadSession(address))
+    }
+
+    /// Sends the bytes from `offset` on. Not repeated here.
+    pub async fn put_fragment(
+        &self,
+        session: &UploadSession,
+        bytes: &[u8],
+        offset: u64,
+        total: u64,
+        log: Log<'_>,
+    ) -> Fragment {
+        let end = offset + bytes.len() as u64;
+        let range = format!("bytes {offset}-{}/{total}", end.saturating_sub(1));
+        let sent = self
+            .ask_session(Method::PUT, session, Some((bytes, range)), log)
+            .await;
+        let reply = match sent {
+            Ok(reply) => reply,
+            Err(NoAnswer {
+                reason, done: true, ..
+            }) => return Fragment::Complete(Err(reason)),
+            Err(NoAnswer {
+                reason, arrived, ..
+            }) => {
+                return Fragment::Unclear {
+                    reason,
+                    asked: None,
+                    arrived,
+                    again: true,
+                }
+            }
+        };
+        let unclear = |reason: String, asked: Option<Duration>| Fragment::Unclear {
+            reason,
+            asked,
+            arrived: true,
+            again: true,
+        };
+        let asked = self.asked_wait(&reply.headers);
+        match reply.status {
+            200 | 201 => match self.session_json(&session.0, reply) {
+                Ok(value) => Fragment::Complete(Ok(value)),
+                Err(error) => Fragment::Complete(Err(error.to_string())),
+            },
+            202 => match self
+                .session_json(&session.0, reply)
+                .map(|value| expected(&value))
+            {
+                Ok(Some(next)) => Fragment::Next(next),
+                Ok(None) => unclear(
+                    "SharePoint did not say what it expects next".to_owned(),
+                    None,
+                ),
+                Err(error) => unclear(error.to_string(), None),
+            },
+            // 416: it already has these bytes (Docs), so it has to be asked.
+            400..=499 if !matches!(reply.status, 408 | 416 | 429) => Fragment::Refused(
+                SpoError::Api(Box::new(self.refusal(&session.host(), &reply))),
+            ),
+            // No other success, and no redirect, is a clear answer.
+            status => {
+                let error = self.refusal(&session.host(), &reply);
+                let too_long = too_long(asked);
+                Fragment::Unclear {
+                    again: too_long.is_none() && !ErrorKind::is_permanent(status, &error.code),
+                    reason: format!("{}{error}", too_long.unwrap_or_default()),
+                    asked,
+                    arrived: true,
+                }
+            }
+        }
+    }
+
+    /// What a session still expects. Asked once.
+    pub async fn upload_status(&self, session: &UploadSession, log: Log<'_>) -> Expects {
+        match self.ask_session(Method::GET, session, None, log).await {
+            Ok(reply) if reply.status == 200 => self
+                .session_json(&session.0, reply)
+                .ok()
+                .and_then(|value| expected(&value))
+                .map_or(Expects::Unknown(None), Expects::From),
+            Ok(reply) if reply.status == 404 => Expects::Gone,
+            Ok(reply) => {
+                let error = self.refusal(&session.host(), &reply);
+                let refused =
+                    matches!(reply.status, 400..=499) && !matches!(reply.status, 408 | 416 | 429);
+                if refused || ErrorKind::is_permanent(reply.status, &error.code) {
+                    return Expects::Never(error.to_string(), None);
+                }
+                let asked = self.asked_wait(&reply.headers);
+                match too_long(asked) {
+                    Some(too_long) => Expects::Never(format!("{too_long}{error}"), asked),
+                    None => Expects::Unknown(asked),
+                }
+            }
+            Err(_) => Expects::Unknown(None),
+        }
+    }
+
+    /// Drops a session and the bytes it holds, and says what came of it. It
+    /// borrows nothing, so that it can run after its command was stopped.
+    pub fn cancel_upload(
+        &self,
+        session: &UploadSession,
+    ) -> impl std::future::Future<Output = String> + Send + 'static {
+        let request = self.wire(&session.0).map(|wire| {
+            self.http
+                .0
+                .request(Method::DELETE, wire)
+                .timeout(self.settings.timeout)
+        });
+        let trace = self.settings.trace.clone();
+        let public = session.public();
+        async move {
+            let sent = match request {
+                Some(request) => request
+                    .send()
+                    .await
+                    .map_err(|error| transport_failure(&error)),
+                None => Err("the connection failed".to_owned()),
+            };
+            if let (Some(trace), Some(url)) = (trace, public) {
+                // A trace that cannot be written is counted by its summary.
+                let _ = trace.record(&Exchange {
+                    method: "DELETE",
+                    url: &url,
+                    request_body: None,
+                    response: sent.as_ref().ok().map(|response| TracedResponse {
+                        status: response.status().as_u16(),
+                        headers: response.headers(),
+                        body: TracedBody::Omitted { bytes: 0 },
+                        location: LocationShown::HostOnly,
+                    }),
+                    error: sent.as_ref().err().map(String::as_str),
+                });
+            }
+            let why = match sent {
+                // 404: it is gone already.
+                Ok(response) if matches!(response.status().as_u16(), 200..=299 | 404) => {
+                    return "the unfinished upload was cancelled".to_owned()
+                }
+                Ok(response) => format!("HTTP {}", response.status().as_u16()),
+                Err(reason) => reason,
+            };
+            format!(
+                "the unfinished upload could not be cancelled ({why}). SharePoint drops it when \
+                 it expires"
+            )
+        }
+    }
+
+    /// One request to a session, without a token.
+    async fn ask_session(
+        &self,
+        method: Method,
+        session: &UploadSession,
+        fragment: Option<(&[u8], String)>,
+        log: Log<'_>,
+    ) -> std::result::Result<Reply, NoAnswer> {
+        let host = session.host();
+        self.log(
+            &mut *log,
+            &format!(
+                "{method} https://{host}/[upload address]{}",
+                fragment
+                    .as_ref()
+                    .map(|(_, range)| format!(" {range}"))
+                    .unwrap_or_default()
+            ),
+        );
+        let Some(wire) = self.wire(&session.0) else {
+            return Err(NoAnswer {
+                reason: "the connection failed".to_owned(),
+                arrived: false,
+                done: false,
+            });
+        };
+        let mut request = self
+            .http
+            .0
+            .request(method.clone(), wire)
+            .timeout(self.settings.timeout)
+            .header(ACCEPT, "application/json");
+        if let Some((bytes, range)) = fragment {
+            request = request.header(CONTENT_RANGE, range).body(bytes.to_vec());
+        }
+        let public = session.public();
+        let record = |response: Option<TracedResponse<'_>>, error: Option<&str>, log: Log<'_>| {
+            if let Some(url) = &public {
+                self.record_exchange(method.as_str(), url, None, response, error, log);
+            }
+        };
+        let started = self.clock.elapsed();
+        let response = match request.send().await {
+            Ok(response) => response,
+            Err(error) => {
+                let reason = transport_failure(&error);
+                self.log(&mut *log, &reason);
+                record(None, Some(&reason), log);
+                return Err(NoAnswer {
+                    reason,
+                    arrived: !error.is_connect(),
+                    done: false,
+                });
+            }
+        };
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let body = match read_body(response, MAX_RESPONSE_BYTES).await {
+            Ok(body) => body,
+            // The status and the headers of a refusal are what matters.
+            Err(_) if !(200..300).contains(&status) => Vec::new(),
+            Err(failure) => {
+                let reason = match failure {
+                    BodyFailure::Cut(reason) => reason,
+                    BodyFailure::TooLarge => "the answer was too large".to_owned(),
+                };
+                record(None, Some(&reason), log);
+                return Err(NoAnswer {
+                    reason,
+                    arrived: true,
+                    done: matches!(status, 200 | 201),
+                });
+            }
+        };
+        self.register_secrets(&headers, &body);
+        let reply = Reply {
+            status,
+            headers,
+            body,
+        };
+        let took = self.clock.elapsed().saturating_sub(started).as_millis();
+        record(
+            Some(TracedResponse {
+                status,
+                headers: &reply.headers,
+                body: TracedBody::Json(&reply.body),
+                location: LocationShown::HostOnly,
+            }),
+            None,
+            &mut *log,
+        );
+        self.log_reply(&reply, took, log);
+        Ok(reply)
+    }
+
+    /// Waits between two attempts of a download or an upload.
     pub async fn wait_again(
         &self,
         attempt: u32,
@@ -871,7 +1164,8 @@ impl Transport {
 
     /// Registers every pre-authenticated address in an answer, before
     /// anything is logged or traced: a redirect's `Location`, and the
-    /// `@microsoft.graph.downloadUrl` that Graph adds to files. `body` is
+    /// `@microsoft.graph.downloadUrl` that Graph adds to files, and the
+    /// `uploadUrl` of an upload session. `body` is
     /// empty for SharePoint, where such a key is a column someone named.
     fn register_secrets(&self, headers: &HeaderMap, body: &[u8]) {
         fn walk(value: &Value, found: &mut Vec<String>) {
@@ -879,7 +1173,9 @@ impl Transport {
                 Value::Object(object) => {
                     for (key, member) in object {
                         match member {
-                            Value::String(text) if key.ends_with("ownloadUrl") => {
+                            Value::String(text)
+                                if key.ends_with("ownloadUrl") || key == "uploadUrl" =>
+                            {
                                 found.push(text.clone());
                             }
                             other => walk(other, found),
@@ -891,7 +1187,9 @@ impl Transport {
             }
         }
         let mut found: Vec<String> = header(headers, LOCATION.as_str()).into_iter().collect();
-        if body.windows(10).any(|window| window == b"ownloadUrl") {
+        // A key can also be written with escapes, such as `\u0055`.
+        let could_hold_one = |part: &[u8]| part == b"loadUrl" || part.starts_with(b"\\u");
+        if body.windows(7).any(could_hold_one) {
             if let Ok(value) = serde_json::from_slice(body) {
                 walk(&value, &mut found);
             }
@@ -943,6 +1241,23 @@ impl Transport {
             Ok(value @ Value::Object(_)) => Ok(value),
             _ => Err(unexpected("something".to_owned())),
         }
+    }
+
+    /// `json` for an answer that may hold the address of an upload session. An
+    /// error shows none of its text: in a damaged answer the address would not
+    /// have been found and registered.
+    fn session_json(&self, url: &Url, reply: Reply) -> Result<Value> {
+        self.json(url, reply).map_err(|error| match error {
+            SpoError::UnexpectedBody {
+                host, status, kind, ..
+            } => SpoError::UnexpectedBody {
+                host,
+                status,
+                kind,
+                start: "(not shown, because it may hold a secret)".to_owned(),
+            },
+            other => other,
+        })
     }
 
     /// A refusal, from the allow-listed fields of its body and headers.
@@ -1128,6 +1443,105 @@ impl std::fmt::Debug for ContentAddress {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "ContentAddress({}, …)", self.host())
     }
+}
+
+/// Where the bytes of one upload go. The address is itself the permission.
+pub struct UploadSession(Url);
+
+impl UploadSession {
+    pub fn host(&self) -> String {
+        host_of(&self.0)
+    }
+
+    /// What a trace shows for the address: its host alone.
+    fn public(&self) -> Option<Url> {
+        Url::parse(&format!("https://{}/upload-session", self.host())).ok()
+    }
+}
+
+impl std::fmt::Debug for UploadSession {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "UploadSession({}, …)", self.host())
+    }
+}
+
+/// What came of sending a part of a file.
+#[derive(Debug)]
+pub enum Fragment {
+    /// The session goes on at this byte.
+    Next(u64),
+    /// The file was made: what SharePoint says of it, or why that cannot be
+    /// read.
+    Complete(std::result::Result<Value, String>),
+    /// The server's own no.
+    Refused(SpoError),
+    /// The session has to be asked, after the wait the server asked for.
+    Unclear {
+        reason: String,
+        asked: Option<Duration>,
+        /// Whether the bytes may have arrived.
+        arrived: bool,
+        /// Whether sending them again could help.
+        again: bool,
+    },
+}
+
+/// What an upload session still expects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expects {
+    From(u64),
+    Gone,
+    /// Asking again would only fail again, or not before a wait that is longer
+    /// than this tool makes: why, and that wait.
+    Never(String, Option<Duration>),
+    /// It did not say, and may have asked for a wait.
+    Unknown(Option<Duration>),
+}
+
+/// Why a session gave no answer.
+struct NoAnswer {
+    reason: String,
+    arrived: bool,
+    /// Its status said that the file was made, and the rest was lost.
+    done: bool,
+}
+
+/// What to say before an error if the server asked for a longer wait than
+/// this tool makes.
+fn too_long(asked: Option<Duration>) -> Option<String> {
+    asked.filter(|asked| *asked > MAX_RETRY_AFTER).map(|asked| {
+        format!(
+            "the server asked for a wait of {}, longer than the {} this tool waits: ",
+            describe_wait(asked),
+            describe_wait(MAX_RETRY_AFTER)
+        )
+    })
+}
+
+/// The first byte in `nextExpectedRanges`, such as `["26-"]` or `["0-25"]`.
+fn expected(answer: &Value) -> Option<u64> {
+    let number = |text: &str| -> Option<u64> {
+        let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        digits.then(|| text.parse().ok()).flatten()
+    };
+    let (first, last) = answer
+        .get("nextExpectedRanges")?
+        .get(0)?
+        .as_str()?
+        .split_once('-')?;
+    let first = number(first)?;
+    (last.is_empty() || number(last)? >= first).then_some(first)
+}
+
+/// How many entries a collection has, by the server's own count: a number
+/// from Graph, and from SharePoint under another name and perhaps as text.
+fn counted(body: &Value) -> Option<u64> {
+    let count = body
+        .get("@odata.count")
+        .or_else(|| body.get("odata.count"))?;
+    count
+        .as_u64()
+        .or_else(|| count.as_str().and_then(|text| text.parse().ok()))
 }
 
 /// What came of asking for a file's content.

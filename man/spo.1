@@ -271,11 +271,19 @@ Create a folder through Microsoft Graph; deleting it later moves it to the recyc
 .Ar path
 is the whole path of the new folder, or its address.
 The folder that will hold it must exist, and a name that is taken is an error.
-.It Cm file upload Oo Fl Fl replace Oc
-Upload a file through Microsoft Graph, in sequential chunks unless the file is empty, without writing an empty placeholder first.
+.It Cm file upload Oo Fl Fl replace Oc Ar file path
+Upload the local
+.Ar file
+through Microsoft Graph, in sequential parts, without writing an empty placeholder first.
+.Ar path
+is the whole path in SharePoint, file name included, or its address.
+Nothing changes before the last part arrives, and an upload that stops earlier is cancelled, or expires if it cannot be.
+A part without a clear answer is sent again only to the same upload, which can be completed once.
+Empty files are refused.
 An existing file fails by default;
 .Fl Fl replace
-overwrites the version pinned in the plan, keeping version history.
+adds a version to the one pinned in the plan.
+That version is checked when the upload starts and just before the last part; a change in the moment after that may be overwritten.
 .It Cm file rename
 Rename a file through Microsoft Graph.
 .It Cm file move
@@ -556,7 +564,7 @@ only HTTP 404 means an object is absent, deletes move items to the recycle bin, 
 Deleted sites are kept 93 days while a connected Microsoft 365 group's other resources are kept 30 days, so site delete and restore inspect and report both.
 After an upload, Office files rewritten by SharePoint report
 .Li rewritten\-by\-service
-rather than corruption or retry.
+rather than corruption or retry, and exit 0.
 .Pp
 Approval matches risk: reversible writes accept
 .Ql y

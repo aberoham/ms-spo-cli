@@ -67,7 +67,18 @@ fn only_the_transport_sends_http() {
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
     // The one `.delete(` is on the credential store.
     assert_eq!(files_with(".delete("), ["secrets.rs"]);
-    for word in [".put(", ".patch(", "Method::", "X-HTTP-Method"] {
+    // The three requests to an upload session, which take no token.
+    assert_eq!(files_with("Method::"), ["http.rs"]);
+    assert_eq!(http.matches(".request(").count(), 2);
+    for (method, count) in [
+        ("Method::PUT", 1),
+        ("Method::GET", 1),
+        ("Method::DELETE", 1),
+    ] {
+        assert_eq!(http.matches(method).count(), count, "{method}");
+    }
+    assert_eq!(http.matches("Method::").count(), 3);
+    for word in [".put(", ".patch(", "X-HTTP-Method"] {
         assert_eq!(files_with(word), [""; 0], "{word}");
     }
 }
@@ -352,20 +363,37 @@ fn the_reads_that_are_posts_are_exactly_these() {
 
 #[test]
 fn the_writes_are_exactly_these() {
-    let routes = [WriteRoute::CreateChild {
-        drive: "D".into(),
-        folder: "I".into(),
-    }];
+    let routes = [
+        WriteRoute::CreateChild {
+            drive: "D".into(),
+            folder: "I".into(),
+        },
+        WriteRoute::UploadNew {
+            drive: "D".into(),
+            folder: "I".into(),
+            name: "a b.pdf".into(),
+        },
+        WriteRoute::UploadVersion {
+            drive: "D".into(),
+            item: "I".into(),
+        },
+    ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
         match route {
-            WriteRoute::CreateChild { .. } => {}
+            WriteRoute::CreateChild { .. }
+            | WriteRoute::UploadNew { .. }
+            | WriteRoute::UploadVersion { .. } => {}
         }
     }
     let shown = routes.map(|route| format!("{} {}", route.method(), route.url(None).unwrap()));
     assert_eq!(
         shown,
-        ["POST https://graph.microsoft.com/v1.0/drives/D/items/I/children"]
+        [
+            "POST https://graph.microsoft.com/v1.0/drives/D/items/I/children",
+            "POST https://graph.microsoft.com/v1.0/drives/D/items/I:/a%20b.pdf:/createUploadSession",
+            "POST https://graph.microsoft.com/v1.0/drives/D/items/I/createUploadSession",
+        ]
     );
 }
 
@@ -375,6 +403,10 @@ fn the_writes_are_exactly_these() {
 fn only_an_approved_plan_can_be_sent() {
     assert_eq!(files_with("ApprovedWrite("), ["safety.rs"]);
     let naming = files_with("WriteRoute::");
-    assert_eq!(naming, ["commands/folder.rs"]);
-    assert_eq!(files_with("transport.send("), ["safety.rs"]);
+    assert_eq!(naming, ["commands/folder.rs", "commands/upload.rs"]);
+    assert_eq!(files_with(".send(*write"), ["safety.rs"]);
+    // Bytes go only to a session that an approved write opened.
+    assert_eq!(files_with("upload_session("), ["http.rs", "safety.rs"]);
+    assert_eq!(files_with("upload::send("), ["safety.rs"]);
+    assert_eq!(files_with("UploadSession("), ["http.rs"]);
 }

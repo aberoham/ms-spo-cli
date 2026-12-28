@@ -83,8 +83,8 @@ spo doctor --for "file download"
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
-Only `folder create` needs `write`, and no command needs `admin` yet. That `-admin` needs
-`AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
+Only `folder create` and `file upload` need `write`, and no command needs `admin` yet. That `-admin`
+needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
 
 **The level is a safety catch, not a security boundary.** Microsoft's sign-in service gives a token
 every permission the app already has consent for, whatever was asked for (Observed by the sibling
@@ -105,6 +105,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `file get` | `read` | `Files.Read.All` | – | – | yes |
 | `file versions` | `read` | `Files.Read.All` | – | – | yes |
 | `file download` | `read` | `Files.Read.All` | – | – | yes |
+| `file upload` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `folder create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `list list` | `read` | – | `AllSites.Read` | – | yes |
 | `list get` | `read` | – | `AllSites.Read` | – | yes |

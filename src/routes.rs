@@ -525,12 +525,23 @@ pub enum WriteRoute {
     /// Makes one thing in a folder: its body says what, and what to do when
     /// the name is taken.
     CreateChild { drive: String, folder: String },
+    /// Opens an upload session for a new file. Nothing changes until the
+    /// last byte is sent to it.
+    UploadNew {
+        drive: String,
+        folder: String,
+        name: String,
+    },
+    /// Opens an upload session for a new version of a file.
+    UploadVersion { drive: String, item: String },
 }
 
 impl WriteRoute {
     pub fn method(&self) -> &'static str {
         match self {
-            Self::CreateChild { .. } => "POST",
+            Self::CreateChild { .. } | Self::UploadNew { .. } | Self::UploadVersion { .. } => {
+                "POST"
+            }
         }
     }
 
@@ -538,12 +549,21 @@ impl WriteRoute {
     pub fn success(&self) -> u16 {
         match self {
             Self::CreateChild { .. } => 201,
+            Self::UploadNew { .. } | Self::UploadVersion { .. } => 200,
         }
+    }
+
+    /// Whether the request itself changes something, or only opens a session
+    /// for what does.
+    pub fn is_the_change(&self) -> bool {
+        matches!(self, Self::CreateChild { .. })
     }
 
     pub fn resource(&self) -> Resource {
         match self {
-            Self::CreateChild { .. } => Resource::Graph,
+            Self::CreateChild { .. } | Self::UploadNew { .. } | Self::UploadVersion { .. } => {
+                Resource::Graph
+            }
         }
     }
 
@@ -552,6 +572,21 @@ impl WriteRoute {
             Self::CreateChild { drive, folder } => {
                 format!("v1.0/drives/{}/items/{}/children", id(drive)?, id(folder)?)
             }
+            Self::UploadNew {
+                drive,
+                folder,
+                name,
+            } => format!(
+                "v1.0/drives/{}/items/{}:/{}:/createUploadSession",
+                id(drive)?,
+                id(folder)?,
+                id(name)?
+            ),
+            Self::UploadVersion { drive, item } => format!(
+                "v1.0/drives/{}/items/{}/createUploadSession",
+                id(drive)?,
+                id(item)?
+            ),
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }

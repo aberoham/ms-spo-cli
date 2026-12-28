@@ -330,6 +330,41 @@ impl Harness {
             .await;
     }
 
+    /// Lets a run send bytes to `SESSION`, and cancel it.
+    pub async fn on_session(
+        &self,
+        verb: &str,
+        range: Option<&str>,
+        times: u64,
+        response: ResponseTemplate,
+    ) {
+        self.writes
+            .lock()
+            .unwrap()
+            .push((TENANT.to_owned(), SESSION.to_owned()));
+        let mut mock = Mock::given(method(verb)).and(Exactly(SESSION.to_owned()));
+        if let Some(range) = range {
+            mock = mock.and(header("content-range", range));
+        }
+        mock.respond_with(response)
+            .up_to_n_times(times)
+            .mount(&self.tenant)
+            .await;
+    }
+
+    /// The methods of the requests to `SESSION`, in order, with the range of
+    /// those that have one.
+    pub async fn session(&self) -> Vec<String> {
+        let requests = self.tenant.received_requests().await.unwrap();
+        let to_session = requests.iter().filter(|request| sent(request) == SESSION);
+        to_session
+            .map(|request| match request.headers.get("content-range") {
+                Some(range) => format!("{} {}", request.method, range.to_str().unwrap()),
+                None => request.method.to_string(),
+            })
+            .collect()
+    }
+
     /// How many writes a host was sent.
     pub async fn written(&self, host: &str) -> usize {
         let requests = self.server(host).received_requests().await.unwrap();
@@ -440,7 +475,7 @@ impl Harness {
                 let write = (host.to_owned(), target.clone());
                 let expected = match request.method.as_str() {
                     "GET" => true,
-                    "POST" => self.writes.lock().unwrap().contains(&write),
+                    "POST" | "PUT" | "DELETE" => self.writes.lock().unwrap().contains(&write),
                     _ => false,
                 };
                 assert!(expected, "{} {host}{target}", request.method);
@@ -819,6 +854,10 @@ webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
 
 /// The folder that `folder create` puts `/sites/finance/Docs/<name>` in, and
 /// the requests about it.
+/// The path of an upload session, with a secret in it.
+pub const SESSION: &str =
+    "/_api/v2.0/drives/D1/items/U1/uploadSession?guid=1&tempauth=canary-tempauth-upload-0001";
+
 pub const NEW_FOLDER: &str = "/sites/finance/Docs/2027";
 pub const CREATE: &str = "/v1.0/drives/D1/items/ROOT/children";
 

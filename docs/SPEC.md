@@ -245,7 +245,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | Command | Surface | Recovery | From |
 |---|---|---|---|
 | `folder create <path>` | G | recycle bin | 5 |
-| `file upload [--replace]` | G | version history | 5 |
+| `file upload <file> <path> [--replace]` | G | version history | 5 |
 | `file rename`, `file move`, `file copy` | G | reverse move, or delete the copy | 5 |
 | `file delete`, `folder delete` | G | recycle bin | 5 |
 | `recycle-bin restore` | R | delete again | 5 |
@@ -261,6 +261,9 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 
 `folder create` takes the whole path of the new folder. Settled by the maintainer on 28 December 2026:
 a parent that does not exist stops it, and a name that is taken is an error and changes nothing.
+
+`file upload` takes the local file, then the whole path in SharePoint, its name included. A name that is
+taken is an error; `--replace` adds a version to a file, and never touches a folder.
 
 **Not offered in v1:** permanent delete, emptying a recycle bin, purging a deleted site, version
 trimming, and checking in or discarding someone else's check-out.
@@ -440,17 +443,24 @@ quickXorHash when Graph gives one, then rename. A mismatch keeps nothing. Whethe
 hash always match what it serves, Office files included, is Q14. Never parse the content (m365#7591; py#598).
 Never overwrite a local file without `--force`.
 
-**Upload.** All uploads go through a Graph upload session, except empty files.
+**Upload.** All uploads go through a Graph upload session. Empty files are refused: Microsoft documents
+neither a session for one, nor any protection against replacing a file with the other request.
 
 - Chunks are multiples of 320 KiB, under 60 MiB, sequential, with no `Authorization` header (Docs).
-- The conflict behaviour is `fail`. `--replace` pins the version seen in the plan.
+- The conflict behaviour is `fail`. `--replace` pins the version seen in the plan with `If-Match`. That is
+  checked when the session opens; whether it is again at the end is Q17, so the ETag is read once more
+  before each attempt at the last fragment. The moment after that is not covered.
+- The local file is hashed for the plan, whole and by fragment. A fragment that has changed is not sent.
 - **Never create a placeholder first.** The Python client writes an empty file over the target
   and then uploads. If the upload fails, 0 bytes remain (verified in source).
 - After a dropped connection, ask the session which ranges it has, then continue. Cancel the
-  session on failure or Ctrl-C.
-- Afterwards, compare size and hash. **Office files are the exception**: SharePoint rewrites them
+  session on failure or Ctrl-C, but not once the last fragment may have arrived. A session that cannot be
+  cancelled expires.
+- Afterwards, compare size and hash, as far as Graph gives them. Without both, the result is `verified`
+  only if the version is known to be the new one, and never if neither is given. **Office files are the exception**: SharePoint rewrites them
   on arrival, changing both (Community, widely reported by `rclone` users). A mismatch there is
-  reported as `rewritten-by-service`. It is not treated as corruption and never causes a retry.
+  reported as `rewritten-by-service` if the version is the one that was made and the file is not
+  empty. Another version is `unverified`, and an empty file is `different`. It is not treated as corruption and never causes a retry.
 
 ---
 
@@ -606,7 +616,8 @@ whose output includes the exact command to undo it.
 
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
-the account and its object id, the tenant, host, method, path and body. `--dry-run`,
+the account and its object id, the tenant, host, method, path and body, and for an upload the version it
+replaces and the SHA-256 of the content. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
@@ -819,7 +830,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **1.9 Live checks.** Section 11.1. Results go into `docs/api-notes.md`, and labels here are
   updated.
 
-**Release v0.1.0** (read-only, apart from `folder create`).
+**Release v0.1.0** (read-only, apart from `folder create` and `file upload`).
 
 ### Phase 2: lists and access reports (read-only)
 
@@ -849,7 +860,8 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 - **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and worked
   on a live tenant.
-  **5.2** `file upload` (R-17, R-22). **5.3** Rename, move, copy (R-23).
+  **5.2** `file upload` (R-17, R-22). Built, and checked against mock servers only.
+  **5.3** Rename, move, copy (R-23).
   **5.4** Delete and `recycle-bin restore`. **5.5 live**, on a disposable site.
 
 ### Phase 6: item, link and permission writes
@@ -928,6 +940,7 @@ Settled by the maintainer on 27 December 2026.
 | Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? | 1.9 |
 | Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? | 2.7 |
 | Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
+| Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? | 5.5 |
 
 ### 12.3 Risks
 
@@ -964,7 +977,9 @@ v1.0 they should replace `-admin` routes.
 | 4.2, 4.4 | `ReadPost` in phase 1 | No phase 1 command needs a `POST`, so it arrives in phase 2 |
 | 4.7 | Literals encoded the same way everywhere | Quotes are encoded too in a query |
 | 6.3 | `doctor` tests `-admin` at every level | Only at the admin levels; otherwise `unknown` |
-| 12.2 | 12 questions | 16 |
+| 12.2 | 12 questions | 17 |
+| 4.9 | Empty files are uploaded without a session | Refused: that request documents no protection against replacing a file |
+| 3.5 | A mismatch of an Office file after an upload | A success with the check `rewritten-by-service` and a note |
 | 7.5 | Query values removed from every address printed | Removed from errors, `--verbose` and `--trace`; results show addresses whole |
 | 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
 | 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |

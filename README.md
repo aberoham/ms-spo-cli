@@ -29,10 +29,9 @@ So `spo`:
   so and exits with code 4;
 - **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
 - **checks what it downloads** against SharePoint's own size and hash;
-- **changes nothing without your yes.** The one command that changes anything, `folder create`, shows
-  its plan and asks, unless you approve it with `--yes`. It sends the request once and reads the result
-  back. A test holds the full list of
-  requests it can send.
+- **changes nothing without your yes.** The two commands that change anything, `folder create`
+  and `file upload`, show their plan and ask, unless you approve it with `--yes`. They make the change
+  once and read the result back. A test holds the full list of requests that `spo` can send.
 
 ```console
 $ spo doctor --site /sites/finance
@@ -116,6 +115,7 @@ spo item list /sites/finance Invoices --field Title,Author/Title --filter "Statu
 spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
 spo admin settings get                                  # needs --access admin-read and a role
 spo folder create '/sites/finance/Shared Documents/2027'   # needs --access write; asks first
+spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
@@ -131,7 +131,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Uploading, moving and deleting files. Then more about lists, access reports, tenant administration
+Moving and deleting files. Then more about lists, access reports, tenant administration
 and app-only sign-in, and after them sharing links, permissions and tenant settings. Every change is
 shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.

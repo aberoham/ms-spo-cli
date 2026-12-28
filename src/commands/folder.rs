@@ -3,17 +3,17 @@
 use clap::{Args, Subcommand};
 use serde_json::json;
 
-use super::file::{ids, locate, Target};
+use super::file::ids;
+use super::new_place::{holder, name_warnings, NewPlace};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{ErrorKind, Result, SpoError};
+use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::wire::{Item, ItemKind};
-use crate::output::{hidden_characters, OutputOptions};
-use crate::path::{decode, Typed};
+use crate::output::OutputOptions;
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
 use crate::surface::graph;
@@ -61,10 +61,7 @@ its address"
 }
 
 /// A new folder's place, read before any sign-in.
-pub struct Ready {
-    parent: Typed,
-    name: String,
-}
+pub struct Ready(NewPlace);
 
 impl FolderCommand {
     pub fn name(&self) -> &'static str {
@@ -75,20 +72,7 @@ impl FolderCommand {
 
     pub fn check(self) -> Result<Ready> {
         let Self::Create(create) = self;
-        // Trimming could drop the last part, and so create another folder.
-        if create.path.trim() != create.path {
-            return Err(SpoError::message(
-                "PATH: it begins or ends with a space; leave the space out",
-            ));
-        }
-        let (parent, name) = Typed::parse("PATH", &create.path)?.split("PATH")?;
-        // The plan would not show it, and SharePoint may drop it (Assumption).
-        if name.trim() != name {
-            return Err(SpoError::message(
-                "PATH: the new folder's name begins or ends with a space; leave the space out",
-            ));
-        }
-        Ok(Ready { parent, name })
+        NewPlace::parse(&create.path, "folder").map(Ready)
     }
 }
 
@@ -100,23 +84,8 @@ impl Ready {
         session: &Session,
         approval: &Approval,
     ) -> Result<Outcome> {
-        let name = self.name;
-        let parent = locate(env, session, &Target::Typed(self.parent))
-            .await
-            .map_err(|error| match error.kind() {
-                Some(ErrorKind::NotFoundOrHidden) => error.context(
-                    "the folder that should hold the new one was not found, and spo does not \
-                     create it",
-                ),
-                _ => error,
-            })?;
-        if parent.kind != ItemKind::Folder {
-            return Err(SpoError::message(format!(
-                "a folder can be created only in a library or a folder, and what should hold \
-                 this one is a {}",
-                parent.kind.as_str()
-            )));
-        }
+        let NewPlace { parent, name } = self.0;
+        let parent = holder(env, session, parent, "folder").await?;
         let (drive, folder) = ids(&parent)?;
         let transport = &session.transport;
         // Only a 404 means that the name is free.
@@ -130,30 +99,7 @@ impl Ready {
             Err(error) if error.api().is_some_and(|refusal| refusal.status == 404) => {}
             Err(error) => return Err(error.context("checking whether the name is free")),
         }
-        let mut warnings = Vec::new();
-        if decode(&name).is_some_and(|decoded| decoded != name) {
-            warnings.push(
-                "the name holds a % code, such as %20, and will have it as written: a path is \
-                 not decoded"
-                    .to_owned(),
-            );
-        }
-        for (what, text) in [
-            ("the name", Some(&name)),
-            (
-                "the address of the folder that will hold it",
-                parent.web_url.as_ref(),
-            ),
-            ("the address of the site", parent.site_url.as_ref()),
-        ] {
-            let hidden = text.map(|text| hidden_characters(text)).unwrap_or_default();
-            if !hidden.is_empty() {
-                warnings.push(format!(
-                    "{what} holds characters that cannot be seen here: {}",
-                    hidden.join(", ")
-                ));
-            }
-        }
+        let warnings = name_warnings(&name, &parent);
         let plan = WritePlan::new(
             session,
             PlanInput {
@@ -167,6 +113,8 @@ impl Ready {
                     "folder": {},
                     "@microsoft.graph.conflictBehavior": "fail",
                 }),
+                if_match: None,
+                content: None,
                 effects: vec![
                     format!(
                         "Creates the folder \"{name}\" in {}",

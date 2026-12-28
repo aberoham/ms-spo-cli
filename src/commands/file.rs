@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
+use super::upload::{self, FileUpload};
 use super::{cell, deliver, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES};
 use crate::cli::Outcome;
@@ -17,6 +18,7 @@ use crate::model::wire::{Drive, Item, ItemKind, Version};
 use crate::output::{untrusted_id, untrusted_notice, write_json_line, OutputOptions};
 use crate::path::{Named, Place, ServerRelativePath, Typed};
 use crate::routes::ReadRoute;
+use crate::safety::Approval;
 use crate::surface::{graph, rest};
 use crate::token::Access;
 use crate::transfer::download::{self, Expected};
@@ -38,6 +40,7 @@ pub const NEEDS: &[Need] = &[
     need("file get"),
     need("file versions"),
     need("file download"),
+    upload::NEED,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -82,6 +85,28 @@ Examples:
   spo file download <address> --out report.xlsx --force"
     )]
     Download(FileDownload),
+    #[command(
+        about = "Upload a file",
+        long_about = "\
+Upload one local file. Without --yes, the command shows its plan and asks \
+first. It then sends the file in parts. Nothing changes in SharePoint before \
+the last part. An upload that stops earlier is cancelled, or expires if it \
+cannot be. Afterwards the size and hash are compared with the local file, as \
+far as SharePoint gives them.
+
+The folder must exist: file upload makes no folder. If the name is taken, the \
+command changes nothing and fails, unless --replace is given. An empty file is \
+refused.
+
+SharePoint rewrites Office files when they arrive. Their size and hash then \
+differ, and the check says rewritten-by-service.",
+        after_help = "\
+Examples:
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --dry-run
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --replace"
+    )]
+    Upload(FileUpload),
 }
 
 /// What a command acts on: one address, or a site, a library and a path.
@@ -211,7 +236,12 @@ impl FileCommand {
             Self::Get(_) => "file get",
             Self::Versions(_) => "file versions",
             Self::Download(_) => "file download",
+            Self::Upload(_) => upload::NEED.command,
         }
+    }
+
+    pub fn changes_tenant(&self) -> bool {
+        matches!(self, Self::Upload(_))
     }
 }
 
@@ -229,6 +259,7 @@ pub enum Ready {
         out: PathBuf,
         force: bool,
     },
+    Upload(upload::Ready),
 }
 
 impl FileCommand {
@@ -240,6 +271,7 @@ impl FileCommand {
                 limit: list.limit,
                 jsonl: list.jsonl,
             },
+            Self::Upload(upload) => Ready::Upload(upload.check()?),
             Self::Get(one) => Ready::Get(one.target.check()?),
             Self::Versions(one) => Ready::Versions(one.target.check()?),
             Self::Download(download) => {
@@ -268,8 +300,10 @@ impl Ready {
         env: &mut Env,
         options: &OutputOptions,
         session: &Session,
+        approval: &Approval,
     ) -> Result<Outcome> {
         match self {
+            Self::Upload(upload) => upload.run(env, options, session, approval).await,
             Self::List {
                 target,
                 recursive,
