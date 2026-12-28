@@ -2,7 +2,8 @@
 
 Start with `spo doctor`, or `spo doctor --site <site>` for trouble with one site. `--verbose` shows
 each request without secrets. With `--json`, an error is
-`{"error": {"code": …, "status": …, "message": …}}`.
+`{"error": {"code": …, "status": …, "message": …}}`. With `--wrap-untrusted` the message is marked, and
+`untrustedNotice` says how.
 
 ## Signing in
 

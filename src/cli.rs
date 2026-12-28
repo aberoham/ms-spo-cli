@@ -17,7 +17,9 @@ use crate::commands::{self, Session};
 use crate::env::Env;
 use crate::error::{describe_wait, Result, SpoError};
 use crate::http::{HttpClient, DEFAULT_TIMEOUT, MAX_TIMEOUT_SECONDS};
-use crate::output::{error_value, sanitize, sanitize_multiline, OutputFormat, OutputOptions};
+use crate::output::{
+    error_value, sanitize, sanitize_multiline, untrusted_error_value, OutputFormat, OutputOptions,
+};
 use crate::safety::{self, Approval};
 
 /// The command line. Clap never reads the process environment here: flag
@@ -530,6 +532,7 @@ async fn drive<P>(
     let mut outcome = match (parsed, defaults) {
         (Ok((globals, payload)), Ok(defaults)) => {
             let json_mode = output_format(&globals, &defaults) == OutputFormat::Json;
+            printer.wrap_untrusted = globals.wrap_untrusted || defaults.wrap_untrusted;
             let result = match (
                 output_options(&globals, &defaults),
                 Globals::new(&globals, &defaults),
@@ -664,6 +667,8 @@ fn output_options(cli: &GlobalArgs, defaults: &FlagDefaults) -> Result<OutputOpt
 #[derive(Debug, Default)]
 struct Printer {
     stdout_failed: bool,
+    /// `--wrap-untrusted`, once it is known.
+    wrap_untrusted: bool,
 }
 
 impl Printer {
@@ -695,7 +700,13 @@ impl Printer {
     /// safely falls back to stderr.
     fn fail(&mut self, env: &mut Env, json_mode: bool, error: &SpoError) -> Outcome {
         if json_mode && !self.stdout_failed {
-            if let Some((value, bytes)) = json_document(env, &error_value(error)) {
+            let document = if self.wrap_untrusted {
+                // Without a marker the message is not shown.
+                untrusted_error_value(error).unwrap_or_else(|failed| error_value(&failed))
+            } else {
+                error_value(error)
+            };
+            if let Some((value, bytes)) = json_document(env, &document) {
                 return match env.stdout.write_all(&bytes) {
                     Ok(()) => Outcome::failure(Some(value)),
                     Err(write_error) => self.output_failed(env, &write_error),
