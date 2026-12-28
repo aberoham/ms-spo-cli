@@ -219,6 +219,21 @@ async fn doctor_tells_tenant_roles_apart() {
     }
 }
 
+/// The token does not name its permissions, but the settings were read.
+#[tokio::test]
+async fn doctor_believes_an_answer_over_a_silent_token() {
+    let harness = Harness::new().await;
+    harness.store_sign_in(Access::AdminRead, "https://graph.microsoft.com/.default");
+    mount_hosts(&harness).await;
+    harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+    harness
+        .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+        .await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    assert_eq!(check(&value, "Commands", "admin settings get").0, "have");
+    assert_eq!(check(&value, "Commands", "site list").0, "unknown");
+}
+
 #[tokio::test]
 async fn doctor_keeps_missing_consent_apart_from_a_failure_to_ask() {
     let harness = Harness::signed_in(Access::AdminRead).await;

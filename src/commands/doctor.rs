@@ -307,7 +307,7 @@ async fn settings(
             Status::Unknown,
             format!(
                 "not tried: access level is {}; 'spo auth login --access admin-read{}' tells whether \
-                 the account has a tenant role",
+                 the account can",
                 credential.access.as_str(),
                 login_with(credential)
             ),
@@ -341,12 +341,12 @@ async fn settings(
                     Status::Missing,
                     if credential.is_app() {
                         format!(
-                            "HTTP 403, and the token {} {}",
+                            "HTTP 403, and the token {}",
                             match scope_holds(scope, GRAPH_SETTINGS) {
-                                Some(_) => "does hold",
-                                None => "does not show whether it holds",
+                                Some(_) => "does hold a permission that is enough".to_owned(),
+                                None =>
+                                    format!("does not show whether it holds {}", GRAPH_SETTINGS[0]),
                             },
-                            GRAPH_SETTINGS[0]
                         )
                     } else {
                         "HTTP 403: needs SharePoint Administrator or Global Reader".into()
@@ -600,7 +600,9 @@ fn command(
         }
     }
     if !need.per_site {
-        if let Some(untold) = untold {
+        // The settings were read, which proves more than the token's words.
+        let proven = need.role.is_some() && role == Status::Have;
+        if let Some(untold) = untold.filter(|_| !proven) {
             return (Status::Unknown, untold);
         }
         return (Status::Have, String::new());
