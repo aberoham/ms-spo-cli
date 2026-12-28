@@ -1,0 +1,205 @@
+//! The commands, one file per noun. Each declares its arguments, what it
+//! needs (`capability::Need`), and how it prints.
+
+pub mod access;
+pub mod admin;
+pub mod auth;
+pub mod doctor;
+pub mod file;
+pub mod site;
+
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+
+use crate::cli::{Globals, Outcome};
+use crate::config::AccountRecord;
+use crate::env::Env;
+use crate::error::{Result, SpoError};
+use crate::hosts::TenantHosts;
+use crate::http::{Settings, Transport};
+use crate::output::{sanitize, write_fields, write_rows, OutputFormat, OutputOptions};
+use crate::token::{Credential, StoredTokenProvider};
+
+/// A signed-in account with its transport.
+pub struct Session {
+    pub transport: Transport,
+    pub provider: Arc<StoredTokenProvider>,
+    pub account: AccountRecord,
+    /// The credential as it was when the command started.
+    pub credential: Credential,
+}
+
+impl Session {
+    pub fn open(
+        env: &mut Env,
+        globals: &Globals,
+        account: AccountRecord,
+        credential: Credential,
+    ) -> Result<Self> {
+        let http = globals.http()?;
+        let provider = Arc::new(auth::provider(env, http.clone(), credential.clone())?);
+        let trace = auth::open_trace(env, globals)?;
+        let transport = Transport::new(
+            http,
+            Settings {
+                hosts: credential.hosts.clone(),
+                host_map: env.host_map.clone(),
+                timeout: globals.timeout,
+                verbose: globals.verbose,
+                trace,
+                account: account.email.clone(),
+            },
+            provider.clone(),
+            env.redactor.clone(),
+            env.clock.clone(),
+        );
+        Ok(Self {
+            transport,
+            provider,
+            account,
+            credential,
+        })
+    }
+
+    pub fn hosts(&self) -> Result<&TenantHosts> {
+        self.transport.hosts().ok_or(SpoError::TenantHostUnknown)
+    }
+}
+
+/// Whether a result is whole. Any reason makes the exit code 4.
+#[derive(Debug, Default, Clone)]
+pub struct Completeness {
+    /// `--limit` left something out.
+    pub limited: bool,
+    pub reasons: Vec<String>,
+    /// What the result cannot show even when it is whole.
+    pub note: Option<&'static str>,
+}
+
+impl Completeness {
+    pub fn exit_code(&self) -> i32 {
+        if self.reasons.is_empty() {
+            0
+        } else {
+            4
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut value = json!({
+            "complete": self.reasons.is_empty() && !self.limited,
+            "limited": self.limited,
+            "reasons": self.reasons,
+        });
+        if let (Some(note), Some(object)) = (self.note, value.as_object_mut()) {
+            object.insert("note".into(), note.into());
+        }
+        value
+    }
+
+    /// The same for a person, one line each.
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines: Vec<String> = self
+            .reasons
+            .iter()
+            .map(|reason| format!("incomplete: {reason}"))
+            .collect();
+        if self.limited {
+            lines.push("note: --limit left out the rest".to_owned());
+        }
+        lines.extend(self.note.map(|note| format!("note: {note}")));
+        lines
+    }
+}
+
+/// How a result looks outside JSON.
+pub enum Human {
+    Fields(Vec<(&'static str, String)>),
+    /// Lines about the whole, which `--plain` leaves out, then a table.
+    Table {
+        about: Vec<(&'static str, String)>,
+        headers: &'static [&'static str],
+        rows: Vec<Vec<String>>,
+    },
+}
+
+/// Prints a result, and gives the exit code its completeness calls for.
+/// Tenant text passes through the redactor and `sanitize` on the way.
+pub fn deliver(
+    env: &mut Env,
+    options: &OutputOptions,
+    results: Value,
+    count: usize,
+    completeness: &Completeness,
+    human: Human,
+) -> Result<Outcome> {
+    let exit_code = completeness.exit_code();
+    if options.format == OutputFormat::Json {
+        let document = options.untrusted_json_value(
+            results,
+            count,
+            Some(completeness.to_json()),
+            &env.redactor,
+        )?;
+        if options.results_only {
+            warn(env, completeness)?;
+        }
+        return Ok(Outcome::finished(exit_code, Some(document)));
+    }
+    let shown = |text: &String| crate::redact::urls_in_text(text, &env.redactor);
+    let redact = |fields: Vec<(&'static str, String)>| -> Vec<(&'static str, String)> {
+        fields
+            .into_iter()
+            .map(|(label, value)| (label, shown(&value)))
+            .collect()
+    };
+    match human {
+        Human::Fields(fields) => {
+            let fields = redact(fields);
+            write_fields(&mut env.stdout, &fields)?;
+        }
+        Human::Table {
+            about,
+            headers,
+            rows,
+        } => {
+            let rows: Vec<Vec<String>> = rows
+                .iter()
+                .map(|row| row.iter().map(shown).collect())
+                .collect();
+            if options.format == OutputFormat::Table && !about.is_empty() {
+                let about = redact(about);
+                write_fields(&mut env.stdout, &about)?;
+                use std::io::Write;
+                writeln!(env.stdout)?;
+            }
+            write_rows(&mut env.stdout, options, headers, &rows)?;
+        }
+    }
+    warn(env, completeness)?;
+    Ok(Outcome::finished(exit_code, None))
+}
+
+/// Says on stderr what a printed table or a bare result cannot.
+pub fn warn(env: &mut Env, completeness: &Completeness) -> Result<()> {
+    use std::io::Write;
+    for line in completeness.lines() {
+        writeln!(env.stderr, "{}", sanitize(&line))?;
+    }
+    Ok(())
+}
+
+/// `None` as an empty cell.
+pub fn cell<T: ToString>(value: &Option<T>) -> String {
+    value.as_ref().map(ToString::to_string).unwrap_or_default()
+}
+
+pub fn yes_no(value: Option<bool>) -> String {
+    match value {
+        Some(true) => "yes",
+        Some(false) => "no",
+        None => "unknown",
+    }
+    .to_owned()
+}

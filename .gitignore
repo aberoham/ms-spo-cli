@@ -1,0 +1,11 @@
+/target
+.DS_Store
+__pycache__/
+# Reference clones of other projects, each with its own .git.
+/research/
+# A working note that holds local paths.
+/HANDOFF.md
+/docs/reviews/
+# Traces hold tenant data and never belong in a repository.
+/trace*/
+*.trace/

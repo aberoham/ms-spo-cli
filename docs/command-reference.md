@@ -1,0 +1,277 @@
+# Command reference
+
+Generated from the commands' own help by `tests/documents.rs`. Do not edit it.
+
+## `spo auth login`
+
+Sign in with a device code, or with --browser in the system browser. The tokens go to the operating system's credential store.
+
+A sign-in gives a token for Microsoft Graph. spo then asks for a token for each SharePoint host the access level uses: the tenant's main host, its -my (OneDrive) host and, for the admin levels, its -admin host. A host that refuses does not end the sign-in; it is reported, and 'spo doctor' shows it.
+
+spo has no app registration of its own. The first sign-in needs --client-id and --tenant-id (or SPO_CLIENT_ID and SPO_TENANT_ID). Both are saved with the account, and a later sign-in reuses them. docs/auth.md says how to get one.
+
+--browser receives the answer on a loopback address (`http://localhost:<port>/callback`), so the browser must run on this computer.
+
+| Option | |
+|---|---|
+| `--client-id <GUID>` | Application (client) id of the app registration [env: SPO_CLIENT_ID] |
+| `--tenant-id <GUID>` | Directory (tenant) id [env: SPO_TENANT_ID] |
+| `--tenant-host <HOST>` | The tenant's SharePoint host, such as contoso.sharepoint.com (default: ask Microsoft Graph) [env: SPO_TENANT_HOST] |
+| `--access <LEVEL>` | What the sign-in may be used for |
+| `--browser` | Sign in in the system browser on this computer instead of with a device code |
+
+```text
+Examples:
+  spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
+  spo auth login --browser --tenant-host contoso.sharepoint.com
+  spo auth login --access admin-read
+```
+
+## `spo auth refresh`
+
+Redeem the stored refresh token for a new token for Microsoft Graph and for each SharePoint host the access level uses. If a SharePoint host refuses, the others are kept and the command exits 4. The access level does not change; 'spo auth login --access' changes it.
+
+## `spo auth status`
+
+Check the account's Graph token with one read, and show its access level, hosts, permissions and token expiry. A sign-in that no longer works is an error. 'spo doctor' checks more.
+
+## `spo auth list`
+
+List the signed-in accounts; * marks the default
+
+## `spo auth logout`
+
+Remove an account's stored tokens and account file
+
+```text
+Examples:
+  spo auth logout
+  spo auth logout --account alex@contoso.example
+```
+
+## `spo doctor`
+
+Show what the signed-in account can do, and what stops it. doctor only reads.
+
+It gets a token for each host, asks each host one question, and compares the answers with what every command declares it needs. Each line says have, missing or unknown. Unknown means that doctor could not tell, and never that the answer is no.
+
+With --site it also asks about one site. With --for it checks one command.
+
+The exit code is 0 when every check was made, whatever the answers were, and 4 when a check could not be made.
+
+| Option | |
+|---|---|
+| `--site <SITE>` | Also ask about this site |
+| `--for <COMMAND>` | Check one command, such as "file list" |
+
+```text
+Examples:
+  spo doctor
+  spo doctor --site /sites/finance
+  spo doctor --for "file download" --site /sites/finance --json
+```
+
+## `spo version`
+
+Print the version, commit and build target
+
+## `spo site list`
+
+Find sites through Microsoft Graph's search, by words in their name, address or description, or as many as search will show when no word is given.
+
+This is a search result and not an inventory. Search leaves out sites that the account cannot open, sites created minutes ago, and sites hidden by Restricted Content Discovery. A site that is missing here may still exist, and may still be open to you. Graph cannot list every site for a signed-in person, not even for an administrator.
+
+| Option | |
+|---|---|
+| `<WORDS>` | Words to search for (default: any site) |
+| `--limit <N>` | Stop after N sites |
+
+```text
+Examples:
+  spo site list
+  spo site list finance --json
+  spo site list --limit 20 --plain --select URL
+
+Needs:
+  access level   read
+  Graph          Sites.Read.All
+'spo doctor --for "site list"' checks these for your sign-in.
+```
+
+## `spo site get`
+
+Show one site: its ids, lock, group, label and your permissions on it
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+
+```text
+Examples:
+  spo site get /sites/finance
+  spo site get https://contoso.sharepoint.com/sites/finance/reports --json
+
+Needs:
+  access level   read
+  Graph          Sites.Read.All
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "site get"' checks these for your sign-in.
+```
+
+## `spo file list`
+
+List the files and folders in a library or folder. The command reads to the end of the list. If it cannot, it prints what it has, says why, and exits 4.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `-r, --recursive` | List the folders below as well |
+| `--limit <N>` | Stop after N items |
+| `--jsonl` | Print one JSON object per line as the list is read, then one with the outcome; wins over --json and --plain |
+
+```text
+Examples:
+  spo file list '/sites/finance/Shared Documents'
+  spo file list --site /sites/finance --library Documents --path 2026
+  spo file list <address> --recursive --jsonl
+
+Needs:
+  access level   read
+  Graph          Files.Read.All
+  and permission on the site or file itself
+'spo doctor --for "file list"' checks these for your sign-in.
+```
+
+## `spo file get`
+
+Show one file or folder
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo file get '/sites/finance/Shared Documents/Q1 report.xlsx'
+  spo file get 'https://contoso.sharepoint.com/:x:/r/sites/finance/...' --json
+
+Needs:
+  access level   read
+  Graph          Files.Read.All
+  and permission on the site or file itself
+'spo doctor --for "file get"' checks these for your sign-in.
+```
+
+## `spo file versions`
+
+List the versions of a file
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo file versions '/sites/finance/Shared Documents/Q1 report.xlsx'
+
+Needs:
+  access level   read
+  Graph          Files.Read.All
+  and permission on the site or file itself
+'spo doctor --for "file versions"' checks these for your sign-in.
+```
+
+## `spo file download`
+
+Download one file. The content goes to a temporary file beside the destination, is checked against the size and hash that Graph gives, and is then renamed. A failed or interrupted download leaves nothing behind. On Unix the file can be read by you alone.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--out <PATH>` | File to write, or an existing directory to keep the file's own name in |
+| `--force` | Replace the local file if it exists |
+
+```text
+Examples:
+  spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
+  spo file download <address> --out report.xlsx --force
+
+Needs:
+  access level   read
+  Graph          Files.Read.All
+  and permission on the site or file itself
+'spo doctor --for "file download"' checks these for your sign-in.
+```
+
+## `spo access mine`
+
+Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.
+
+A policy can still refuse what a permission allows: a locked site, Conditional Access, a sensitivity label or Restricted Access Control.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo access mine /sites/finance
+  spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
+  spo access mine --site /sites/finance --library Documents --path 2026 --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "access mine"' checks these for your sign-in.
+```
+
+## `spo admin settings get`
+
+Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention. The SharePoint admin center has more.
+
+```text
+Examples:
+  spo admin settings get
+  spo admin settings get --json --results-only
+
+Needs:
+  access level   admin-read
+  Graph          SharePointTenantSettings.Read.All
+  role           SharePoint Administrator or Global Reader
+'spo doctor --for "admin settings get"' checks these for your sign-in.
+```
+
+## Options for every command
+
+| Option | |
+|---|---|
+| `--json` | Print JSON, as {"results": ..., "count": ...} [env: SPO_JSON=true] |
+| `--results-only` | With --json, print the results without the {results, count} envelope [env: SPO_RESULTS_ONLY=true] |
+| `--plain` | Print lists as tab-separated values with no header row [env: SPO_PLAIN=true] |
+| `--select <COLS>` | Table or --plain columns to print, by header name, comma-separated [env: SPO_SELECT] |
+| `--account <EMAIL>` | Stored account to use, by its address or the upn recorded at sign-in, ignoring case (default: the default account) [env: SPO_ACCOUNT] |
+| `--no-input` | Never prompt; a command that needs input fails instead [env: SPO_NO_INPUT=true] |
+| `-v, --verbose` | Log each request and token refresh on stderr, without secrets [env: SPO_VERBOSE=true] |
+| `--timeout <SECS>` | Timeout for each request, and for each wait for data in a download; 0 means 60, at most 600 [env: SPO_TIMEOUT] |
+| `--trace <DIR>` | Record each request and answer as a JSON file in DIR, without tokens or request headers; the files hold tenant data [env: SPO_TRACE_DIR] |
+| `--wrap-untrusted` | In JSON, wrap text that tenant users wrote (names, titles, descriptions, paths, addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true] |
+| `--ca-bundle <FILE>` | Trust the certificates in this PEM file besides the system's, for a proxy that inspects TLS [env: SPO_CA_BUNDLE] |
+
+Give `--json` or `--plain`, not both. No option or variable changes which service is called.

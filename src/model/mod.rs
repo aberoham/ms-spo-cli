@@ -1,0 +1,5 @@
+//! What SharePoint and Graph send, read tolerantly (`docs/SPEC.md`
+//! section 8).
+
+pub mod permission;
+pub mod wire;

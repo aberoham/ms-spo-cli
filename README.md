@@ -1,0 +1,146 @@
+# spo
+
+**SharePoint Online from the terminal. Find out what an account can really do, then look and download. Read-only.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
+[![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
+
+> **Early days.** `spo` is built and tested against mock servers. It has not yet been run against a
+> live tenant. Where it relies on something nobody has confirmed, [the specification](docs/SPEC.md)
+> labels it an Assumption.
+
+`spo` is one Rust binary for people who work with SharePoint and OneDrive through Microsoft 365,
+and for the coding agents that work for them. It signs in as you, with your own organisation's app
+registration, and can do no more than you can.
+
+## Why another SharePoint client?
+
+SharePoint answers "no" in many ways and rarely says why. A 404 may mean "hidden from you". A
+SharePoint administrator has no access to a site's files. Graph cannot list every site, even for an
+administrator. Before writing `spo` we read 583 bug reports against the two best-known open-source
+clients, and turned what they had in common into [rules, each with a named
+test](docs/SPEC.md#92-rules-each-with-a-named-test).
+
+So `spo`:
+
+- **starts with `doctor`**, which shows what your account can do and what stops it, and keeps
+  "missing" apart from "could not tell";
+- **never passes off part of a list as all of it.** A list that could not be read to its end says
+  so and exits with code 4;
+- **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
+- **checks what it downloads** against SharePoint's own size and hash;
+- **changes nothing.** Apart from sign-in, every request it can send is a `GET`, and a test holds
+  the full list.
+
+```console
+$ spo doctor --site /sites/finance
+Identity:               alex@contoso.example, delegated, access level: read
+Graph permissions:      Sites.Read.All Files.Read.All
+SharePoint permissions: AllSites.Read
+
+SECTION   CHECK                STATUS   EVIDENCE
+Hosts     graph                have     token, 60 min
+Hosts     tenant               have     token, 60 min
+Hosts     admin                unknown  not tried: access level read does not use it; ...
+Site      through SharePoint   have     https://contoso.sharepoint.com/sites/finance
+Site      site admin           missing  from SharePoint's record of you on the site
+Site      your permissions     have     read
+Site      write locked         have     no
+Commands  file list            have     on this site
+Commands  admin settings get   missing  needs access level admin-read: ...
+```
+
+(Shortened.)
+
+## Install
+
+There is no packaged release yet. With Rust 1.100 or later:
+
+```bash
+cargo install --git https://github.com/aberoham/ms-spo-cli
+```
+
+or from a checkout, which also runs the tests and records the commit in `spo version`:
+
+```bash
+git clone https://github.com/aberoham/ms-spo-cli
+cd ms-spo-cli
+./contrib/install.sh        # installs to ~/.local/bin
+```
+
+On macOS the keychain asks again after every build, because each build looks like a new program.
+`install.sh` prevents that by signing the program with a certificate of your own, and stops if you
+have none. The first lines of `contrib/resign.sh` say how to make one, which takes about a minute.
+`cargo install` needs no certificate, and the keychain will ask.
+
+## Set up
+
+Your organisation needs an app registration for `spo`, and in most tenants an administrator has to
+agree to it. This is the slow part, so start here.
+
+- **You are an administrator:** run [`contrib/create-spo-app.sh`](contrib/create-spo-app.sh). It
+  shows its plan and changes nothing until you add `--apply`. [docs/auth.md](docs/auth.md) has the
+  same steps for the portal.
+- **You are not:** send your administrator [this request](docs/admin-request.md).
+
+Then:
+
+```bash
+spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
+spo doctor
+```
+
+## Use
+
+```bash
+spo site list finance                                   # a search, not an inventory
+spo site get /sites/finance
+spo file list '/sites/finance/Shared Documents' --recursive
+spo file versions '/sites/finance/Shared Documents/Q1 report.xlsx'
+spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
+spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
+spo admin settings get                                  # needs --access admin-read and a role
+```
+
+A target can be a path or almost any address copied from a browser. `--json` gives
+`{"results": …, "count": …}`, `--plain` gives tab-separated text, and `file list --jsonl` streams.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Failure |
+| 4 | Finished, but the answer is incomplete; `outcome.reasons` says why |
+| 130 | Interrupted |
+
+## What is next
+
+Lists and items, access reports, tenant administration, app-only sign-in, and then writes, each
+shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+has the order.
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/command-reference.md](docs/command-reference.md) | Every command and option |
+| [docs/auth.md](docs/auth.md) | App registration, access levels, tokens |
+| [docs/admin-request.md](docs/admin-request.md) | A request to send to your administrator |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Errors and what to do about them |
+| [docs/safety.md](docs/safety.md) | What the tool can and cannot do, and where secrets go |
+| [docs/api-notes.md](docs/api-notes.md) | How SharePoint behaves, and what is still to be observed |
+| [docs/SPEC.md](docs/SPEC.md) | Design, evidence and plan |
+| [SKILL.md](SKILL.md), [AGENTS.md](AGENTS.md) | For coding agents: using `spo`, and working on it |
+
+Siblings: [ms-entra-cli](https://github.com/aberoham/ms-entra-cli) and
+[ms-purview-cli](https://github.com/aberoham/ms-purview-cli).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability privately, as
+[SECURITY.md](SECURITY.md) describes.
+
+`spo` is an independent project. It is not made or endorsed by Microsoft.
+
+## Licence
+
+[MIT](LICENSE). [NOTICE](NOTICE) lists code taken from other projects.

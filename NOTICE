@@ -1,0 +1,54 @@
+# Design provenance
+
+`spo` follows the architecture of its sibling `ms-purview-cli`
+(https://github.com/aberoham/ms-purview-cli) and takes code from it, changed
+to suit SharePoint and maintained separately:
+
+- `src/origin.rs`, `src/redact.rs`, `src/trace.rs`, `src/env.rs`,
+  `src/secrets.rs`, `src/config.rs`, `src/output.rs`: origins, redaction,
+  traces, storage and output;
+- `src/auth.rs`, `src/token.rs`, `src/error.rs`, `src/http.rs`, `src/cli.rs`:
+  parts of the sign-in flows, token handling, errors, transport and driver;
+- `tests/fixture_lint.rs`, `tests/cli.rs`, `tests/support/`;
+- `contrib/create-spo-app.sh`, `contrib/install.sh`, `contrib/resign.sh`, and
+  the tests of the first in `tests/scripts/`;
+- the workflows in `.github/workflows/`, and `deny.toml` from `ms-entra-cli`.
+
+`ms-purview-cli` took its conventions and part of that code from
+`ms-entra-cli` (https://github.com/aberoham/ms-entra-cli). Both are distributed
+under the MIT License with these copyright notices:
+
+    Copyright (c) 2026 The ms-purview-cli authors
+    Copyright (c) 2026 The ms-entra-cli authors
+
+`ms-entra-cli` in turn took its OAuth flows, account metadata, keyring
+namespace pattern and output conventions from `olk` / `ms-outlook-cli`
+(https://github.com/rlrghb/olkcli), Copyright (c) 2026, and its Graph client
+design and mock-testing approach from `ms-teams-cli`
+(https://github.com/osodevops/ms-teams-cli), Copyright (c) OSO. Both are
+distributed under the MIT License.
+
+No code comes from `pnp/cli-microsoft365` or
+`vgrem/Office365-REST-Python-Client`. Their issue trackers and source were read
+for `docs/research/`, and the rules in `docs/SPEC.md` section 9 name the
+reports they come from.
+
+The permission notice of these projects is reproduced here:
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.

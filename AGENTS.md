@@ -1,0 +1,78 @@
+# AGENTS.md
+
+`spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
+and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
+settings. **Nothing has been checked against a live tenant yet.**
+
+## Rules that hold everywhere
+
+1. **No writes before phase 5.** Do not add stubs, flags or routes for them.
+2. **Every request is a `ReadRoute`** in `src/routes.rs`, and only `src/http.rs` sends. A new route
+   also changes `tests/routes.rs` and `docs/api-notes.md`.
+3. **A route decides its host, and the host decides the token.** Never build an address from text in
+   an answer. Two exceptions are checked in `http.rs`: a paging link must stay in the same
+   collection, and a download address must be on one of the tenant's hosts and gets no token.
+4. **Paths:** `ServerRelativePath` holds decoded text. `path::encode` runs once, when a request is
+   built. Nothing else escapes or decodes.
+5. **Classify errors by code,** never by message text. Tenants answer in their own language.
+6. **Never pass off part as whole.** Anything that stops early goes through `Completeness` and exits
+   4.
+7. **404 is "missing or hidden".** Do not probe the site before a file in it.
+8. **`Unknown` is not `Missing`.** A check that could not run is `Unknown`.
+9. **Never send `Prefer: redeemSharingLink`,** and never retry the list-view threshold error, which
+   arrives as HTTP 500.
+10. **Every command declares a `Need`** beside its definition. `doctor`, `--help`, the causes in a
+    403 and the table in `docs/auth.md` come from it.
+11. **Secrets** are `SecretString` and are registered with the redactor when they arrive.
+
+## Evidence
+
+Label each claim about the service Observed, Docs, Community, Derived or Assumption. New behaviour is
+an Assumption until someone has seen it. When code depends on one, accept either answer and make
+`--verbose`, `--json` or `doctor` show which it was. If building shows that the specification is
+wrong, correct it in the same change.
+
+## Public data
+
+This repository is public. Use `contoso.example` people, `contoso.sharepoint.com` hosts and
+`00000000-0000-4000-8000-…` ids. Never commit a real tenant name, id, address or count, a trace, or
+a path from someone's computer. `tests/fixture_lint.rs` checks this. Scan the text of an issue or
+pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ignored`.
+
+## Where things are
+
+| | |
+|---|---|
+| `cli.rs` | parsing, global options, interrupt, exit codes |
+| `commands/` | one file per noun; `doctor.rs` |
+| `capability.rs` | `Need`, and the causes given for a refusal |
+| `auth.rs`, `token.rs`, `secrets.rs`, `config.rs` | sign-in, tokens per host, storage |
+| `hosts.rs`, `path.rs`, `routes.rs`, `odata.rs` | where a request goes |
+| `http.rs`, `error.rs`, `trace.rs`, `redact.rs` | sending it, and what came back |
+| `surface/`, `model/` | Graph and REST calls, and the shapes they return |
+| `transfer/` | download, and Microsoft's quickXorHash |
+
+## Tests
+
+- `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
+  one without editing that table.
+- `tests/support` runs whole commands against six separate mock hosts. A request that no test
+  expected answers 418 and fails the test, and every run is checked for tokens on the wrong host and
+  secrets in the output. **Mount exact addresses, query included.**
+- Tests never use the real credential store.
+- `docs/command-reference.md` and the table in `docs/auth.md` are generated. After changing a command,
+  run `SPO_UPDATE_DOCS=1 cargo test --test documents`.
+
+## Before you finish
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+cargo build --release
+shellcheck contrib/*.sh tests/scripts/*.sh       # after changing a script
+tests/scripts/create-spo-app-test.sh             # the same
+actionlint && zizmor --offline .github/workflows # after changing a workflow
+```
+
+The toolchain is pinned in `rust-toolchain.toml`. Add user-visible changes to `CHANGELOG.md`.

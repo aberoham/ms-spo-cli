@@ -1,0 +1,986 @@
+//! The one transport (`docs/SPEC.md` section 4.5). No other file sends an
+//! HTTP request, which `tests/routes.rs` checks.
+//!
+//! - A request goes only to the exact origin of the resource its route
+//!   declares, with that resource's token. Paging links are held to the
+//!   same origin and the same collection. Redirects are disabled.
+//! - Every request is a `GET`, made at most `MAX_ATTEMPTS` times: again
+//!   after a connection error, a timeout, a cut-off body, HTTP 429, 502,
+//!   503 or 504, or a 500 whose code is not a known permanent one. The wait
+//!   is `Retry-After` (seconds or a date, up to `MAX_RETRY_AFTER`), or
+//!   exponential back-off with jitter.
+//! - The first 401 makes the token provider obtain a new token, unless it
+//!   carries a claims challenge, which only a new sign-in can answer.
+//! - A success is checked for its content type before it is parsed.
+//! - A download's 302 is followed by hand, once, to one of the tenant's own
+//!   hosts, without the token. The address is a secret.
+//! - Certificates are checked against the system's trust store, plus
+//!   `--ca-bundle`. Nothing turns the check off.
+
+use std::collections::{BTreeMap, HashSet};
+use std::io::Write;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use reqwest::header::{HeaderMap, ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE, LOCATION, RETRY_AFTER};
+use serde_json::Value;
+use url::Url;
+
+use crate::env::Clock;
+use crate::error::{
+    describe_wait, is_plain_code, is_sharepoint_code, ApiError, ErrorKind, Result, SpoError,
+};
+use crate::hosts::{self, Resource, TenantHosts};
+use crate::origin::Origin;
+use crate::output::sanitize;
+use crate::redact::{self, Redactor};
+use crate::routes::{Query, ReadRoute};
+use crate::token::TokenProvider;
+use crate::trace::{Exchange, LocationShown, TraceSink, TracedBody, TracedResponse};
+
+/// The largest JSON body read.
+pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+/// Attempts for one read, the first included.
+pub const MAX_ATTEMPTS: u32 = 3;
+/// Pages followed for one list.
+pub const MAX_PAGES: usize = 500;
+/// The longest `Retry-After` the client waits for. A longer one ends the
+/// read with the server's error, instead of a wait the person cannot see
+/// the end of.
+pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(60);
+/// A token must stay valid at least this long when a read is sent.
+pub const TOKEN_VALIDITY: Duration = Duration::from_secs(60);
+/// `--timeout 0`, and no `--timeout`, mean this.
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
+/// The largest `--timeout`.
+pub const MAX_TIMEOUT_SECONDS: u64 = 600;
+/// Microsoft asks for `NONISV|company|application/version` (Docs).
+pub const USER_AGENT: &str = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"));
+
+/// Where a command's log lines go: its redacted stderr.
+pub type Log<'a> = &'a mut (dyn Write + Send);
+
+/// The HTTP client, made once per run and used for sign-in and for
+/// everything else.
+#[derive(Debug, Clone)]
+pub struct HttpClient(reqwest::Client);
+
+impl HttpClient {
+    /// `ca_bundle` is a PEM file of certificates to trust besides the
+    /// system's.
+    pub fn new(ca_bundle: Option<&Path>) -> Result<Self> {
+        let mut builder = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(USER_AGENT);
+        if let Some(path) = ca_bundle {
+            let refused = |why: &str| SpoError::message(format!("the --ca-bundle file {why}"));
+            let pem = std::fs::read(path)
+                .map_err(|error| refused(&format!("could not be read: {error}")))?;
+            let certificates = reqwest::Certificate::from_pem_bundle(&pem)
+                .map_err(|_| refused("is not a PEM file of certificates"))?;
+            if certificates.is_empty() {
+                return Err(refused("holds no certificate"));
+            }
+            for certificate in certificates {
+                builder = builder.add_root_certificate(certificate);
+            }
+        }
+        Ok(Self(builder.build()?))
+    }
+
+    /// One form `POST` to the identity platform, never retried here. The
+    /// error is a short reason, without the address.
+    pub(crate) async fn post_form(
+        &self,
+        url: Url,
+        form: &[(&str, &str)],
+        timeout: Duration,
+        maximum: usize,
+    ) -> std::result::Result<(u16, Vec<u8>), String> {
+        let response = self
+            .0
+            .post(url)
+            .timeout(timeout)
+            .form(form)
+            .send()
+            .await
+            .map_err(|error| transport_failure(&error))?;
+        let status = response.status().as_u16();
+        match read_body(response, maximum).await {
+            Ok(body) => Ok((status, body)),
+            Err(BodyFailure::TooLarge) => Err(format!("the response exceeds {maximum} bytes")),
+            Err(BodyFailure::Cut(reason)) => Err(reason),
+        }
+    }
+}
+
+enum BodyFailure {
+    TooLarge,
+    Cut(String),
+}
+
+async fn read_body(
+    mut response: reqwest::Response,
+    maximum: usize,
+) -> std::result::Result<Vec<u8>, BodyFailure> {
+    if response
+        .content_length()
+        .is_some_and(|length| length > maximum as u64)
+    {
+        return Err(BodyFailure::TooLarge);
+    }
+    let mut body = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if body.len().saturating_add(chunk.len()) > maximum => {
+                return Err(BodyFailure::TooLarge)
+            }
+            Ok(Some(chunk)) => body.extend_from_slice(&chunk),
+            Ok(None) => return Ok(body),
+            Err(error) if error.is_timeout() => {
+                return Err(BodyFailure::Cut("the response timed out".to_owned()))
+            }
+            Err(_) => return Err(BodyFailure::Cut("the response was cut off".to_owned())),
+        }
+    }
+}
+
+/// A request that got no response. reqwest's own message names the
+/// address, which could carry a secret, so only the kind is kept.
+fn transport_failure(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        "the request timed out"
+    } else if error.is_connect() {
+        "the connection failed (no network, a proxy, or a certificate that is not trusted)"
+    } else {
+        "the request failed"
+    }
+    .to_owned()
+}
+
+/// How a transport is set up, from `Env`, the global flags and the
+/// sign-in.
+pub struct Settings {
+    pub hosts: Option<TenantHosts>,
+    /// `Env::host_map`.
+    pub host_map: Option<BTreeMap<String, Url>>,
+    /// Per request, the body included; for a download, per wait for data.
+    pub timeout: Duration,
+    /// Log each request and its outcome.
+    pub verbose: bool,
+    pub trace: Option<Arc<TraceSink>>,
+    /// The account named in a refusal.
+    pub account: String,
+}
+
+/// The transport. It holds the token provider, never a token.
+pub struct Transport {
+    http: HttpClient,
+    settings: Settings,
+    tokens: Arc<dyn TokenProvider>,
+    redactor: Arc<Redactor>,
+    clock: Arc<dyn Clock>,
+    trace_failed: AtomicBool,
+    waited: Mutex<Duration>,
+}
+
+impl std::fmt::Debug for Transport {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Transport")
+            .field("hosts", &self.settings.hosts)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The elements of a collection, across pages. Each stays raw JSON, so one
+/// odd element cannot fail the list.
+#[derive(Debug, Default)]
+pub struct Listing {
+    pub items: Vec<Value>,
+    /// Why the list stopped before its last page, if it did.
+    pub stopped: Option<String>,
+    /// `--limit` left something out.
+    pub limited: bool,
+}
+
+/// A complete response.
+struct Reply {
+    status: u16,
+    headers: HeaderMap,
+    body: Vec<u8>,
+}
+
+/// What one attempt produced.
+enum Attempt {
+    Reply(Reply),
+    /// No complete response. Tried again.
+    Transient(String),
+    /// Refused without another attempt.
+    Refused(SpoError),
+}
+
+impl Transport {
+    pub fn new(
+        http: HttpClient,
+        settings: Settings,
+        tokens: Arc<dyn TokenProvider>,
+        redactor: Arc<Redactor>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        Self {
+            http,
+            settings,
+            tokens,
+            redactor,
+            clock,
+            trace_failed: AtomicBool::new(false),
+            waited: Mutex::default(),
+        }
+    }
+
+    pub fn hosts(&self) -> Option<&TenantHosts> {
+        self.settings.hosts.as_ref()
+    }
+
+    /// How long this run waited because a server asked it to, or between
+    /// attempts.
+    pub fn waited(&self) -> Duration {
+        *self
+            .waited
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// One read whose answer must be a JSON object.
+    pub async fn get(&self, route: &ReadRoute, query: Query<'_>, log: Log<'_>) -> Result<Value> {
+        let url = route.url(self.hosts(), query)?;
+        let reply = self.fetch(route.resource(), &url, log).await?;
+        self.json(&url, reply)
+    }
+
+    /// Every page of a collection, or the first `limit` elements. It
+    /// follows only links to the same collection, and stops at a repeated
+    /// link and after `MAX_PAGES` pages. A failure after the first page
+    /// keeps what was read and says so in `Listing::stopped`.
+    pub async fn list(
+        &self,
+        route: &ReadRoute,
+        query: Query<'_>,
+        limit: Option<usize>,
+        log: Log<'_>,
+    ) -> Result<Listing> {
+        let own = route.url(self.hosts(), query)?;
+        let origin = Origin::of(&own);
+        let mut listing = Listing::default();
+        let mut seen = HashSet::new();
+        let mut url = own.clone();
+        for page in 0..MAX_PAGES {
+            seen.insert(url.as_str().to_owned());
+            let read = match self.fetch(route.resource(), &url, &mut *log).await {
+                Ok(reply) => self.json(&url, reply),
+                Err(error) => Err(error),
+            };
+            let mut body = match read {
+                Ok(body) => body,
+                Err(error) if page == 0 => return Err(error),
+                Err(error) => {
+                    listing.stopped = Some(format!("page {} failed: {error}", page + 1));
+                    return Ok(listing);
+                }
+            };
+            match body.get_mut("value").map(Value::take) {
+                Some(Value::Array(items)) => listing.items.extend(items),
+                _ if page == 0 => {
+                    return Err(SpoError::message("the server's list has no value array"))
+                }
+                _ => {
+                    listing.stopped = Some(format!("page {} has no value array", page + 1));
+                    return Ok(listing);
+                }
+            }
+            let next = body
+                .get("@odata.nextLink")
+                .or_else(|| body.get("odata.nextLink"))
+                .filter(|link| !link.is_null());
+            if let Some(limit) = limit {
+                if listing.items.len() > limit || (listing.items.len() == limit && next.is_some()) {
+                    listing.items.truncate(limit);
+                    listing.limited = true;
+                    return Ok(listing);
+                }
+            }
+            let Some(next) = next else {
+                return Ok(listing);
+            };
+            let next = next.as_str().and_then(|text| Url::parse(text).ok());
+            listing.stopped = match next {
+                None => Some("the link to the next page could not be read".to_owned()),
+                Some(next) if Origin::of(&next) != origin => Some(format!(
+                    "the link to the next page leads to another host ({}), so it was not followed",
+                    host_of(&next)
+                )),
+                Some(next) if !ReadRoute::same_collection(&own, &next) => {
+                    Some("the link to the next page leads to another list".to_owned())
+                }
+                Some(next) if seen.contains(next.as_str()) => {
+                    Some("the server repeated a page link before the list ended".to_owned())
+                }
+                Some(next) => {
+                    url = next;
+                    continue;
+                }
+            };
+            return Ok(listing);
+        }
+        listing.stopped = Some(format!("the list did not end within {MAX_PAGES} pages"));
+        Ok(listing)
+    }
+
+    /// The retry loop for one read. A 2xx or a 3xx is a reply; anything
+    /// else becomes an error here.
+    async fn fetch(&self, resource: Resource, url: &Url, log: Log<'_>) -> Result<Reply> {
+        let origin = Origin::of(&hosts::base(resource, self.hosts())?);
+        if origin.is_none() || Origin::of(url) != origin {
+            return Err(SpoError::ForeignOrigin {
+                what: "request address",
+                host: host_of(url),
+            });
+        }
+        let host = host_of(url);
+        let shown = self.shown(url);
+        let mut attempt = 1;
+        let mut renewed = false;
+        loop {
+            let token = self.tokens.token(resource, TOKEN_VALIDITY).await;
+            // What the provider tried before it failed is worth showing too.
+            self.log_notes(&mut *log);
+            let token = token.map_err(|error| SpoError::TokenUnavailable {
+                host: host.clone(),
+                source: Box::new(error),
+            })?;
+            if token.resource != resource {
+                return Err(SpoError::message(
+                    "refusing to send a token to a host it was not issued for",
+                ));
+            }
+            self.log(&mut *log, &format!("GET {shown}"));
+            let started = self.clock.elapsed();
+            let outcome = self.attempt(url, Some(token.expose())).await;
+            drop(token);
+            let took = self.clock.elapsed().saturating_sub(started).as_millis();
+            self.record(url, &outcome, &mut *log);
+            let reply = match outcome {
+                Attempt::Reply(reply) => reply,
+                Attempt::Refused(error) => return Err(error),
+                Attempt::Transient(reason) => {
+                    self.log(&mut *log, &format!("{reason} after {took} ms"));
+                    if attempt == MAX_ATTEMPTS {
+                        return Err(SpoError::Unreachable {
+                            host,
+                            reason,
+                            attempts: attempt,
+                        });
+                    }
+                    self.wait(backoff(attempt)?, attempt, &mut *log).await;
+                    attempt += 1;
+                    continue;
+                }
+            };
+            let correlation = correlation_id(&reply.headers);
+            self.log(
+                &mut *log,
+                &format!(
+                    "HTTP {} in {took} ms{}",
+                    reply.status,
+                    if correlation.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", correlation id {}", self.clean(&correlation))
+                    }
+                ),
+            );
+            if (200..400).contains(&reply.status) {
+                return Ok(reply);
+            }
+            let error = self.refusal(&host, &reply);
+            if attempt == MAX_ATTEMPTS {
+                return Err(SpoError::Api(Box::new(error)));
+            }
+            if error.kind == ErrorKind::TokenRefused && !renewed {
+                renewed = true;
+                self.log(&mut *log, "getting a new token after HTTP 401");
+                self.tokens.invalidate(resource).await;
+                attempt += 1;
+                continue;
+            }
+            let again = match reply.status {
+                429 | 502 | 503 | 504 => true,
+                500 => !ErrorKind::is_permanent(500, &error.code),
+                _ => false,
+            };
+            if !again {
+                return Err(SpoError::Api(Box::new(error)));
+            }
+            let wait = match header(&reply.headers, RETRY_AFTER.as_str())
+                .and_then(|value| retry_after(&value, self.clock.now()))
+            {
+                Some(asked) if asked > MAX_RETRY_AFTER => {
+                    return Err(SpoError::Api(Box::new(error)).context(format!(
+                        "the server asked for a wait of {}, longer than the {} this tool waits",
+                        describe_wait(asked),
+                        describe_wait(MAX_RETRY_AFTER)
+                    )))
+                }
+                Some(asked) => asked,
+                None => backoff(attempt)?,
+            };
+            self.wait(wait, attempt, &mut *log).await;
+            attempt += 1;
+        }
+    }
+
+    /// Where a file's content is served from: the address in the 302 that
+    /// Graph answers. The address is a secret from here on.
+    pub async fn content_address(&self, route: &ReadRoute, log: Log<'_>) -> Result<ContentAddress> {
+        let url = route.url(self.hosts(), &[])?;
+        let reply = self.fetch(route.resource(), &url, log).await?;
+        let location = header(&reply.headers, LOCATION.as_str())
+            .filter(|_| reply.status == 302)
+            .and_then(|text| Url::parse(&text).ok())
+            .ok_or_else(|| {
+                SpoError::message(format!(
+                    "Graph answered HTTP {} instead of a redirect to the file's content",
+                    reply.status
+                ))
+            })?;
+        let owned = self.hosts().is_some_and(|hosts| hosts.owns(&location));
+        if !owned {
+            return Err(SpoError::ForeignOrigin {
+                what: "download address",
+                host: host_of(&location),
+            }
+            .context(
+                "the file was not downloaded, because spo expects downloads to come from the \
+                 tenant's own hosts. If the host below belongs to Microsoft, please report it: \
+                 this rule has not been checked against a live tenant (docs/SPEC.md Q11)",
+            ));
+        }
+        Ok(ContentAddress(location))
+    }
+
+    /// Starts reading a file's content, without a token. A failure before
+    /// the first byte is `Attempted::Again` when it could pass.
+    pub async fn open_content(&self, address: &ContentAddress, log: Log<'_>) -> Opened {
+        let host = address.host();
+        self.log(
+            &mut *log,
+            &format!("GET https://{host}/[pre-authenticated address]"),
+        );
+        let sent = match self.wire(&address.0) {
+            None => Err("the connection failed".to_owned()),
+            Some(wire) => {
+                let request = self
+                    .http
+                    .0
+                    .get(wire)
+                    // The bytes as stored: a compressed answer would hide
+                    // their length.
+                    .header(ACCEPT_ENCODING, "identity")
+                    .send();
+                match tokio::time::timeout(self.settings.timeout, request).await {
+                    Ok(Ok(response)) => Ok(response),
+                    Ok(Err(error)) => Err(transport_failure(&error)),
+                    Err(_) => Err("the request timed out".to_owned()),
+                }
+            }
+        };
+        // What the trace shows for the address: its host alone.
+        let public = Url::parse(&format!("https://{host}/pre-authenticated"));
+        match sent {
+            Err(reason) => {
+                if let Ok(url) = &public {
+                    self.record_exchange(url, None, Some(&reason), &mut *log);
+                }
+                Opened::Again(SpoError::Unreachable {
+                    host,
+                    reason,
+                    attempts: 1,
+                })
+            }
+            Ok(response) => {
+                let status = response.status().as_u16();
+                if let Ok(url) = &public {
+                    self.record_exchange(
+                        url,
+                        Some(TracedResponse {
+                            status,
+                            headers: response.headers(),
+                            body: TracedBody::Omitted {
+                                bytes: response.content_length().unwrap_or(0),
+                            },
+                            location: LocationShown::HostOnly,
+                        }),
+                        None,
+                        &mut *log,
+                    );
+                }
+                self.log(&mut *log, &format!("HTTP {status}"));
+                if status == 200 {
+                    return Opened::Content(Content {
+                        length: response.content_length(),
+                        response,
+                        idle: self.settings.timeout,
+                    });
+                }
+                let error = self.refusal(
+                    &host,
+                    &Reply {
+                        status,
+                        headers: response.headers().clone(),
+                        body: Vec::new(),
+                    },
+                );
+                let error = SpoError::Api(Box::new(error)).context("downloading the content");
+                // The address lives for minutes, so a refused one is worth
+                // asking for again.
+                if matches!(status, 401 | 403 | 404 | 408 | 410 | 429 | 500..=599) {
+                    Opened::Again(error)
+                } else {
+                    Opened::Refused(error)
+                }
+            }
+        }
+    }
+
+    /// Waits between two attempts of a download.
+    pub async fn wait_again(&self, attempt: u32, log: Log<'_>) -> Result<()> {
+        self.wait(backoff(attempt)?, attempt, log).await;
+        Ok(())
+    }
+
+    /// Where the request really goes: the address itself in production, the
+    /// host's mock server in tests, and nowhere for a host without one.
+    fn wire(&self, url: &Url) -> Option<Url> {
+        let Some(map) = &self.settings.host_map else {
+            return Some(url.clone());
+        };
+        let mock = map.get(url.host_str()?)?;
+        let mut wire = url.clone();
+        wire.set_scheme(mock.scheme()).ok()?;
+        wire.set_host(mock.host_str()).ok()?;
+        wire.set_port(mock.port()).ok()?;
+        Some(wire)
+    }
+
+    /// Sends one `GET` and reads its answer. For a success, a body that is
+    /// cut off is transient and one over the limit is refused. For any
+    /// other status, the status and headers are what matter, so a body that
+    /// cannot be read in full is dropped.
+    async fn attempt(&self, url: &Url, token: Option<&str>) -> Attempt {
+        let Some(wire) = self.wire(url) else {
+            return Attempt::Transient("the connection failed".to_owned());
+        };
+        let mut request = self
+            .http
+            .0
+            .get(wire)
+            .timeout(self.settings.timeout)
+            // Graph ignores the parameter; SharePoint answers without the
+            // metadata it would otherwise add to every object.
+            .header(ACCEPT, "application/json;odata=nometadata");
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        let response = match request.send().await {
+            Ok(response) => response,
+            // In practice a stored token that is not a valid header value,
+            // which fails the same way again.
+            Err(error) if error.is_builder() => {
+                return Attempt::Refused(SpoError::message(
+                    "the request could not be built, because the saved token is damaged; run \
+                     'spo auth login' again",
+                ))
+            }
+            Err(error) => return Attempt::Transient(transport_failure(&error)),
+        };
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let body = match read_body(response, MAX_RESPONSE_BYTES).await {
+            Ok(body) => body,
+            Err(_) if !(200..300).contains(&status) => Vec::new(),
+            Err(BodyFailure::Cut(reason)) => return Attempt::Transient(reason),
+            Err(BodyFailure::TooLarge) => {
+                return Attempt::Refused(SpoError::message(format!(
+                    "{}'s response exceeds {MAX_RESPONSE_BYTES} bytes",
+                    host_of(url)
+                )))
+            }
+        };
+        self.register_secrets(&headers, &body);
+        Attempt::Reply(Reply {
+            status,
+            headers,
+            body,
+        })
+    }
+
+    /// Registers every pre-authenticated address in an answer, before
+    /// anything is logged or traced: a redirect's `Location`, and the
+    /// `@microsoft.graph.downloadUrl` that Graph adds to files.
+    fn register_secrets(&self, headers: &HeaderMap, body: &[u8]) {
+        fn walk(value: &Value, found: &mut Vec<String>) {
+            match value {
+                Value::Object(object) => {
+                    for (key, member) in object {
+                        match member {
+                            Value::String(text) if key.ends_with("ownloadUrl") => {
+                                found.push(text.clone());
+                            }
+                            other => walk(other, found),
+                        }
+                    }
+                }
+                Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
+                _ => {}
+            }
+        }
+        let mut found: Vec<String> = header(headers, LOCATION.as_str()).into_iter().collect();
+        if body.windows(10).any(|window| window == b"ownloadUrl") {
+            if let Ok(value) = serde_json::from_slice(body) {
+                walk(&value, &mut found);
+            }
+        }
+        for address in found {
+            register_address(&address, &self.redactor);
+        }
+    }
+
+    /// The JSON object in a success: status first, then content type, then
+    /// the parse (R-13).
+    fn json(&self, url: &Url, reply: Reply) -> Result<Value> {
+        let kind = header(&reply.headers, CONTENT_TYPE.as_str()).unwrap_or_default();
+        let kind = kind.split(';').next().unwrap_or_default().trim().to_owned();
+        let unexpected = |kind: String| {
+            let start: String = String::from_utf8_lossy(&reply.body)
+                .chars()
+                .take(400)
+                .collect();
+            let start: String = self.clean(&start).chars().take(80).collect();
+            SpoError::UnexpectedBody {
+                host: host_of(url),
+                status: reply.status,
+                kind,
+                start: if start.trim().is_empty() {
+                    "(nothing)".to_owned()
+                } else {
+                    start
+                },
+            }
+        };
+        if reply.status >= 300 {
+            return Err(unexpected("a redirect".to_owned()));
+        }
+        if !kind.is_empty() && !kind.to_ascii_lowercase().contains("json") {
+            return Err(unexpected(self.clean(&kind)));
+        }
+        match serde_json::from_slice::<Value>(&reply.body) {
+            Ok(value @ Value::Object(_)) => Ok(value),
+            _ => Err(unexpected("something".to_owned())),
+        }
+    }
+
+    /// A refusal, from the allow-listed fields of its body and headers.
+    fn refusal(&self, host: &str, reply: &Reply) -> ApiError {
+        let body: Value = serde_json::from_slice(&reply.body).unwrap_or_default();
+        // Graph: `error.code`, `error.message`. SharePoint: `odata.error`
+        // (or `error`) with `message.value`.
+        let error = body
+            .get("error")
+            .or_else(|| body.get("odata.error"))
+            .cloned()
+            .unwrap_or_default();
+        let text = |value: Option<&Value>| -> String {
+            value
+                .and_then(Value::as_str)
+                .map(|text| self.clean(text))
+                .unwrap_or_default()
+        };
+        let message = match error.get("message") {
+            Some(Value::Object(message)) => text(message.get("value")),
+            other => text(other),
+        };
+        let code = error
+            .get("code")
+            .and_then(Value::as_str)
+            // A code that is not of a known form could hold tenant text.
+            .filter(|code| is_plain_code(code) || is_sharepoint_code(code))
+            .map(|code| self.clean(code))
+            .unwrap_or_default();
+        let inner = error.get("innerError").or_else(|| error.get("innererror"));
+        let correlation_id = match correlation_id(&reply.headers) {
+            id if id.is_empty() => text(inner.and_then(|inner| inner.get("request-id"))),
+            id => self.clean(&id),
+        };
+        let challenge = reply
+            .headers
+            .get_all("www-authenticate")
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .any(|value| value.contains("insufficient_claims") || value.contains("claims=\""));
+        ApiError {
+            kind: ErrorKind::classify(reply.status, &code, challenge),
+            host: host.to_owned(),
+            account: self.settings.account.clone(),
+            status: reply.status,
+            code,
+            message: message.chars().take(500).collect(),
+            correlation_id,
+            date: header(&reply.headers, "date")
+                .map(|date| self.clean(&date))
+                .unwrap_or_default(),
+            causes: Vec::new(),
+        }
+    }
+
+    /// Server text as it may be shown on one line.
+    fn clean(&self, text: &str) -> String {
+        sanitize(&redact::shown(text, &self.redactor))
+    }
+
+    fn shown(&self, url: &Url) -> String {
+        sanitize(&self.redactor.redact(&redact::url(url, &self.redactor)))
+    }
+
+    fn record(&self, url: &Url, outcome: &Attempt, log: Log<'_>) {
+        match outcome {
+            Attempt::Reply(reply) => self.record_exchange(
+                url,
+                Some(TracedResponse {
+                    status: reply.status,
+                    headers: &reply.headers,
+                    body: TracedBody::Json(&reply.body),
+                    location: LocationShown::HostOnly,
+                }),
+                None,
+                log,
+            ),
+            Attempt::Transient(reason) => self.record_exchange(url, None, Some(reason), log),
+            Attempt::Refused(error) => {
+                self.record_exchange(url, None, Some(&error.to_string()), log);
+            }
+        }
+    }
+
+    /// Writes an exchange to the trace, if one is open. A trace that cannot
+    /// be written is reported once, and the command goes on.
+    fn record_exchange(
+        &self,
+        url: &Url,
+        response: Option<TracedResponse<'_>>,
+        error: Option<&str>,
+        log: Log<'_>,
+    ) {
+        let Some(trace) = &self.settings.trace else {
+            return;
+        };
+        let exchange = Exchange {
+            method: "GET",
+            url,
+            request_body: None,
+            response,
+            error,
+        };
+        if let Err(error) = trace.record(&exchange) {
+            if !self.trace_failed.swap(true, Ordering::Relaxed) {
+                let _ = writeln!(
+                    log,
+                    "warning: could not write a trace file: {}",
+                    sanitize(&error.to_string())
+                );
+            }
+        }
+    }
+
+    fn log(&self, log: Log<'_>, line: &str) {
+        if self.settings.verbose {
+            let _ = writeln!(log, "[verbose] {line}");
+        }
+    }
+
+    /// Writes what the token provider did, before the request it was for.
+    fn log_notes(&self, log: Log<'_>) {
+        for note in self.tokens.take_notes() {
+            self.log(&mut *log, &sanitize(&self.redactor.redact(&note)));
+        }
+    }
+
+    async fn wait(&self, wait: Duration, attempt: u32, log: Log<'_>) {
+        self.log(
+            log,
+            &format!(
+                "waiting {} ms before attempt {} of {MAX_ATTEMPTS}",
+                wait.as_millis(),
+                attempt + 1
+            ),
+        );
+        *self
+            .waited
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) += wait;
+        self.clock.sleep(wait).await;
+    }
+}
+
+/// A pre-authenticated address. It can be used only through the transport,
+/// and only its host can be shown.
+pub struct ContentAddress(Url);
+
+impl ContentAddress {
+    pub fn host(&self) -> String {
+        host_of(&self.0)
+    }
+}
+
+impl std::fmt::Debug for ContentAddress {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "ContentAddress({}, …)", self.host())
+    }
+}
+
+/// What came of asking for a file's content.
+pub enum Opened {
+    Content(Content),
+    /// It failed in a way another attempt may not.
+    Again(SpoError),
+    Refused(SpoError),
+}
+
+/// A file's content as it arrives.
+pub struct Content {
+    response: reqwest::Response,
+    /// `Content-Length`, when the server gave one.
+    pub length: Option<u64>,
+    idle: Duration,
+}
+
+impl Content {
+    /// The next bytes, `None` at the end, or why there are none.
+    pub async fn chunk(&mut self) -> std::result::Result<Option<impl AsRef<[u8]>>, String> {
+        match tokio::time::timeout(self.idle, self.response.chunk()).await {
+            Ok(Ok(chunk)) => Ok(chunk),
+            Ok(Err(_)) => Err("the download was cut off".to_owned()),
+            Err(_) => Err("no data arrived in time".to_owned()),
+        }
+    }
+}
+
+/// Registers an address that is itself a credential: whole, and each part
+/// long enough to be the secret in it.
+pub fn register_address(address: &str, redactor: &Redactor) {
+    redactor.register(address);
+    let Ok(url) = Url::parse(address) else { return };
+    redactor.register(url.as_str());
+    for (_, value) in url.query_pairs() {
+        if value.len() >= 16 {
+            redactor.register(&value);
+        }
+    }
+}
+
+fn host_of(url: &Url) -> String {
+    sanitize(url.host_str().unwrap_or("[no host]"))
+}
+
+/// SharePoint's id for a request, else Graph's.
+fn correlation_id(headers: &HeaderMap) -> String {
+    header(headers, "sprequestguid")
+        .or_else(|| header(headers, "request-id"))
+        .unwrap_or_default()
+}
+
+fn header(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+}
+
+/// Between half and all of 500 ms × 2^(attempt − 1), so that several
+/// clients turned away together do not come back together.
+fn backoff(attempt: u32) -> Result<Duration> {
+    let full = 500_u64 << attempt.saturating_sub(1).min(6);
+    let random = getrandom::u32()
+        .map_err(|error| SpoError::message(format!("no random numbers: {error}")))?;
+    let half = full / 2;
+    Ok(Duration::from_millis(half + u64::from(random) % (half + 1)))
+}
+
+/// A `Retry-After` value: whole seconds, or an HTTP date, counted from
+/// `now`. A date in the past means no wait. Anything else is ignored.
+fn retry_after(value: &str, now: jiff::Timestamp) -> Option<Duration> {
+    let value = value.trim();
+    if let Ok(seconds) = value.parse::<u64>() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let date = jiff::fmt::rfc2822::parse(value).ok()?;
+    Some(Duration::try_from(date.timestamp().duration_since(now)).unwrap_or(Duration::ZERO))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backoff_grows_and_stays_within_its_jitter() {
+        for attempt in 1..=3 {
+            let full = 500 << (attempt - 1);
+            for _ in 0..50 {
+                let wait = backoff(attempt).unwrap().as_millis();
+                assert!((full / 2..=full).contains(&wait), "{attempt}: {wait}");
+            }
+        }
+        assert!(backoff(u32::MAX).is_ok());
+    }
+
+    #[test]
+    fn retry_after_takes_seconds_or_an_http_date() {
+        let now = crate::env::test_epoch();
+        assert_eq!(retry_after("7", now), Some(Duration::from_secs(7)));
+        assert_eq!(
+            retry_after("Mon, 05 Jan 2026 09:00:12 GMT", now),
+            Some(Duration::from_secs(12))
+        );
+        assert_eq!(
+            retry_after("Mon, 05 Jan 2026 08:00:00 GMT", now),
+            Some(Duration::ZERO)
+        );
+        assert_eq!(retry_after("soon", now), None);
+        assert_eq!(retry_after("-1", now), None);
+    }
+
+    #[test]
+    fn a_ca_bundle_must_hold_certificates() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        for text in ["", "not a certificate"] {
+            std::fs::write(file.path(), text).unwrap();
+            let error = HttpClient::new(Some(file.path())).unwrap_err().to_string();
+            assert!(error.contains("--ca-bundle"), "{error}");
+        }
+        assert!(HttpClient::new(Some(Path::new("/nonexistent"))).is_err());
+        assert!(HttpClient::new(None).is_ok());
+    }
+
+    #[test]
+    fn an_address_that_is_a_credential_is_registered_whole_and_in_its_long_parts() {
+        let redactor = Redactor::new();
+        register_address(
+            "https://contoso.sharepoint.com/x?UniqueId=1&tempauth=canary-tempauth-0001",
+            &redactor,
+        );
+        assert_eq!(redactor.redact("canary-tempauth-0001"), "[redacted]");
+        assert_eq!(redactor.redact("UniqueId=1"), "UniqueId=1");
+    }
+}

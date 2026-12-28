@@ -1,0 +1,216 @@
+//! What each command needs, as data, and what can be said about whether an
+//! account has it (`docs/SPEC.md` section 6).
+//!
+//! A command declares its `Need` beside its definition, in `commands`.
+//! `spo doctor`, every command's `--help`, the causes given for a 403 and
+//! the table in `docs/auth.md` all come from that one declaration.
+
+use crate::commands;
+use crate::error::{ErrorKind, SpoError};
+use crate::hosts::Resource;
+use crate::token::{Access, Credential};
+
+/// What one command needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Need {
+    /// The command as typed after `spo`.
+    pub command: &'static str,
+    /// The least access level.
+    pub access: Access,
+    /// The hosts it cannot work without.
+    pub resources: &'static [Resource],
+    /// The Graph permissions of which one is enough, least first; empty
+    /// when it does not use Graph.
+    pub graph: &'static [&'static str],
+    /// The same for the SharePoint hosts.
+    pub sharepoint: &'static [&'static str],
+    /// A directory role it needs besides.
+    pub role: Option<&'static str>,
+    /// Whether the answer depends on the site or file it is used on.
+    pub per_site: bool,
+}
+
+/// Graph permissions that let a signed-in person read sites and files.
+pub const GRAPH_SITES: &[&str] = &[
+    "Sites.Read.All",
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All",
+];
+pub const GRAPH_FILES: &[&str] = &[
+    "Files.Read.All",
+    "Files.ReadWrite.All",
+    "Sites.Read.All",
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All",
+];
+pub const GRAPH_SETTINGS: &[&str] = &[
+    "SharePointTenantSettings.Read.All",
+    "SharePointTenantSettings.ReadWrite.All",
+];
+pub const SHAREPOINT_READ: &[&str] = &[
+    "AllSites.Read",
+    "AllSites.Write",
+    "AllSites.Manage",
+    "AllSites.FullControl",
+];
+
+/// Every declared need, in the order `doctor` shows them.
+pub fn needs() -> impl Iterator<Item = &'static Need> {
+    [
+        commands::site::NEEDS,
+        commands::file::NEEDS,
+        commands::access::NEEDS,
+        commands::admin::NEEDS,
+    ]
+    .into_iter()
+    .flatten()
+}
+
+pub fn need(command: &str) -> Option<&'static Need> {
+    needs().find(|need| need.command == command)
+}
+
+impl Need {
+    /// The paragraph `--help` ends with.
+    pub fn help(&self) -> String {
+        let mut lines = vec![format!("Needs:\n  access level   {}", self.access.as_str())];
+        if let Some(least) = self.graph.first() {
+            lines.push(format!("  Graph          {least}"));
+        }
+        if let Some(least) = self.sharepoint.first() {
+            lines.push(format!("  SharePoint     {least}"));
+        }
+        if let Some(role) = self.role {
+            lines.push(format!("  role           {role}"));
+        }
+        if self.per_site {
+            lines.push("  and permission on the site or file itself".to_owned());
+        }
+        lines.push(format!(
+            "'spo doctor --for \"{}\"' checks these for your sign-in.",
+            self.command
+        ));
+        lines.join("\n")
+    }
+}
+
+/// An answer that keeps "no" apart from "could not tell".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Have,
+    Missing,
+    Unknown,
+}
+
+impl Status {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Have => "have",
+            Self::Missing => "missing",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Whether a token's scope holds one of `sufficient`. `None` when it cannot
+/// be told: no scope was returned, or it names only selected sites.
+pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
+    let held: Vec<String> = scope
+        .split_whitespace()
+        .map(|part| {
+            part.rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+        })
+        .collect();
+    if sufficient
+        .iter()
+        .any(|wanted| held.contains(&wanted.to_ascii_lowercase()))
+    {
+        return Some(true);
+    }
+    let selected = held.iter().any(|part| part.ends_with(".selected"));
+    (!held.is_empty() && !selected && held != [".default"]).then_some(false)
+}
+
+/// Adds to a 403 the causes that fit what is known, most likely first
+/// (`docs/SPEC.md` section 6.4). It offers them as possibilities: the
+/// response itself says only "no".
+pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
+    let Some(refusal) = error.api_mut() else {
+        return;
+    };
+    if refusal.kind != ErrorKind::AccessDenied || !refusal.causes.is_empty() {
+        return;
+    }
+    let resource = if refusal.host == crate::hosts::GRAPH_HOST {
+        Resource::Graph
+    } else {
+        credential
+            .hosts
+            .as_ref()
+            .and_then(|hosts| hosts.resource_of(&refusal.host))
+            .unwrap_or(Resource::Tenant)
+    };
+    let sufficient = match resource {
+        Resource::Graph => need.graph,
+        _ => need.sharepoint,
+    };
+    let scope = credential.scope(resource).unwrap_or_default();
+    let mut causes = Vec::new();
+    if let (Some(least), Some(false)) = (sufficient.first(), scope_holds(scope, sufficient)) {
+        causes.push(format!(
+            "the token for this host does not hold {least}, so an administrator has to consent \
+             to it"
+        ));
+    }
+    if let Some(role) = need.role {
+        causes.push(format!("the account does not have the role {role}"));
+    }
+    if need.per_site {
+        causes.push("the account has no permission on this site or file".to_owned());
+        if scope.to_ascii_lowercase().contains(".selected") {
+            causes.push("the app may use only selected sites, and this is not one".to_owned());
+        }
+        causes.push("the site is locked or archived".to_owned());
+        causes.push("Restricted Access Control limits the site to certain groups".to_owned());
+    }
+    causes.push("Conditional Access refuses this device or location".to_owned());
+    refusal.causes = causes;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_scope_is_read_with_or_without_its_resource_and_in_any_case() {
+        let holds = |scope: &str| scope_holds(scope, GRAPH_SITES);
+        assert_eq!(holds("openid Sites.Read.All"), Some(true));
+        assert_eq!(
+            holds("https://graph.microsoft.com/sites.fullcontrol.all"),
+            Some(true)
+        );
+        assert_eq!(holds("User.Read Files.Read.All"), Some(false));
+        assert_eq!(holds("Sites.Selected"), None);
+        assert_eq!(holds(""), None);
+        assert_eq!(
+            holds("https://contoso.sharepoint.com/.default"),
+            None,
+            "the request's own scope says nothing"
+        );
+    }
+
+    #[test]
+    fn a_command_is_declared_once() {
+        let mut names: Vec<&str> = needs().map(|need| need.command).collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count);
+        assert!(need("file list").is_some() && need("nothing").is_none());
+    }
+}

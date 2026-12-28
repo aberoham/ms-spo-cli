@@ -1,0 +1,51 @@
+[package]
+name = "ms-spo-cli"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+license = "MIT"
+description = "SharePoint Online from the terminal: find out what an account can do, look, and download, read-only"
+repository = "https://github.com/aberoham/ms-spo-cli"
+readme = "README.md"
+keywords = ["sharepoint", "microsoft-graph", "microsoft365", "onedrive", "cli"]
+categories = ["command-line-utilities"]
+exclude = ["/.github", "/tests/scripts", "/docs/research"]
+
+[[bin]]
+name = "spo"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.23"
+jiff = { version = "1", default-features = false, features = ["std"] }
+clap = { version = "4", features = ["derive", "env"] }
+dirs = "6"
+getrandom = "0.4"
+keyring = { version = "3", features = ["apple-native", "linux-native", "windows-native"] }
+# The system's own trust store (docs/SPEC.md section 4.5), not a bundled one.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "gzip", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "fs", "signal", "sync"] }
+url = "2"
+uuid = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[dev-dependencies]
+assert_cmd = "2"
+libc = "0.2"
+predicates = "3"
+proptest = "1"
+regex = "1"
+wiremock = "0.6"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

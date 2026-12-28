@@ -1,0 +1,197 @@
+//! Which requests the tool can send, checked in the source itself
+//! (`docs/SPEC.md` section 4.3).
+
+use std::path::{Path, PathBuf};
+
+use ms_spo_cli::hosts::{Resource, TenantHosts};
+use ms_spo_cli::path::{Place, ServerRelativePath};
+use ms_spo_cli::routes::{ReadRoute, Securable};
+
+fn sources(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .flat_map(|entry| {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
+/// Production code without comments: what precedes the unit tests.
+fn code(path: &Path) -> String {
+    let text = std::fs::read_to_string(path).unwrap();
+    let production = text.split("#[cfg(test)]\nmod tests").next().unwrap();
+    production
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn files_with(needle: &str) -> Vec<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found: Vec<String> = sources(&root)
+        .iter()
+        .filter(|path| code(path).contains(needle))
+        .map(|path| {
+            path.strip_prefix(&root)
+                .unwrap()
+                .display()
+                .to_string()
+                .replace('\\', "/")
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn only_the_transport_sends_http() {
+    assert_eq!(files_with(".send()"), ["http.rs"]);
+    assert_eq!(files_with("reqwest::Client"), ["http.rs"]);
+    // The one POST goes to the identity platform.
+    let http = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http.rs"));
+    assert_eq!(http.matches(".post(").count(), 1);
+    assert_eq!(files_with(".post_form("), ["auth.rs"]);
+    // The one `.delete(` is on the credential store.
+    assert_eq!(files_with(".delete("), ["secrets.rs"]);
+    for word in [".put(", ".patch(", "Method::", "X-HTTP-Method"] {
+        assert_eq!(files_with(word), [""; 0], "{word}");
+    }
+}
+
+#[test]
+fn nothing_turns_a_check_off_or_redeems_a_link() {
+    for word in [
+        "danger_accept",
+        "tls_built_in_root_certs(false)",
+        "redeemSharingLink",
+        "\"Prefer\"",
+        "\"prefer\"",
+        "PREFER",
+    ] {
+        assert_eq!(files_with(word), [""; 0], "{word}");
+    }
+}
+
+/// Every route, with the host it goes to. A new route changes this list,
+/// `docs/api-notes.md` and `docs/SPEC.md`.
+#[test]
+fn the_routes_are_exactly_these() {
+    let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+    let place = |path: &str| Place {
+        resource: Resource::Tenant,
+        path: ServerRelativePath::from_decoded(path).unwrap(),
+    };
+    let web = || place("/sites/a");
+    let id = || "I".to_owned();
+    let drive = || "D".to_owned();
+    let mine = |on| ReadRoute::MyPermissions {
+        web: web(),
+        on,
+        path: ServerRelativePath::from_decoded("/sites/a/b").unwrap(),
+    };
+    let routes = [
+        ReadRoute::RootSite,
+        ReadRoute::SiteSearch,
+        ReadRoute::SiteByPath(web()),
+        ReadRoute::SiteDrives { site: "S".into() },
+        ReadRoute::ItemByAddress {
+            address: "a".into(),
+        },
+        ReadRoute::ItemByPath {
+            drive: drive(),
+            parts: vec!["x y".into()],
+        },
+        ReadRoute::ItemByPath {
+            drive: drive(),
+            parts: vec![],
+        },
+        ReadRoute::Children {
+            drive: drive(),
+            item: id(),
+        },
+        ReadRoute::Versions {
+            drive: drive(),
+            item: id(),
+        },
+        ReadRoute::Content {
+            drive: drive(),
+            item: id(),
+        },
+        ReadRoute::TenantSettings,
+        ReadRoute::WebOf(web()),
+        ReadRoute::Web(web()),
+        ReadRoute::SiteCollection(web()),
+        ReadRoute::CurrentUser(place("/")),
+        ReadRoute::DocumentPath {
+            web: web(),
+            id: "00000000-0000-4000-8000-000000000051".parse().unwrap(),
+        },
+        mine(Securable::Web),
+        mine(Securable::File),
+        mine(Securable::Folder),
+        mine(Securable::List),
+    ];
+    // No wildcard arm: a new route does not compile until it is listed.
+    for route in &routes {
+        match route {
+            ReadRoute::RootSite
+            | ReadRoute::SiteSearch
+            | ReadRoute::SiteByPath(_)
+            | ReadRoute::SiteDrives { .. }
+            | ReadRoute::ItemByAddress { .. }
+            | ReadRoute::ItemByPath { .. }
+            | ReadRoute::Children { .. }
+            | ReadRoute::Versions { .. }
+            | ReadRoute::Content { .. }
+            | ReadRoute::TenantSettings
+            | ReadRoute::WebOf(_)
+            | ReadRoute::Web(_)
+            | ReadRoute::SiteCollection(_)
+            | ReadRoute::CurrentUser(_)
+            | ReadRoute::DocumentPath { .. }
+            | ReadRoute::MyPermissions { .. } => {}
+        }
+    }
+    let shown: Vec<String> = routes
+        .iter()
+        .map(|route| {
+            let url = route.url(Some(&hosts), &[]).unwrap();
+            let host = url.host_str().unwrap().split('.').next().unwrap();
+            let query = url.query().map(|q| format!("?{q}")).unwrap_or_default();
+            format!("{host} {}{query}", url.path())
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            "graph /v1.0/sites/root",
+            "graph /v1.0/sites",
+            "graph /v1.0/sites/contoso.sharepoint.com:/sites/a",
+            "graph /v1.0/sites/S/drives",
+            "graph /v1.0/shares/u!YQ/driveItem",
+            "graph /v1.0/drives/D/root:/x%20y",
+            "graph /v1.0/drives/D/root",
+            "graph /v1.0/drives/D/items/I/children",
+            "graph /v1.0/drives/D/items/I/versions",
+            "graph /v1.0/drives/D/items/I/content",
+            "graph /v1.0/admin/sharepoint/settings",
+            "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
+            "contoso /sites/a/_api/web",
+            "contoso /sites/a/_api/site",
+            "contoso /_api/web/currentuser",
+            "contoso /sites/a/_api/web/GetFileById('00000000-0000-4000-8000-000000000051')",
+            "contoso /sites/a/_api/web/EffectiveBasePermissions",
+            "contoso /sites/a/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
+             /ListItemAllFields/EffectiveBasePermissions",
+            "contoso /sites/a/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
+             /ListItemAllFields/EffectiveBasePermissions",
+            "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')/EffectiveBasePermissions",
+        ]
+    );
+}

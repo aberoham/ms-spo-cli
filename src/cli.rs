@@ -1,0 +1,796 @@
+//! The command line: global options, dispatch, and the printer that turns a
+//! command's `Outcome` or error into output and an exit code.
+//!
+//! The driver is adapted from `ms-spo-cli` (`src/cli.rs`).
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use clap::{error::ErrorKind, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
+use serde_json::{json, Value};
+
+use crate::capability;
+use crate::commands::{self, Session};
+use crate::env::Env;
+use crate::error::{describe_wait, Result, SpoError};
+use crate::http::{HttpClient, DEFAULT_TIMEOUT, MAX_TIMEOUT_SECONDS};
+use crate::output::{error_value, sanitize, sanitize_multiline, OutputFormat, OutputOptions};
+
+/// The command line. Clap never reads the process environment here: flag
+/// defaults come from `Env::vars` (see `FlagDefaults`).
+#[derive(Debug, Clone, Parser)]
+#[command(
+    name = "spo",
+    // Fixed, so usage reads `spo` and not `spo.exe` on Windows.
+    bin_name = "spo",
+    about = "SharePoint Online from the terminal: find out what your account can do, look, and \
+download. Read-only",
+    // `--version` and `-V` print what `spo version` prints (version_line).
+    version = VERSION,
+    propagate_version = true,
+    after_help = "\
+Examples:
+  spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
+  spo doctor
+  spo doctor --site /sites/finance
+  spo site list finance
+  spo file list '/sites/finance/Shared Documents'
+  spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
+
+Exit codes: 0 success, 1 failure, 4 finished but incomplete, 130 interrupted.",
+    next_help_heading = "Global Options"
+)]
+struct Cli {
+    #[command(flatten)]
+    globals: GlobalArgs,
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// The options every command takes.
+#[derive(Debug, Clone, Args)]
+#[command(next_help_heading = "Global Options")]
+struct GlobalArgs {
+    #[arg(
+        long,
+        global = true,
+        help = "Print JSON, as {\"results\": ..., \"count\": ...} [env: SPO_JSON=true]"
+    )]
+    json: bool,
+    #[arg(
+        long,
+        global = true,
+        help = "With --json, print the results without the {results, count} envelope \
+[env: SPO_RESULTS_ONLY=true]"
+    )]
+    results_only: bool,
+    #[arg(
+        long,
+        global = true,
+        help = "Print lists as tab-separated values with no header row [env: SPO_PLAIN=true]"
+    )]
+    plain: bool,
+    #[arg(
+        long,
+        global = true,
+        value_name = "COLS",
+        help = "Table or --plain columns to print, by header name, comma-separated \
+[env: SPO_SELECT]"
+    )]
+    select: Option<String>,
+    #[arg(
+        long,
+        global = true,
+        value_name = "EMAIL",
+        help = "Stored account to use, by its address or the upn recorded at sign-in, ignoring \
+case (default: the default account) [env: SPO_ACCOUNT]"
+    )]
+    account: Option<String>,
+    #[arg(
+        long,
+        global = true,
+        help = "Never prompt; a command that needs input fails instead [env: SPO_NO_INPUT=true]"
+    )]
+    no_input: bool,
+    #[arg(
+        short,
+        long,
+        global = true,
+        help = "Log each request and token refresh on stderr, without secrets [env: SPO_VERBOSE=true]"
+    )]
+    verbose: bool,
+    #[arg(
+        long,
+        global = true,
+        value_name = "SECS",
+        help = "Timeout for each request, and for each wait for data in a download; 0 means 60, at most 600 \
+[env: SPO_TIMEOUT]"
+    )]
+    timeout: Option<String>,
+    #[arg(
+        long,
+        global = true,
+        value_name = "DIR",
+        help = "Record each request and answer as a JSON file in DIR, without tokens or \
+request headers; the files hold tenant data [env: SPO_TRACE_DIR]"
+    )]
+    trace: Option<PathBuf>,
+    #[arg(
+        long,
+        global = true,
+        help = "In JSON, wrap text that tenant users wrote (names, titles, descriptions, paths, \
+addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true]"
+    )]
+    wrap_untrusted: bool,
+    #[arg(
+        long,
+        global = true,
+        value_name = "FILE",
+        help = "Trust the certificates in this PEM file besides the system's, for a proxy that \
+inspects TLS [env: SPO_CA_BUNDLE]"
+    )]
+    ca_bundle: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Subcommand)]
+enum Command {
+    #[command(about = "Sign in, refresh, check, list and sign out accounts")]
+    Auth {
+        #[command(subcommand)]
+        command: commands::auth::AuthCommand,
+    },
+    #[command(
+        about = "Show what this account can do, and what stops it",
+        long_about = commands::doctor::LONG_ABOUT,
+        after_help = commands::doctor::EXAMPLES
+    )]
+    Doctor(commands::doctor::DoctorArgs),
+    #[command(about = "Find sites and look at one")]
+    Site {
+        #[command(subcommand)]
+        command: commands::site::SiteCommand,
+    },
+    #[command(about = "List, look at and download files")]
+    File {
+        #[command(subcommand)]
+        command: commands::file::FileCommand,
+    },
+    #[command(about = "Show who may do what")]
+    Access {
+        #[command(subcommand)]
+        command: commands::access::AccessCommand,
+    },
+    #[command(about = "Tenant administration; needs a tenant role")]
+    Admin {
+        #[command(subcommand)]
+        command: commands::admin::AdminCommand,
+    },
+    #[command(about = "Print the version, commit and build target")]
+    Version,
+}
+
+/// Defaults for flags, from the `SPO_*` variables in `Env::vars`. The
+/// boolean ones accept `true` or `false`, and an empty or unset variable
+/// is `false`. The text ones are taken as given; an empty one is unset.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct FlagDefaults {
+    json: bool,
+    results_only: bool,
+    plain: bool,
+    no_input: bool,
+    verbose: bool,
+    wrap_untrusted: bool,
+    select: Option<String>,
+    account: Option<String>,
+    timeout: Option<String>,
+    trace_dir: Option<String>,
+    client_id: Option<String>,
+    tenant_id: Option<String>,
+    tenant_host: Option<String>,
+    ca_bundle: Option<String>,
+}
+
+impl FlagDefaults {
+    fn from_vars(vars: &BTreeMap<String, OsString>) -> std::result::Result<Self, String> {
+        let flag = |name: &str| match vars.get(name) {
+            None => Ok(false),
+            Some(value) if value.is_empty() || value == "false" => Ok(false),
+            Some(value) if value == "true" => Ok(true),
+            Some(_) => Err(format!("{name} must be true or false")),
+        };
+        let text = |name: &str| match vars.get(name) {
+            None => Ok(None),
+            Some(value) => match value.to_str() {
+                Some(text) if text.trim().is_empty() => Ok(None),
+                Some(text) => Ok(Some(text.trim().to_owned())),
+                None => Err(format!("{name} is not valid UTF-8")),
+            },
+        };
+        Ok(Self {
+            json: flag("SPO_JSON")?,
+            results_only: flag("SPO_RESULTS_ONLY")?,
+            plain: flag("SPO_PLAIN")?,
+            no_input: flag("SPO_NO_INPUT")?,
+            verbose: flag("SPO_VERBOSE")?,
+            wrap_untrusted: flag("SPO_WRAP_UNTRUSTED")?,
+            select: text("SPO_SELECT")?,
+            account: text("SPO_ACCOUNT")?,
+            timeout: text("SPO_TIMEOUT")?,
+            trace_dir: text("SPO_TRACE_DIR")?,
+            client_id: text("SPO_CLIENT_ID")?,
+            tenant_id: text("SPO_TENANT_ID")?,
+            tenant_host: text("SPO_TENANT_HOST")?,
+            ca_bundle: text("SPO_CA_BUNDLE")?,
+        })
+    }
+}
+
+/// The global settings a command reads, after flags and their variables
+/// are combined.
+#[derive(Debug, Clone, Default)]
+pub struct Globals {
+    pub account: Option<String>,
+    pub no_input: bool,
+    pub verbose: bool,
+    /// The per-request timeout, already resolved (`0` is the default).
+    pub timeout: Duration,
+    pub trace_dir: Option<PathBuf>,
+    pub ca_bundle: Option<PathBuf>,
+    pub client_id: Option<String>,
+    pub tenant_id: Option<String>,
+    pub tenant_host: Option<String>,
+}
+
+impl Globals {
+    /// An explicit flag wins over its variable. An explicit flag that is
+    /// blank is an error, never a fall back to the variable or the
+    /// default: `--account "$unset"` must not act on the default account.
+    fn new(cli: &GlobalArgs, defaults: &FlagDefaults) -> Result<Self> {
+        let path = |flag: &str, given: &Option<PathBuf>, default: &Option<String>| {
+            Ok::<_, SpoError>(match given {
+                Some(path) if path.to_string_lossy().trim().is_empty() => {
+                    return Err(SpoError::message(format!(
+                        "{flag} was given an empty value"
+                    )))
+                }
+                Some(path) => Some(path.clone()),
+                None => default.as_deref().map(PathBuf::from),
+            })
+        };
+        Ok(Self {
+            account: match cli.account.as_deref() {
+                Some(value) => Some(explicit("--account", value)?),
+                None => defaults.account.clone(),
+            },
+            no_input: cli.no_input || defaults.no_input,
+            verbose: cli.verbose || defaults.verbose,
+            timeout: match cli.timeout.as_deref() {
+                Some(value) => request_timeout("--timeout", &explicit("--timeout", value)?)?,
+                None => match defaults.timeout.as_deref() {
+                    Some(value) => request_timeout("SPO_TIMEOUT", value)?,
+                    None => DEFAULT_TIMEOUT,
+                },
+            },
+            trace_dir: path("--trace", &cli.trace, &defaults.trace_dir)?,
+            ca_bundle: path("--ca-bundle", &cli.ca_bundle, &defaults.ca_bundle)?,
+            client_id: defaults.client_id.clone(),
+            tenant_id: defaults.tenant_id.clone(),
+            tenant_host: defaults.tenant_host.clone(),
+        })
+    }
+
+    /// The run's HTTP client, for sign-in and for everything else.
+    pub fn http(&self) -> Result<HttpClient> {
+        HttpClient::new(self.ca_bundle.as_deref())
+    }
+}
+
+/// A per-request timeout in whole seconds: `0` means the default of
+/// 60, and at most `MAX_TIMEOUT_SECONDS`.
+fn request_timeout(name: &str, value: &str) -> Result<Duration> {
+    match value.trim().parse::<u64>() {
+        Ok(0) => Ok(DEFAULT_TIMEOUT),
+        Ok(seconds) if seconds <= MAX_TIMEOUT_SECONDS => Ok(Duration::from_secs(seconds)),
+        _ => Err(SpoError::message(format!(
+            "{name} must be a whole number of seconds from 0 to {MAX_TIMEOUT_SECONDS}"
+        ))),
+    }
+}
+
+/// The trimmed value of a flag given on the command line, refused when
+/// blank.
+pub fn explicit(flag: &str, value: &str) -> Result<String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(SpoError::message(format!(
+            "{flag} was given an empty value; pass a value or leave the flag out"
+        )));
+    }
+    Ok(value.to_owned())
+}
+
+/// `word` when it is exactly `--` and the long name of a flag of some
+/// command in the tree, compared with the tree's own names.
+fn known_long_flag(word: &str) -> Option<String> {
+    fn walk(command: &clap::Command, word: &str) -> Option<String> {
+        command
+            .get_arguments()
+            .filter_map(clap::Arg::get_long)
+            .map(|long| format!("--{long}"))
+            .find(|flag| flag == word)
+            .or_else(|| {
+                command
+                    .get_subcommands()
+                    .find_map(|subcommand| walk(subcommand, word))
+            })
+    }
+    // Building adds Clap's own `--help` and `--version`.
+    let mut tree = command();
+    tree.build();
+    walk(&tree, word)
+}
+
+/// The whole Clap tree, with each command's declared needs at the end of
+/// its help.
+#[doc(hidden)]
+pub fn command() -> clap::Command {
+    fn add(command: clap::Command, path: &[&str], text: &str) -> clap::Command {
+        match path {
+            [] => {
+                let examples = command
+                    .get_after_help()
+                    .map(|help| format!("{help}\n\n"))
+                    .unwrap_or_default();
+                command.after_help(format!("{examples}{text}"))
+            }
+            [first, rest @ ..] => command.mut_subcommand(first, |inner| add(inner, rest, text)),
+        }
+    }
+    capability::needs().fold(Cli::command(), |command, need| {
+        let path: Vec<&str> = need.command.split(' ').collect();
+        add(command, &path, &need.help())
+    })
+}
+
+/// What a command produced. Exit code 0 is success and 4 is a result that
+/// is not whole; a fatal error is an `Err` from the command, which the
+/// top-level printer turns into exit 1. `stdout_value` is the JSON document
+/// written to stdout, after redaction, when one was written in full.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outcome {
+    pub exit_code: i32,
+    pub stdout_value: Option<Value>,
+}
+
+impl Outcome {
+    pub fn finished(exit_code: i32, stdout_value: Option<Value>) -> Self {
+        Self {
+            exit_code,
+            stdout_value,
+        }
+    }
+
+    fn failure(stdout_value: Option<Value>) -> Self {
+        Self::finished(1, stdout_value)
+    }
+}
+
+/// Parses with the tree of `command`, whose help holds the needs.
+fn parse(args: &[OsString]) -> std::result::Result<Cli, clap::Error> {
+    let mut tree = command();
+    let matches = tree.try_get_matches_from_mut(args)?;
+    Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut tree))
+}
+
+/// Runs the process's own command line and returns its exit code.
+pub async fn execute() -> i32 {
+    execute_with(Env::production(), std::env::args_os())
+        .await
+        .exit_code
+}
+
+/// Runs one command line in-process against `env`. Everything the command
+/// prints goes to `env.stdout` and `env.stderr`, through the redactor; JSON
+/// is redacted as a value before it is serialised. A failure to write or
+/// flush stdout makes the exit code 1.
+#[doc(hidden)]
+pub async fn execute_with<I, T>(env: Env, args: I) -> Outcome
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString> + Clone,
+{
+    let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    drive(
+        env,
+        &args,
+        parse(&args).map(|cli| (cli.globals, cli.command)),
+        async |env: &mut Env, options: &OutputOptions, globals: &Globals, command: Command| {
+            run(env, options, globals, command).await
+        },
+    )
+    .await
+}
+
+/// Parses, runs and prints one command line: the flag defaults from
+/// `Env::vars`, the output options and globals, the command, then the
+/// document or error, and the checks that both streams were written.
+async fn drive<P>(
+    mut env: Env,
+    args: &[OsString],
+    parsed: std::result::Result<(GlobalArgs, P), clap::Error>,
+    command: impl AsyncFnOnce(&mut Env, &OutputOptions, &Globals, P) -> Result<Outcome>,
+) -> Outcome {
+    let defaults = FlagDefaults::from_vars(&env.vars);
+    // Read on its own, so that an invalid SPO_PLAIN or
+    // SPO_RESULTS_ONLY still gets its error in JSON when asked.
+    let json_default = env
+        .vars
+        .get("SPO_JSON")
+        .is_some_and(|value| value == "true");
+    let mut printer = Printer::default();
+    let mut outcome = match (parsed, defaults) {
+        (Ok((globals, payload)), Ok(defaults)) => {
+            let json_mode = output_format(&globals, &defaults) == OutputFormat::Json;
+            let result = match (
+                output_options(&globals, &defaults),
+                Globals::new(&globals, &defaults),
+            ) {
+                (Ok(options), Ok(globals)) => {
+                    let interrupt = env.interrupt.clone();
+                    // Dropping the command drops what it holds, such as the
+                    // temporary file of a download.
+                    tokio::select! {
+                        biased;
+                        result = command(&mut env, &options, &globals, payload) => result,
+                        () = interrupt.wait() => Err(SpoError::Interrupted),
+                    }
+                }
+                (Err(error), _) | (_, Err(error)) => Err(error),
+            };
+            match result {
+                Ok(outcome) => printer.deliver(&mut env, outcome),
+                // A command that failed because stdout refused its output
+                // gets the output diagnostic, not a second error.
+                Err(SpoError::Io(error)) if env.stdout.has_failed() => {
+                    printer.output_failed(&mut env, &error)
+                }
+                Err(error) if env.stdout.has_failed() => printer.output_failed(&mut env, &error),
+                Err(error) => {
+                    let mut outcome = printer.fail(&mut env, json_mode, &error);
+                    if matches!(error, SpoError::Interrupted) {
+                        outcome.exit_code = 130;
+                    }
+                    outcome
+                }
+            }
+        }
+        (Ok((globals, _)), Err(message)) => {
+            let usage = Cli::command().render_usage().to_string();
+            let message = format!(
+                "{message}\n\n{}\n\nFor more information, try '--help'.",
+                usage.trim_end()
+            );
+            printer.fail(
+                &mut env,
+                globals.json || (json_default && !globals.plain),
+                &SpoError::message(message),
+            )
+        }
+        (Err(error), _) => printer.parse_failure(&mut env, args, json_default, error),
+    };
+    if let Err(error) = env.stdout.finish() {
+        outcome = printer.output_failed(&mut env, &error);
+    }
+    // A run that opened a trace ends by saying what it wrote, whatever its
+    // outcome: the files hold tenant data, and the operator removes them.
+    // It is the last line on stderr; a run that could not say it fails.
+    if let Some(trace) = env.trace.take() {
+        if writeln!(env.stderr, "{}", trace.summary()).is_err() {
+            outcome.exit_code = 1;
+        }
+    }
+    if env.stderr.finish().is_err() {
+        outcome.exit_code = 1;
+    }
+    outcome
+}
+
+/// The output format: a flag given on the command line wins over the
+/// `SPO_*` variable behind the other one, so `--plain` overrides
+/// `SPO_JSON=true` and `--json` overrides `SPO_PLAIN=true`. With
+/// both flags, or both variables and no flag, JSON wins.
+fn output_format(cli: &GlobalArgs, defaults: &FlagDefaults) -> OutputFormat {
+    if cli.json {
+        OutputFormat::Json
+    } else if cli.plain {
+        OutputFormat::Plain
+    } else if defaults.json {
+        OutputFormat::Json
+    } else if defaults.plain {
+        OutputFormat::Plain
+    } else {
+        OutputFormat::Table
+    }
+}
+
+fn output_options(cli: &GlobalArgs, defaults: &FlagDefaults) -> Result<OutputOptions> {
+    let select = match cli.select.as_deref() {
+        Some(value) => explicit("--select", value)?,
+        None => defaults.select.clone().unwrap_or_default(),
+    };
+    Ok(OutputOptions {
+        format: output_format(cli, defaults),
+        select,
+        results_only: cli.results_only || defaults.results_only,
+        wrap_untrusted: cli.wrap_untrusted || defaults.wrap_untrusted,
+    })
+}
+
+/// Writes results and errors, and remembers whether stdout has already
+/// failed, so the failure is reported once and no second document follows
+/// a partial one.
+#[derive(Debug, Default)]
+struct Printer {
+    stdout_failed: bool,
+}
+
+impl Printer {
+    fn deliver(&mut self, env: &mut Env, outcome: Outcome) -> Outcome {
+        let Some(value) = outcome.stdout_value else {
+            return outcome;
+        };
+        match json_document(env, &value) {
+            Some((safe, bytes)) => match env.stdout.write_all(&bytes) {
+                Ok(()) => Outcome {
+                    exit_code: outcome.exit_code,
+                    stdout_value: Some(safe),
+                },
+                Err(error) => self.output_failed(env, &error),
+            },
+            None => self.fail(
+                env,
+                true,
+                &SpoError::message(
+                    "refusing to print the result: a part of it outside a JSON string, such as \
+                     a number, matches a secret the tool holds",
+                ),
+            ),
+        }
+    }
+
+    /// Exit 1: the error document on stdout under `--json`, otherwise
+    /// `Error: …` on stderr. An error document that cannot be printed
+    /// safely falls back to stderr.
+    fn fail(&mut self, env: &mut Env, json_mode: bool, error: &SpoError) -> Outcome {
+        if json_mode && !self.stdout_failed {
+            if let Some((value, bytes)) = json_document(env, &error_value(error)) {
+                return match env.stdout.write_all(&bytes) {
+                    Ok(()) => Outcome::failure(Some(value)),
+                    Err(write_error) => self.output_failed(env, &write_error),
+                };
+            }
+        }
+        let _ = writeln!(
+            env.stderr,
+            "Error: {}",
+            sanitize_multiline(&error.to_string())
+        );
+        Outcome::failure(None)
+    }
+
+    /// Stdout could not be written or flushed: say so on stderr, once.
+    fn output_failed(&mut self, env: &mut Env, error: &dyn std::fmt::Display) -> Outcome {
+        if !self.stdout_failed {
+            self.stdout_failed = true;
+            let _ = writeln!(
+                env.stderr,
+                "Error: could not write to standard output: {}",
+                sanitize(&error.to_string())
+            );
+        }
+        Outcome::failure(None)
+    }
+
+    /// Clap's help is success on stdout. Any other parse failure is an
+    /// argument error, exit 1, in the JSON error shape when JSON was asked
+    /// for, and otherwise as `Error: …` followed by Clap's usage.
+    fn parse_failure(
+        &mut self,
+        env: &mut Env,
+        args: &[OsString],
+        json_default: bool,
+        error: clap::Error,
+    ) -> Outcome {
+        let rendered = if error.kind() == ErrorKind::DisplayVersion {
+            format!("{}\n", version_line())
+        } else {
+            error.render().to_string()
+        };
+        if matches!(
+            error.kind(),
+            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+        ) {
+            return match env.stdout.write_all(rendered.as_bytes()) {
+                Ok(()) => Outcome::finished(0, None),
+                Err(write_error) => self.output_failed(env, &write_error),
+            };
+        }
+        let message = if error.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
+            format!("a command is required\n\n{}", rendered.trim_end())
+        } else if matches!(
+            error.kind(),
+            ErrorKind::UnknownArgument | ErrorKind::InvalidSubcommand
+        ) {
+            // Clap names the word it did not expect, and repeats it in its
+            // tip; the word could be part of a pasted value, such as the
+            // second word of an unquoted query. Only Clap's usage context
+            // is kept, which is built from the command, never the input.
+            let usage = match error.get(clap::error::ContextKind::Usage) {
+                Some(clap::error::ContextValue::StyledStr(usage)) => {
+                    format!("\n\n{}", usage.to_string().trim_end())
+                }
+                _ => String::new(),
+            };
+            // A word equal to a long flag of some command in the tree is
+            // the tool's own text, not the input's, so it may be named: an
+            // agent that passed a flag to the wrong command learns which.
+            // Clap gives `--flag` for `--flag=value`, and anything else is
+            // withheld as before.
+            let known = match error.get(clap::error::ContextKind::InvalidArg) {
+                Some(clap::error::ContextValue::String(word)) => known_long_flag(word),
+                _ => None,
+            };
+            if let Some(flag) = known {
+                format!(
+                    "{flag} is not accepted here; it is a flag of this tool, so check which \
+                     command takes it, and that it comes before any --{usage}\n\nFor more \
+                     information, try '--help'."
+                )
+            } else {
+                format!(
+                    "an argument that this command does not take (not repeated here); quote a \
+                     value that holds spaces{usage}\n\nFor more information, try '--help'."
+                )
+            }
+        } else {
+            let text = rendered.trim();
+            text.strip_prefix("error: ").unwrap_or(text).to_owned()
+        };
+        // Clap quotes the value it refused, which could be a secret pasted
+        // into the wrong place. That value is left out, and any other URL in
+        // the message is redacted as in free text.
+        let message = match error.get(clap::error::ContextKind::InvalidValue) {
+            Some(clap::error::ContextValue::String(value)) if !value.is_empty() => {
+                message.replace(&format!(" '{value}'"), "")
+            }
+            _ => message,
+        };
+        let message = crate::redact::urls_in_text(&message, &env.redactor);
+        let json_mode = json_requested(args, json_default);
+        self.fail(env, json_mode, &SpoError::message(message))
+    }
+}
+
+/// The document as it will be printed: strings redacted as values, then
+/// serialised with a final newline. `None` when the serialised bytes still
+/// match a secret, which can only happen outside string contents (a number,
+/// say); byte redaction there would break the JSON, so the caller fails
+/// closed instead.
+fn json_document(env: &Env, value: &Value) -> Option<(Value, Vec<u8>)> {
+    let safe = env.redactor.redact_value(value);
+    let mut bytes = serde_json::to_vec_pretty(&safe).ok()?;
+    bytes.push(b'\n');
+    (!env.redactor.recognises_bytes(&bytes)).then_some((safe, bytes))
+}
+
+/// Whether a command line Clap refused asked for JSON: `--json` before any
+/// `--`, or `SPO_JSON=true` in `Env` unless `--plain` was given, as in
+/// `output_format`.
+fn json_requested(args: &[OsString], json_default: bool) -> bool {
+    let flags: Vec<&OsString> = args.iter().skip(1).take_while(|arg| *arg != "--").collect();
+    flags.iter().any(|arg| *arg == "--json")
+        || (json_default && !flags.iter().any(|arg| *arg == "--plain"))
+}
+
+/// Runs one command. What a person typed is checked before anything is
+/// sent, sign-in included; then the access level is; then the command runs.
+async fn run(
+    env: &mut Env,
+    options: &OutputOptions,
+    globals: &Globals,
+    command: Command,
+) -> Result<Outcome> {
+    enum Ready {
+        Site(commands::site::Ready),
+        File(commands::file::Ready),
+        AccessMine(commands::file::Target),
+        AdminSettings,
+    }
+    let (name, ready) = match command {
+        Command::Version => return version(env, options),
+        Command::Auth { command } => {
+            return commands::auth::run(env, options, globals, command).await
+        }
+        Command::Doctor(doctor) => {
+            let doctor = doctor.check()?;
+            let (account, credential) = commands::auth::signed_in(env, globals)?;
+            let session = Session::open(env, globals, account, credential)?;
+            return commands::doctor::run(env, options, &session, doctor).await;
+        }
+        Command::Site { command } => (command.name(), Ready::Site(command.check()?)),
+        Command::File { command } => (command.name(), Ready::File(command.check()?)),
+        Command::Access { command } => (command.name(), Ready::AccessMine(command.check()?)),
+        Command::Admin { command } => (command.name(), Ready::AdminSettings),
+    };
+    let need = capability::need(name)
+        .ok_or_else(|| SpoError::message("this command does not declare what it needs"))?;
+    let (account, credential) = commands::auth::signed_in(env, globals)?;
+    if !credential.access.allows(need.access) {
+        return Err(SpoError::AccessLevelTooLow {
+            command: need.command,
+            needed: need.access.as_str(),
+            held: credential.access.as_str(),
+        });
+    }
+    let session = Session::open(env, globals, account, credential)?;
+    let mut result = match ready {
+        Ready::Site(ready) => ready.run(env, options, &session).await,
+        Ready::File(ready) => ready.run(env, options, &session).await,
+        Ready::AccessMine(target) => commands::access::mine(env, options, &session, &target).await,
+        Ready::AdminSettings => commands::admin::settings_get(env, options, &session).await,
+    };
+    let waited = session.transport.waited();
+    if waited >= Duration::from_secs(1) && (result.is_ok() || options.format != OutputFormat::Json)
+    {
+        writeln!(
+            env.stderr,
+            "note: spent {} waiting between attempts, because a server was busy or unreachable",
+            describe_wait(waited)
+        )?;
+    }
+    if let Err(error) = &mut result {
+        let credential = session.provider.credential().await;
+        capability::explain(error, need, &credential);
+    }
+    result
+}
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// `SPO_BUILD_COMMIT` as it was when the crate was compiled. The
+/// release workflow and `contrib/install.sh` set it; a build with the
+/// variable unset or empty has no commit.
+const BUILD_COMMIT: Option<&str> = option_env!("SPO_BUILD_COMMIT");
+/// Set by `build.rs` from Cargo's `TARGET`.
+const BUILD_TARGET: &str = env!("SPO_BUILD_TARGET");
+
+/// `spo <version> <commit> <target>`, or the same three fields in the
+/// JSON envelope. A build without a recorded commit prints `unknown` and
+/// JSON `null`.
+fn version(env: &mut Env, output: &OutputOptions) -> Result<Outcome> {
+    let commit = BUILD_COMMIT.filter(|value| !value.is_empty());
+    if output.format == OutputFormat::Json {
+        let result = json!({
+            "version": VERSION,
+            "commit": commit,
+            "target": BUILD_TARGET,
+        });
+        return Ok(Outcome::finished(0, Some(output.json_value(&result, 1)?)));
+    }
+    writeln!(env.stdout, "{}", version_line())?;
+    Ok(Outcome::finished(0, None))
+}
+
+/// `spo <version> <commit> <target>`, as `spo version` and
+/// `spo --version` print it.
+fn version_line() -> String {
+    let commit = BUILD_COMMIT.filter(|value| !value.is_empty());
+    format!(
+        "spo {VERSION} {} {}",
+        sanitize(commit.unwrap_or("unknown")),
+        sanitize(BUILD_TARGET)
+    )
+}

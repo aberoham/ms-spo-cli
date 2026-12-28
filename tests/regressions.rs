@@ -1,0 +1,1503 @@
+//! One test for each rule of `docs/SPEC.md` section 9.2 that the phases
+//! built so far must keep. A rule may not be dropped without editing that
+//! table. The harness adds its own checks to every run: no request reaches a
+//! host with another host's token, and no secret is printed or left behind.
+
+mod support;
+
+use std::io::Read;
+use std::time::Duration;
+
+use ms_spo_cli::model::permission::PermissionMask;
+use ms_spo_cli::token::Access;
+use serde_json::{json, Value};
+use support::*;
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, ResponseTemplate};
+
+const ITEM_QUERY: &str = "$select=id,name,size,file,folder,package,root,parentReference,webUrl,\
+eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
+const DRIVE: &str = "b!canteen-drive-0001";
+const DRIVE_ENCODED: &str = "b%21canteen-drive-0001";
+
+fn share_target(address: &str) -> String {
+    format!(
+        "/v1.0/shares/{}/driveItem?{ITEM_QUERY}",
+        ms_spo_cli::path::share_id(address)
+    )
+}
+
+fn children_target(item: &str) -> String {
+    format!("/v1.0/drives/{DRIVE_ENCODED}/items/{item}/children?{ITEM_QUERY}&$top=200")
+}
+
+fn file(id: &str, name: &str, bytes: &[u8]) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "size": bytes.len(),
+        "file": {"mimeType": "application/octet-stream", "hashes": {"quickXorHash": quick_xor(bytes)}},
+        "parentReference": {"driveId": DRIVE},
+        "webUrl": format!("https://{TENANT}/sites/finance/Docs/{id}"),
+        "sharepointIds": {"siteUrl": format!("https://{TENANT}/sites/finance")},
+        "lastModifiedDateTime": "2026-01-02T03:04:05Z",
+        "lastModifiedBy": {"user": {"displayName": "Sam Rivera"}},
+    })
+}
+
+fn folder(id: &str, name: &str, children: u64) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "folder": {"childCount": children},
+        "parentReference": {"driveId": DRIVE},
+        "webUrl": format!("https://{TENANT}/sites/finance/Docs/{id}"),
+        "sharepointIds": {"siteUrl": format!("https://{TENANT}/sites/finance")},
+    })
+}
+
+fn quick_xor(bytes: &[u8]) -> String {
+    let mut hash = ms_spo_cli::transfer::quickxor::QuickXor::default();
+    hash.update(bytes);
+    hash.finish()
+}
+
+const DOCS: &str = "https://contoso.sharepoint.com/sites/finance/Docs";
+
+/// `/sites/finance/Docs` as a folder with id `ROOT`.
+async fn mount_docs(harness: &Harness, children: u64) {
+    harness
+        .json(GRAPH, &share_target(DOCS), folder("ROOT", "Docs", children))
+        .await;
+}
+
+async fn mount_site(harness: &Harness, path: &str, title: &str) {
+    let address = format!("https://{TENANT}{path}");
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/sites/{TENANT}:{path}"),
+            json!({"id": format!("{TENANT},a,b"), "displayName": title, "webUrl": address}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!(
+                "{path}/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,\
+                 Configuration,EffectiveBasePermissions"
+            ),
+            json!({
+                "Title": title, "Url": address, "WebTemplate": "GROUP", "Configuration": 0,
+                "EffectiveBasePermissions": {"High": "176", "Low": "138612833"},
+            }),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &format!("{path}/_api/site"),
+            json!({"Url": address, "ReadOnly": false, "WriteLocked": false,
+                   "GroupId": "00000000-0000-0000-0000-000000000000"}),
+        )
+        .await;
+}
+
+async fn login(harness: &Harness, extra: &[&str]) -> Run {
+    let mut args = vec![
+        "auth",
+        "login",
+        "--client-id",
+        CLIENT_ID,
+        "--tenant-id",
+        TENANT_ID,
+    ];
+    args.extend_from_slice(extra);
+    harness.run(&args).await
+}
+
+fn root_site() -> Value {
+    json!({"id": "root", "webUrl": format!("https://{TENANT}"),
+           "siteCollection": {"hostname": TENANT}})
+}
+
+#[tokio::test]
+async fn r01_a_failed_sign_in_is_a_failure_with_its_code() {
+    // The identity platform refuses.
+    let harness = Harness::new().await;
+    Mock::given(method("POST"))
+        .and(path(token_path("devicecode")))
+        .respond_with(json_response(
+            400,
+            json!({"error": "unauthorized_client", "error_codes": [700016],
+                   "error_description": "AADSTS700016: Anwendung nicht gefunden."}),
+        ))
+        .mount(&harness.identity)
+        .await;
+    let run = login(&harness, &["--json"]).await.expect(1);
+    assert_eq!(run.json()["error"]["code"], "unauthorized_client");
+    let message = run.json()["error"]["message"].to_string();
+    assert!(message.contains("AADSTS700016"), "{message}");
+    assert!(message.contains("no app registration"), "{message}");
+
+    // It issues a token that Graph does not accept.
+    let harness = Harness::new().await;
+    mount_device_code(&harness, &fixture("id-claims-preferred.json")).await;
+    harness
+        .on(
+            GRAPH,
+            ROOT_SITE,
+            graph_error(401, "InvalidAuthenticationToken"),
+        )
+        .await;
+    let run = login(&harness, &[]).await.expect(1);
+    assert!(
+        run.stderr().contains("nothing was stored"),
+        "{}",
+        run.stderr()
+    );
+    assert!(harness.store.keys().is_empty());
+    assert!(!harness.account_file(ALEX).exists());
+}
+
+#[tokio::test]
+async fn r02_acs_credentials_are_explained() {
+    let harness = Harness::new().await;
+    let realm_id = format!("{CLIENT_ID}@{TENANT_ID}");
+    for args in [
+        vec![
+            "auth",
+            "login",
+            "--client-secret",
+            "a-pasted-secret",
+            "--json",
+        ],
+        vec!["auth", "login", "--client-secret", "--json"],
+        vec!["auth", "login", "--client-id", &realm_id, "--json"],
+    ] {
+        let run = harness.run(&args).await.expect(1);
+        assert_eq!(run.json()["error"]["code"], "AcsNotSupported", "{args:?}");
+        assert!(run.stdout().contains("2 April 2026"));
+        assert!(!run.stdout().contains("a-pasted-secret"));
+    }
+    assert!(harness
+        .identity
+        .received_requests()
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
+async fn r03_pending_and_slow_down_are_states() {
+    let harness = Harness::new().await;
+    Mock::given(method("POST"))
+        .and(path(token_path("token")))
+        .respond_with(json_response(
+            400,
+            json!({"error": "slow_down", "error_description": "AADSTS70016: langsamer"}),
+        ))
+        .up_to_n_times(2)
+        .with_priority(1)
+        .mount(&harness.identity)
+        .await;
+    mount_device_code(&harness, &fixture("id-claims-preferred.json")).await;
+    mount_redemptions(&harness).await;
+    harness.json(GRAPH, ROOT_SITE, root_site()).await;
+    let run = login(&harness, &[]).await.expect(0);
+    assert!(run.stdout().contains(TENANT), "{}", run.stdout());
+    let sleeps = harness.clock.sleeps();
+    assert_eq!(sleeps.len(), 4, "{sleeps:?}");
+    assert!(
+        sleeps[1] > sleeps[0],
+        "slow_down lengthens the wait: {sleeps:?}"
+    );
+    let stored = harness.stored(ALEX).unwrap();
+    assert_eq!(stored["tenant_host"], TENANT);
+    assert_eq!(stored["access"], "read");
+    assert_eq!(
+        stored["tokens"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["graph", "my", "tenant"]
+    );
+}
+
+#[tokio::test]
+async fn r04_damaged_saved_state_is_clear_and_can_be_logged_out() {
+    use ms_spo_cli::secrets::store_value;
+    let without_owner = json!({
+        "version": 1, "email": ALEX, "client_id": CLIENT_ID, "tenant_id": TENANT_ID,
+        "refresh_token": "canary-refresh-0001",
+    });
+    for damaged in ["not json", "{}", &without_owner.to_string()] {
+        let harness = Harness::signed_in(Access::Read).await;
+        store_value(
+            harness.store.as_ref(),
+            &format!("spo:token:{ALEX}"),
+            damaged,
+        )
+        .unwrap();
+        let run = harness.run(&["site", "list"]).await.expect(1);
+        assert!(run.stderr().contains("spo auth login"), "{}", run.stderr());
+        assert!(harness.asked(GRAPH).await.is_empty());
+        harness.run(&["auth", "logout"]).await.expect(0);
+        assert!(harness.store.keys().is_empty());
+        assert!(!harness.account_file(ALEX).exists());
+    }
+    // A damaged account file as well, named by its key.
+    let harness = Harness::signed_in(Access::Read).await;
+    std::fs::write(harness.account_file(ALEX), "not json").unwrap();
+    harness
+        .run(&["auth", "logout", "--account", ALEX])
+        .await
+        .expect(0);
+    assert!(harness.store.keys().is_empty());
+}
+
+/// An id token without an `oid` still signs in, and can sign in again.
+#[tokio::test]
+async fn r04_the_object_id_claim_is_optional() {
+    let harness = Harness::new().await;
+    let mut claims = fixture("id-claims-preferred.json");
+    claims.as_object_mut().unwrap().remove("oid");
+    mount_device_code(&harness, &claims).await;
+    mount_redemptions(&harness).await;
+    harness.json(GRAPH, ROOT_SITE, root_site()).await;
+    login(&harness, &[]).await.expect(0);
+    login(&harness, &[]).await.expect(0);
+    harness.run(&["auth", "status"]).await.expect(0);
+}
+
+#[tokio::test]
+async fn r05_token_audience_is_the_host() {
+    let harness = Harness::new().await;
+    mount_device_code(&harness, &fixture("id-claims-preferred.json")).await;
+    mount_redemptions(&harness).await;
+    harness.json(GRAPH, ROOT_SITE, root_site()).await;
+    login(&harness, &["--access", "admin-read"]).await.expect(0);
+    let scopes: Vec<String> = harness
+        .identity
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .flat_map(form_of)
+        .filter(|(key, value)| key == "scope" && value.contains("sharepoint"))
+        .map(|(_, value)| value)
+        .collect();
+    assert_eq!(
+        scopes,
+        [TENANT, MY, ADMIN].map(|host| format!("https://{host}/.default offline_access"))
+    );
+    // One command that uses three hosts: the harness checks that each got
+    // its own token.
+    let current_user = "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin";
+    for host in [TENANT, MY, ADMIN] {
+        harness.json(host, current_user, json!({"Id": 1})).await;
+    }
+    harness
+        .json(GRAPH, "/v1.0/admin/sharepoint/settings", json!({}))
+        .await;
+    harness.run(&["doctor"]).await.expect(0);
+    for host in [TENANT, MY, ADMIN] {
+        assert_eq!(harness.asked(host).await, [current_user], "{host}");
+    }
+}
+
+/// Addresses in answers cannot lead a token, or a download, off the
+/// tenant's hosts.
+#[tokio::test]
+async fn r05_an_address_in_an_answer_never_takes_a_request_elsewhere() {
+    let harness = Harness::signed_in(Access::Read).await;
+    // `*` is sent as itself.
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            json!({"value": [{"displayName": "Finance"}],
+                   "@odata.nextLink": format!("https://{FOREIGN}/v1.0/sites?search=*&p=2")}),
+        )
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(4);
+    assert_eq!(run.json()["count"], 1);
+    assert_eq!(run.json()["outcome"]["complete"], false);
+    assert!(run.json()["outcome"]["reasons"][0]
+        .as_str()
+        .unwrap()
+        .contains(FOREIGN));
+
+    let address = format!("{DOCS}/a.bin");
+    harness
+        .json(GRAPH, &share_target(&address), file("F1", "a.bin", b"x"))
+        .await;
+    harness
+        .on(
+            GRAPH,
+            &format!("/v1.0/drives/{DRIVE_ENCODED}/items/F1/content"),
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("https://{FOREIGN}/x?t=1").as_str()),
+        )
+        .await;
+    let out = harness.file("a.bin");
+    let run = harness
+        .run(&[
+            "file",
+            "download",
+            "/sites/finance/Docs/a.bin",
+            "--out",
+            out.to_str().unwrap(),
+            "--json",
+        ])
+        .await
+        .expect(1);
+    assert_eq!(run.json()["error"]["code"], "ForeignOrigin");
+    assert!(run.stdout().contains(FOREIGN));
+    assert!(!out.exists());
+}
+
+#[tokio::test]
+async fn r06_a_token_that_expires_during_paging_is_renewed() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let next =
+        format!("https://{GRAPH}/v1.0/drives/{DRIVE_ENCODED}/items/ROOT/children?$skiptoken=p2");
+    mount_docs(&harness, 2).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [file("A", "a", b"")], "@odata.nextLink": next}),
+        )
+        .await;
+    // The second page answers "busy" for longer than the token lives.
+    let page = format!("/v1.0/drives/{DRIVE_ENCODED}/items/ROOT/children?$skiptoken=p2");
+    harness
+        .first(
+            GRAPH,
+            &page,
+            1,
+            graph_error(429, "tooManyRequests").insert_header("retry-after", "50"),
+        )
+        .await;
+    harness
+        .json(GRAPH, &page, json!({"value": [file("B", "b", b"")]}))
+        .await;
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Read),
+            json_response(
+                200,
+                token(
+                    "canary-graph-access-0002",
+                    "canary-refresh-0002",
+                    "Sites.Read.All",
+                ),
+            ),
+        )
+        .await;
+    harness.clock.advance(Duration::from_secs(58 * 60 + 30));
+    let run = harness
+        .run(&["file", "list", "/sites/finance/Docs", "--json"])
+        .await
+        .expect(0);
+    assert_eq!(run.json()["count"], 2);
+    let bearers: Vec<String> = harness
+        .graph
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .map(|request| {
+            request.headers["authorization"]
+                .to_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert!(
+        bearers[2].ends_with("0001") && bearers[3].ends_with("0002"),
+        "{bearers:?}"
+    );
+    assert_eq!(
+        harness.stored(ALEX).unwrap()["refresh_token"],
+        "canary-refresh-0002"
+    );
+}
+
+/// A token that the host refuses early is renewed once.
+#[tokio::test]
+async fn r06_a_refused_token_is_renewed_once() {
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .redeem(
+            &format!("https://{TENANT}/.default offline_access"),
+            json_response(
+                200,
+                token("canary-tenant-access-0002", "canary-refresh-0002", ""),
+            ),
+        )
+        .await;
+    mount_site(&harness, "/sites/finance", "Finance").await;
+    harness
+        .first(
+            TENANT,
+            "/sites/finance/_api/site",
+            1,
+            ResponseTemplate::new(401),
+        )
+        .await;
+    harness
+        .run(&["site", "get", "/sites/finance"])
+        .await
+        .expect(0);
+    assert_eq!(harness.identity.received_requests().await.unwrap().len(), 1);
+    // Refused again: an error, and no third try.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Read),
+            json_response(
+                200,
+                token("canary-graph-access-0002", "canary-refresh-0002", ""),
+            ),
+        )
+        .await;
+    harness
+        .on(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            graph_error(401, "InvalidAuthenticationToken"),
+        )
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(1);
+    assert_eq!(run.json()["error"]["code"], "TokenRefused");
+    assert_eq!(harness.asked(GRAPH).await.len(), 2);
+}
+
+/// Names that break naive clients, each as a file called `<name>.txt`.
+const AWKWARD: &[&str] = &[
+    "it's",
+    "a#b",
+    "100%",
+    "a+b",
+    "a & b",
+    "why?",
+    "star*",
+    "~tilde",
+    "two  spaces",
+    "literal%20twenty",
+    "דוח שנתי",
+    "📊 report",
+    "a;b=c,d@e",
+    "ünï",
+    "[x]{y}",
+];
+
+/// Each name has a harness of its own, so the names run side by side.
+#[test]
+fn r07_every_name_survives_every_endpoint() {
+    let runs: Vec<_> = AWKWARD
+        .iter()
+        .map(|name| std::thread::spawn(|| one_name(name)))
+        .collect();
+    for (run, name) in runs.into_iter().zip(AWKWARD) {
+        assert!(run.join().is_ok(), "{name}");
+    }
+}
+
+fn one_name(name: &str) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let harness = Harness::signed_in(Access::Read).await;
+        let name = &format!("{name}.txt");
+        let typed = format!("/sites/finance/Docs/{name}");
+        let encoded = ms_spo_cli::path::encode(name);
+        let address = format!("{DOCS}/{encoded}");
+
+        // By address, from typed text and from the address itself.
+        harness
+            .json(GRAPH, &share_target(&address), file("F1", name, b"x"))
+            .await;
+        for target in [&typed, &address] {
+            let run = harness
+                .run(&["file", "get", target, "--json"])
+                .await
+                .expect(0);
+            assert_eq!(run.json()["results"]["name"], **name);
+        }
+
+        // By path below a library.
+        harness
+            .json(
+                GRAPH,
+                &format!("/v1.0/sites/{TENANT}:/sites/finance"),
+                json!({"id": "S1"}),
+            )
+            .await;
+        harness
+            .json(
+                GRAPH,
+                "/v1.0/sites/S1/drives?$select=id,name,driveType,webUrl",
+                json!({"value": [{"id": DRIVE, "name": "Documents", "webUrl": DOCS}]}),
+            )
+            .await;
+        harness
+            .json(
+                GRAPH,
+                &format!("/v1.0/drives/{DRIVE_ENCODED}/root:/{encoded}?{ITEM_QUERY}"),
+                file("F2", name, b"x"),
+            )
+            .await;
+        let run = harness
+            .run(&[
+                "file",
+                "get",
+                "--site",
+                "/sites/finance",
+                "--library",
+                "Documents",
+                "--path",
+                name,
+                "--json",
+            ])
+            .await
+            .expect(0);
+        assert_eq!(run.json()["results"]["id"], "F2");
+
+        // SharePoint's own API: the quotes are doubled once, then encoded.
+        let literal = |text: &str| ms_spo_cli::path::encode(&text.replace('\'', "''"));
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27{}%27",
+                    literal(&address)
+                ),
+                json!({"value": format!("https://{TENANT}/sites/finance")}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "/sites/finance/_api/web/GetFileByServerRelativePath(decodedUrl='{}')\
+                     /ListItemAllFields/EffectiveBasePermissions",
+                    literal(&typed)
+                ),
+                json!({"High": "176", "Low": "138612833"}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                "/sites/finance/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin",
+                json!({"LoginName": "i:0#.f|membership|alex.wilber@contoso.example"}),
+            )
+            .await;
+        let run = harness
+            .run(&["access", "mine", &typed, "--json"])
+            .await
+            .expect(0);
+        assert_eq!(run.json()["results"]["path"], typed);
+
+        // In a search.
+        harness
+            .json(
+                GRAPH,
+                &format!(
+                    "/v1.0/sites?search={}",
+                    encoded.replace("%2C", ",").replace("%2A", "*")
+                ),
+                json!({"value": []}),
+            )
+            .await;
+        harness.run(&["site", "list", name]).await.expect(0);
+    });
+}
+
+#[tokio::test]
+async fn r08_every_form_of_site_address_reaches_its_site() {
+    for (typed, host, path) in [
+        ("/", TENANT, ""),
+        ("https://contoso.sharepoint.com", TENANT, ""),
+        ("/sites/finance", TENANT, "/sites/finance"),
+        ("/sites/finance/", TENANT, "/sites/finance"),
+        ("/teams/ops", TENANT, "/teams/ops"),
+        ("/sites/a", TENANT, "/sites/a"),
+        ("/sites/archive", TENANT, "/sites/archive"),
+        ("/sites/finance/reports", TENANT, "/sites/finance/reports"),
+        (
+            "https://CONTOSO.SharePoint.com/Sites/Finance",
+            TENANT,
+            "/Sites/Finance",
+        ),
+        (
+            "/personal/alex_contoso_example",
+            MY,
+            "/personal/alex_contoso_example",
+        ),
+        (
+            "https://contoso-my.sharepoint.com/personal/alex_contoso_example/",
+            MY,
+            "/personal/alex_contoso_example",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let shown = format!("https://{host}{path}");
+        let graph = if path.is_empty() {
+            format!("/v1.0/sites/{host}")
+        } else {
+            format!("/v1.0/sites/{host}:{path}")
+        };
+        harness
+            .json(
+                GRAPH,
+                &graph,
+                json!({"id": "S", "webUrl": shown.to_lowercase()}),
+            )
+            .await;
+        harness
+            .json(
+                host,
+                &format!(
+                    "{path}/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,\
+                     Configuration,EffectiveBasePermissions"
+                ),
+                json!({"Url": shown}),
+            )
+            .await;
+        harness
+            .json(host, &format!("{path}/_api/site"), json!({}))
+            .await;
+        let run = harness
+            .run(&["site", "get", typed, "--json"])
+            .await
+            .expect(0);
+        let found = run.json()["results"]["webUrl"].as_str().unwrap().to_owned();
+        assert_eq!(found.trim_end_matches('/'), shown.to_lowercase(), "{typed}");
+    }
+    let harness = Harness::signed_in(Access::Read).await;
+    for foreign in [
+        "https://files.contoso.example/sites/a",
+        "https://contoso-admin.sharepoint.com/",
+    ] {
+        harness.run(&["site", "get", foreign]).await.expect(1);
+    }
+    assert!(harness.asked(GRAPH).await.is_empty());
+}
+
+#[tokio::test]
+async fn r09_a_subsite_path_reaches_the_subsite_and_is_named() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_site(&harness, "/sites/finance/reports", "Reports").await;
+    let run = harness
+        .run(&["site", "get", "/sites/finance/reports"])
+        .await
+        .expect(0);
+    assert!(run.stdout().starts_with("Site:"), "{}", run.stdout());
+    assert!(run
+        .stdout()
+        .lines()
+        .next()
+        .unwrap()
+        .ends_with("/sites/finance/reports"));
+
+    // A file in the subsite: the web is asked for, and its own API used.
+    let path = "/sites/finance/reports/Docs/a.txt";
+    harness
+        .json(
+            TENANT,
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+             sites%2Ffinance%2Freports%2FDocs%2Fa.txt%27",
+            json!({"value": format!("https://{TENANT}/sites/finance/reports")}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            "/sites/finance/reports/_api/web/GetFileByServerRelativePath(decodedUrl=\
+             '%2Fsites%2Ffinance%2Freports%2FDocs%2Fa.txt')/ListItemAllFields/\
+             EffectiveBasePermissions",
+            json!({"High": "176", "Low": "138612833"}),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            "/sites/finance/reports/_api/web/currentuser?$select=Id,LoginName,Title,Email,\
+             IsSiteAdmin",
+            json!({"IsSiteAdmin": false}),
+        )
+        .await;
+    let run = harness.run(&["access", "mine", path]).await.expect(0);
+    assert!(run
+        .stdout()
+        .lines()
+        .next()
+        .unwrap()
+        .ends_with("/sites/finance/reports"));
+
+    // An answer about the parent is not passed off as the subsite.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_site(&harness, "/sites/finance/reports", "Reports").await;
+    harness
+        .first(
+            GRAPH,
+            &format!("/v1.0/sites/{TENANT}:/sites/finance/reports"),
+            1,
+            json_response(
+                200,
+                json!({"id": "S", "webUrl": format!("https://{TENANT}/sites/finance")}),
+            ),
+        )
+        .await;
+    let run = harness
+        .run(&["site", "get", "/sites/finance/reports"])
+        .await
+        .expect(4);
+    assert!(run.stderr().contains("another address"), "{}", run.stderr());
+}
+
+#[tokio::test]
+async fn r10_empty_identifiers_are_refused_before_sign_in() {
+    // Nobody is signed in, so an error about sign-in would come second.
+    let harness = Harness::new().await;
+    for args in [
+        &["site", "get", ""][..],
+        &["site", "get", "  "],
+        &["site", "list", ""],
+        &["file", "list", ""],
+        &["file", "get", "--site", "", "--library", "Documents"],
+        &["file", "get", "--site", "/sites/a", "--library", ""],
+        &[
+            "file",
+            "get",
+            "--site",
+            "/sites/a",
+            "--library",
+            "D",
+            "--path",
+            "",
+        ],
+        &["file", "download", "", "--out", "x"],
+        &["access", "mine", ""],
+        &["doctor", "--site", ""],
+        &["file", "list", "/sites//Docs"],
+    ] {
+        let run = harness.run(args).await.expect(1);
+        assert!(
+            !run.stderr().contains("signed in"),
+            "{args:?}: {}",
+            run.stderr()
+        );
+    }
+}
+
+#[tokio::test]
+async fn r11_not_found_may_mean_hidden_and_a_file_needs_no_site() {
+    // The file answers although its site would not; the site is not asked.
+    let harness = Harness::signed_in(Access::Read).await;
+    let address = format!("{DOCS}/shared.txt");
+    harness
+        .json(
+            GRAPH,
+            &share_target(&address),
+            file("F1", "shared.txt", b"x"),
+        )
+        .await;
+    let run = harness
+        .run(&["file", "get", "/sites/finance/Docs/shared.txt"])
+        .await
+        .expect(0);
+    assert!(run.stdout().contains("shared.txt"));
+    assert_eq!(harness.asked(GRAPH).await.len(), 1);
+    assert!(harness.asked(TENANT).await.is_empty());
+
+    // Not found in both ways: the words leave both meanings open.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .on(
+            GRAPH,
+            &share_target(&address),
+            graph_error(404, "itemNotFound"),
+        )
+        .await;
+    harness
+        .on(
+            TENANT,
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+             sites%2Ffinance%2FDocs%2Fshared.txt%27",
+            sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
+        )
+        .await;
+    let run = harness
+        .run(&["file", "get", "/sites/finance/Docs/shared.txt", "--json"])
+        .await
+        .expect(1);
+    let error = &run.json()["error"];
+    assert_eq!(error["code"], "NotFoundOrHidden");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("missing, or hidden from this account"),
+        "{message}"
+    );
+}
+
+/// A read-only sign-in may be refused the lookup by address; the library
+/// route then finds the same file.
+#[tokio::test]
+async fn r11_a_refused_lookup_falls_back_to_the_library() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let address = format!("{DOCS}/2026/a.txt");
+    harness
+        .on(
+            GRAPH,
+            &share_target(&address),
+            graph_error(403, "accessDenied"),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+             sites%2Ffinance%2FDocs%2F2026%2Fa.txt%27",
+            json!({"value": format!("https://{TENANT}/sites/finance")}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/sites/{TENANT}:/sites/finance"),
+            json!({"id": "S1"}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites/S1/drives?$select=id,name,driveType,webUrl",
+            json!({"value": [
+                {"id": "other", "name": "Docs2", "webUrl": format!("{DOCS}2")},
+                {"id": DRIVE, "name": "Documents", "webUrl": DOCS},
+            ]}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/drives/{DRIVE_ENCODED}/root:/2026/a.txt?{ITEM_QUERY}"),
+            file("F9", "a.txt", b"x"),
+        )
+        .await;
+    let run = harness
+        .run(&["file", "get", "/sites/finance/Docs/2026/a.txt", "--json"])
+        .await
+        .expect(0);
+    assert_eq!(run.json()["results"]["id"], "F9");
+}
+
+#[tokio::test]
+async fn r12_errors_are_classified_by_code_in_any_language() {
+    for (status, code, expected) in [
+        (
+            403,
+            "-2147024891, System.UnauthorizedAccessException",
+            "AccessDenied",
+        ),
+        (
+            500,
+            "-2147024891, System.UnauthorizedAccessException",
+            "AccessDenied",
+        ),
+        (
+            404,
+            "-2147024894, System.IO.FileNotFoundException",
+            "NotFoundOrHidden",
+        ),
+        (
+            500,
+            "-2147024860, Microsoft.SharePoint.SPQueryThrottledException",
+            "ListViewThreshold",
+        ),
+        (
+            423,
+            "-2147018894, Microsoft.SharePoint.SPFileLockException",
+            "FileLocked",
+        ),
+        (
+            423,
+            "-2130575306, Microsoft.SharePoint.SPFileCheckOutException",
+            "CheckedOut",
+        ),
+        (
+            412,
+            "-1, Microsoft.SharePoint.Client.ClientServiceException",
+            "Changed",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .on(
+                GRAPH,
+                &format!("/v1.0/sites/{TENANT}:/sites/finance"),
+                graph_error(404, "itemNotFound"),
+            )
+            .await;
+        // `access mine` shows SharePoint's own refusal.
+        harness
+            .on(
+                TENANT,
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
+                 %2Fsites%2Ffinance%27",
+                sharepoint_error(status, code),
+            )
+            .await;
+        let run = harness
+            .run(&["access", "mine", "/sites/finance", "--json"])
+            .await
+            .expect(1);
+        let error = &run.json()["error"];
+        assert_eq!(error["code"], expected, "{status} {code}");
+        assert_eq!(error["status"], status);
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("correlation id: 00000000-0000-4000-8000-000000000032"),
+            "{message}"
+        );
+        assert!(message.contains("Zugriff verweigert"), "{message}");
+        if expected == "AccessDenied" {
+            assert!(
+                message.contains(ALEX) && message.contains(TENANT),
+                "{message}"
+            );
+            assert!(message.contains("Likely causes"), "{message}");
+        }
+        assert_eq!(harness.asked(TENANT).await.len(), 1, "no second attempt");
+    }
+    // Conditional Access, by the header alone.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .on(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            graph_error(401, "InvalidAuthenticationToken").insert_header(
+                "www-authenticate",
+                "Bearer realm=\"\", error=\"insufficient_claims\", claims=\"e30=\"",
+            ),
+        )
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(1);
+    assert_eq!(run.json()["error"]["code"], "ClaimsChallenge");
+    assert_eq!(harness.asked(GRAPH).await.len(), 1);
+}
+
+#[tokio::test]
+async fn r13_a_page_with_status_200_is_an_error() {
+    let page = "<!DOCTYPE html><html><title>Proxy sign-in</title>";
+    for (kind, body, shown) in [
+        ("text/html; charset=utf-8", page, "Proxy sign-in"),
+        ("text/plain", "OK", "OK"),
+        ("application/json", page, "Proxy sign-in"),
+        ("application/json", "[]", "[]"),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .on(
+                GRAPH,
+                "/v1.0/sites?search=*",
+                ResponseTemplate::new(200).set_body_raw(body, kind),
+            )
+            .await;
+        let run = harness.run(&["site", "list", "--json"]).await.expect(1);
+        assert_eq!(run.json()["error"]["code"], "UnexpectedBody", "{kind}");
+        assert!(run.stdout().contains(shown), "{}", run.stdout());
+    }
+}
+
+#[tokio::test]
+async fn r14_every_list_reaches_its_end_or_exits_4() {
+    let page = |token: &str| {
+        format!(
+            "https://{GRAPH}/v1.0/drives/{DRIVE_ENCODED}/items/ROOT/children?$skiptoken={token}"
+        )
+    };
+    let target = |token: &str| {
+        format!("/v1.0/drives/{DRIVE_ENCODED}/items/ROOT/children?$skiptoken={token}")
+    };
+    let list = ["file", "list", "/sites/finance/Docs", "--json"];
+
+    // Three pages, one of them empty.
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_docs(&harness, 2).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [file("A", "a", b"")], "@odata.nextLink": page("2")}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            &target("2"),
+            json!({"value": [], "@odata.nextLink": page("3")}),
+        )
+        .await;
+    harness
+        .json(GRAPH, &target("3"), json!({"value": [file("B", "b", b"")]}))
+        .await;
+    let run = harness.run(&list).await.expect(0);
+    assert_eq!(run.json()["count"], 2);
+    assert_eq!(run.json()["outcome"]["complete"], true);
+
+    // A limit is a choice, and is said.
+    let run = harness
+        .run(&[
+            "file",
+            "list",
+            "/sites/finance/Docs",
+            "--limit",
+            "1",
+            "--json",
+        ])
+        .await
+        .expect(0);
+    assert_eq!(run.json()["count"], 1);
+    assert_eq!(run.json()["outcome"]["limited"], true);
+    assert_eq!(run.json()["outcome"]["complete"], false);
+
+    // Everything else that ends a list early keeps what came and exits 4.
+    for (name, count, next) in [
+        ("a repeated link", 1, json!(page("2"))),
+        (
+            "another list",
+            1,
+            json!(format!("https://{GRAPH}/v1.0/sites?$skiptoken=1")),
+        ),
+        ("an unreadable link", 1, json!(7)),
+        ("a failed page", 1, json!(page("gone"))),
+        ("fewer than the folder counts", 9, Value::Null),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_docs(&harness, count).await;
+        harness
+            .json(
+                GRAPH,
+                &children_target("ROOT"),
+                json!({"value": [file("A", "a", b"")], "@odata.nextLink": next}),
+            )
+            .await;
+        harness
+            .json(
+                GRAPH,
+                &target("2"),
+                json!({"value": [], "@odata.nextLink": page("2")}),
+            )
+            .await;
+        harness
+            .on(GRAPH, &target("gone"), graph_error(410, "resyncRequired"))
+            .await;
+        let run = harness.run(&list).await.expect(4);
+        assert_eq!(run.json()["count"], 1, "{name}");
+        assert_eq!(run.json()["outcome"]["complete"], false, "{name}");
+        assert_eq!(
+            run.json()["outcome"]["reasons"].as_array().unwrap().len(),
+            1,
+            "{name}"
+        );
+    }
+}
+
+/// A folder that cannot be read does not end a recursive list, or pass
+/// unnoticed.
+#[tokio::test]
+async fn r14_a_recursive_list_says_which_folder_it_could_not_read() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_docs(&harness, 3).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [folder("X", "closed", 4), folder("Y", "open", 1), file("A", "a", b"")]}),
+        )
+        .await;
+    harness
+        .on(
+            GRAPH,
+            &children_target("X"),
+            graph_error(403, "accessDenied"),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("Y"),
+            json!({"value": [file("B", "b", b"")]}),
+        )
+        .await;
+    let args = ["file", "list", "/sites/finance/Docs", "--recursive"];
+    let run = harness
+        .run(&[&args[..], &["--json"]].concat())
+        .await
+        .expect(4);
+    let paths: Vec<&str> = run.json()["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["path"].as_str().unwrap().to_owned())
+        .map(|path| Box::leak(path.into_boxed_str()) as &str)
+        .collect();
+    assert_eq!(paths, ["closed", "open", "a", "open/b"]);
+    assert!(run.json()["outcome"]["reasons"][0]
+        .as_str()
+        .unwrap()
+        .contains("closed"));
+
+    let run = harness
+        .run(&[&args[..], &["--jsonl"]].concat())
+        .await
+        .expect(4);
+    let lines: Vec<Value> = run
+        .stdout()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 5);
+    assert_eq!(lines[4]["outcome"]["complete"], false);
+    assert_eq!(lines[4]["count"], 4);
+}
+
+#[tokio::test]
+async fn r15_the_list_view_threshold_is_recognised_and_not_retried() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_site(&harness, "/sites/finance", "Finance").await;
+    harness
+        .first(
+            TENANT,
+            "/sites/finance/_api/site",
+            9,
+            sharepoint_error(
+                500,
+                "-2147024860, Microsoft.SharePoint.SPQueryThrottledException",
+            ),
+        )
+        .await;
+    let run = harness
+        .run(&["site", "get", "/sites/finance"])
+        .await
+        .expect(4);
+    assert!(run.stderr().contains("indexed column"), "{}", run.stderr());
+    let asked = harness.asked(TENANT).await;
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|target| target.ends_with("/_api/site"))
+            .count(),
+        1
+    );
+    assert!(harness.clock.sleeps().is_empty());
+
+    // Any other 500 may pass, and is tried again.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .first(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            2,
+            graph_error(500, "generalException"),
+        )
+        .await;
+    harness
+        .json(GRAPH, "/v1.0/sites?search=*", json!({"value": []}))
+        .await;
+    harness.run(&["site", "list"]).await.expect(0);
+    assert_eq!(harness.asked(GRAPH).await.len(), 3);
+}
+
+/// The samples are those the open-source clients record (Community): full
+/// control as `High 2147483647`, an editor, and a reader.
+#[test]
+fn r16_permission_masks_match_server_samples() {
+    let mask = |high: &str, low: &str| {
+        PermissionMask::from_value(&json!({"High": high, "Low": low})).unwrap()
+    };
+    let full = mask("2147483647", "4294967295");
+    assert!(full.holds_every_known_permission());
+    let editor = mask("432", "1011030767");
+    assert!(editor.has("EditListItems") && editor.has("DeleteListItems"));
+    assert!(!editor.has("ManagePermissions") && !editor.has("ManageWeb"));
+    assert_eq!(editor.summary(), "change content and lists");
+    let reader = mask("176", "138612833");
+    assert_eq!(
+        reader.names(),
+        [
+            "ViewListItems",
+            "OpenItems",
+            "ViewVersions",
+            "ViewFormPages",
+            "Open",
+            "ViewPages",
+            "CreateSSCSite",
+            "BrowseUserInfo",
+            "UseClientIntegration",
+            "UseRemoteAPIs",
+            "CreateAlerts",
+        ]
+    );
+    assert_eq!(reader.summary(), "read");
+    // The halves are not interchangeable.
+    assert_ne!(mask("138612833", "176"), reader);
+    assert_eq!((reader.high(), reader.low()), (176, 138612833));
+}
+
+async fn mount_download(harness: &Harness, item: Value, content: ResponseTemplate) {
+    let address = format!("{DOCS}/file");
+    harness.json(GRAPH, &share_target(&address), item).await;
+    let target =
+        "/sites/finance/_layouts/15/download.aspx?UniqueId=1&tempauth=canary-tempauth-0001";
+    harness
+        .on(
+            GRAPH,
+            &format!("/v1.0/drives/{DRIVE_ENCODED}/items/F1/content"),
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("https://{TENANT}{target}").as_str()),
+        )
+        .await;
+    harness.on(TENANT, target, content).await;
+}
+
+async fn download(harness: &Harness, name: &str, extra: &[&str]) -> Run {
+    let out = harness.file(name);
+    let mut args = vec![
+        "file",
+        "download",
+        "/sites/finance/Docs/file",
+        "--out",
+        out.to_str().unwrap(),
+    ];
+    args.extend_from_slice(extra);
+    harness.run(&args).await
+}
+
+fn leftovers(harness: &Harness) -> Vec<String> {
+    std::fs::read_dir(harness.root.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with(".spo-download"))
+        .collect()
+}
+
+#[tokio::test]
+async fn r17_a_download_keeps_size_and_hash_at_every_boundary() {
+    const CHUNK: usize = 64 * 1024;
+    for size in [0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK + 1] {
+        let bytes: Vec<u8> = (0..size).map(|at| (at * 31 % 251) as u8).collect();
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_download(
+            &harness,
+            file("F1", "file", &bytes),
+            ResponseTemplate::new(200).set_body_bytes(bytes.clone()),
+        )
+        .await;
+        let run = download(&harness, "out.bin", &["--json"]).await.expect(0);
+        assert_eq!(
+            std::fs::read(harness.file("out.bin")).unwrap(),
+            bytes,
+            "{size}"
+        );
+        let results = &run.json()["results"];
+        assert_eq!(results["size"], size);
+        assert_eq!(results["quickXorHash"], quick_xor(&bytes));
+        assert_eq!(results["servedFrom"], TENANT);
+        assert!(leftovers(&harness).is_empty());
+    }
+}
+
+/// Bytes that are not the file Graph described are not kept.
+#[tokio::test]
+async fn r17_a_download_that_does_not_match_is_not_kept() {
+    let mut wrong_hash = file("F1", "file", b"abc");
+    wrong_hash["file"]["hashes"]["quickXorHash"] = json!(quick_xor(b"abd"));
+    for item in [file("F1", "file", b"abcd"), wrong_hash] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_download(
+            &harness,
+            item,
+            ResponseTemplate::new(200).set_body_bytes(b"abc"),
+        )
+        .await;
+        let run = download(&harness, "out.bin", &["--json"]).await.expect(1);
+        assert_eq!(run.json()["error"]["code"], "DownloadMismatch");
+        assert!(!harness.file("out.bin").exists());
+        assert!(leftovers(&harness).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn r18_downloaded_json_is_the_same_bytes() {
+    let bytes = b"\xEF\xBB\xBF{ \"b\": 1.0,\r\n  \"a\": 1e5, \"a\": null }\n\n".to_vec();
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_download(
+        &harness,
+        file("F1", "file", &bytes),
+        ResponseTemplate::new(200).set_body_raw(bytes.clone(), "application/json"),
+    )
+    .await;
+    download(&harness, "data.json", &[]).await.expect(0);
+    assert_eq!(std::fs::read(harness.file("data.json")).unwrap(), bytes);
+}
+
+/// The writer the binary uses for stdout, into a pipe that is read slowly.
+#[tokio::test(flavor = "multi_thread")]
+async fn r19_a_megabyte_of_json_survives_a_slow_pipe() {
+    use ms_spo_cli::redact::{RedactingWriter, Redactor};
+    let harness = Harness::signed_in(Access::Read).await;
+    let sites: Vec<Value> = (0..6_000)
+        .map(|n| json!({"id": n.to_string(), "displayName": format!("Site {n} {}", "x".repeat(200))}))
+        .collect();
+    harness
+        .json(GRAPH, "/v1.0/sites?search=*", json!({"value": sites}))
+        .await;
+    let (mut reader, writer) = std::io::pipe().unwrap();
+    let slow = std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let mut part = [0; 16 * 1024];
+        loop {
+            match reader.read(&mut part).unwrap() {
+                0 => return all,
+                read => all.extend_from_slice(&part[..read]),
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    });
+    let run = harness
+        .run_with(&["site", "list", "--json"], |env, _| {
+            env.stdout =
+                RedactingWriter::new(Box::new(writer), std::sync::Arc::new(Redactor::new()));
+        })
+        .await;
+    assert_eq!(run.code(), 0);
+    let all = slow.join().unwrap();
+    assert!(all.len() > 1_000_000, "{}", all.len());
+    let value: Value = serde_json::from_slice(&all).unwrap();
+    assert_eq!(value["count"], 6_000);
+}
+
+#[tokio::test]
+async fn r31_verbose_and_trace_hold_no_secret() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut item = file("F1", "file", b"abc");
+    // Graph may add this, although it is not asked for.
+    item["@microsoft.graph.downloadUrl"] =
+        json!(format!("https://{TENANT}/x?tempauth=canary-tempauth-0002"));
+    mount_download(
+        &harness,
+        item,
+        ResponseTemplate::new(200).set_body_bytes(b"abc"),
+    )
+    .await;
+    harness.clock.advance(Duration::from_secs(3_600));
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Read),
+            json_response(
+                200,
+                token(
+                    "canary-graph-access-0002",
+                    "canary-refresh-0002",
+                    "Sites.Read.All",
+                ),
+            ),
+        )
+        .await;
+    let trace = harness.file("trace");
+    let run = download(
+        &harness,
+        "out.bin",
+        &["--verbose", "--trace", trace.to_str().unwrap()],
+    )
+    .await
+    .expect(0);
+    // The harness has already looked for every canary in both streams and
+    // in every file under the root, the trace among them.
+    assert!(
+        run.stderr().contains("refresh token rotated: yes"),
+        "{}",
+        run.stderr()
+    );
+    assert!(run.stderr().contains("[pre-authenticated address]"));
+    let files: Vec<_> = std::fs::read_dir(&trace).unwrap().collect();
+    assert_eq!(files.len(), 3);
+    for file in files {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        assert!(!text.to_lowercase().contains("bearer"), "{text}");
+    }
+
+    // A sharing link can itself be the permission.
+    let link = "https://contoso.sharepoint.com/:x:/s/finance/canary-refresh-link-0001?e=abc";
+    harness
+        .on(GRAPH, &share_target(link), graph_error(403, "accessDenied"))
+        .await;
+    let trace = harness.file("trace-link");
+    let run = harness
+        .run(&[
+            "file",
+            "get",
+            link,
+            "--verbose",
+            "--json",
+            "--trace",
+            trace.to_str().unwrap(),
+        ])
+        .await
+        .expect(1);
+    assert_eq!(run.json()["error"]["code"], "LinkNeedsRedeeming");
+    harness.assert_absent(&run, &[&ms_spo_cli::path::share_id(link)]);
+}
+
+/// Every option, and the path before it, as one exact string. The other
+/// tests mount exact strings too; these are the ones nothing else pins.
+#[tokio::test]
+async fn r32_query_options_are_exact_strings() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let address = format!("{DOCS}/a.txt");
+    harness
+        .json(GRAPH, &share_target(&address), file("F1", "a.txt", b"x"))
+        .await;
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/drives/{DRIVE_ENCODED}/items/F1/versions"),
+            json!({"value": [{"id": "1.0"}]}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/admin/sharepoint/settings",
+            json!({"sharingCapability": "disabled"}),
+        )
+        .await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites?search=q1%20%26%20q2",
+            json!({"value": []}),
+        )
+        .await;
+    harness.run(&["file", "versions", &address]).await.expect(0);
+    harness.run(&["admin", "settings", "get"]).await.expect(0);
+    harness.run(&["site", "list", "q1 & q2"]).await.expect(0);
+    assert_eq!(
+        harness.asked(GRAPH).await,
+        [
+            "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL2ZpbmFuY2UvRG9jcy9hLnR4\
+             dA/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,\
+             eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds",
+            "/v1.0/drives/b%21canteen-drive-0001/items/F1/versions",
+            "/v1.0/admin/sharepoint/settings",
+            "/v1.0/sites?search=q1%20%26%20q2",
+        ]
+    );
+}

@@ -1,0 +1,65 @@
+# Troubleshooting
+
+Start with `spo doctor`, or `spo doctor --site <site>` for trouble with one site. `--verbose` shows
+each request without secrets. With `--json`, an error is
+`{"error": {"code": …, "status": …, "message": …}}`, and `code` is one of those below.
+
+## Signing in
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `AADSTS65001`, `AADSTS90094` | Nobody has agreed to the app's permissions | Send [the request](admin-request.md) |
+| `AADSTS50105` | The app is limited to assigned people | Ask to be assigned to it |
+| `AADSTS700016` | No such app in this tenant | Check `--client-id` and `--tenant-id` |
+| `AADSTS7000218` | The app does not allow public client flows | Turn on *Allow public client flows* |
+| `AADSTS50011` | The redirect is missing | Add `http://localhost/callback` under *Mobile and desktop applications* |
+| `AADSTS500011` | No such SharePoint host | Check `--tenant-host` |
+| `AADSTS53000` to `53004` | Conditional Access refused | Try `--browser` from a managed computer |
+| `AcsNotSupported` | A client secret, or an id of the form `guid@guid` | These belong to Azure ACS, which stopped working for SharePoint on 2 April 2026. Register an app in Entra |
+
+**A sign-in works but one host is missing.** Each host has its own consent and its own Conditional
+Access. `spo doctor` gives the reason for each.
+
+**macOS asks for the keychain password after every build.** Run `contrib/resign.sh`.
+
+**On Linux the sign-in is gone after a restart.** The kernel keyring does not outlast one.
+
+## Errors from commands
+
+| `code` | Meaning | What to do |
+|---|---|---|
+| `NotFoundOrHidden` | It does not exist, or SharePoint hides it from you. The answer is the same | Check the path. Ask the owner whether you have access |
+| `AccessDenied` | Refused. The message lists the causes that fit | `spo doctor --site <site>` |
+| `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
+| `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |
+| `LinkNeedsRedeeming` | A sharing link that has to be accepted first | Open it in a browser once, or use the file's own address |
+| `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault. Ask for a smaller folder |
+| `FileLocked`, `CheckedOut` | Someone has the file open or checked out | Wait, or ask them |
+| `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |
+| `TokenRefused` | A new token was refused too | `spo auth login`, then `spo doctor` |
+| `ForeignOrigin` | An answer pointed to a host outside the tenant. It was not followed | Please report it, without the address |
+| `UnexpectedBody` | A web page came back in place of data | Usually a proxy or sign-in page. See below |
+| `DownloadMismatch` | The bytes do not match the size or hash that Graph gave. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
+| `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
+| `TargetExists` | The local file exists | `--force` replaces it |
+
+**Exit code 4** means the command finished but its answer is not whole. The output is still
+printed. `outcome.reasons` says what is missing.
+
+**A site is missing from `spo site list`.** That is a search. Search leaves out new sites, hidden
+sites and sites you cannot open. Try `spo site get` with the address.
+
+**I am an administrator and get "access denied".** An administration role does not give access to a
+site's content (Docs). Add yourself to the site in the SharePoint admin center if policy allows it.
+`spo` will not do it for you.
+
+**Behind a proxy that inspects traffic.** `spo` uses the system's certificates. If the proxy's
+certificate is not among them, give it with `--ca-bundle <file>` or `SPO_CA_BUNDLE`.
+
+**App-only tools stop writing to the app catalog after 31 January 2027.** Microsoft will need another
+permission for it (Docs). `spo` does not write there, but other tools you use might.
+
+## Reporting a problem
+
+Give the output of `spo version`, the command with names replaced, the error `code` and the HTTP
+status. The correlation id helps Microsoft support. Do not attach a trace.

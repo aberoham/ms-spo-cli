@@ -1,0 +1,16 @@
+# Changelog
+
+## Unreleased
+
+The first version, read-only. Not yet checked against a live tenant.
+
+- `auth login` with a device code or a browser, `auth status`, `refresh`, `list` and `logout`; access
+  levels `read`, `write`, `admin-read` and `admin`.
+- `doctor`: which hosts answer, what the account can do, and what stops it, for the tenant, for one
+  site (`--site`) or for one command (`--for`).
+- `site list` (a search) and `site get`.
+- `file list` (`--recursive`, `--jsonl`), `file get`, `file versions` and `file download`, which checks
+  size and hash.
+- `access mine`: the caller's own permissions on a site, library, folder, file or list.
+- `admin settings get`: the tenant settings that Microsoft Graph offers.
+- `contrib/create-spo-app.sh`, which registers the app, and a request to send to an administrator.

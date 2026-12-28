@@ -1,0 +1,133 @@
+# Signing in
+
+`spo` signs in as a person, through an app registration that belongs to your organisation. It ships
+no client id. Signing in as an app, with a certificate, is planned (`docs/SPEC.md` phase 4).
+
+## 1. Get an app registration
+
+In most tenants only an administrator can do this. Microsoft's default consent policy for new
+tenants does not let people agree to `Sites.Read.All` or `Files.Read.All` themselves (Docs). If you
+are not an administrator, send [this request](admin-request.md).
+
+Do not reuse the registration of another tool. It would work, and it would widen what that tool may
+do.
+
+### With the script
+
+You need the Azure CLI, and Cloud Application Administrator, Application Administrator or a higher
+role.
+
+```bash
+az login --tenant <tenant-id>
+export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
+./contrib/create-spo-app.sh            # prints the plan, changes nothing
+./contrib/create-spo-app.sh --apply
+```
+
+| Variable | Meaning |
+|---|---|
+| `ACCESS` | `read` (default), `write`, `admin-read` or `admin`: the highest level the app will be used with |
+| `ASSIGN_USERS` | The people who may sign in, separated by spaces |
+| `CLIENT_ID` | Update this registration instead of creating one |
+| `CONSENT=tenant` | One consent for everyone, in place of one for each assigned person. Assignment still decides who may sign in |
+
+The comments at the top of the script describe the rest. The script has been tested against a
+stand-in for `az`, not yet against a real tenant, so read its plan before you add `--apply`.
+
+### In the Entra admin center
+
+1. **App registrations > New registration.** Choose a name and *this organizational directory only*.
+2. **Authentication > Add a platform > Mobile and desktop applications.** Add the custom redirect
+   `http://localhost/callback`. Under *Advanced settings*, set **Allow public client flows** to
+   **Yes**. Without it the device code sign-in fails.
+3. **API permissions > Add a permission > Microsoft Graph > Delegated:** `Sites.Read.All`,
+   `Files.Read.All`, `offline_access`, `openid`, `profile`.
+4. **Add a permission > SharePoint > Delegated:** `AllSites.Read`. This is a separate API from
+   Graph, and both are needed.
+5. **Grant admin consent.**
+6. **Enterprise applications >** the app **> Properties:** set *Assignment required* to **Yes**,
+   and add the people under *Users and groups*.
+7. Note the application (client) id and the directory (tenant) id.
+
+## 2. Sign in
+
+```bash
+spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
+```
+
+This prints a code to enter in any browser. With `--browser` it opens the browser on this computer
+instead. Use that where Conditional Access refuses device codes. Both ids are saved with the
+account, so later sign-ins do not need them.
+
+Give `--tenant-host contoso.sharepoint.com` if `spo` cannot find your SharePoint host through
+Graph. It will say so.
+
+## 3. Check
+
+```bash
+spo doctor
+spo doctor --site /sites/finance
+spo doctor --for "file download"
+```
+
+`auth status` checks one token. `doctor` tries everything.
+
+## Access levels
+
+`--access` says what a sign-in may be used for. The default is `read`.
+
+| Level | Graph | SharePoint |
+|---|---|---|
+| `read` | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read` |
+| `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write` |
+| `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
+| `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
+
+No command needs `write` or `admin` yet. That `-admin` needs `AllSites.FullControl` is an Assumption
+(`docs/SPEC.md` Q4).
+
+**The level is a safety catch, not a security boundary.** Microsoft's sign-in service gives a token
+every permission the app already has consent for, whatever was asked for (Observed by the sibling
+`ms-purview-cli`). `spo` records the level and refuses a command above it before sending anything.
+The token itself may be able to do more. To limit the token, limit the consent.
+
+## What each command needs
+
+This table comes from the same declarations as `doctor` and `--help`. A test keeps it up to date.
+
+<!-- needs:start -->
+| Command | Level | Graph | SharePoint | Role | Your own access to the site |
+|---|---|---|---|---|---|
+| `site list` | `read` | `Sites.Read.All` | – | – | – |
+| `site get` | `read` | `Sites.Read.All` | `AllSites.Read` | – | yes |
+| `file list` | `read` | `Files.Read.All` | – | – | yes |
+| `file get` | `read` | `Files.Read.All` | – | – | yes |
+| `file versions` | `read` | `Files.Read.All` | – | – | yes |
+| `file download` | `read` | `Files.Read.All` | – | – | yes |
+| `access mine` | `read` | – | `AllSites.Read` | – | yes |
+| `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
+<!-- needs:end -->
+
+The permission named is the least that is enough. Your own access counts as well: a permission lets
+the app act for you, and never gives you a site you could not open.
+
+## Four hosts, four tokens
+
+| Host | Used for | Levels |
+|---|---|---|
+| `graph.microsoft.com` | sites, files, tenant settings | all |
+| `contoso.sharepoint.com` | permissions, locks, site details | all |
+| `contoso-my.sharepoint.com` | the same, for OneDrive | all |
+| `contoso-admin.sharepoint.com` | tenant administration | `admin-read`, `admin` |
+
+One sign-in gives a refresh token, which `spo` redeems for a separate token for each host. A token
+is sent only to its own host. One host can refuse while the others work, and `doctor` shows which.
+
+## Where things are kept
+
+Tokens are kept only in the system's credential store: Keychain on macOS, Credential Manager on
+Windows, and the kernel keyring on Linux, which is emptied when the computer restarts. Account files
+and `config.json`, in the folder that `SPO_CONFIG_DIR` can move, hold no secrets.
+
+`spo auth logout` removes the account from this computer. It does not end the session at Microsoft.
+An administrator can do that by revoking the person's sign-in sessions.
