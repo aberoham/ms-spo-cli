@@ -57,7 +57,8 @@ pub enum SpoError {
          used Azure Access Control Service, which Microsoft ended for SharePoint Online on 2 April \
          2026, and SharePoint also refuses app-only tokens obtained with an Entra client secret. \
          Sign in as a person with 'spo auth login --client-id <application-client-id> --tenant-id \
-         <tenant-id>', using an app registration in Microsoft Entra ID (docs/auth.md)"
+         <tenant-id>', using an app registration in Microsoft Entra ID: \
+         https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md"
     )]
     AcsNotSupported,
 
@@ -389,12 +390,13 @@ fn aadsts_advice(code: i64) -> Option<&'static str> {
     Some(match code {
         65001 => {
             "no consent: neither this person nor an administrator has agreed to the app's \
-             permissions on this resource. Most tenants let only an administrator agree; \
-             docs/admin-request.md is a request to send them"
+             permissions on this resource. Most tenants let only an administrator agree. \
+             A request to send them: \
+             https://github.com/aberoham/ms-spo-cli/blob/main/docs/admin-request.md"
         }
         90094 | 90095 => {
-            "an administrator has to agree to the app's permissions; docs/admin-request.md is a \
-             request to send them"
+            "an administrator has to agree to the app's permissions. A request to send them: \
+             https://github.com/aberoham/ms-spo-cli/blob/main/docs/admin-request.md"
         }
         50105 => "the app is limited to assigned people, and this account is not one of them",
         700016 => "no app registration with this client id exists in this tenant",
@@ -772,7 +774,9 @@ mod tests {
         };
         assert_eq!(error.metadata(), ("ConsentRequired", 400));
         assert!(error.to_string().contains("contoso-admin.sharepoint.com"));
-        assert!(error.to_string().contains("docs/admin-request.md"));
+        assert!(error
+            .to_string()
+            .contains("/blob/main/docs/admin-request.md"));
     }
 
     #[test]

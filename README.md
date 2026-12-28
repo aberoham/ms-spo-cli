@@ -61,7 +61,7 @@ brew install aberoham/tap/spo
 ```
 
 [Releases](https://github.com/aberoham/ms-spo-cli/releases) also hold archives for macOS, Linux and
-Windows, with checksums and build provenance. The macOS programs are signed and notarized. Until
+Windows with the program and, except on Windows, its manual page, with checksums and build provenance. The macOS programs are signed and notarized. Until
 the first live checks are done, releases are pre-releases.
 
 With Rust 1.100 or later you can build it yourself:

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `man spo`: a manual page, in the macOS and Linux archives.
+- The archives hold the program, the manual page, `LICENSE` and `NOTICE`. The documents and scripts
+  stay in the repository, and messages that name a document give its web address.
+
 ## v0.1.0-rc.3 - 2026-12-28
 
 - `list list` and `list fields`: the lists and libraries of a site, and the columns of one.

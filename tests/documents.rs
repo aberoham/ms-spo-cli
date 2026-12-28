@@ -135,6 +135,49 @@ fn the_command_reference_matches_the_commands() {
     agree("docs/command-reference.md", &out);
 }
 
+/// Every command, option and variable that exists is in the manual page, which
+/// also describes commands that are still to come.
+#[test]
+fn the_manual_page_names_every_command_and_option() {
+    fn check(command: &clap::Command, path: &str, page: &str, missing: &mut Vec<String>) {
+        let children: Vec<&clap::Command> = command
+            .get_subcommands()
+            .filter(|child| child.get_name() != "help" && !child.is_hide_set())
+            .collect();
+        let tag = format!(".It Cm {path}");
+        let is_named = page
+            .lines()
+            .any(|line| line == tag || line.starts_with(&format!("{tag} ")));
+        if children.is_empty() && !is_named {
+            missing.push(tag);
+        }
+        for argument in command.get_arguments().filter(|arg| !arg.is_hide_set()) {
+            let option = argument.get_long().map(|name| format!("Fl Fl {name}"));
+            let variable = argument
+                .get_env()
+                .map(|name| format!("Ev {}", name.to_string_lossy()));
+            for wanted in option.into_iter().chain(variable) {
+                let is_there = page.match_indices(&wanted).any(|(at, _)| {
+                    !page[at + wanted.len()..]
+                        .starts_with(|next: char| next.is_alphanumeric() || "-_".contains(next))
+                });
+                if !is_there {
+                    missing.push(format!("{path}: {wanted}"));
+                }
+            }
+        }
+        for child in children {
+            let path = format!("{path} {}", child.get_name());
+            check(child, path.trim_start(), page, missing);
+        }
+    }
+    let mut command = ms_spo_cli::cli::command();
+    command.build();
+    let mut missing = Vec::new();
+    check(&command, "", &read("man/spo.1"), &mut missing);
+    assert!(missing.is_empty(), "man/spo.1 lacks {missing:#?}");
+}
+
 #[test]
 fn the_table_of_needs_matches_the_declarations() {
     let least = |permissions: &[&str]| {

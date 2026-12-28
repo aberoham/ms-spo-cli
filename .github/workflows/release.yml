@@ -62,8 +62,8 @@ jobs:
     # actionlint does not yet accept the "$/" self-repository form.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 
-  # The archives carry docs/, so the tagged tree must pass the same check
-  # that keeps tenant data and review history out of this public repository.
+  # The tagged tree must pass the same check that keeps tenant data and
+  # review history out of this public repository.
   public-data:
     name: Public data
     uses: ./.github/workflows/public-data.yml # zizmor: ignore[self-repository]
@@ -131,14 +131,10 @@ jobs:
         run: |
           set -euo pipefail
           package="spo-${RELEASE_TAG}-${TARGET}"
-          mkdir -p "dist/${package}/bin" "dist/${package}/share/doc/spo/contrib"
+          mkdir -p "dist/${package}/bin" "dist/${package}/share/man/man1"
           cp "target/${TARGET}/release/spo" "dist/${package}/bin/spo"
-          cp README.md SKILL.md LICENSE NOTICE CHANGELOG.md "dist/${package}/share/doc/spo/"
-          cp -R docs "dist/${package}/share/doc/spo/docs"
-          # The app registration script (docs/auth.md), and resign.sh for
-          # source builds. Signed releases must not be re-signed; see
-          # docs/macos-signing.md.
-          cp contrib/create-spo-app.sh contrib/resign.sh "dist/${package}/share/doc/spo/contrib/"
+          cp man/spo.1 "dist/${package}/share/man/man1/spo.1"
+          cp LICENSE NOTICE "dist/${package}/"
           tar czf "${package}.tar.gz" -C dist "${package}"
 
       - name: Package (windows)
@@ -147,11 +143,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $package = "spo-$env:RELEASE_TAG-$env:TARGET"
-          New-Item -ItemType Directory -Force -Path "dist/$package/bin", "dist/$package/share/doc/spo/contrib" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist/$package/bin" | Out-Null
           Copy-Item "target/$env:TARGET/release/spo.exe" "dist/$package/bin/spo.exe"
-          Copy-Item -Path @("README.md", "SKILL.md", "LICENSE", "NOTICE", "CHANGELOG.md") -Destination "dist/$package/share/doc/spo/"
-          Copy-Item "contrib/create-spo-app.sh" "dist/$package/share/doc/spo/contrib/"
-          Copy-Item -Recurse "docs" "dist/$package/share/doc/spo/docs"
+          Copy-Item -Path @("LICENSE", "NOTICE") -Destination "dist/$package/"
           Compress-Archive -Path "dist/$package" -DestinationPath "$package.zip"
 
       # Unpack the archive that will be published and run what is inside it,
@@ -164,11 +158,13 @@ jobs:
           package="spo-${RELEASE_TAG}-${TARGET}"
           mkdir smoke
           tar xzf "${package}.tar.gz" -C smoke
-          for file in LICENSE NOTICE README.md SKILL.md CHANGELOG.md docs/macos-signing.md docs/safety.md; do
-            test -f "smoke/${package}/share/doc/spo/${file}"
-          done
-          test -x "smoke/${package}/share/doc/spo/contrib/resign.sh"
-          test -x "smoke/${package}/share/doc/spo/contrib/create-spo-app.sh"
+          # Exactly these files: documents and scripts stay in the repository.
+          found="$(cd "smoke/${package}" && find . -type f | LC_ALL=C sort)"
+          wanted="$(printf '%s\n' ./LICENSE ./NOTICE ./bin/spo ./share/man/man1/spo.1)"
+          if [[ "$found" != "$wanted" ]]; then
+            printf 'The archive holds:\n%s\nexpected:\n%s\n' "$found" "$wanted" >&2
+            exit 1
+          fi
           if [[ "$TARGET" == aarch64-apple-darwin && "$(uname -m)" == x86_64 ]]; then
             test "$(lipo -archs "smoke/${package}/bin/spo")" = arm64
             echo "Not native to this runner; verify-apple-silicon runs the signed archive."
@@ -223,9 +219,12 @@ jobs:
           $env:SPO_CONFIG_DIR = Join-Path $env:RUNNER_TEMP "no-config"
           & "smoke/$package/bin/spo.exe" auth list --json
           Remove-Item Env:SPO_CONFIG_DIR
-          foreach ($file in @("LICENSE", "NOTICE", "README.md", "SKILL.md", "CHANGELOG.md", "docs/macos-signing.md", "docs/safety.md", "contrib/create-spo-app.sh")) {
-            if (-not (Test-Path "smoke/$package/share/doc/spo/$file")) { throw "$file missing from $package.zip" }
+          # Exactly these files: Windows has no man command to read the page.
+          foreach ($file in @("LICENSE", "NOTICE", "bin/spo.exe")) {
+            if (-not (Test-Path "smoke/$package/$file")) { throw "$file missing from $package.zip" }
           }
+          $count = (Get-ChildItem -Recurse -File "smoke/$package").Count
+          if ($count -ne 3) { throw "$package.zip holds $count files, expected 3" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
