@@ -2156,6 +2156,7 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
     for (extra, next, code) in [
         (None, Value::Null, 0),
         (Some(json!({"name": "No login"})), Value::Null, 4),
+        (Some(json!({"loginName": "x", "email": {}})), Value::Null, 4),
         (None, link, 4),
     ] {
         let harness = Harness::signed_in(Access::AdminRead).await;

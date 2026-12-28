@@ -4,19 +4,17 @@
 
 use serde_json::{json, Value};
 
-use super::wire::text;
-
 /// Reads properties, and remembers those that are there in a form that is
 /// not known, so that they do not pass for empty.
 struct Reader<'a> {
-    site: &'a Value,
+    from: &'a Value,
     odd: Vec<&'static str>,
 }
 
 impl Reader<'_> {
     /// `None` for a property that was not sent or is `null`.
     fn one<T>(&mut self, name: &'static str, read: impl Fn(&Value) -> Option<T>) -> Option<T> {
-        let value = self.site.get(name).filter(|value| !value.is_null())?;
+        let value = self.from.get(name).filter(|value| !value.is_null())?;
         let found = read(value);
         if found.is_none() {
             self.odd.push(name);
@@ -65,7 +63,7 @@ impl Reader<'_> {
 /// A site, and the properties that could not be read.
 pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
     let mut read = Reader {
-        site,
+        from: site,
         odd: Vec::new(),
     };
     let shown = json!({
@@ -105,13 +103,21 @@ pub struct Administrator {
 }
 
 impl Administrator {
-    /// `None` without a login, which is what tells one from another.
+    /// `None` without a login, which is what tells one from another, or when
+    /// a property is there in a form that is not known.
     pub fn read(value: &Value) -> Option<Self> {
-        Some(Self {
-            name: text(value, &["name"]),
-            email: text(value, &["email"]).or_else(|| text(value, &["userPrincipalName"])),
-            login: text(value, &["loginName"])?,
-        })
+        let mut read = Reader {
+            from: value,
+            odd: Vec::new(),
+        };
+        let one = Self {
+            name: read.text("name"),
+            email: read
+                .text("email")
+                .or_else(|| read.text("userPrincipalName")),
+            login: read.text("loginName")?,
+        };
+        read.odd.is_empty().then_some(one)
     }
 }
 

@@ -616,7 +616,7 @@ Needs:
 
 Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It asks the administration and not the site, so it should need no permission on the site itself.
 
-It uses the SharePoint admin center's own interface, which Microsoft does not document. A field that is empty was not sent or has no value.
+It uses the SharePoint admin center's own interface, which Microsoft does not document. A field that is empty was not sent or has no value; one that came in a form this tool does not know is named, and the command exits 4.
 
 | Option | |
 |---|---|
@@ -631,7 +631,7 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
-'spo doctor --for "admin site get"' checks these for your sign-in.
+'spo doctor --for "admin site get"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
 ## `spo admin site admins`
@@ -653,7 +653,7 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
-'spo doctor --for "admin site admins"' checks these for your sign-in.
+'spo doctor --for "admin site admins"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
 ## Options for every command

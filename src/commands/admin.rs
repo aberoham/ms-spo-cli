@@ -78,7 +78,8 @@ the administration and not the site, so it should need no permission on the \
 site itself.
 
 It uses the SharePoint admin center's own interface, which Microsoft does not \
-document. A field that is empty was not sent or has no value.",
+document. A field that is empty was not sent or has no value; one that came in \
+a form this tool does not know is named, and the command exits 4.",
         after_help = "\
 Examples:
   spo admin site get /sites/finance
@@ -268,13 +269,14 @@ async fn site_admins(
     let mut reasons: Vec<String> = short.into_iter().collect();
     if admins.len() < sent.len() {
         reasons.push(format!(
-            "{} entries have no login and could not be read",
+            "{} entries have no login, or a form this tool does not know, and are left out",
             sent.len() - admins.len()
         ));
     }
     if sent.is_empty() {
-        reasons
-            .push("SharePoint sent no administrator at all, and a site always has one".to_owned());
+        reasons.push(
+            "SharePoint sent no administrator at all, which is not expected of a site".to_owned(),
+        );
     }
     let results = admins
         .iter()
