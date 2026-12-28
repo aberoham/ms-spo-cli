@@ -47,15 +47,17 @@ Examples:
         long_about = "\
 Find the lists, folders, files and rows of a site that have stopped \
 following the permissions of what holds them. Sharing one file or folder \
-does that as well. The site itself is shown too when it has permissions of \
-its own, which a top-level site always has.
+can do that as well. The site itself is shown too when it has permissions of \
+its own, as a top-level site does.
 
-The command reads every row of every list, 500 at a time, so a large site \
-takes minutes. Name one list with --list to read only that.
+The command reads every row of every list that is not hidden, 500 at a \
+time, so a large site takes minutes. Name one list with --list to read only \
+that. It does not look into subsites.
 
-SharePoint leaves out, without a word, what the account may not see. When a \
-list holds more rows than SharePoint sent, the command names the list and \
-exits 4. It does not look into subsites.",
+SharePoint leaves out, without a word, what the account may not see. The \
+command exits 4 when a list holds more rows than SharePoint sent. It also \
+does so for a whole site unless you are an administrator of it, because \
+whole lists could be missing.",
         after_help = "\
 Examples:
   spo access broken /sites/finance
@@ -332,6 +334,11 @@ impl Scan {
             self.reasons.push(format!(
                 "list \"{title}\" changed while it was read; run the command again"
             ));
+        } else if list.items.is_none() {
+            self.reasons.push(format!(
+                "SharePoint did not say how many rows the list \"{title}\" holds, so hidden ones \
+                 would not be noticed"
+            ));
         } else if super::item::shortfall(env, session, place, list, sent as u64)
             .await
             .is_some()
@@ -341,6 +348,19 @@ impl Scan {
         Ok(())
     }
 }
+
+/// Whether an error says something about one list, and not about the sign-in,
+/// the connection or a busy server.
+fn about_one_list(error: &SpoError) -> bool {
+    error.api().is_some_and(|refusal| {
+        matches!(
+            refusal.kind,
+            ErrorKind::AccessDenied | ErrorKind::NotFoundOrHidden | ErrorKind::ListViewThreshold
+        ) || matches!(refusal.status, 400 | 500)
+    })
+}
+
+const HEADERS: &[&str] = &["TYPE", "PATH", "LIST", "ID"];
 
 /// How many lists a reason names before it only counts them.
 const NAMED: usize = 10;
@@ -353,47 +373,56 @@ async fn broken(
     only: Option<&ListRef>,
     hidden: bool,
 ) -> Result<Outcome> {
+    // Before minutes of reading, not after.
+    crate::output::selected_indices(&options.select, HEADERS)?;
     let place = super::site::place(session, site)?;
     let transport = &session.transport;
     let mut scan = Scan::default();
-    // By its id from here on, and an error if there is no such list.
-    let only = match only {
-        Some(list) => Some(
-            rest::list(transport, &place, list, &mut env.stderr)
-                .await?
-                .reference()?,
-        ),
-        None => {
-            let web = rest::own_permissions(transport, &place, &mut env.stderr).await?;
-            scan.add(
-                &json!({ rest::UNIQUE: web }),
-                Own {
-                    kind: "site",
-                    path: Some(place.path.as_str().to_owned()),
-                    list: None,
-                    id: None,
-                },
-            );
-            None
+    let values = if let Some(asked) = only {
+        let value = rest::list_with_inheritance(transport, &place, asked, &mut env.stderr).await?;
+        let answered = List::read(&value).reference()?;
+        if matches!(asked, ListRef::Id(_)) && *asked != answered {
+            return Err(SpoError::message(
+                "SharePoint answered about another list; run the command again with --trace to \
+                 record it",
+            ));
         }
+        vec![value]
+    } else {
+        let web = rest::own_permissions(transport, &place, &mut env.stderr).await?;
+        scan.add(
+            &json!({ rest::UNIQUE: web }),
+            Own {
+                kind: "site",
+                path: Some(place.path.as_str().to_owned()),
+                list: None,
+                id: None,
+            },
+        );
+        let listing =
+            rest::lists_with_inheritance(transport, &place, hidden, &mut env.stderr).await?;
+        scan.reasons.extend(listing.stopped);
+        // A whole list can be hidden, and no count gives it away.
+        let user = rest::current_user(transport, &place, &mut env.stderr).await;
+        let admin = user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool));
+        if !matches!(admin, Ok(Some(true))) {
+            scan.reasons.push(
+                if matches!(admin, Ok(Some(false))) {
+                    "this account is not an administrator of the site, so SharePoint may have \
+                     left out whole lists that it may not see"
+                } else {
+                    "whether this account is an administrator of the site is not known; if it is \
+                     not, SharePoint may have left out whole lists"
+                }
+                .to_owned(),
+            );
+        }
+        listing.items
     };
-    let listing = rest::lists_with_inheritance(transport, &place, &mut env.stderr).await?;
-    scan.reasons.extend(listing.stopped);
-    let mut lists: Vec<(&Value, List)> = listing
-        .items
+    let lists: Vec<(&Value, List)> = values
         .iter()
         .map(|value| (value, List::read(value)))
         .collect();
-    lists.retain(|(_, list)| match &only {
-        Some(only) => list.reference().is_ok_and(|list| list == *only),
-        None => hidden || list.hidden != Some(true),
-    });
-    if only.is_some() && lists.is_empty() {
-        return Err(SpoError::message(
-            "SharePoint shows that list by itself and not among the lists of the site; run the \
-             command again with --trace to record it",
-        ));
-    }
     let rows: u64 = lists.iter().filter_map(|(_, list)| list.items).sum();
     if env.stderr_is_terminal && rows > 5000 {
         writeln!(
@@ -417,17 +446,13 @@ async fn broken(
                 id: None,
             },
         );
-        if list.items == Some(0) {
-            continue;
-        }
         if let Err(error) = scan.rows(env, session, &place, list, &fields).await {
             scan.reasons.push(format!(
                 "list \"{}\" could not be read: {error}",
                 cell(&list.title)
             ));
-            // A refusal is about this list. Anything else would only happen
-            // again with the next one.
-            if error.api().is_none() {
+            // Anything else would only happen again with the next list.
+            if !about_one_list(&error) {
                 if done + 1 < count {
                     scan.reasons.push(format!(
                         "stopped there, with {} lists not read",
@@ -489,7 +514,7 @@ async fn broken(
         },
         Human::Table {
             about: vec![("Site", place.address(session.hosts()?))],
-            headers: &["TYPE", "PATH", "LIST", "ID"],
+            headers: HEADERS,
             rows: table,
         },
     )

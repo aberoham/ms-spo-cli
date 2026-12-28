@@ -175,18 +175,41 @@ pub async fn own_permissions(
         .map(|answer| answer.get(UNIQUE).and_then(Value::as_bool))
 }
 
-/// The lists of a web, hidden ones included, each with `UNIQUE`, which
+/// The lists of a web, each with `UNIQUE`, which
 /// SharePoint sends only when asked.
 pub async fn lists_with_inheritance(
     transport: &Transport,
     web: &Place,
+    hidden: bool,
     log: Log<'_>,
 ) -> Result<Listing> {
     let select = format!("{},{UNIQUE}", List::SELECT);
-    let query = [("$select", select.as_str()), ("$expand", "RootFolder")];
+    let mut query = vec![("$select", select.as_str()), ("$expand", "RootFolder")];
+    if !hidden {
+        query.push(("$filter", "Hidden eq false"));
+    }
     transport
         .list(&ReadRoute::Lists(web.clone()), &query, None, log)
         .await
+}
+
+/// One list with `UNIQUE`.
+pub async fn list_with_inheritance(
+    transport: &Transport,
+    web: &Place,
+    list: &ListRef,
+    log: Log<'_>,
+) -> Result<Value> {
+    let select = format!("{},{UNIQUE}", List::SELECT);
+    let route = ReadRoute::List {
+        web: web.clone(),
+        list: list.clone(),
+    };
+    let query = [("$select", select.as_str()), ("$expand", "RootFolder")];
+    transport
+        .get(&route, &query, log)
+        .await
+        .and_then(|answer| filled(answer, "the list"))
 }
 
 pub async fn list(

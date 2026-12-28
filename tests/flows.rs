@@ -1505,10 +1505,16 @@ async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
         list(72, "Empty", 0, false, json!(true)),
         list(73, "Secret", 2, false, json!(false)),
         list(74, "Refused", 1, false, json!(false)),
-        list(75, "Hidden", 9, true, json!(true)),
     ]});
-    let address =
-        format!("{SITE}/_api/web/lists?{all},HasUniqueRoleAssignments&$expand=RootFolder");
+    let address = format!(
+        "{SITE}/_api/web/lists?{all},HasUniqueRoleAssignments&$expand=RootFolder\
+         &$filter=Hidden%20eq%20false"
+    );
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness
+        .json(TENANT, &me, json!({"IsSiteAdmin": false}))
+        .await;
+    harness.json(TENANT, &rows(72), json!({"value": []})).await;
     harness.json(TENANT, &address, lists).await;
     let papers = json!({"value": [row(1, 0, false), row(2, 0, true), row(3, 1, true)]});
     harness.json(TENANT, &rows(71), papers).await;
@@ -1556,10 +1562,14 @@ async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
     );
     let outcome = answer["outcome"].to_string();
     assert!(outcome.contains("1 of 4 lists") && outcome.contains("may not see them: Secret"));
+    assert!(outcome.contains("left out whole lists"));
     assert!(outcome.contains("Refused") && outcome.contains("hidden lists and subsites"));
 
     // One list, all of which can be seen.
-    let by_title = format!("{SITE}/_api/web/lists/getbytitle('Papers')?{all}&$expand=RootFolder");
+    let by_title = format!(
+        "{SITE}/_api/web/lists/getbytitle('Papers')?{all},HasUniqueRoleAssignments\
+         &$expand=RootFolder"
+    );
     harness
         .json(
             TENANT,
@@ -1569,4 +1579,53 @@ async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
         .await;
     let args = ["access", "broken", SITE, "--list", "Papers", "--json"];
     assert_eq!(harness.run(&args).await.expect(0).json()["count"], 2);
+    let run = harness
+        .run(&[&args[..], &["--wrap-untrusted"]].concat())
+        .await;
+    let list = run.expect(0).json()["results"][0]["list"].to_string();
+    assert!(list.contains("UNTRUSTED"), "{list}");
+
+    // A mistyped column costs no reading.
+    let before = harness.asked(TENANT).await.len();
+    let args = ["access", "broken", SITE, "--plain", "--select", "NAME"];
+    harness.run(&args).await.expect(1);
+    assert_eq!(harness.asked(TENANT).await.len(), before);
+}
+
+/// A busy server or a dead sign-in is not a fact about one list.
+#[tokio::test]
+async fn a_scan_stops_when_the_next_list_would_fail_too() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let web = format!("{SITE}/_api/web?$select=HasUniqueRoleAssignments");
+    let own = json!({"HasUniqueRoleAssignments": false});
+    harness.json(TENANT, &web, own).await;
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness
+        .json(TENANT, &me, json!({"IsSiteAdmin": true}))
+        .await;
+    let id = |n: u32| format!("00000000-0000-4000-8000-0000000000{n}");
+    let lists = [71, 72, 73].map(|n| {
+        json!({"Id": id(n), "Title": format!("List {n}"), "ItemCount": 1,
+               "HasUniqueRoleAssignments": false})
+    });
+    let address = format!(
+        "{SITE}/_api/web/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+         LastItemModifiedDate,RootFolder%2FServerRelativeUrl,HasUniqueRoleAssignments\
+         &$expand=RootFolder&$filter=Hidden%20eq%20false"
+    );
+    harness
+        .json(TENANT, &address, json!({ "value": lists }))
+        .await;
+    // The second and third list have no answer here: asking would fail.
+    let rows = format!(
+        "{SITE}/_api/web/lists(guid'{}')/items?$top=500\
+         &$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments",
+        id(71)
+    );
+    harness
+        .on(TENANT, &rows, wiremock::ResponseTemplate::new(503))
+        .await;
+    let run = harness.run(&["access", "broken", SITE, "--json"]).await;
+    let outcome = run.expect(4).json()["outcome"].to_string();
+    assert!(outcome.contains("2 lists not read"), "{outcome}");
 }

@@ -491,11 +491,11 @@ Needs:
 
 ## `spo access broken`
 
-Find the lists, folders, files and rows of a site that have stopped following the permissions of what holds them. Sharing one file or folder does that as well. The site itself is shown too when it has permissions of its own, which a top-level site always has.
+Find the lists, folders, files and rows of a site that have stopped following the permissions of what holds them. Sharing one file or folder can do that as well. The site itself is shown too when it has permissions of its own, as a top-level site does.
 
-The command reads every row of every list, 500 at a time, so a large site takes minutes. Name one list with --list to read only that.
+The command reads every row of every list that is not hidden, 500 at a time, so a large site takes minutes. Name one list with --list to read only that. It does not look into subsites.
 
-SharePoint leaves out, without a word, what the account may not see. When a list holds more rows than SharePoint sent, the command names the list and exits 4. It does not look into subsites.
+SharePoint leaves out, without a word, what the account may not see. The command exits 4 when a list holds more rows than SharePoint sent. It also does so for a whole site unless you are an administrator of it, because whole lists could be missing.
 
 | Option | |
 |---|---|
