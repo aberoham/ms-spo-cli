@@ -841,7 +841,7 @@ async fn run(
     {
         writeln!(
             env.stderr,
-            "note: spent {} waiting between attempts, because a server was busy or unreachable",
+            "note: spent {} waiting, because a server was busy or unreachable",
             describe_wait(waited)
         )?;
     }
