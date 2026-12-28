@@ -12,6 +12,7 @@ pub mod item;
 pub mod link;
 pub mod list;
 pub mod recycle_bin;
+pub mod search;
 pub mod site;
 
 use std::sync::Arc;

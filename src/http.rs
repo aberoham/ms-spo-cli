@@ -38,7 +38,7 @@ use crate::model::wire::text;
 use crate::origin::Origin;
 use crate::output::sanitize;
 use crate::redact::{self, Redactor};
-use crate::routes::{Query, ReadRoute};
+use crate::routes::{Query, ReadPost, ReadRoute};
 use crate::safety::{ApprovedWrite, WritePlan};
 use crate::token::{HostToken, TokenProvider};
 use crate::trace::{Exchange, LocationShown, TraceSink, TracedBody, TracedResponse};
@@ -299,7 +299,16 @@ impl Transport {
     /// One read whose answer must be a JSON object.
     pub async fn get(&self, route: &ReadRoute, query: Query<'_>, log: Log<'_>) -> Result<Value> {
         let url = route.url(self.hosts(), query)?;
-        let reply = self.fetch(route.resource(), &url, log).await?;
+        let reply = self.fetch(route.resource(), &url, None, log).await?;
+        self.json(&url, reply)
+    }
+
+    /// One read that is a `POST`. It is repeated like any other read.
+    pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<Value> {
+        let url = route.url(self.hosts())?;
+        let reply = self
+            .fetch(route.resource(), &url, Some(&route.body()), log)
+            .await?;
         self.json(&url, reply)
     }
 
@@ -326,7 +335,7 @@ impl Transport {
         let mut url = own.clone();
         for page in 0..MAX_PAGES {
             seen.insert(url.as_str().to_owned());
-            let read = match self.fetch(route.resource(), &url, &mut *log).await {
+            let read = match self.fetch(route.resource(), &url, None, &mut *log).await {
                 Ok(reply) => self.json(&url, reply),
                 Err(error) => Err(error),
             };
@@ -410,7 +419,15 @@ impl Transport {
 
     /// The retry loop for one read. A 2xx or a 3xx is a reply; anything
     /// else becomes an error here.
-    async fn fetch(&self, resource: Resource, url: &Url, log: Log<'_>) -> Result<Reply> {
+    ///
+    /// With a body, which only `ask` gives, it is a `POST`.
+    async fn fetch(
+        &self,
+        resource: Resource,
+        url: &Url,
+        body: Option<&Value>,
+        log: Log<'_>,
+    ) -> Result<Reply> {
         self.admit(resource, url)?;
         let host = host_of(url);
         let shown = self.shown(url);
@@ -418,12 +435,12 @@ impl Transport {
         let mut renewed = false;
         loop {
             let token = self.token(resource, &host, &mut *log).await?;
-            self.log(&mut *log, &format!("GET {shown}"));
+            self.log(&mut *log, &format!("{} {shown}", read_method(body)));
             let started = self.clock.elapsed();
-            let outcome = self.attempt(url, Some(token.expose())).await;
+            let outcome = self.attempt(url, Some(token.expose()), body).await;
             drop(token);
             let took = self.clock.elapsed().saturating_sub(started).as_millis();
-            self.record(url, &outcome, &mut *log);
+            self.record(url, body, &outcome, &mut *log);
             let reply = match outcome {
                 Attempt::Reply(reply) => reply,
                 Attempt::Refused(error) => return Err(error),
@@ -640,7 +657,7 @@ impl Transport {
     /// Graph answers. The address is a secret from here on.
     pub async fn content_address(&self, route: &ReadRoute, log: Log<'_>) -> Result<ContentAddress> {
         let url = route.url(self.hosts(), &[])?;
-        let reply = self.fetch(route.resource(), &url, log).await?;
+        let reply = self.fetch(route.resource(), &url, None, log).await?;
         let location = header(&reply.headers, LOCATION.as_str())
             .filter(|_| reply.status == 302)
             .and_then(|text| Url::parse(&text).ok())
@@ -803,18 +820,24 @@ impl Transport {
         Some(wire)
     }
 
-    /// Sends one `GET` and reads its answer. For a success, a body that is
+    /// Sends one read, a `POST` if it has a body, and reads its answer. For a success, a body that is
     /// cut off is transient and one over the limit is refused. For any
     /// other status, the status and headers are what matter, so a body that
     /// cannot be read in full is dropped.
-    async fn attempt(&self, url: &Url, token: Option<&str>) -> Attempt {
+    async fn attempt(&self, url: &Url, token: Option<&str>, body: Option<&Value>) -> Attempt {
         let Some(wire) = self.wire(url) else {
             return Attempt::Transient("the connection failed".to_owned());
         };
-        let mut request = self
-            .http
-            .0
-            .get(wire)
+        let request = match body {
+            None => self.http.0.get(wire),
+            Some(body) => self
+                .http
+                .0
+                .post(wire)
+                .header(CONTENT_TYPE, "application/json")
+                .body(body.to_string()),
+        };
+        let mut request = request
             .timeout(self.settings.timeout)
             .header(ACCEPT, accept_for(url));
         if let Some(token) = token {
@@ -982,12 +1005,13 @@ impl Transport {
         sanitize(&self.redactor.redact(&redact::url(url, &self.redactor)))
     }
 
-    fn record(&self, url: &Url, outcome: &Attempt, log: Log<'_>) {
+    fn record(&self, url: &Url, body: Option<&Value>, outcome: &Attempt, log: Log<'_>) {
+        let method = read_method(body);
         match outcome {
             Attempt::Reply(reply) => self.record_exchange(
-                "GET",
+                method,
                 url,
-                None,
+                body,
                 Some(TracedResponse {
                     status: reply.status,
                     headers: &reply.headers,
@@ -998,10 +1022,10 @@ impl Transport {
                 log,
             ),
             Attempt::Transient(reason) => {
-                self.record_exchange("GET", url, None, None, Some(reason), log);
+                self.record_exchange(method, url, body, None, Some(reason), log);
             }
             Attempt::Refused(error) => {
-                self.record_exchange("GET", url, None, None, Some(&error.to_string()), log);
+                self.record_exchange(method, url, body, None, Some(&error.to_string()), log);
             }
         }
     }
@@ -1193,6 +1217,14 @@ fn accept_for(url: &Url) -> &'static str {
         "application/json"
     } else {
         "application/json;odata=nometadata"
+    }
+}
+
+fn read_method(body: Option<&Value>) -> &'static str {
+    if body.is_some() {
+        "POST"
+    } else {
+        "GET"
     }
 }
 

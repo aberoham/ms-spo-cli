@@ -116,6 +116,8 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     // `file download`: the local path, whose last part can be made from the
     // file's name in SharePoint.
     "savedTo",
+    // The words around what a search found.
+    "summary",
     // The columns of a row, and what a choice column offers.
     "fields",
     "choices",

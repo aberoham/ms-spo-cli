@@ -5,6 +5,7 @@
 //! Each route declares its resource, and the host and token follow from
 //! that. `tests/routes.rs` asserts the exact set of both.
 
+use serde_json::{json, Value};
 use url::Url;
 use uuid::Uuid;
 
@@ -442,6 +443,49 @@ fn exact(text: &str) -> Result<Url> {
         ));
     }
     Ok(url)
+}
+
+/// A `POST` that only reads, so it may be sent again. It makes its own body,
+/// so that nothing else can be sent this way, and each variant says why it
+/// changes nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadPost {
+    /// Graph's search. It is a `POST` because the query is in the body, and
+    /// a permission to read is enough for it (Docs).
+    Search {
+        /// In Keyword Query Language, as typed.
+        query: String,
+        from: usize,
+        size: usize,
+    },
+}
+
+impl ReadPost {
+    pub fn resource(&self) -> Resource {
+        match self {
+            Self::Search { .. } => Resource::Graph,
+        }
+    }
+
+    pub fn url(&self, hosts: Option<&TenantHosts>) -> Result<Url> {
+        let path = match self {
+            Self::Search { .. } => "v1.0/search/query",
+        };
+        exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
+    }
+
+    pub fn body(&self) -> Value {
+        match self {
+            // `drive` is left out: it finds nothing without a word of the
+            // library's name, and `list` finds libraries (Docs).
+            Self::Search { query, from, size } => json!({"requests": [{
+                "entityTypes": ["driveItem", "listItem", "list", "site"],
+                "query": {"queryString": query},
+                "from": from,
+                "size": size,
+            }]}),
+        }
+    }
 }
 
 /// A request that changes the tenant. All of them are `POST`s so far.

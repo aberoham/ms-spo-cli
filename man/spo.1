@@ -166,8 +166,13 @@ shows.
 .Fl Fl field
 selects columns, as for
 .Cm item list .
-.It Cm search Ar kql
-Search SharePoint content through Microsoft Graph with a Keyword Query Language (KQL) query.
+.It Cm search Ar kql Oo Fl Fl limit Ar n Oc
+Search files, folders, rows, lists and sites through Microsoft Graph with a Keyword Query Language (KQL) query.
+This is a search result, not an inventory: something that is missing may still exist.
+Unless
+.Fl Fl limit
+cuts it short, the command exits 4 when Microsoft Graph sends fewer results than it says it found.
+It also exits 4 when the search does not end within 50 pages, which hold up to 10,000 results.
 .It Cm recycle\-bin list Ar site Oo Fl Fl stage Cm 1 | 2 Oc
 List items in the recycle bin of
 .Ar site ,

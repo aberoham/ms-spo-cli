@@ -1968,3 +1968,139 @@ async fn permissions_that_are_refused_are_an_error() {
     let run = harness.run(&["access", "show", SITE, "--json"]).await;
     assert_eq!(run.expect(1).json()["error"]["code"], "AccessDenied");
 }
+
+fn search_body(query: &str, from: usize, size: usize) -> Value {
+    json!({"requests": [{
+        "entityTypes": ["driveItem", "listItem", "list", "site"],
+        "query": {"queryString": query}, "from": from, "size": size,
+    }]})
+}
+
+fn hits(names: &[&str], total: usize, more: bool) -> Value {
+    let hits: Vec<Value> = names
+        .iter()
+        .map(|name| {
+            json!({"hitId": name, "rank": 1, "summary": "<c0>Budget</c0> 2027 <ddd/>",
+                   "resource": {"@odata.type": "#microsoft.graph.driveItem", "name": name,
+                                "webUrl": format!("https://{TENANT}{SITE}/Docs/{name}")}})
+        })
+        .collect();
+    json!({"value": [{"searchTerms": ["budget"], "hitsContainers": [
+        {"total": total, "moreResultsAvailable": more, "hits": hits}]}]})
+}
+
+/// Results that move while they are read: what comes twice is shown once,
+/// and what is then missing is said.
+#[tokio::test]
+async fn a_search_reads_every_page_and_counts() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let query = "budget path:\"https://contoso.sharepoint.com/sites/finance\"";
+    for (last, code) in [(["b.txt", "c.txt"], 4), (["c.txt", "d.txt"], 0)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        for (from, answer) in [
+            (0, hits(&["a.txt", "b.txt"], 4, true)),
+            (2, hits(&last, 4, false)),
+        ] {
+            let body = search_body(query, from, 200);
+            let answer = json_response(200, answer);
+            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        }
+        let args = ["search", query, "--json", "--wrap-untrusted"];
+        let answer = harness.run(&args).await.expect(code).json();
+        assert_eq!(answer["count"], if code == 0 { 4 } else { 3 });
+        let first = &answer["results"][0];
+        assert_eq!(first["type"], "file or folder");
+        let summary = first["summary"].as_str().unwrap();
+        assert!(summary.contains("Budget 2027 …") && summary.contains("UNTRUSTED"));
+        let reasons = answer["outcome"]["reasons"].to_string();
+        assert_eq!(reasons.contains("4 results and sent 3"), code == 4);
+    }
+}
+
+#[tokio::test]
+async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut answer = hits(&["a.txt", "b.txt"], 9, true);
+    let body = search_body("budget", 0, 2);
+    harness
+        .on_write(GRAPH, SEARCH, &body, json_response(200, answer.clone()))
+        .await;
+    let args = ["search", "budget", "--limit", "2", "--json"];
+    let limited = harness.run(&args).await.expect(0).json();
+    assert_eq!(limited["count"], 2);
+    assert_eq!(limited["outcome"]["limited"], true);
+
+    answer["value"][0]["queryAlterationResponse"] = json!({"queryAlterationType": "modification"});
+    let body = search_body("budgett", 0, 2);
+    harness
+        .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
+        .await;
+    let args = ["search", "budgett", "--limit", "2"];
+    let changed = harness.run(&args).await.expect(4);
+    assert!(changed.stderr().contains("corrected the spelling"));
+    harness.run(&["search", " "]).await.expect(1);
+    // A wrong column is told before anything is asked.
+    let sent = harness.written(GRAPH).await;
+    let args = ["search", "other", "--plain", "--select", "BAD"];
+    harness.run(&args).await.expect(1);
+    assert_eq!(harness.written(GRAPH).await, sent);
+
+    // The limit is reached and cuts nothing off: what is missing is said.
+    let body = search_body("short", 0, 2);
+    let answer = hits(&["a.txt", "b.txt"], 9, false);
+    harness
+        .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
+        .await;
+    let args = ["search", "short", "--limit", "2", "--json"];
+    let short = harness.run(&args).await.expect(4).json();
+    assert_eq!(short["outcome"]["limited"], false);
+}
+
+/// A server that sends the same page again and again, or a total that falls.
+#[tokio::test]
+async fn a_search_that_gets_nowhere_stops() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let first = hits(&["a.txt", "b.txt"], 4, true);
+    for (second, reason) in [
+        (first.clone(), "nothing new"),
+        (hits(&["c.txt"], 3, false), "4 results and sent 3"),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        for (from, answer) in [(0, first.clone()), (2, second)] {
+            let body = search_body("budget", from, 200);
+            let answer = json_response(200, answer);
+            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        }
+        let run = harness.run(&["search", "budget"]).await.expect(4);
+        assert!(run.stderr().contains(reason), "{}", run.stderr());
+        assert_eq!(harness.written(GRAPH).await, 2);
+    }
+}
+
+/// A search is a read, so a busy server is asked again.
+#[tokio::test]
+async fn a_search_is_repeated_when_the_server_is_busy() {
+    use wiremock::matchers::{body_json, method, path};
+    let harness = Harness::signed_in(Access::Read).await;
+    let body = search_body("budget", 0, 200);
+    harness
+        .on_write(
+            GRAPH,
+            "/v1.0/search/query",
+            &body,
+            json_response(200, hits(&["a.txt"], 1, false)),
+        )
+        .await;
+    wiremock::Mock::given(method("POST"))
+        .and(path("/v1.0/search/query"))
+        .and(body_json(&body))
+        .respond_with(wiremock::ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&harness.graph)
+        .await;
+    let run = harness.run(&["search", "budget", "--json"]).await;
+    assert_eq!(run.expect(0).json()["count"], 1);
+    assert_eq!(harness.written(GRAPH).await, 2);
+}

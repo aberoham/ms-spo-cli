@@ -393,6 +393,31 @@ Needs:
 'spo doctor --for "item get"' checks these for your sign-in.
 ```
 
+## `spo search`
+
+Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx, author:"Sam Rivera" or path: with an address.
+
+This is a search result and not an inventory. Search shows only what the account can open, takes a while to notice a change, and leaves out what was hidden from it. Something that is missing here may still exist.
+
+Without a --limit that cuts it short, the command exits 4 when Microsoft Graph sends fewer results than it says it found. It also exits 4 when the search does not end within 50 pages, which hold up to 10,000 results.
+
+| Option | |
+|---|---|
+| `<KQL>` | What to search for |
+| `--limit <N>` | Stop after N results |
+
+```text
+Examples:
+  spo search 'budget filetype:xlsx'
+  spo search 'path:"https://contoso.sharepoint.com/sites/finance" budget' --json
+  spo search 'author:"Sam Rivera"' --limit 20
+
+Needs:
+  access level   read
+  Graph          Sites.Read.All
+'spo doctor --for "search"' checks these for your sign-in.
+```
+
 ## `spo recycle-bin list`
 
 List what is in the recycle bin of a site: files, folders, rows and lists, with who deleted each and when. The bin belongs to the whole site collection, so a subsite shows the same one. If SharePoint refuses that, the command shows the first stage of the bin of the site you named, says so, and exits 4. That bin has no second stage, so with --stage 2 a refusal is an error.

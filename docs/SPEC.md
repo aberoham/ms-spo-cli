@@ -338,7 +338,7 @@ from that. A mismatch cannot be written (m365#113, #118, #1180; py#480, #735).
 | Kind | Examples | Retry |
 |---|---|---|
 | `ReadRoute` | any `GET` | yes |
-| `ReadPost` | search, `GetSiteAdministrators`, CSOM site listing, rendering a list | yes; each variant carries a note showing why it changes nothing |
+| `ReadPost`, which makes its own body | search, `GetSiteAdministrators`, CSOM site listing, rendering a list | yes; each variant carries a note showing why it changes nothing |
 | `WriteRoute` | everything else | **never**, only through `ApprovedWrite` |
 
 A CSOM request body can contain any operation, so `csom.rs` has separate read and write request
@@ -428,7 +428,8 @@ for almost four years (m365#7552).
   total is known, compare it.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
-  (m365#5710). This applies to REST search. Graph search is checked in PR 2.5.
+  (m365#5710). This applies to REST search. Graph search has only a position (Docs), so `search`
+  drops what comes twice and compares the number with Graph's total.
 - Items are read by indexed column or ID above the 5,000-item threshold.
 
 ### 4.9 Transfer
@@ -823,7 +824,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 
 - **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
   **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built.
-  **2.5** `search`. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
+  **2.5** `search`. Built. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel.
 
 ### Phase 3: tenant administration (read-only)
