@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix every Microsoft Graph request, sign-in included, failing with HTTP 400: Graph refuses the
+  `Accept` header that SharePoint takes.
+
 ## v0.1.0-rc.1 - 2026-12-28
 
 The first version, read-only. Not yet checked against a live tenant.
