@@ -26,14 +26,15 @@ pub const NEEDS: &[Need] = &[Need {
 pub const LONG_ABOUT: &str = "\
 Search files, folders, rows, lists and sites through Microsoft Graph, with a \
 query in Keyword Query Language (KQL): words, and conditions such as \
-filetype:docx, author:\"Sam Rivera\" or path:\"https://...\".
+filetype:docx, author:\"Sam Rivera\" or path: with an address.
 
 This is a search result and not an inventory. Search shows only what the \
 account can open, takes a while to notice a change, and leaves out what was \
 hidden from it. Something that is missing here may still exist.
 
-The command exits 4 when Microsoft Graph sends fewer results than it says it \
-found, and after 10,000 results.";
+Without a --limit that cuts it short, the command exits 4 when Microsoft Graph \
+sends fewer results than it says it found. It also exits 4 when the search \
+does not end within 50 pages, which hold up to 10,000 results.";
 
 pub const EXAMPLES: &str = "\
 Examples:
@@ -65,6 +66,8 @@ impl SearchArgs {
         options: &OutputOptions,
         session: &Session,
     ) -> Result<Outcome> {
+        const HEADERS: &[&str] = &["TYPE", "NAME", "MODIFIED", "BY", "URL"];
+        crate::output::selected_indices(&options.select, HEADERS)?;
         let found =
             graph::search(&session.transport, &self.query, self.limit, &mut env.stderr).await?;
         let rows = found
@@ -95,7 +98,7 @@ impl SearchArgs {
             },
             Human::Table {
                 about: Vec::new(),
-                headers: &["TYPE", "NAME", "MODIFIED", "BY", "URL"],
+                headers: HEADERS,
                 rows,
             },
         )

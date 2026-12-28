@@ -339,6 +339,12 @@ const NOT_RECORDED: &str = "[sharing link not recorded]";
 /// message. Object keys are strings too, and are redacted the same way.
 pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
     match value {
+        // Graph's search marks the words it found, also inside an address,
+        // which would then not be known for one.
+        Value::String(text) if text.contains("<c0>") => {
+            let text = text.replace("<c0>", "").replace("</c0>", "");
+            Value::String(redact::urls_in_text(&text, redactor))
+        }
         Value::String(text) => Value::String(redact::urls_in_text(text, redactor)),
         Value::Array(items) => Value::Array(
             items
@@ -722,6 +728,14 @@ mod tests {
             "{error}"
         );
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn an_address_that_a_search_marked_is_still_one() {
+        let marked = "see <c0>https</c0>://files.contoso.example/a?sig=canary-sig-0103 <ddd/>";
+        let shown = redact_urls(&serde_json::json!({ "summary": marked }), &Redactor::new());
+        assert!(!shown.to_string().contains("canary-sig"), "{shown}");
+        assert!(shown.to_string().contains("files.contoso.example"));
     }
 
     #[test]

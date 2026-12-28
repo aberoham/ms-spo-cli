@@ -2040,6 +2040,42 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     let changed = harness.run(&args).await.expect(4);
     assert!(changed.stderr().contains("corrected the spelling"));
     harness.run(&["search", " "]).await.expect(1);
+    // A wrong column is told before anything is asked.
+    let sent = harness.written(GRAPH).await;
+    let args = ["search", "other", "--plain", "--select", "BAD"];
+    harness.run(&args).await.expect(1);
+    assert_eq!(harness.written(GRAPH).await, sent);
+
+    // The limit is reached and cuts nothing off: what is missing is said.
+    let body = search_body("short", 0, 2);
+    let answer = hits(&["a.txt", "b.txt"], 9, false);
+    harness
+        .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
+        .await;
+    let args = ["search", "short", "--limit", "2", "--json"];
+    let short = harness.run(&args).await.expect(4).json();
+    assert_eq!(short["outcome"]["limited"], false);
+}
+
+/// A server that sends the same page again and again, or a total that falls.
+#[tokio::test]
+async fn a_search_that_gets_nowhere_stops() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let first = hits(&["a.txt", "b.txt"], 4, true);
+    for (second, reason) in [
+        (first.clone(), "nothing new"),
+        (hits(&["c.txt"], 3, false), "4 results and sent 3"),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        for (from, answer) in [(0, first.clone()), (2, second)] {
+            let body = search_body("budget", from, 200);
+            let answer = json_response(200, answer);
+            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        }
+        let run = harness.run(&["search", "budget"]).await.expect(4);
+        assert!(run.stderr().contains(reason), "{}", run.stderr());
+        assert_eq!(harness.written(GRAPH).await, 2);
+    }
 }
 
 /// A search is a read, so a busy server is asked again.

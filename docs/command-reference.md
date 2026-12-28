@@ -395,11 +395,11 @@ Needs:
 
 ## `spo search`
 
-Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx, author:"Sam Rivera" or path:"https://...".
+Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx, author:"Sam Rivera" or path: with an address.
 
 This is a search result and not an inventory. Search shows only what the account can open, takes a while to notice a change, and leaves out what was hidden from it. Something that is missing here may still exist.
 
-The command exits 4 when Microsoft Graph sends fewer results than it says it found, and after 10,000 results.
+Without a --limit that cuts it short, the command exits 4 when Microsoft Graph sends fewer results than it says it found. It also exits 4 when the search does not end within 50 pages, which hold up to 10,000 results.
 
 | Option | |
 |---|---|

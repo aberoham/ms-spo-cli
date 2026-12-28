@@ -207,7 +207,7 @@ pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Valu
 
 /// Microsoft calls 200 a reasonable page (Docs).
 const SEARCH_PAGE: usize = 200;
-/// 10,000 results. A search that finds more needs a narrower query.
+/// Up to 10,000 results. A search that finds more needs a narrower query.
 const SEARCH_PAGES: usize = 50;
 
 /// What a search found, and why it may not be all.
@@ -242,7 +242,7 @@ pub async fn search(
         };
         let page = match transport.ask(&route, &mut *log).await.and_then(|answer| {
             Page::read(&answer).ok_or_else(|| {
-                SpoError::message("Graph's answer to the search has no results in it")
+                SpoError::message("Graph's answer to the search is not in the form of one search")
             })
         }) {
             Ok(page) => page,
@@ -253,9 +253,10 @@ pub async fn search(
             }
         };
         changed |= page.changed;
-        total = page.total.or(total);
+        // A number that falls on the way does not say that nothing was lost.
+        total = total.max(page.total);
+        let known = seen.len() + unread;
         from += page.hits.len();
-        let empty = page.hits.is_empty();
         for value in &page.hits {
             match Hit::read(value) {
                 Some(hit) if seen.insert(hit.id.clone()) => found.hits.push(hit),
@@ -264,8 +265,9 @@ pub async fn search(
             }
         }
         if let Some(limit) = limit {
-            if found.hits.len() >= limit {
-                found.limited = found.hits.len() > limit || page.more != Some(false);
+            let reached = found.hits.len() == limit && page.more == Some(true);
+            if found.hits.len() > limit || reached {
+                found.limited = true;
                 found.hits.truncate(limit);
                 break;
             }
@@ -275,10 +277,10 @@ pub async fn search(
                 whole = true;
                 break;
             }
-            Some(true) if !empty => {}
+            Some(true) if seen.len() + unread > known => {}
             Some(true) => {
                 found.reasons.push(format!(
-                    "page {number} was empty, although Microsoft Graph says that there is more"
+                    "page {number} had nothing new, although Microsoft Graph says that there is more"
                 ));
                 break;
             }

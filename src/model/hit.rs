@@ -18,8 +18,16 @@ impl Page {
     /// `None` when the answer is not that of one search. A search that finds
     /// nothing may leave `hits` out, but then says that the total is 0.
     pub fn read(answer: &Value) -> Option<Self> {
-        let response = answer.get("value")?.as_array()?.first()?;
-        let container = response.get("hitsContainers")?.as_array()?.first()?;
+        // One search was asked for. More than one answer would be results
+        // that nobody shows.
+        fn only<'a>(holder: &'a Value, key: &str) -> Option<&'a Value> {
+            match holder.get(key)?.as_array()?.as_slice() {
+                [one] => Some(one),
+                _ => None,
+            }
+        }
+        let response = only(answer, "value")?;
+        let container = only(response, "hitsContainers")?;
         let total = container
             .get("total")
             .and_then(Value::as_u64)
@@ -129,6 +137,8 @@ mod tests {
         assert!(page(json!({"total": 3, "moreResultsAvailable": false})).is_none());
         assert!(page(json!({})).is_none());
         assert!(Page::read(&json!({"value": []})).is_none());
+        let two = json!({"total": 0, "moreResultsAvailable": false});
+        assert!(Page::read(&json!({"value": [{"hitsContainers": [two, two]}]})).is_none());
     }
 
     #[test]
