@@ -219,9 +219,11 @@ pub struct Found {
 }
 
 /// Everything that a query finds, or the first `limit` results. The next
-/// page is asked for by position. The order can change in between, so a
-/// result that comes twice is kept once, and the number is compared with the
-/// one that Graph gives.
+/// page is asked for by position. By best match, the order changes in between
+/// and results are lost (Observed), so only a search that fits on one page is
+/// in that order; a longer one has the last changed first. A result that
+/// still comes twice is kept once, and the number is compared with the one
+/// that Graph gives.
 pub async fn search(
     transport: &Transport,
     query: &str,
@@ -239,6 +241,7 @@ pub async fn search(
             query: query.to_owned(),
             from,
             size: limit.map_or(SEARCH_PAGE, |limit| limit.min(SEARCH_PAGE)),
+            newest_first: limit.is_none_or(|limit| limit > SEARCH_PAGE),
         };
         let page = match transport
             .ask(&route, &mut *log)

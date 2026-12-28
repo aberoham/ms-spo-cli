@@ -428,7 +428,8 @@ for almost four years (m365#7552).
   total is known, compare it.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
-  (m365#5710). This applies to REST search. Graph search has only a position (Docs), so `search`
+  (m365#5710). This applies to REST search. Graph search has only a position (Docs), and loses
+  rows when it sorts by best match (Observed). `search` sorts by date when it needs more than one page,
   drops what comes twice and compares the number with Graph's total.
 - Items are read by indexed column or ID above the 5,000-item threshold.
 

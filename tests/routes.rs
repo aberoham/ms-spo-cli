@@ -300,6 +300,13 @@ fn the_reads_that_are_posts_are_exactly_these() {
             query: "a \"b\"".into(),
             from: 200,
             size: 100,
+            newest_first: false,
+        },
+        ReadPost::Search {
+            query: "a".into(),
+            from: 0,
+            size: 200,
+            newest_first: true,
         },
         ReadPost::SiteProperties {
             address: "https://contoso.sharepoint.com/sites/a".into(),
@@ -328,6 +335,11 @@ fn the_reads_that_are_posts_are_exactly_these() {
             "https://graph.microsoft.com/v1.0/search/query {\"requests\":[{\"entityTypes\":\
              [\"driveItem\",\"listItem\",\"list\",\"site\"],\"from\":200,\"query\":\
              {\"queryString\":\"a \\\"b\\\"\"},\"size\":100}]}"
+                .to_owned(),
+            "https://graph.microsoft.com/v1.0/search/query {\"requests\":[{\"entityTypes\":\
+             [\"driveItem\",\"listItem\",\"list\",\"site\"],\"from\":0,\"query\":\
+             {\"queryString\":\"a\"},\"size\":200,\"sortProperties\":[{\"isDescending\":true,\
+             \"name\":\"lastModifiedDateTime\"}]}]}"
                 .to_owned(),
             format!(
                 "{admin}/GetSitePropertiesByUrl {{\"includeDetail\":true,\"url\":\

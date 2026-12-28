@@ -1975,10 +1975,15 @@ async fn permissions_that_are_refused_are_an_error() {
 }
 
 fn search_body(query: &str, from: usize, size: usize) -> Value {
-    json!({"requests": [{
+    let mut search = json!({
         "entityTypes": ["driveItem", "listItem", "list", "site"],
         "query": {"queryString": query}, "from": from, "size": size,
-    }]})
+    });
+    // More than one page may come, so the order has to hold.
+    if size == 200 {
+        search["sortProperties"] = json!([{"name": "lastModifiedDateTime", "isDescending": true}]);
+    }
+    json!({"requests": [search]})
 }
 
 fn hits(names: &[&str], total: usize, more: bool) -> Value {
