@@ -457,8 +457,9 @@ pub enum ReadPost {
         query: String,
         from: usize,
         size: usize,
-        /// The last changed first, and not the best match. Only an order
-        /// like this one stays the same from page to page (Observed).
+        /// The last changed first, and not the best match. By best match,
+        /// results were lost from page to page, and in this order none were
+        /// (Observed).
         newest_first: bool,
     },
     /// What the tenant administration keeps about one site. SharePoint makes

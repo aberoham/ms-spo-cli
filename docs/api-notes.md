@@ -59,10 +59,10 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - The next page is asked for by position, and the order changes in between (Observed). A later page
   repeated results of an earlier one, so others were never sent. `total` changed on the way too. The
   same query gave another number of different results a minute later.
-- With `sortProperties` the order stayed the same: every result came once, and their number was Graph's
-  `total`, also over 50 pages (Observed, by `lastModifiedDateTime`). So `search` sorts that way unless
-  `--limit` keeps it to one page. It still exits 4 when Graph's highest `total` is above the number of
-  different results.
+- With `sortProperties` by `lastModifiedDateTime`, the same search gave no result twice, and as many as
+  Graph's `total`; a larger one gave none twice over 50 pages (Observed). Assumption: that order always
+  holds. So `search` sorts that way unless `--limit` keeps it to one page. It still exits 4 when Graph's
+  highest `total` is above the number of different results, unless `--limit` cut the search short.
 - A row has an address and no name in the answer (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
