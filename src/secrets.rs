@@ -408,7 +408,17 @@ impl AccountLocks {
     /// Takes the lock for `email`, waiting up to `wait` for another holder.
     /// The wait runs on a blocking thread.
     pub async fn lock(&self, email: &str) -> Result<CredentialLock> {
-        let path = self.path(email);
+        self.take(self.path(email)).await
+    }
+
+    /// Takes the lock for `config.json`, which all accounts share, for a
+    /// read and a write. It is taken after an account's own lock. No account
+    /// has this file name, because theirs are hashes.
+    pub async fn lock_config(&self) -> Result<CredentialLock> {
+        self.take(self.dir.join("config.lock")).await
+    }
+
+    async fn take(&self, path: std::path::PathBuf) -> Result<CredentialLock> {
         let wait = self.wait;
         tokio::task::spawn_blocking(move || CredentialLock::acquire(&path, wait))
             .await

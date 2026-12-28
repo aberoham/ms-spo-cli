@@ -304,7 +304,11 @@ async fn r05_token_audience_is_the_host() {
         harness.json(host, current_user, json!({"Id": 1})).await;
     }
     harness
-        .json(GRAPH, "/v1.0/admin/sharepoint/settings", json!({}))
+        .json(
+            GRAPH,
+            "/v1.0/admin/sharepoint/settings",
+            json!({"sharingCapability": "disabled"}),
+        )
         .await;
     harness.run(&["doctor"]).await.expect(0);
     for host in [TENANT, MY, ADMIN] {
@@ -674,7 +678,7 @@ async fn r08_every_form_of_site_address_reaches_its_site() {
             )
             .await;
         harness
-            .json(host, &format!("{path}/_api/site"), json!({}))
+            .json(host, &format!("{path}/_api/site"), json!({"Url": shown}))
             .await;
         let run = harness
             .run(&["site", "get", typed, "--json"])
@@ -1528,6 +1532,7 @@ async fn r05_an_answer_cannot_lead_to_the_admin_host() {
         .await
         .unwrap_err();
     assert!(refused.to_string().contains("access level read"));
+    assert!(provider.refresh(Resource::Admin).await.is_err());
     assert!(harness
         .identity
         .received_requests()
@@ -1601,6 +1606,19 @@ async fn r04_a_named_account_signs_out_past_a_damaged_config() {
     assert!(run.stderr().contains("config.json was left as it is"));
     assert!(harness.store.keys().is_empty());
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "{ damaged");
+
+    // By the other name the account is known under.
+    let harness = Harness::signed_in(Access::Read).await;
+    let file = harness.account_file(ALEX);
+    let mut account: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    account["upn"] = json!("alex@contoso.example");
+    std::fs::write(&file, account.to_string()).unwrap();
+    std::fs::write(harness.config_dir().join("config.json"), "{ damaged").unwrap();
+    harness
+        .run(&["auth", "logout", "--account", "alex@contoso.example"])
+        .await
+        .expect(0);
+    assert!(harness.store.keys().is_empty());
 }
 
 /// A web page that quotes a long token is cut only after the token has been
@@ -1652,6 +1670,7 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
     for value in [
         json!({"@odata.count": 12, "value": [{"id": "S"}]}),
         json!({"value": [{"id": "S"}, null, 42]}),
+        json!({"value": [{"id": ""}]}),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
         harness.json(GRAPH, "/v1.0/sites?search=*", value).await;
@@ -1659,6 +1678,19 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
         assert_eq!(run.json()["count"], 1);
         assert_eq!(run.json()["outcome"]["complete"], false);
     }
+    // An entry that could not be read is not hidden by --limit.
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .json(
+            GRAPH,
+            "/v1.0/sites?search=*",
+            json!({"value": [null, {"id": "S"}, {"id": "T"}]}),
+        )
+        .await;
+    harness
+        .run(&["site", "list", "--limit", "1"])
+        .await
+        .expect(4);
 }
 
 #[tokio::test]
@@ -1683,4 +1715,55 @@ async fn r14_a_folder_that_holds_itself_is_read_once() {
         .await
         .expect(4);
     assert_eq!(run.json()["count"], 1);
+}
+
+/// A download may not lead to the admin host, and the threshold error is
+/// not tried again there either.
+#[tokio::test]
+async fn r15_a_refused_download_is_judged_by_its_code() {
+    for (host, code) in [(ADMIN, "ForeignOrigin"), (TENANT, "ListViewThreshold")] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .json(
+                GRAPH,
+                &share_target(&format!("{DOCS}/a.bin")),
+                file("F1", "a.bin", b"x"),
+            )
+            .await;
+        let served = "/x?tempauth=canary-tempauth-0001";
+        harness
+            .on(
+                GRAPH,
+                &format!("/v1.0/drives/{DRIVE_ENCODED}/items/F1/content"),
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("https://{host}{served}").as_str()),
+            )
+            .await;
+        harness
+            .on(
+                TENANT,
+                served,
+                sharepoint_error(
+                    500,
+                    "-2147024860, Microsoft.SharePoint.SPQueryThrottledException",
+                ),
+            )
+            .await;
+        let out = harness.file("a.bin");
+        let run = harness
+            .run(&[
+                "file",
+                "download",
+                "/sites/finance/Docs/a.bin",
+                "--out",
+                out.to_str().unwrap(),
+                "--json",
+            ])
+            .await
+            .expect(1);
+        assert_eq!(run.json()["error"]["code"], code);
+        assert!(harness.asked(ADMIN).await.is_empty());
+        assert!(harness.asked(TENANT).await.len() <= 1);
+        assert!(!out.exists());
+    }
 }

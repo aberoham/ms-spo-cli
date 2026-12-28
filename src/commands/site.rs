@@ -270,16 +270,17 @@ async fn get(
             "the lock, group and label could not be read: {error}"
         ));
     }
-    // A path must reach the site it names, and not one above it.
-    let reached = site
-        .web_url
-        .as_deref()
-        .and_then(|address| Place::from_address(address, session.hosts().ok()?));
-    if reached.is_some_and(|reached| {
-        reached.resource != place.resource
-            || reached.path.below(&place.path).is_none()
-            || place.path.below(&reached.path).is_none()
-    }) {
+    // A path must reach the site it names, and not one above it, nor an
+    // address outside the tenant's sites.
+    let hosts = session.hosts()?;
+    let elsewhere = site.web_url.as_deref().is_some_and(|address| {
+        Place::from_address(address, hosts).is_none_or(|reached| {
+            reached.resource != place.resource
+                || reached.path.below(&place.path).is_none()
+                || place.path.below(&reached.path).is_none()
+        })
+    });
+    if elsewhere {
         completeness.reasons.push(format!(
             "the answer is about another address than the one asked for ({})",
             place.address(session.hosts()?)

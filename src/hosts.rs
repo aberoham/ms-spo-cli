@@ -106,10 +106,11 @@ impl TenantHosts {
             .find(|resource| self.host(*resource).eq_ignore_ascii_case(host))
     }
 
-    /// Whether `url` is `https` on the default port of one of the tenant's
-    /// own hosts: where a pre-authenticated download may lead.
+    /// Whether `url` is `https` on the default port of the tenant's main or
+    /// personal host: where an address in an answer may lead. The admin host
+    /// holds no files and no sites, so no answer may name it.
     pub fn owns(&self, url: &Url) -> bool {
-        [Resource::Tenant, Resource::My, Resource::Admin]
+        [Resource::Tenant, Resource::My]
             .into_iter()
             .any(|resource| {
                 base(resource, Some(self))
@@ -196,6 +197,7 @@ mod tests {
             "https://contoso.sharepoint.com:8443/x",
             "https://contoso.sharepoint.com.evil.example/x",
             "https://files.contoso.example/x",
+            "https://contoso-admin.sharepoint.com/x",
             "https://graph.microsoft.com/v1.0/x",
         ] {
             assert!(!owns(text), "{text}");

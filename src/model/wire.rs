@@ -11,6 +11,15 @@ pub fn text(value: &Value, path: &[&str]) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Whether an object holds anything besides OData's own remarks.
+pub fn says_something(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        object.iter().any(|(key, value)| {
+            !key.trim_start_matches('@').starts_with("odata") && !value.is_null()
+        })
+    })
+}
+
 pub fn at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
     path.iter().try_fold(value, |value, key| value.get(*key))
 }

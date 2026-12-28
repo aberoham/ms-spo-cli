@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
-use crate::model::wire::{Drive, Item, Site, Version};
+use crate::model::wire::{says_something, Drive, Item, Site, Version};
 use crate::path::Place;
 use crate::routes::ReadRoute;
 
@@ -157,5 +157,10 @@ pub async fn versions(
 }
 
 pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Value> {
-    transport.get(&ReadRoute::TenantSettings, &[], log).await
+    let settings = transport.get(&ReadRoute::TenantSettings, &[], log).await?;
+    if says_something(&settings) {
+        Ok(settings)
+    } else {
+        Err(SpoError::message("Graph's answer held no settings"))
+    }
 }

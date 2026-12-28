@@ -185,17 +185,14 @@ impl Place {
     }
 
     /// From an address SharePoint or Graph sent, which must be on the
-    /// tenant's main or personal host. The admin host holds nothing a
-    /// target can name, and an answer must not lead a command there.
+    /// tenant's main or personal host.
     pub fn from_address(text: &str, hosts: &TenantHosts) -> Option<Self> {
         let url = Url::parse(text).ok()?;
         if !hosts.owns(&url) {
             return None;
         }
         Some(Self {
-            resource: hosts
-                .resource_of(url.host_str()?)
-                .filter(|resource| *resource != Resource::Admin)?,
+            resource: hosts.resource_of(url.host_str()?)?,
             path: ServerRelativePath::from_encoded(url.path()).ok()?,
         })
     }

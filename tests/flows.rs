@@ -190,7 +190,9 @@ async fn doctor_tells_tenant_roles_apart() {
             harness.on(ADMIN, CURRENT_USER, denied()).await;
         }
         if settings {
-            harness.json(GRAPH, SETTINGS, json!({})).await;
+            harness
+                .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+                .await;
         } else {
             harness
                 .on(GRAPH, SETTINGS, graph_error(403, "accessDenied"))
@@ -729,10 +731,79 @@ async fn my_permissions_are_found_on_whatever_the_target_is() {
     }
 }
 
-/// The content host's own wait is kept, and content with nothing to compare
-/// it with is not saved over a file.
+/// Content that comes with no length, size or hash replaces nothing.
 #[tokio::test]
-async fn a_download_waits_as_asked_and_needs_something_to_check() {
+async fn a_download_with_nothing_to_check_it_by_is_not_kept() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let harness = Harness::signed_in(Access::Read).await;
+    let query = ms_spo_cli::model::wire::Item::SELECT;
+    harness
+        .json(
+            GRAPH,
+            &format!(
+                "/v1.0/shares/{}/driveItem?$select={query}",
+                ms_spo_cli::path::share_id("https://contoso.sharepoint.com/sites/finance/Docs/f")
+            ),
+            json!({"id": "F1", "name": "f", "file": {}, "parentReference": {"driveId": DRIVE}}),
+        )
+        .await;
+    harness
+        .on(
+            GRAPH,
+            CONTENT,
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("https://{TENANT}{SERVED}").as_str()),
+        )
+        .await;
+    // The mock server always sends a length, so this one is made by hand.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        while !request.ends_with(b"\r\n\r\n") {
+            request.push(stream.read_u8().await.unwrap());
+        }
+        stream
+            .write_all(
+                b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n3\r\nnew\r\n0\r\n\r\n",
+            )
+            .await
+            .unwrap();
+    });
+    let dir = harness.file("dir");
+    std::fs::create_dir(&dir).unwrap();
+    let out = dir.join("f");
+    std::fs::write(&out, "old").unwrap();
+    let run = harness
+        .run_with(
+            &[
+                "file",
+                "download",
+                FILE,
+                "--out",
+                out.to_str().unwrap(),
+                "--force",
+                "--json",
+            ],
+            |env, _| {
+                env.host_map
+                    .as_mut()
+                    .unwrap()
+                    .insert(TENANT.to_owned(), address.parse().unwrap());
+            },
+        )
+        .await
+        .expect(1);
+    server.await.unwrap();
+    assert_eq!(run.json()["error"]["code"], "DownloadMismatch");
+    assert_eq!(std::fs::read(&out).unwrap(), b"old");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+}
+
+/// The content host's own wait is kept.
+#[tokio::test]
+async fn a_download_waits_as_long_as_asked() {
     let harness = Harness::signed_in(Access::Read).await;
     mount_file(&harness, "f", 3).await;
     harness

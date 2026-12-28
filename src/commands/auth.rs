@@ -651,7 +651,7 @@ async fn store_login(
     }
     // Read again, with the account list: the sign-in may have taken
     // minutes, and another command may have changed either.
-    let _config_lock = account_lock(env, CONFIG_LOCK).await?;
+    let _config_lock = config_lock(env).await?;
     let mut stored = load_config(env, dir)?;
     let accounts = config::list_accounts(dir, &mut env.stderr)?;
     stored.set_client(
@@ -765,14 +765,18 @@ fn remove_new_credential(env: &Env, email: &str, error: SpoError) -> SpoError {
     }
 }
 
-/// The name under which `config.json`, which all accounts share, is locked
-/// for a read and a write. It is taken after an account's own lock.
-const CONFIG_LOCK: &str = "config.json";
-
 /// Takes the account lock for `email`, when `Env` has locks.
 async fn account_lock(env: &Env, email: &str) -> Result<Option<CredentialLock>> {
     match &env.account_locks {
         Some(locks) => locks.lock(email).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Takes the lock for `config.json`, when `Env` has locks.
+async fn config_lock(env: &Env) -> Result<Option<CredentialLock>> {
+    match &env.account_locks {
+        Some(locks) => locks.lock_config().await.map(Some),
         None => Ok(None),
     }
 }
@@ -1228,13 +1232,20 @@ async fn auth_logout(env: &mut Env, output: &OutputOptions, globals: &Globals) -
     };
     let email = match exact {
         Some(key) => key,
-        None => select_account(&loaded?, &accounts, globals.account.as_deref())?.email,
+        None => {
+            // Only the default account needs config.json to be readable.
+            let stored = match loaded {
+                Err(_) if globals.account.is_some() => Config::default(),
+                loaded => loaded?,
+            };
+            select_account(&stored, &accounts, globals.account.as_deref())?.email
+        }
     };
     // Checked before the lock is taken and before anything is removed.
     config::account_file_path(&dir, &email)?;
     let _lock = account_lock(env, &email).await?;
     // Read again under the lock: another command may have changed either.
-    let _config_lock = account_lock(env, CONFIG_LOCK).await?;
+    let _config_lock = config_lock(env).await?;
     // An account named exactly can be signed out although config.json is
     // damaged, or its refresh token could not be removed at all (R-04).
     let stored = match load_config(env, &dir) {
@@ -1245,7 +1256,7 @@ async fn auth_logout(env: &mut Env, output: &OutputOptions, globals: &Globals) -
                 "warning: config.json was left as it is: {}",
                 sanitize(&error.to_string())
             )?;
-            config::Config::default()
+            Config::default()
         }
     };
     let accounts = config::list_accounts(&dir, &mut env.stderr)?;

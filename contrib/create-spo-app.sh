@@ -1327,14 +1327,18 @@ while [ "$i" -lt "${#a_ids[@]}" ]; do
 done
 
 # 6. Consent. Consent for everyone is safe only while assignment is
-# required, so that is read again just before it.
-if [ "$intended_required" = true ] && [ "${#g_res[@]}" -gt 0 ]; then
+# required, so that is read again just before each write. Somebody could
+# still change it between the read and the write.
+check_assignment_required() {
+  local now
+  [ "$intended_required" = true ] || return 0
   now=$(read_az "the service principal of application $app_id" \
     ad sp list --filter "appId eq '$app_id'" --query "$SP_ROW_QUERY" -o tsv)
-  if [ "$(lower "$(field 2 "$(first_line "$now")")")" != true ]; then
-    fail "the application does not require assignment now, so no consent was given. Run the script again to plan from the new state."
+  now=$(lower "$(first_line "$now")")
+  if [ "$(field 1 "$now")" != "$app_sp_id" ] || [ "$(field 2 "$now")" != true ]; then
+    fail "the application does not require assignment now, so this consent was not given. Run the script again to plan from the new state."
   fi
-fi
+}
 i=0
 while [ "$i" -lt "${#g_res[@]}" ]; do
   if [ "${g_res[$i]}" = graph ]; then
@@ -1353,6 +1357,7 @@ while [ "$i" -lt "${#g_res[@]}" ]; do
       else
         body="{\"clientId\":\"$app_sp_id\",\"consentType\":\"AllPrincipals\",\"resourceId\":\"$res_id\",\"scope\":\"$scope\"}"
       fi
+      check_assignment_required
       send "grant $res_label consent for ${g_who[$i]}" POST "$GRAPH/oauth2PermissionGrants" "$body" || ok=false
       ;;
     update)
@@ -1364,6 +1369,7 @@ while [ "$i" -lt "${#g_res[@]}" ]; do
         [ "$now_scope" != "${g_old_scope[$i]}" ]; then
         fail "consent grant ${g_grant_id[$i]} changed after this run read it. Nothing was sent to it; run the script again to plan from the new state."
       fi
+      check_assignment_required
       send "extend $res_label consent for ${g_who[$i]}" PATCH \
         "$GRAPH/oauth2PermissionGrants/${g_grant_id[$i]}" "{\"scope\":\"$scope\"}" || ok=false
       ;;

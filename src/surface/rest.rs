@@ -8,9 +8,18 @@ use uuid::Uuid;
 use crate::error::{Result, SpoError};
 use crate::http::{Log, Transport};
 use crate::model::permission::PermissionMask;
-use crate::model::wire::text;
+use crate::model::wire::{says_something, text};
 use crate::path::{Place, ServerRelativePath};
 use crate::routes::{ReadRoute, Securable};
+
+/// `answer`, unless it holds nothing.
+fn filled(answer: Value, what: &str) -> Result<Value> {
+    if says_something(&answer) {
+        Ok(answer)
+    } else {
+        Err(unreadable(what))
+    }
+}
 
 fn unreadable(what: &str) -> SpoError {
     SpoError::message(format!(
@@ -50,6 +59,7 @@ pub async fn web(transport: &Transport, place: &Place, log: Log<'_>) -> Result<V
             log,
         )
         .await
+        .and_then(|answer| filled(answer, "the site"))
 }
 
 /// The whole object, without `$select`: a property that this tenant does
@@ -58,6 +68,7 @@ pub async fn site_collection(transport: &Transport, place: &Place, log: Log<'_>)
     transport
         .get(&ReadRoute::SiteCollection(place.clone()), &[], log)
         .await
+        .and_then(|answer| filled(answer, "the site collection"))
 }
 
 pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) -> Result<Value> {
@@ -68,6 +79,7 @@ pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) ->
             log,
         )
         .await
+        .and_then(|answer| filled(answer, "you"))
 }
 
 pub async fn document(transport: &Transport, web: &Place, id: Uuid, log: Log<'_>) -> Result<Place> {

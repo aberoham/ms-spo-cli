@@ -8,7 +8,7 @@ use super::{deliver, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_SETTINGS};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::Result;
 use crate::hosts::Resource;
 use crate::output::OutputOptions;
 use crate::surface::graph;
@@ -64,9 +64,6 @@ pub async fn settings_get(
     let mut rows = Vec::new();
     if let Some(object) = settings.as_object_mut() {
         object.retain(|key, _| !key.starts_with("@odata"));
-        if object.is_empty() {
-            return Err(SpoError::message("Graph's answer held no settings"));
-        }
         for (name, value) in object.iter() {
             let value = match value {
                 Value::Null => String::new(),

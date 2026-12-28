@@ -33,6 +33,7 @@ use crate::error::{
     describe_wait, is_plain_code, is_sharepoint_code, ApiError, ErrorKind, Result, SpoError,
 };
 use crate::hosts::{self, Resource, TenantHosts};
+use crate::model::wire::text;
 use crate::origin::Origin;
 use crate::output::sanitize;
 use crate::redact::{self, Redactor};
@@ -40,6 +41,8 @@ use crate::routes::{Query, ReadRoute};
 use crate::token::TokenProvider;
 use crate::trace::{Exchange, LocationShown, TraceSink, TracedBody, TracedResponse};
 
+/// The most read of a refused download's answer.
+const MAX_ERROR_BYTES: usize = 64 * 1024;
 /// The largest JSON body read.
 pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 /// Attempts for one read, the first included.
@@ -274,6 +277,8 @@ impl Transport {
     ) -> Result<Listing> {
         let own = route.url(self.hosts(), query)?;
         let origin = Origin::of(&own);
+        let unreadable =
+            |odd: usize| (odd > 0).then(|| format!("{odd} entries of the list could not be read"));
         let mut listing = Listing::default();
         let mut seen = HashSet::new();
         let mut sent = 0;
@@ -300,7 +305,7 @@ impl Transport {
                     sent += items.len();
                     odd += items
                         .iter()
-                        .filter(|item| !item.get("id").is_some_and(Value::is_string))
+                        .filter(|item| text(item, &["id"]).is_none())
                         .count();
                     listing
                         .items
@@ -323,17 +328,16 @@ impl Transport {
                 if listing.items.len() > limit || (listing.items.len() == limit && next.is_some()) {
                     listing.items.truncate(limit);
                     listing.limited = true;
+                    listing.stopped = unreadable(odd);
                     return Ok(listing);
                 }
             }
             let Some(next) = next else {
-                listing.stopped = if odd > 0 {
-                    Some(format!("{odd} entries of the list could not be read"))
-                } else {
+                listing.stopped = unreadable(odd).or_else(|| {
                     total
                         .filter(|total| *total > sent as u64)
                         .map(|total| format!("the server counts {total} entries and sent {sent}"))
-                };
+                });
                 return Ok(listing);
             };
             let next = next.as_str().and_then(|text| Url::parse(text).ok());
@@ -559,17 +563,29 @@ impl Transport {
                         idle: self.settings.timeout,
                     });
                 }
+                let headers = response.headers().clone();
+                // Only for the code in it, so a body that does not arrive
+                // is no error of its own.
+                let body = tokio::time::timeout(
+                    self.settings.timeout,
+                    read_body(response, MAX_ERROR_BYTES),
+                )
+                .await
+                .ok()
+                .and_then(|read| read.ok())
+                .unwrap_or_default();
+                let asked = header(&headers, RETRY_AFTER.as_str())
+                    .and_then(|value| retry_after(&value, self.clock.now()));
                 let error = self.refusal(
                     &host,
                     &Reply {
                         status,
-                        headers: response.headers().clone(),
-                        body: Vec::new(),
+                        headers,
+                        body,
                     },
                 );
+                let permanent = status == 500 && ErrorKind::is_permanent(500, &error.code);
                 let error = SpoError::Api(Box::new(error)).context("downloading the content");
-                let asked = header(response.headers(), RETRY_AFTER.as_str())
-                    .and_then(|value| retry_after(&value, self.clock.now()));
                 if asked.is_some_and(|asked| asked > MAX_RETRY_AFTER) {
                     return Opened::Refused(
                         error.context("the server asked for a longer wait than this tool makes"),
@@ -577,7 +593,7 @@ impl Transport {
                 }
                 // The address lives for minutes, so a refused one is worth
                 // asking for again.
-                if matches!(status, 401 | 403 | 404 | 408 | 410 | 429 | 500..=599) {
+                if !permanent && matches!(status, 401 | 403 | 404 | 408 | 410 | 429 | 500..=599) {
                     Opened::Again(error, asked)
                 } else {
                     Opened::Refused(error)
@@ -752,15 +768,15 @@ impl Transport {
             .or_else(|| body.get("odata.error"))
             .cloned()
             .unwrap_or_default();
-        let text = |value: Option<&Value>| -> String {
+        let shown = |value: Option<&Value>| -> String {
             value
                 .and_then(Value::as_str)
                 .map(|text| self.clean(text))
                 .unwrap_or_default()
         };
         let message = match error.get("message") {
-            Some(Value::Object(message)) => text(message.get("value")),
-            other => text(other),
+            Some(Value::Object(message)) => shown(message.get("value")),
+            other => shown(other),
         };
         let code = error
             .get("code")
@@ -771,7 +787,7 @@ impl Transport {
             .unwrap_or_default();
         let inner = error.get("innerError").or_else(|| error.get("innererror"));
         let correlation_id = match correlation_id(&reply.headers) {
-            id if id.is_empty() => text(inner.and_then(|inner| inner.get("request-id"))),
+            id if id.is_empty() => shown(inner.and_then(|inner| inner.get("request-id"))),
             id => self.clean(&id),
         };
         let challenge = reply

@@ -666,6 +666,7 @@ impl StoredTokenProvider {
     /// Redeems the refresh token for `resource`, stores the result, then
     /// makes it the provider's state.
     async fn redeem(&self, state: &mut State, resource: Resource) -> Result<()> {
+        allowed(state, resource)?;
         if let Some(refusal) = state.refused.get(&resource) {
             return Err(refusal.error());
         }
@@ -685,8 +686,12 @@ impl StoredTokenProvider {
                 return Err(error);
             }
         };
+        // The lifetime counts from here, and not from the end of a wait for
+        // the lock.
+        let received = self.clock.now();
         self.note(resource, &response, &credential.refresh_token);
-        self.commit(state, resource, &response, &scope).await?;
+        self.commit(state, resource, &response, received, &scope)
+            .await?;
         state.invalidated.remove(&resource);
         Ok(())
     }
@@ -719,6 +724,7 @@ impl StoredTokenProvider {
         state: &mut State,
         resource: Resource,
         response: &TokenResponse,
+        received: Timestamp,
         scope: &str,
     ) -> Result<()> {
         let expected = &state.credential;
@@ -731,7 +737,7 @@ impl StoredTokenProvider {
             .flatten()
             .filter(|stored| stored.same_owner(expected) && stored.sign_in == expected.sign_in)
             .ok_or_else(|| replaced(&expected.email))?;
-        redeemed.accept(resource, response, self.clock.now(), scope);
+        redeemed.accept(resource, response, received, scope);
         if let Err(error) = redeemed.save(self.store.as_ref()) {
             state.uncertain = true;
             return Err(error);
@@ -757,6 +763,19 @@ impl StoredTokenProvider {
     }
 }
 
+/// The level is kept here too, whatever a command asks for.
+fn allowed(state: &State, resource: Resource) -> Result<()> {
+    let access = state.credential.access;
+    if access.resources().contains(&resource) {
+        return Ok(());
+    }
+    Err(SpoError::message(format!(
+        "refusing to get a token for the {} host: access level {} does not use it",
+        resource.as_str(),
+        access.as_str()
+    )))
+}
+
 fn replaced(email: &str) -> SpoError {
     SpoError::message(format!(
         "the saved sign-in for {} was replaced or removed by another command while this one \
@@ -769,14 +788,7 @@ fn replaced(email: &str) -> SpoError {
 impl TokenProvider for StoredTokenProvider {
     async fn token(&self, resource: Resource, min_validity: Duration) -> Result<HostToken> {
         let mut state = self.state.lock().await;
-        let access = state.credential.access;
-        if !access.resources().contains(&resource) {
-            return Err(SpoError::message(format!(
-                "refusing to get a token for the {} host: access level {} does not use it",
-                resource.as_str(),
-                access.as_str()
-            )));
-        }
+        allowed(&state, resource)?;
         self.reconcile(&mut state)?;
         let usable = |state: &State| {
             state
