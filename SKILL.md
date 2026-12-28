@@ -38,7 +38,7 @@ that `spo` cannot do it yet.
 | See who can reach something, and how | `spo access show <target> --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
-| Create a folder | See "Changing things" |
+| Create a folder, upload a file | See "Changing things" |
 
 A target is a path such as `/sites/finance/Shared Documents/2026`, or an address copied from a
 browser. Quote it. Type a path as people see it, without `%20`.

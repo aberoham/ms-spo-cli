@@ -510,7 +510,7 @@ async fn permanent_errors_and_waits_are_respected() {
 }
 
 #[tokio::test]
-async fn every_size_around_the_edge_of_a_part_arrives_whole() {
+async fn r17_an_upload_arrives_whole_at_every_boundary() {
     let part = FRAGMENT_BYTES;
     for total in [1, part - 1, part, part + 1, 2 * part, 2 * part + 1] {
         let bytes: Vec<u8> = (0..total).map(|at| (at * 31 % 251) as u8).collect();
@@ -770,6 +770,29 @@ async fn an_interrupt_cancels_the_session_until_the_end_is_sent() {
 }
 
 #[tokio::test]
+async fn an_interrupt_while_the_session_is_opened_says_that_nothing_changed() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let file = local(&harness, b"hello");
+    mount_free_name(&harness, "a.pdf").await;
+    let slow = opened().set_delay(Duration::from_secs(30));
+    harness.on_write(GRAPH, NEW, &body("fail"), slow).await;
+    let interrupt = Arc::new(ManualInterrupt::default());
+    let trigger = interrupt.clone();
+    let press = async {
+        while harness.written(GRAPH).await == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        trigger.fire();
+    };
+    let more = args(&file, &["--yes"]);
+    let run = harness.run_with(&more, |env, _| env.interrupt = interrupt);
+    let (run, ()) = tokio::join!(run, press);
+    let run = run.expect(130);
+    assert!(run.stderr().contains("note: nothing was changed\n"));
+    assert!(run.stderr().contains("when it expires"));
+}
+
+#[tokio::test]
 async fn bytes_go_only_to_the_tenants_own_hosts() {
     let harness = Harness::signed_in(Access::Write).await;
     let file = local(&harness, b"hello");
@@ -793,6 +816,8 @@ async fn the_read_back_tells_a_rewrite_from_a_difference() {
     };
     let mut unhashed = later("a.pdf", b"hellO");
     unhashed["file"] = json!({});
+    let mut unversioned = other("a.docx");
+    unversioned["eTag"] = Value::Null;
     let mut unsized_later = later("a.pdf", b"hello");
     unsized_later["size"] = Value::Null;
     let mut bare = item("F1", "a.pdf", b"");
@@ -808,6 +833,7 @@ async fn the_read_back_tells_a_rewrite_from_a_difference() {
         ("a.pdf", later("a.pdf", b"hello"), 0, "verified"),
         ("a.pdf", unhashed, 4, "unverified"),
         ("a.pdf", unsized_later, 4, "unverified"),
+        ("a.docx", unversioned, 4, "unverified"),
         ("a.docx", later("a.docx", b"theirs"), 4, "unverified"),
     ] {
         let harness = ready(name).await;

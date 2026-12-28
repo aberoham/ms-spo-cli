@@ -420,17 +420,19 @@ async fn send_file(
     pinned: Option<&Pinned>,
 ) -> Result<Progress> {
     let transport = &session.transport;
-    let (plan, answer) =
-        transport
-            .send(*write, &mut env.stderr)
-            .await
-            .map_err(|error| match error.api() {
-                Some(refusal) if refusal.status == 412 => error.context(
-                    "the file in SharePoint has changed since the plan was made. Look at it, then \
+    // For Ctrl-C before the answer, when there is no address to cancel at.
+    env.cleanup = Some(Box::pin(async {
+        "if an upload was started, SharePoint drops it when it expires".to_owned()
+    }));
+    let sent = transport.send(*write, &mut env.stderr).await;
+    env.cleanup = None;
+    let (plan, answer) = sent.map_err(|error| match error.api() {
+        Some(refusal) if refusal.status == 412 => error.context(
+            "the file in SharePoint has changed since the plan was made. Look at it, then \
                  run the command again",
-                ),
-                _ => error.context("the upload could not be started"),
-            })?;
+        ),
+        _ => error.context("the upload could not be started"),
+    })?;
     let started = match answer {
         WriteAnswer::Accepted(value) => value,
         WriteAnswer::Unclear(reason) => {

@@ -365,7 +365,7 @@ impl Wanted<'_> {
             (Some(made), Some(there)) => Some(made == there),
             _ => None,
         };
-        if version.is_none() && self.replaced.is_some() {
+        if version.is_none() {
             return Check::Unverified(
                 "the file was made, but SharePoint did not say which version, so nothing shows that \
                  it is the one that is there now"
