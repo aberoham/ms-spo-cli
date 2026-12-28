@@ -48,6 +48,10 @@ labels are those of [the specification](SPEC.md).
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
+| The roles of a site | REST `GET …/web/roledefinitions` | Community |
+| Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
+| Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder or file | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -211,3 +215,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` | |
 | Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item always get permissions of its own, which `link revoke` relies on? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` | |
 | Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | |
+| Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` | |

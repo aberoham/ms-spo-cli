@@ -5,7 +5,8 @@
 `folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
 one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete` do the same for the rows of
 a list, and `link create` and `link revoke` make and end sharing links, and `group member add` and
-`group member remove` change who is in a SharePoint group. No other command changes anything
+`group member remove` change who is in a SharePoint group. `access grant`, `access revoke`,
+`access break-inheritance` and `access restore-inheritance` change permissions. No other command changes anything
 in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
@@ -71,6 +72,19 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   after that is not noticed.**
 - Somebody who is removed keeps the access that they have in any other way.
 - The groups behind sharing links are refused.
+
+**Permissions.** Also tested only against simulated servers.
+
+- `access grant` and `access revoke` change one role of one person or SharePoint group. They refuse a target that
+  follows the permissions of what holds it. **They never break inheritance on the way.**
+- `access grant` refuses somebody whom the site does not know, because adding them would be a second change.
+- `access break-inheritance` starts with a copy of the permissions, so nobody gains or loses access. If who has access is not
+  the same afterwards, it says so and exits 4.
+- `access restore-inheritance` cannot be undone by a command. The plan lists the old permissions, who loses access and
+  who gains it. Keep it.
+- What is below the target and has permissions of its own keeps them.
+- The digest covers the permissions that the plan was made from. `spo` reads them again just before the
+  request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

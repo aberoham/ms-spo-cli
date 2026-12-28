@@ -950,7 +950,7 @@ async fn run(
         Ready::RecycleBin(ready) => ready.run(env, options, &session, approval).await,
         Ready::Group(ready) => ready.run(env, options, &session, approval).await,
         Ready::Links(ready) => ready.run(env, options, &session, approval).await,
-        Ready::Access(ready) => ready.run(env, options, &session).await,
+        Ready::Access(ready) => ready.run(env, options, &session, approval).await,
         Ready::Admin(ready) => ready.run(env, options, &session).await,
     };
     let waited = session.transport.waited();

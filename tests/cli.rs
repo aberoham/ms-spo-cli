@@ -355,7 +355,16 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "recycle-bin" => &["list", "restore", "help"],
             "group" => &["list", "members", "member", "help"],
             "link" => &["list", "create", "revoke", "help"],
-            "access" => &["show", "mine", "broken", "help"],
+            "access" => &[
+                "show",
+                "mine",
+                "broken",
+                "grant",
+                "revoke",
+                "break-inheritance",
+                "restore-inheritance",
+                "help",
+            ],
             _ => &["settings", "site", "deleted-site", "help"],
         };
         assert_eq!(commands, expected, "{group}: {text}");

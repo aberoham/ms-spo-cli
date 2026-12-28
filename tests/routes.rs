@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::hosts::{Resource, TenantHosts};
 use ms_spo_cli::path::{Place, ServerRelativePath};
-use ms_spo_cli::routes::{GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security, WriteRoute};
+use ms_spo_cli::routes::{
+    GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security, SecurityChange, WriteRoute,
+};
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
@@ -212,6 +214,7 @@ fn the_routes_are_exactly_these() {
             item: id(),
         },
         ReadRoute::SiteUsers(web()),
+        ReadRoute::Roles(web()),
         ReadRoute::Groups(web()),
         ReadRoute::Group {
             web: web(),
@@ -259,6 +262,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteRecycleBin(_)
             | ReadRoute::WebRecycleBin(_)
             | ReadRoute::SiteUsers(_)
+            | ReadRoute::Roles(_)
             | ReadRoute::Groups(_)
             | ReadRoute::Group { .. }
             | ReadRoute::Members { .. } => {}
@@ -316,6 +320,7 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/site/RecycleBin('00000000-0000-0000-0000-000000000000')",
             "graph /v1.0/drives/D/items/I",
             "contoso /sites/a/_api/web/siteusers",
+            "contoso /sites/a/_api/web/roledefinitions",
             "contoso /sites/a/_api/web/sitegroups",
             "contoso /sites/a/_api/web/sitegroups/getbyname('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/sitegroups(5)",
@@ -459,6 +464,36 @@ fn the_writes_are_exactly_these() {
             group: 5,
             member: 11,
         },
+        WriteRoute::ChangeSecurity {
+            web: web(),
+            on: Securable::Web,
+            path: ServerRelativePath::from_decoded("/sites/a b/D/x").unwrap(),
+            change: SecurityChange::Grant {
+                principal: 11,
+                role: 2,
+            },
+        },
+        WriteRoute::ChangeSecurity {
+            web: web(),
+            on: Securable::File,
+            path: ServerRelativePath::from_decoded("/sites/a b/D/x").unwrap(),
+            change: SecurityChange::Revoke {
+                principal: 11,
+                role: 2,
+            },
+        },
+        WriteRoute::ChangeSecurity {
+            web: web(),
+            on: Securable::Folder,
+            path: ServerRelativePath::from_decoded("/sites/a b/D/x").unwrap(),
+            change: SecurityChange::Break,
+        },
+        WriteRoute::ChangeSecurity {
+            web: web(),
+            on: Securable::List,
+            path: ServerRelativePath::from_decoded("/sites/a b/D/x").unwrap(),
+            change: SecurityChange::Restore,
+        },
         WriteRoute::CreateRow {
             web: web(),
             list: list(),
@@ -486,6 +521,7 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::DeletePermission { .. }
             | WriteRoute::AddMember { .. }
             | WriteRoute::RemoveMember { .. }
+            | WriteRoute::ChangeSecurity { .. }
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
             | WriteRoute::RecycleRow { .. } => {}
@@ -506,6 +542,10 @@ fn the_writes_are_exactly_these() {
             "DELETE https://graph.microsoft.com/v1.0/drives/D/items/I/permissions/P%2F1",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/sitegroups(5)/users",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/sitegroups(5)/users/removebyid(11)",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/roleassignments/addroleassignment(principalid=11,roledefid=2)",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fa%20b%2FD%2Fx')/ListItemAllFields/roleassignments/removeroleassignment(principalid=11,roledefid=2)",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fa%20b%2FD%2Fx')/ListItemAllFields/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/GetList('%2Fsites%2Fa%20b%2FD%2Fx')/resetroleinheritance()",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
@@ -522,6 +562,7 @@ fn only_an_approved_plan_can_be_sent() {
     assert_eq!(
         naming,
         [
+            "commands/access_write.rs",
             "commands/delete.rs",
             "commands/folder.rs",
             "commands/group_write.rs",

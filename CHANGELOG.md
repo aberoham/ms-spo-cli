@@ -4,6 +4,8 @@
 
 - `auth login --certificate`: sign in as the app itself, without a person. `doctor` and the causes of a
   refusal then name the app's own permissions. Not yet tried on a live tenant.
+- `access grant` and `access revoke`: one role for one person or SharePoint group. `access break-inheritance` and
+  `access restore-inheritance`. Not yet tried on a live tenant.
 - `group member add` and `group member remove`: who is in a SharePoint group. Not yet tried on a live tenant.
 - `link create`, for your organisation or for anyone, and `link revoke`. Not yet tried on a live tenant.
 - `item create`, `item set` and `item delete`: write text, choice, number, yes/no and date columns of a

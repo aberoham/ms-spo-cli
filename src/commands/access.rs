@@ -1,10 +1,12 @@
-//! `access show`, `access mine` and `access broken`.
+//! `access show`, `access mine` and `access broken`. `access_write.rs` has the
+//! commands that write.
 
 use std::io::Write;
 
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
+use super::access_write::{self, GrantArgs, InheritanceArgs, RevokeArgs};
 use super::file::Target;
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::Need;
@@ -20,12 +22,17 @@ use crate::odata::ODataField;
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
 use crate::routes::{ListRef, Securable};
+use crate::safety::Approval;
 use crate::surface::rest;
 
 pub const NEEDS: &[Need] = &[
     super::list::need("access show"),
     super::list::need("access mine"),
     super::list::need("access broken"),
+    access_write::GRANT,
+    access_write::REVOKE,
+    access_write::BREAK,
+    access_write::RESTORE,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -90,6 +97,40 @@ Examples:
   spo access broken /sites/finance --list Documents --json"
     )]
     Broken(AccessBroken),
+    #[command(
+        about = "Give somebody a role on a site, library, folder, file or list",
+        long_about = access_write::GRANT_ABOUT,
+        after_help = "\
+Examples:
+  spo access grant '/sites/finance/Shared Documents/2026' --person sam@contoso.example --role Read --dry-run
+  spo access grant /sites/finance --group \"Finance Visitors\" --role Read --yes --json"
+    )]
+    Grant(GrantArgs),
+    #[command(
+        about = "Take a role away from somebody",
+        long_about = access_write::REVOKE_ABOUT,
+        after_help = "\
+Examples:
+  spo access revoke '/sites/finance/Shared Documents/2026' --person sam@contoso.example --dry-run
+  spo access revoke /sites/finance --group \"Finance Visitors\" --role Read --yes --json"
+    )]
+    Revoke(RevokeArgs),
+    #[command(
+        about = "Give a library, list, folder or file permissions of its own",
+        long_about = access_write::BREAK_ABOUT,
+        after_help = "\
+Examples:
+  spo access break-inheritance '/sites/finance/Shared Documents/2026' --dry-run"
+    )]
+    BreakInheritance(InheritanceArgs),
+    #[command(
+        about = "Make a library, list, folder or file follow the permissions above again",
+        long_about = access_write::RESTORE_ABOUT,
+        after_help = "\
+Examples:
+  spo access restore-inheritance '/sites/finance/Shared Documents/2026' --dry-run"
+    )]
+    RestoreInheritance(InheritanceArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -120,6 +161,7 @@ pub enum Ready {
         limited: bool,
     },
     Mine(Target),
+    Write(access_write::Ready),
     Broken {
         site: Typed,
         list: Option<ListRef>,
@@ -139,6 +181,10 @@ impl AccessCommand {
             Self::Show(_) => "access show",
             Self::Mine(_) => "access mine",
             Self::Broken(_) => "access broken",
+            Self::Grant(_) => access_write::GRANT.command,
+            Self::Revoke(_) => access_write::REVOKE.command,
+            Self::BreakInheritance(_) => access_write::BREAK.command,
+            Self::RestoreInheritance(_) => access_write::RESTORE.command,
         }
     }
 
@@ -149,6 +195,10 @@ impl AccessCommand {
                 limited: show.include_limited,
             },
             Self::Mine(mine) => Ready::Mine(mine.target.check()?),
+            Self::Grant(args) => Ready::Write(args.check()?),
+            Self::Revoke(args) => Ready::Write(args.check()?),
+            Self::BreakInheritance(args) => Ready::Write(args.check(false)?),
+            Self::RestoreInheritance(args) => Ready::Write(args.check(true)?),
             Self::Broken(args) => Ready::Broken {
                 site: Typed::parse("SITE", &args.site)?.site("SITE")?,
                 list: args.list.as_deref().map(ListRef::parse).transpose()?,
@@ -164,8 +214,10 @@ impl Ready {
         env: &mut Env,
         options: &OutputOptions,
         session: &Session,
+        approval: &Approval,
     ) -> Result<Outcome> {
         match self {
+            Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::Show { target, limited } => show(env, options, session, &target, limited).await,
             Self::Mine(target) => mine(env, options, session, &target).await,
             Self::Broken { site, list, hidden } => {
@@ -245,7 +297,7 @@ pub async fn permissions(
     Err(last.unwrap_or_else(|| SpoError::message("the target has no permissions to read")))
 }
 
-fn kind_name(kind: Securable) -> &'static str {
+pub fn kind_name(kind: Securable) -> &'static str {
     match kind {
         Securable::Web => "site",
         Securable::File => "file",
