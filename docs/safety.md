@@ -76,6 +76,7 @@ Other changes are planned, and will work the same way (`docs/SPEC.md` section 7)
 - A token goes only to the host it was issued for. Hosts come from your tenant's name, never from
   an answer. Redirects are not followed, except for a download, which must lead to one of the
   tenant's own hosts and is followed without a token.
+- For an app, `spo` keeps the path of its certificate file, never the key. The file is yours to protect.
 - A download address works for anyone who has it for a short time, so it is treated as a secret.
 - Everything printed or recorded passes through a filter that removes known secrets.
 - Results show the addresses in your lists and files whole. **A sharing link among them can work for

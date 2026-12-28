@@ -132,7 +132,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Renaming, moving and copying files. Then tenant administration and app-only sign-in, and after them sharing links, permissions and tenant settings. Every change is
+Renaming, moving and copying files. Then sharing links, permissions and tenant settings. Every change is
 shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 

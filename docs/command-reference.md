@@ -13,6 +13,8 @@ https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md
 
 --browser receives the answer on a loopback address (`http://localhost:<port>/callback`), so the browser must run on this computer.
 
+--certificate signs in as the app itself, with no person. The PEM file holds the app's certificate and its private key (PKCS#8, no password). spo stores the path and reads the file each time it needs a token, so leave it there. The app has its own permissions, on every site or on selected ones. There is no option for a client secret, because SharePoint refuses such tokens.
+
 | Option | |
 |---|---|
 | `--client-id <GUID>` | Application (client) id of the app registration [env: SPO_CLIENT_ID] |
@@ -20,12 +22,14 @@ https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md
 | `--tenant-host <HOST>` | The tenant's SharePoint host, such as contoso.sharepoint.com (default: ask Microsoft Graph) [env: SPO_TENANT_HOST] |
 | `--access <LEVEL>` | What the sign-in may be used for |
 | `--browser` | Sign in in the system browser on this computer instead of with a device code |
+| `--certificate <PATH>` | Sign in as the app itself, with this PEM file: its certificate and private key |
 
 ```text
 Examples:
   spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
   spo auth login --browser --tenant-host contoso.sharepoint.com
   spo auth login --access admin-read
+  spo auth login --certificate app.pem --client-id <id> --tenant-id <id> --tenant-host contoso.sharepoint.com
 ```
 
 ## `spo auth refresh`

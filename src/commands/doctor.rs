@@ -196,7 +196,7 @@ pub async fn run(
 
     let results = json!({
         "account": credential.email,
-        "signIn": "delegated",
+        "signIn": super::auth::sign_in(&credential),
         "access": access.as_str(),
         "tenantHost": credential.hosts.as_ref().map(|hosts| hosts.host(Resource::Tenant)),
         "scopes": credential.tokens.iter().map(|(resource, token)| (
@@ -231,8 +231,9 @@ pub async fn run(
                 (
                     "Identity",
                     format!(
-                        "{}, delegated, access level: {}",
+                        "{}, {}, access level: {}",
                         credential.email,
+                        super::auth::sign_in(&credential),
                         access.as_str()
                     ),
                 ),
@@ -331,7 +332,11 @@ async fn settings(
             } else {
                 check(
                     Status::Missing,
-                    "HTTP 403: needs SharePoint Administrator or Global Reader".into(),
+                    if credential.is_app() {
+                        format!("HTTP 403: an app needs {}", GRAPH_SETTINGS[0])
+                    } else {
+                        "HTTP 403: needs SharePoint Administrator or Global Reader".into()
+                    },
                 )
             }
         }
@@ -529,11 +534,24 @@ fn command(
             return (
                 Status::Missing,
                 format!(
-                    "the {} token does not hold {least}; an administrator has to consent to it",
-                    resource.as_str()
+                    "the {} token does not hold {}; an administrator has to consent to it",
+                    resource.as_str(),
+                    capability::named_for(least, credential.is_app())
                 ),
             );
         }
+    }
+    // An app has no role. Its permission stands for one.
+    if credential.is_app() && need.role.is_some() {
+        return if need.resources.contains(&Resource::Admin) {
+            (
+                Status::Unknown,
+                "the app holds what is asked for; whether that is enough has not been seen"
+                    .to_owned(),
+            )
+        } else {
+            (role, "from the tenant's settings".to_owned())
+        };
     }
     if let Some(name) = need.role {
         // What was tried also works for a Global Reader, so it does not

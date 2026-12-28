@@ -10,6 +10,7 @@
 use std::fmt;
 use std::io::Write;
 use std::net::{Ipv4Addr, Ipv6Addr};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,6 +23,7 @@ use tokio::net::{TcpListener, TcpStream};
 use url::Url;
 use uuid::Uuid;
 
+use crate::certificate::Certificate;
 use crate::env::{BrowserOpener, Clock};
 use crate::error::{OAuthDetails, Result, SpoError};
 use crate::http::HttpClient;
@@ -36,6 +38,7 @@ const SIGN_IN_EXTRAS: &str = "offline_access openid profile";
 const MAX_OAUTH_RESPONSE: usize = 100 * 1024;
 /// The timeout for each request to the identity platform.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const CLIENT_ASSERTION: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 const DEVICE_CODE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
 /// The Graph permissions of an access level (`docs/SPEC.md` section 5.1).
@@ -264,6 +267,52 @@ impl IdentityClient {
         self.token_response(&body, operation)
     }
 
+    /// Gets a token for an app as itself, by a statement that its
+    /// certificate signs. There is no refresh token: the next one is got the
+    /// same way. The answer names no scope, so the app's permissions are read
+    /// from the token, to show them; nothing is decided by them alone.
+    pub async fn redeem_certificate(
+        &self,
+        certificate: &Path,
+        scope: &str,
+        now: jiff::Timestamp,
+        operation: &str,
+    ) -> Result<TokenResponse> {
+        let certificate = Certificate::read(certificate)?;
+        let audience = self.endpoint("token")?;
+        let assertion = certificate.assertion(&self.client_id, audience.as_str(), now)?;
+        self.redactor.register(assertion.expose());
+        let form = [
+            ("client_id", self.client_id.as_str()),
+            ("grant_type", "client_credentials"),
+            ("client_assertion_type", CLIENT_ASSERTION),
+            ("client_assertion", assertion.expose()),
+            ("scope", scope),
+        ];
+        let (status, body) = self.post("token", &form).await?;
+        if status != 200 {
+            let error = self.oauth_error(operation, status, &body);
+            // The certificate is not on the registration, or is out of date.
+            let unknown = error
+                .oauth()
+                .is_some_and(|refusal| refusal.error_codes.contains(&700_027));
+            return Err(if unknown {
+                error.context(format!(
+                    "the app registration does not accept this certificate; add it there, or \
+                     check its dates (SHA-256 {})",
+                    certificate.thumbprint()
+                ))
+            } else {
+                error
+            });
+        }
+        let mut response = self.token_response(&body, operation)?;
+        if response.scope.trim().is_empty() {
+            response.scope = app_roles(&response.access_token);
+        }
+        Ok(response)
+    }
+
     async fn request_device_code(&self, scope: &str) -> Result<DeviceCodeResponse> {
         let operation = "requesting a device code";
         let form = [("client_id", self.client_id.as_str()), ("scope", scope)];
@@ -408,6 +457,28 @@ impl IdentityClient {
     }
 }
 
+/// The application permissions in an app's token, or nothing if it cannot be
+/// read. Microsoft does not promise the form of its tokens to clients, so
+/// this is for display and for `doctor`.
+fn app_roles(token: &SecretString) -> String {
+    let read = || -> Option<Vec<String>> {
+        let payload = token.expose().split('.').nth(1)?;
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(payload.trim_end_matches('='))
+            .ok()?;
+        let claims: Value = serde_json::from_slice(&payload).ok()?;
+        let roles = claims.get("roles")?.as_array()?.iter();
+        // A name with anything else in it is not a permission's.
+        let plain = |role: &&str| {
+            role.bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte))
+        };
+        let names = roles.filter_map(Value::as_str).filter(plain);
+        Some(names.map(str::to_owned).collect())
+    };
+    read().unwrap_or_default().join(" ")
+}
+
 /// How long the outer timer lets one poll run: exactly what is left of the
 /// device code's lifetime. It has no shorter cap of its own; the client's
 /// own request timeout reports a stalled request as a transport failure,
@@ -427,7 +498,7 @@ fn unreadable_response(operation: &str) -> SpoError {
 }
 
 /// What the id token says about the account (`docs/SPEC.md` section 5.1).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AccountClaims {
     /// `preferred_username`, else `upn`, else `email`, lowercased.
     pub account: String,

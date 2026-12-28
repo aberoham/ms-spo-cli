@@ -524,8 +524,12 @@ pub trait TokenProvider: Send + Sync {
 - **Certificate only.** SharePoint REST and CSOM refuse app-only tokens obtained with a secret
   (Docs), although Graph accepts them. Half-working is worse than refusing, so `--client-secret`
   does not exist.
-- PEM (PKCS#8) only. For a PFX, print the conversion command. Store the key's path, not its
-  contents, and refuse a key file that others can read.
+- PEM (PKCS#8) only, with the certificate and the key in one file. For a PFX, print the conversion
+  command. Store the file's path, not its contents, and refuse a file that others can read. Windows has
+  no such check yet.
+- The assertion is signed with PS256 and names the certificate by its SHA-256 (Docs). The app is an
+  account named `app-<client id>`. The permissions that `doctor` shows are read from the token's
+  `roles`, whose form Microsoft does not promise.
 - `Sites.Selected` exists separately on Graph and on SharePoint. `doctor` reports both.
 - From 31 January 2027, app-only app-catalog writes need another permission (Docs). This is out
   of scope, but is noted in `docs/troubleshooting.md` because people will meet it.
@@ -858,7 +862,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 4: app-only
 
-- **4.1** Certificate sign-in. **4.2** `doctor` for apps, both `Sites.Selected` catalogues.
+- **4.1** Certificate sign-in. Built. **4.2** `doctor` for apps, both `Sites.Selected` catalogues. Built.
   **4.3** `admin site list` through Graph. **4.4 live.**
 
 ### Phase 5: file writes

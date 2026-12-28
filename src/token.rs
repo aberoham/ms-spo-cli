@@ -249,7 +249,11 @@ pub struct Credential {
     /// `None` when the sign-in could not learn the tenant's host.
     pub hosts: Option<TenantHosts>,
     pub access: Access,
+    /// Empty for an app.
     pub refresh_token: SecretString,
+    /// For an app that signs in as itself: where its certificate and key
+    /// are. They are not stored.
+    pub certificate: Option<String>,
     pub tokens: BTreeMap<Resource, AccessToken>,
     /// A random id made at sign-in, which refreshes keep. A refresh stores
     /// its tokens only over the same sign-in, so a session that another
@@ -269,6 +273,7 @@ impl fmt::Debug for Credential {
             .field("tenant_id", &self.tenant_id)
             .field("hosts", &self.hosts)
             .field("access", &self.access)
+            .field("certificate", &self.certificate)
             .field("refresh_token", &self.refresh_token)
             .field("tokens", &self.tokens)
             .finish_non_exhaustive()
@@ -290,6 +295,8 @@ struct StoredRecord<'a> {
     access: &'static str,
     sign_in: &'a str,
     refresh_token: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    certificate: Option<&'a str>,
     tokens: BTreeMap<&'static str, StoredToken<'a>>,
 }
 
@@ -318,6 +325,8 @@ struct LoadedRecord {
     sign_in: String,
     refresh_token: SecretString,
     #[serde(default)]
+    certificate: Option<String>,
+    #[serde(default)]
     tokens: BTreeMap<String, LoadedToken>,
 }
 
@@ -343,6 +352,43 @@ impl LoadedToken {
 }
 
 impl Credential {
+    /// Whether an app signed in as itself, and not a person.
+    pub fn is_app(&self) -> bool {
+        self.certificate.is_some()
+    }
+
+    /// The scope that asks for a token for `resource`.
+    pub fn scope_to_ask(&self, resource: Resource) -> Result<String> {
+        if self.is_app() {
+            return hosts::app_scope(resource, self.hosts.as_ref());
+        }
+        redemption_scope(self.access, resource, self.hosts.as_ref())
+    }
+
+    /// Asks for a token for `resource`, with the refresh token or the
+    /// certificate.
+    pub async fn ask(
+        &self,
+        identity: &IdentityClient,
+        resource: Resource,
+        now: Timestamp,
+    ) -> Result<TokenResponse> {
+        let scope = self.scope_to_ask(resource)?;
+        let operation = format!("getting a token for the {} host", resource.as_str());
+        match &self.certificate {
+            Some(path) => {
+                identity
+                    .redeem_certificate(path.as_ref(), &scope, now, &operation)
+                    .await
+            }
+            None => {
+                identity
+                    .redeem_refresh_token(&self.refresh_token, &scope, &operation)
+                    .await
+            }
+        }
+    }
+
     /// Whether `tid` and `oid` name the identity this credential belongs
     /// to, ignoring case.
     pub fn belongs_to(&self, tid: &str, oid: &str) -> bool {
@@ -429,6 +475,7 @@ impl Credential {
             access: self.access.as_str(),
             sign_in: &self.sign_in,
             refresh_token: self.refresh_token.expose(),
+            certificate: self.certificate.as_deref(),
             tokens: self
                 .tokens
                 .iter()
@@ -492,6 +539,7 @@ impl Credential {
             access: Access::parse(&record.access).unwrap_or(Access::Read),
             sign_in: record.sign_in,
             refresh_token: record.refresh_token,
+            certificate: record.certificate.filter(|path| !path.is_empty()),
             // A token for an unknown resource, or an empty one, counts as
             // absent, so the provider obtains a new one.
             tokens: record
@@ -518,7 +566,7 @@ impl Credential {
         if credential.tid.trim().is_empty() {
             return Err(damaged("does not record whom it belongs to".to_owned()));
         }
-        if credential.refresh_token.is_empty() {
+        if credential.refresh_token.is_empty() && !credential.is_app() {
             return Err(damaged("has no refresh token".to_owned()));
         }
         Ok(credential)
@@ -686,11 +734,9 @@ impl StoredTokenProvider {
             return Err(refusal.error());
         }
         let credential = &state.credential;
-        let scope = redemption_scope(credential.access, resource, credential.hosts.as_ref())?;
-        let operation = format!("getting a token for the {} host", resource.as_str());
-        let response = match self
-            .identity
-            .redeem_refresh_token(&credential.refresh_token, &scope, &operation)
+        let scope = credential.scope_to_ask(resource)?;
+        let response = match credential
+            .ask(&self.identity, resource, self.clock.now())
             .await
         {
             Ok(response) => response,
@@ -704,7 +750,7 @@ impl StoredTokenProvider {
         // The lifetime counts from here, and not from the end of a wait for
         // the lock.
         let received = self.clock.now();
-        self.note(resource, &response, &credential.refresh_token);
+        self.note(resource, &response, credential);
         self.commit(state, resource, &response, received, &scope)
             .await?;
         state.invalidated.remove(&resource);
@@ -713,20 +759,24 @@ impl StoredTokenProvider {
 
     /// Records one redemption for `take_notes`. The scope is the response's
     /// own, or "none" when it sent none; it is not a secret.
-    fn note(&self, resource: Resource, response: &TokenResponse, previous: &SecretString) {
+    fn note(&self, resource: Resource, response: &TokenResponse, previous: &Credential) {
         let rotated = response
             .refresh_token
             .as_ref()
-            .is_some_and(|token| !token.is_empty() && token != previous);
+            .is_some_and(|token| !token.is_empty() && *token != previous.refresh_token);
         let scope = response.scope.trim();
         self.notes
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .push(format!(
-                "got a token for the {} host: returned scope {}; refresh token rotated: {}",
+                "got a token for the {} host: returned scope {}; {}",
                 resource.as_str(),
                 if scope.is_empty() { "none" } else { scope },
-                if rotated { "yes" } else { "no" }
+                match (previous.is_app(), rotated) {
+                    (true, _) => "with the app's certificate",
+                    (false, true) => "refresh token rotated: yes",
+                    (false, false) => "refresh token rotated: no",
+                }
             ));
     }
 
@@ -864,6 +914,7 @@ mod tests {
             hosts: Some(TenantHosts::parse("contoso.sharepoint.com").unwrap()),
             access: Access::AdminRead,
             refresh_token: SecretString::new("canary-refresh-0001"),
+            certificate: None,
             tokens: BTreeMap::from([(
                 Resource::Tenant,
                 AccessToken {

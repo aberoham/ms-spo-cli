@@ -61,13 +61,35 @@ pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.Write",
     "AllSites.Manage",
     "AllSites.FullControl",
+    // An app's own are named otherwise (Docs).
+    "Sites.Read.All",
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All",
 ];
-pub const SHAREPOINT_WRITE: &[&str] =
-    &["AllSites.Write", "AllSites.Manage", "AllSites.FullControl"];
+pub const SHAREPOINT_WRITE: &[&str] = &[
+    "AllSites.Write",
+    "AllSites.Manage",
+    "AllSites.FullControl",
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All",
+];
 
 /// What `admin-read` asks for on the `-admin` host. Whether less would do is
 /// not known (`docs/SPEC.md` Q4).
-pub const SHAREPOINT_ADMIN: &[&str] = &["AllSites.FullControl"];
+pub const SHAREPOINT_ADMIN: &[&str] = &["AllSites.FullControl", "Sites.FullControl.All"];
+
+/// A permission by the name it has for an app that signs in as itself.
+/// Graph's have one name for both.
+pub fn named_for(permission: &'static str, app: bool) -> &'static str {
+    match permission {
+        "AllSites.Read" if app => "Sites.Read.All",
+        "AllSites.Write" if app => "Sites.ReadWrite.All",
+        "AllSites.FullControl" if app => "Sites.FullControl.All",
+        other => other,
+    }
+}
 
 /// Every declared need, in the order `doctor` shows them.
 pub fn needs() -> impl Iterator<Item = &'static Need> {
@@ -190,11 +212,12 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     let mut causes = Vec::new();
     if let (Some(least), Some(false)) = (sufficient.first(), scope_holds(scope, sufficient)) {
         causes.push(format!(
-            "the token for this host does not hold {least}, so an administrator has to consent \
-             to it"
+            "the token for this host does not hold {}, so an administrator has to consent \
+             to it",
+            named_for(least, credential.is_app())
         ));
     }
-    if let Some(role) = need.role {
+    if let Some(role) = need.role.filter(|_| !credential.is_app()) {
         causes.push(format!("the account does not have the role {role}"));
     }
     if need.per_site {
@@ -205,7 +228,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         causes.push("the site is locked or archived".to_owned());
         causes.push("Restricted Access Control limits the site to certain groups".to_owned());
     }
-    causes.push("Conditional Access refuses this device or location".to_owned());
+    causes.push(
+        if credential.is_app() {
+            "Conditional Access for workload identities refuses the app here"
+        } else {
+            "Conditional Access refuses this device or location"
+        }
+        .to_owned(),
+    );
     refusal.causes = causes;
 }
 

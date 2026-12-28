@@ -1,7 +1,8 @@
 # Signing in
 
 `spo` signs in as a person, through an app registration that belongs to your organisation. It ships
-no client id. Signing in as an app, with a certificate, is planned (`docs/SPEC.md` phase 4).
+no client id. For work that runs without a person, it can also sign in
+[as the app itself](#as-an-app-with-a-certificate).
 
 ## 1. Get an app registration
 
@@ -71,6 +72,42 @@ spo doctor --for "file download"
 ```
 
 `auth status` checks one token. `doctor` tries everything.
+
+## As an app, with a certificate
+
+This is for scripts and servers. Nobody signs in, and what `spo` may do depends only on the permissions
+of the app: a mistake can reach every site it was given. It has been tested against simulated servers,
+**not yet on a real tenant**.
+
+1. Use a registration of its own, not the one that people sign in through.
+2. Make a key and a certificate, and join them in one file that only you can read:
+
+   ```bash
+   (umask 077
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=spo" -keyout key.pem -out cert.pem
+    cat key.pem cert.pem > app.pem && rm key.pem)
+   ```
+
+3. In the Entra admin center, under **Certificates & secrets > Certificates**, upload `cert.pem`, which
+   holds no key.
+4. Under **API permissions**, add **Application permissions**, for Microsoft Graph and for SharePoint
+   each. `Sites.Selected` gives access only to the sites that an administrator chooses, and is granted
+   for each API by itself. `Sites.Read.All` reads every site. Then grant admin consent.
+5. Sign in:
+
+   ```bash
+   spo auth login --certificate app.pem --client-id <application-client-id> --tenant-id <tenant-id> \
+     --tenant-host contoso.sharepoint.com
+   ```
+
+- The account is called `app-<client id>`. Use that name with `--account`.
+- `spo` stores the path of the file, never the key, and reads the file for each new token. On macOS and
+  Linux it refuses a file that other users of the computer can read. On Windows it does not check this.
+- The key must be RSA, in PKCS#8 form and without a password. For other files, the error names the
+  `openssl` command that converts them.
+- There is no option for a client secret: SharePoint refuses tokens that were got with one (Docs).
+- `search` does not work for an app. The table below names the permissions for a person. For an app, the
+  SharePoint ones are `Sites.Read.All`, `Sites.ReadWrite.All` and `Sites.FullControl.All`.
 
 ## Access levels
 
@@ -144,7 +181,7 @@ the app act for you, and never gives you a site you could not open.
 | `contoso-my.sharepoint.com` | the same, for OneDrive | all |
 | `contoso-admin.sharepoint.com` | tenant administration | `admin-read`, `admin` |
 
-One sign-in gives a refresh token, which `spo` redeems for a separate token for each host. A token
+A person's sign-in gives a refresh token, which `spo` redeems for a separate token for each host. A token
 is sent only to its own host. One host can refuse while the others work, and `doctor` shows which.
 
 ## Where things are kept
