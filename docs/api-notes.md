@@ -7,16 +7,16 @@ labels are those of [the specification](SPEC.md).
 
 | Purpose | Request | Label |
 |---|---|---|
-| Find the SharePoint host | Graph `GET /sites/root` | Docs |
-| Search sites | Graph `GET /sites?search=…` | Docs |
-| One site | Graph `GET /sites/{host}:{path}` | Docs |
+| Find the SharePoint host | Graph `GET /sites/root` | Observed |
+| Search sites | Graph `GET /sites?search=…` | Observed |
+| One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
-| A file by its address | Graph `GET /shares/{id}/driveItem` | Docs |
+| A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
-| Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Docs |
+| Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
-| A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Docs |
+| A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
@@ -87,5 +87,5 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | |
 | Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it. OneDrive: not seen |
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
-| Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
+| Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
