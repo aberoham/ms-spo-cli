@@ -405,11 +405,14 @@ async fn a_plan_is_cleaned_and_its_tenant_text_is_marked() {
 }
 
 #[tokio::test]
-async fn a_path_that_ends_in_a_space_is_refused() {
+async fn a_path_or_a_name_that_ends_in_a_space_is_refused() {
     let harness = Harness::signed_in(Access::Write).await;
     for path in [
         "/sites/finance/Docs/Absent/ ",
         "/sites/finance/Docs/2027\u{A0}",
+        "/sites/finance/Docs/2027 /",
+        "/sites/finance/Docs/ 2027",
+        "https://contoso.sharepoint.com/sites/finance/Docs/2027%20",
     ] {
         let run = harness
             .run(&["folder", "create", path, "--yes"])

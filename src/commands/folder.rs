@@ -82,6 +82,12 @@ impl FolderCommand {
             ));
         }
         let (parent, name) = Typed::parse("PATH", &create.path)?.split("PATH")?;
+        // The plan would not show it, and SharePoint may drop it (Assumption).
+        if name.trim() != name {
+            return Err(SpoError::message(
+                "PATH: the new folder's name begins or ends with a space; leave the space out",
+            ));
+        }
         Ok(Ready { parent, name })
     }
 }
