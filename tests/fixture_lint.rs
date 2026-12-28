@@ -47,6 +47,7 @@ const SCANNED_DIRECTORIES: &[&str] = &[
     "tests/",
     "docs/",
     "contrib/",
+    "man/",
     "src/",
     ".github/ISSUE_TEMPLATE/",
 ];

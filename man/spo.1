@@ -238,7 +238,7 @@ Every command in this section modifies the tenant through the plan, approval, si
 .It Cm folder create
 Create a folder through Microsoft Graph; deleting it later moves it to the recycle bin.
 .It Cm file upload Oo Fl Fl replace Oc
-Upload a file through a Microsoft Graph upload session in sequential chunks without writing an empty placeholder first.
+Upload a file through Microsoft Graph, in sequential chunks unless the file is empty, without writing an empty placeholder first.
 An existing file fails by default;
 .Fl Fl replace
 overwrites the version pinned in the plan, keeping version history.
@@ -319,7 +319,7 @@ not both.
 .Bl -tag -width Ds -compact
 .It Fl Fl json
 Print JSON in the
-.Li {"results": ..., "count": ...}
+.Li {\(dqresults\(dq: ..., \(dqcount\(dq: ...}
 envelope
 .Pq Ev SPO_JSON .
 .It Fl Fl results-only
@@ -347,12 +347,14 @@ Never prompt; fail instead when input is needed
 Log each request and token refresh to standard error without secrets
 .Pq Ev SPO_VERBOSE .
 .It Fl Fl timeout Ar secs
-Set the timeout in seconds per request and per download data wait; 0 means 60, and the maximum is 600
+Set the timeout in seconds per request and per download data wait; 0 means 60, and the maximum is 600.
+A sign-in or token request waits at most 30 seconds
 .Pq Ev SPO_TIMEOUT .
 .It Fl Fl trace Ar dir
 Write each request and response as a JSON file in
 .Ar dir
-without tokens or request headers; the files hold tenant data
+without tokens or request headers; the files hold tenant data.
+Sign-in and token requests are not recorded
 .Pq Ev SPO_TRACE_DIR .
 .It Fl Fl wrap-untrusted
 In JSON, wrap tenant-authored text in
@@ -510,6 +512,9 @@ reports an unknown outcome and reads back to see what happened.
 .Pp
 Writes pin the entity tag (ETag) observed during preflight and never send
 .Li If-Match: * .
+Where the service offers no ETag,
+.Nm
+reads the object again just before sending.
 Files are never overwritten without
 .Fl Fl replace ,
 only HTTP 404 means an object is absent, deletes move items to the recycle bin, and no write breaks inheritance, creates folders, redeems links or checks out files as a side effect.
@@ -547,7 +552,7 @@ chooses columns by header name.
 With
 .Fl Fl json ,
 output uses
-.Li {"results": ..., "count": ...}
+.Li {\(dqresults\(dq: ..., \(dqcount\(dq: ...}
 (plus
 .Li outcome
 and
@@ -559,7 +564,7 @@ prints only
 Errors with
 .Fl Fl json
 use
-.Li {"error": {"code": ..., "status": ..., "message": ...}} .
+.Li {\(dqerror\(dq: {\(dqcode\(dq: ..., \(dqstatus\(dq: ..., \(dqmessage\(dq: ...}} .
 .Fl Fl jsonl
 streams one JSON object per line followed by a final outcome line and overrides
 .Fl Fl json
@@ -571,9 +576,9 @@ never presents a partial or unverified result as complete.
 When paging stops early, a list returns fewer rows than SharePoint's count, part of an access report is unreadable, or a write cannot be verified, the command prints what it has with
 .Li outcome.reasons
 and exits 4.
-A read that
+A read that only
 .Fl Fl limit
-stopped exits 0, and
+cut short exits 0, and
 .Li outcome.limited
 says so.
 .Pp
@@ -603,7 +608,7 @@ or
 .Li false
 (empty or unset is
 .Li false ) .
-No environment variable or option changes which service endpoint is called.
+Apart from the tenant host, no environment variable or option changes which service is called.
 .Bl -tag -width "SPO_WRAP_UNTRUSTED" -compact
 .It Ev SPO_CONFIG_DIR
 Override the configuration directory.
@@ -678,7 +683,7 @@ Success,
 .Fl Fl dry-run ,
 or
 .Cm doctor
-when every check ran.
+when every check that applies to the access level ran.
 .It Sy 1
 Failure, including argument errors and refusals.
 .It Sy 3
@@ -772,7 +777,8 @@ Project repository and documentation:
 No option disables TLS certificate verification;
 .Fl Fl ca-bundle
 only adds certificates.
-Requests are sent only to origins derived from the tenant host, redirects are disabled except for pre-authenticated download or upload URLs on the tenant's own hosts (sent without a bearer token), and downloads can appear in SharePoint audit logs and count toward shared throttling limits.
+Requests are sent only to Microsoft's identity platform, Microsoft Graph and the hosts derived from the tenant host.
+Redirects are disabled except for pre-authenticated download or upload URLs on the tenant's own hosts (sent without a bearer token), and downloads can appear in SharePoint audit logs and count toward shared throttling limits.
 Sharing links printed in results can grant access to anyone who holds them, and
 .Fl Fl trace
 files contain tenant data that must not be committed or shared.
