@@ -254,6 +254,33 @@ Needs:
 'spo doctor --for "file download"' checks these for your sign-in.
 ```
 
+## `spo file upload`
+
+Upload one local file. Without --yes, the command shows its plan and asks first. It then sends the file in parts. Nothing changes in SharePoint before the last part. An upload that stops earlier is cancelled, or expires if it cannot be. Afterwards the size and hash are compared with the local file, as far as SharePoint gives them.
+
+The folder must exist: file upload makes no folder. If the name is taken, the command changes nothing and fails, unless --replace is given. An empty file is refused.
+
+SharePoint rewrites Office files when they arrive. Their size and hash then differ, and the check says rewritten-by-service.
+
+| Option | |
+|---|---|
+| `<FILE>` | Local file to send |
+| `<PATH>` | Whole path of the file in SharePoint, its name included, or its address |
+| `--replace` | If the file exists, add a new version to it. A file that has changed since the plan was made is left alone, as far as can be seen just before the last part is sent |
+
+```text
+Examples:
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --dry-run
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
+  spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf' --replace
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  and permission on the site or file itself
+'spo doctor --for "file upload"' checks these for your sign-in.
+```
+
 ## `spo folder create`
 
 Create one folder. Without --yes, the command shows its plan and asks first. It sends the request once, then reads the folder back.

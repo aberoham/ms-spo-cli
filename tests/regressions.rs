@@ -1698,6 +1698,9 @@ async fn r13_an_error_or_an_empty_answer_with_status_200_is_an_error() {
 async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
     for value in [
         json!({"@odata.count": 12, "value": [{"id": "S"}]}),
+        json!({"@odata.count": "12", "value": [{"id": "S"}]}),
+        json!({"odata.count": 12, "value": [{"id": "S"}]}),
+        json!({"odata.count": "12", "value": [{"id": "S"}]}),
         json!({"value": [{"id": "S"}, null, 42]}),
         json!({"value": [{"id": ""}]}),
     ] {

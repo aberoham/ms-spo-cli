@@ -1,12 +1,12 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, or create a folder. Uploading, sharing, deleting and changing permissions are planned and not built yet. SharePoint Online only.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, or upload a file. Sharing, deleting and changing permissions are planned and not built yet. SharePoint Online only.
 ---
 
 # spo
 
-`spo` reads SharePoint Online as the signed-in person. The one thing it can change is to create a
-folder. Uploads, deletes, sharing and permission changes are planned: if the person asks for one, say
+`spo` reads SharePoint Online as the signed-in person. It can change two things: create a
+folder and upload a file. Deletes, moves, sharing and permission changes are planned: if the person asks for one, say
 that `spo` cannot do it yet.
 
 ## Start
@@ -45,14 +45,18 @@ browser. Quote it. Type a path as people see it, without `%20`.
 
 ## Changing things
 
-1. `spo folder create '<whole path of the new folder>' --dry-run --json`. It only reads.
+1. `spo folder create '<whole path of the new folder>' --dry-run --json`, or
+   `spo file upload <local file> '<whole path, file name included>' --dry-run --json`. Both only read.
 2. Show the person `results.plan`: the `effects`, the `warnings` and the account. Ask whether to go on.
 3. Only after a yes, run it again with `--yes --expect-digest <results.plan.digest> --json` in place of
    `--dry-run`. The digest makes sure that what is sent is what the person saw.
 
 - It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
-- `results.check` is `verified` only when the folder was read back. Exit code 3 means that nothing was
+- `results.check` is `verified` only when the folder or file was read back. `rewritten-by-service` is a
+  success too: SharePoint changes Office files when they arrive. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
+- A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
+  said to replace that file.
 - It does not create missing parent folders. Create each one only if the person wants it.
 
 ## Rules

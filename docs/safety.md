@@ -1,23 +1,39 @@
 # What `spo` can and cannot do
 
-## It changes one thing, and asks first
+## It changes two things, and asks first
 
-`spo folder create` creates a folder. No other command changes anything in a tenant.
+`spo folder create` creates a folder, and `spo file upload` uploads a file. No other command changes
+anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
 - **It needs your approval**: `y` at the prompt, or `--yes`, which skips the prompt. Without either,
   nothing is changed and the exit code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
-- **It sends the request once**, whatever the answer. It never repeats a change by itself.
-- **It reads the result back**, unless SharePoint plainly refused. Anything but `verified` exits 4 and
+- **It makes the change once**, whatever the answer. It never repeats a change by itself.
+- **It reads the result back**, unless SharePoint plainly refused. Anything but `verified`, or
+  `rewritten-by-service` for an Office file, exits 4 and
   says what was found. So does a change whose outcome could not be printed.
-- **It does nothing more than the plan says.** It creates no missing parent folders and replaces nothing.
+- **It does nothing more than the plan says.** It creates no missing parent folders, and replaces a file
+  only with `--replace`.
 - **A sign-in at level `read` or `admin-read` cannot run it.** `--no-write`, or `SPO_NO_WRITE=true`,
   refuses it for any sign-in. Both are safety catches inside `spo`, not limits on the token.
 
 If you press Ctrl-C after the request was sent, `spo` says that the change may have been made.
 
-Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`. Reads are `GET`s
+An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
+one of the tenant's own hosts, and gets no token.
+
+- Nothing changes before the last part arrives. An upload that stops earlier is cancelled, and never
+  leaves an empty or partial file. If it stops while the address is being asked for, or cannot be
+  cancelled, SharePoint drops it when it expires.
+- A part without a clear answer is sent again only after `spo` has asked what is still expected.
+- Each part of the local file must still be what the plan was made from, or it is not sent.
+- `--replace` adds a version to the file in the plan. SharePoint checks its version when the upload starts,
+  and `spo` looks again just before the last part. **A change in the moment after that may be
+  overwritten.** It then stays in the version history, if the library keeps one.
+
+Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`, apart from the
+three to an upload address (send a part, ask, cancel), which are in `src/http.rs`. Reads are `GET`s
 and have a type of their own, so a command that reads cannot send a change. Three reads have to be
 `POST`s: Microsoft Graph's search, and the properties and the administrators of a site on the `-admin`
 host. They have a type of their own as well, which makes their body, so nothing else can be sent that

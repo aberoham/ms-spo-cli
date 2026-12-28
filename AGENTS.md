@@ -2,22 +2,23 @@
 
 `spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
-settings. So are the first commands of phase 2, which read lists, and the first write, `folder create`
-(step 5.1), which has worked on a live tenant. Live checks have begun:
+settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
+(step 5.1), which has worked on a live tenant, and `file upload` (step 5.2), which has not been tried
+on one. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
 
 1. **A write goes through `src/safety.rs`:** plan, approve, send once, read back. It is never sent
-   twice. Only a 404 means that something is absent. Phases 6 and 7 have not begun: add no stubs,
-   flags or routes for them. **Never try a write on a live tenant** unless the maintainer has named the
+   twice. Only the parts of an upload are, to a session that can be completed once. Only a 404 means
+   that something is absent. Phases 6 and 7 have not begun: add no stubs, flags or routes for them. **Never try a write on a live tenant** unless the maintainer has named the
    site for it.
 2. **Every request is a `ReadRoute` or a `WriteRoute`** in `src/routes.rs`, and only `src/http.rs`
    sends. A new route also changes `tests/routes.rs` and `docs/api-notes.md`, and a new write
    `docs/safety.md` and `docs/SPEC.md` too.
 3. **A route decides its host, and the host decides the token.** Never build an address from text in
-   an answer. Two exceptions are checked in `http.rs`: a paging link must stay in the same
-   collection, and a download address must be on one of the tenant's hosts and gets no token.
+   an answer. Three exceptions are checked in `http.rs`: a paging link must stay in the same
+   collection, and a download or upload address must be on one of the tenant's hosts and gets no token.
 4. **Paths:** `ServerRelativePath` holds decoded text. `path::encode` runs once, when a request is
    built. Nothing else escapes or decodes.
 5. **Classify errors by code,** never by message text. Tenants answer in their own language.
@@ -64,6 +65,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 
 - `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
   one without editing that table.
+- `tests/uploads.rs` has `file upload`, with R-22: a failure at every step.
 - `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test
   expects, body included.
 - `tests/support` runs whole commands against six separate mock hosts. A request that no test

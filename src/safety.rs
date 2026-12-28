@@ -8,6 +8,7 @@
 //! saying what that showed.
 
 use std::io::Write;
+use std::path::Path;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -20,6 +21,7 @@ use crate::http::WriteAnswer;
 use crate::output::{sanitize, OutputFormat, OutputOptions};
 use crate::redact::Redactor;
 use crate::routes::WriteRoute;
+use crate::transfer::upload::{self, Content, Pinned};
 
 /// What a command gives to build its plan.
 pub struct PlanInput {
@@ -27,6 +29,10 @@ pub struct PlanInput {
     pub command: &'static str,
     pub route: WriteRoute,
     pub body: Value,
+    /// The version it may replace: sent as `If-Match`.
+    pub if_match: Option<String>,
+    /// The bytes that follow it.
+    pub content: Option<Content>,
     /// What the write changes, as plain sentences.
     pub effects: Vec<String>,
     pub warnings: Vec<String>,
@@ -45,6 +51,8 @@ pub struct WritePlan {
     route: WriteRoute,
     /// Serialised once: these bytes are shown, digested and sent.
     body: Vec<u8>,
+    if_match: Option<String>,
+    content: Option<Content>,
     digest: String,
     effects: Vec<String>,
     warnings: Vec<String>,
@@ -59,16 +67,33 @@ impl WritePlan {
         let body = serde_json::to_vec(&input.body)?;
         let account = session.account.email.clone();
         let tenant = session.account.tenant_id.clone();
-        let digest = digest(&[
-            account.to_lowercase().as_bytes(),
-            tenant.to_lowercase().as_bytes(),
-            // An address can pass to another person.
-            session.account.oid.to_lowercase().as_bytes(),
+        if input
+            .if_match
+            .as_deref()
+            .is_some_and(|e_tag| !is_one_version(e_tag))
+        {
+            return Err(SpoError::message(
+                "SharePoint gave the file a version tag that does not name one version",
+            ));
+        }
+        // The object id too: an address can pass to another person.
+        let who = [&account, &tenant, &session.account.oid].map(|part| part.to_lowercase());
+        let mut fields: Vec<&[u8]> = vec![
+            who[0].as_bytes(),
+            who[1].as_bytes(),
+            who[2].as_bytes(),
             input.route.method().as_bytes(),
             host.as_bytes(),
             path.as_bytes(),
             &body,
-        ]);
+        ];
+        if let Some(e_tag) = &input.if_match {
+            fields.extend([b"if-match".as_slice(), e_tag.as_bytes()]);
+        }
+        if let Some(content) = &input.content {
+            fields.extend([b"content".as_slice(), content.sha256.as_bytes()]);
+        }
+        let digest = digest(&fields);
         Ok(Self {
             command: input.command,
             account,
@@ -77,6 +102,8 @@ impl WritePlan {
             path,
             route: input.route,
             body,
+            if_match: input.if_match,
+            content: input.content,
             digest,
             effects: input.effects,
             warnings: input.warnings,
@@ -92,8 +119,12 @@ impl WritePlan {
         &self.body
     }
 
+    pub fn if_match(&self) -> Option<&str> {
+        self.if_match.as_deref()
+    }
+
     fn to_json(&self) -> Value {
-        json!({
+        let mut plan = json!({
             "command": self.command,
             "account": self.account,
             "tenant": self.tenant,
@@ -105,7 +136,18 @@ impl WritePlan {
             "effects": self.effects,
             "warnings": self.warnings,
             "preflight": self.preflight,
-        })
+        });
+        if let Some(e_tag) = &self.if_match {
+            plan["ifMatch"] = e_tag.as_str().into();
+        }
+        if let Some(content) = &self.content {
+            plan["content"] = json!({
+                "size": content.size,
+                "sha256": content.sha256,
+                "quickXorHash": content.quick_xor,
+            });
+        }
+        plan
     }
 
     /// The plan for a person.
@@ -116,16 +158,33 @@ impl WritePlan {
             writeln!(out, "  {}", clean(effect))?;
         }
         for (label, value) in [
-            ("account", self.account.clone()),
-            ("tenant", self.tenant.clone()),
+            ("account", Some(self.account.clone())),
+            ("tenant", Some(self.tenant.clone())),
             (
                 "request",
-                format!("{} https://{}{}", self.route.method(), self.host, self.path),
+                Some(format!(
+                    "{} https://{}{}",
+                    self.route.method(),
+                    self.host,
+                    self.path
+                )),
             ),
-            ("body", String::from_utf8_lossy(&self.body).into_owned()),
-            ("digest", self.digest.clone()),
+            (
+                "body",
+                Some(String::from_utf8_lossy(&self.body).into_owned()),
+            ),
+            ("version", self.if_match.clone()),
+            (
+                "content",
+                self.content
+                    .as_ref()
+                    .map(|content| format!("{} bytes, SHA-256 {}", content.size, content.sha256)),
+            ),
+            ("digest", Some(self.digest.clone())),
         ] {
-            writeln!(out, "  {:<8} {}", format!("{label}:"), clean(&value))?;
+            if let Some(value) = value {
+                writeln!(out, "  {:<8} {}", format!("{label}:"), clean(&value))?;
+            }
         }
         for line in &self.preflight {
             writeln!(out, "  checked: {}", clean(line))?;
@@ -135,6 +194,22 @@ impl WritePlan {
         }
         Ok(())
     }
+}
+
+/// Whether an `If-Match` with this value names one version: one tag in
+/// quotes, never `*`, and nothing that a header cannot hold.
+fn is_one_version(e_tag: &str) -> bool {
+    e_tag
+        .strip_prefix("W/")
+        .unwrap_or(e_tag)
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .is_some_and(|tag| {
+            !tag.is_empty()
+                && tag
+                    .bytes()
+                    .all(|byte| byte.is_ascii_graphic() && byte != b'"')
+        })
 }
 
 /// SHA-256 of the fields in order, each after its length as eight bytes, so
@@ -298,6 +373,94 @@ pub async fn begin(
     approval: &Approval,
     plan: WritePlan,
 ) -> Result<Progress> {
+    let write = match approve(env, options, approval, plan).await? {
+        Approved::No(outcome) => return Ok(Progress::Done(outcome)),
+        Approved::Yes(write) => write,
+    };
+    // From here on, whatever stops the command must say that the change may
+    // have been made.
+    env.sent_write = true;
+    match session.transport.send(*write, &mut env.stderr).await {
+        Ok((plan, answer)) => Ok(Progress::Sent(Box::new(Sent { plan, answer }))),
+        Err(error) => {
+            env.sent_write = false;
+            Err(error)
+        }
+    }
+}
+
+/// `begin` for a file. The approved write opens a session, which changes
+/// nothing yet, and then the file at `path` is sent to it. Whatever stops that
+/// before the end leaves a session for `cli::drive` to cancel.
+pub async fn upload(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    approval: &Approval,
+    plan: WritePlan,
+    path: &Path,
+    pinned: Option<&Pinned>,
+) -> Result<Progress> {
+    let write = match approve(env, options, approval, plan).await? {
+        Approved::No(outcome) => return Ok(Progress::Done(outcome)),
+        Approved::Yes(write) => write,
+    };
+    let sent = send_file(env, session, write, path, pinned).await;
+    if env.sent_write {
+        return sent;
+    }
+    sent.map_err(|error| error.context("nothing was changed"))
+}
+
+async fn send_file(
+    env: &mut Env,
+    session: &Session,
+    write: Box<ApprovedWrite>,
+    path: &Path,
+    pinned: Option<&Pinned>,
+) -> Result<Progress> {
+    let transport = &session.transport;
+    let (plan, answer) =
+        transport
+            .send(*write, &mut env.stderr)
+            .await
+            .map_err(|error| match error.api() {
+                Some(refusal) if refusal.status == 412 => error.context(
+                    "the file in SharePoint has changed since the plan was made. Look at it, then \
+                 run the command again",
+                ),
+                _ => error.context("the upload could not be started"),
+            })?;
+    let started = match answer {
+        WriteAnswer::Accepted(value) => value,
+        WriteAnswer::Unclear(reason) => {
+            return Err(SpoError::message(format!(
+                "the upload could not be started: {reason}"
+            )))
+        }
+    };
+    let target = transport.upload_session(&started)?;
+    env.cleanup = Some(Box::pin(transport.cancel_upload(&target)));
+    let Some(content) = &plan.content else {
+        return Err(SpoError::message("the plan has no content to send"));
+    };
+    let answer = upload::send(env, transport, &target, path, content, pinned).await?;
+    Ok(Progress::Sent(Box::new(Sent { plan, answer })))
+}
+
+enum Approved {
+    /// It is not to be sent, and has been shown.
+    No(Outcome),
+    Yes(Box<ApprovedWrite>),
+}
+
+/// Shows the plan or has it approved.
+async fn approve(
+    env: &mut Env,
+    options: &OutputOptions,
+    approval: &Approval,
+    plan: WritePlan,
+) -> Result<Approved> {
     let interactive = env.stdin_is_terminal && env.stderr_is_terminal;
     let input = env.input.clone();
     let redactor = env.redactor.clone();
@@ -315,11 +478,11 @@ pub async fn begin(
         Decision::DryRun(plan) => {
             if json {
                 let document = document(env, options, &plan)?;
-                return Ok(Progress::Done(Outcome::finished(0, Some(document))));
+                return Ok(Approved::No(Outcome::finished(0, Some(document))));
             }
             plan.write_text(&mut env.stdout, &redactor)?;
             writeln!(env.stdout, "Dry run: nothing was changed.")?;
-            Ok(Progress::Done(Outcome::finished(0, None)))
+            Ok(Approved::No(Outcome::finished(0, None)))
         }
         Decision::NotApplied(plan, reason) => {
             if json {
@@ -332,26 +495,15 @@ pub async fn begin(
                 let mut document = document(env, &whole, &plan)?;
                 document["error"] =
                     json!({"code": reason.code(), "status": 0, "message": reason.message()});
-                return Ok(Progress::Done(Outcome::finished(3, Some(document))));
+                return Ok(Approved::No(Outcome::finished(3, Some(document))));
             }
             if reason != NotApplied::Declined {
                 plan.write_text(&mut env.stderr, &redactor)?;
             }
             writeln!(env.stderr, "Not applied: {}", reason.message())?;
-            Ok(Progress::Done(Outcome::finished(3, None)))
+            Ok(Approved::No(Outcome::finished(3, None)))
         }
-        Decision::Approved(write) => {
-            // From here on, whatever stops the command must say that the
-            // change may have been made.
-            env.sent_write = true;
-            match session.transport.send(write, &mut env.stderr).await {
-                Ok((plan, answer)) => Ok(Progress::Sent(Box::new(Sent { plan, answer }))),
-                Err(error) => {
-                    env.sent_write = false;
-                    Err(error)
-                }
-            }
-        }
+        Decision::Approved(write) => Ok(Approved::Yes(Box::new(write))),
     }
 }
 
@@ -384,6 +536,9 @@ fn results(
 pub enum Check {
     /// What was asked for is there.
     Verified,
+    /// SharePoint made the file and then changed what is in it, as it does
+    /// with Office files.
+    Rewritten,
     /// SharePoint accepted the write, and something else is there.
     Different(String),
     /// It could not be told whether the write was carried out.
@@ -394,13 +549,15 @@ impl Check {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Verified => "verified",
+            Self::Rewritten => "rewritten-by-service",
             Self::Different(_) => "different",
             Self::Unverified(_) => "unverified",
         }
     }
 }
 
-/// Prints what became of a write. Anything but `Verified` exits 4 (R-20).
+/// Prints what became of a write. Anything but `Verified` and
+/// `Rewritten` exits 4 (R-20).
 /// `applied` is `null` in JSON when it is not known.
 pub fn report(
     env: &mut Env,
@@ -411,7 +568,7 @@ pub fn report(
     mut fields: Vec<(&'static str, String)>,
 ) -> Result<Outcome> {
     let (applied, reasons) = match check {
-        Check::Verified => (Some(true), Vec::new()),
+        Check::Verified | Check::Rewritten => (Some(true), Vec::new()),
         // It can quote a name from the tenant.
         Check::Different(reason) | Check::Unverified(reason) => {
             (None, vec![env.redactor.redact_encoded(reason)])
@@ -425,6 +582,10 @@ pub fn report(
         1,
         &Completeness {
             reasons,
+            note: (*check == Check::Rewritten).then_some(
+                "SharePoint rewrites Office files when they arrive, so the size or hash there is \
+                 not that of the local file",
+            ),
             ..Completeness::default()
         },
         Human::Fields(fields),
@@ -435,6 +596,16 @@ pub fn report(
 mod tests {
     use super::*;
     use crate::env::ScriptedInput;
+
+    #[test]
+    fn a_version_tag_names_one_version() {
+        for good in ["\"{0A},3\"", "W/\"x\""] {
+            assert!(is_one_version(good), "{good}");
+        }
+        for bad in ["", "*", "\"\"", "\"", "x", "\"a\", \"b\"", "\"a\n\"", "W/*"] {
+            assert!(!is_one_version(bad), "{bad}");
+        }
+    }
 
     fn plan() -> WritePlan {
         WritePlan {
@@ -448,6 +619,8 @@ mod tests {
                 folder: "I".into(),
             },
             body: b"{}".to_vec(),
+            if_match: None,
+            content: None,
             digest: "a".repeat(64),
             effects: vec!["Creates a folder".into()],
             warnings: Vec::new(),

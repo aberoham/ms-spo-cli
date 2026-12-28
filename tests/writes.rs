@@ -98,6 +98,8 @@ async fn a_dry_run_sends_nothing_and_its_digest_approves_only_that_plan() {
     assert_eq!(plan["host"], GRAPH);
     assert_eq!(plan["path"], CREATE);
     assert_eq!(plan["body"], create_body("2027"));
+    // Only an upload has these.
+    assert!(plan.get("ifMatch").is_none() && plan.get("content").is_none());
     let digest = plan["digest"].as_str().unwrap().to_owned();
 
     let text = ready().await;

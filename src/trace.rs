@@ -330,6 +330,9 @@ fn response_value(response: TracedResponse<'_>, request: &Url, redactor: &Redact
     })
 }
 
+/// What a trace shows for the address of an upload session.
+const NO_UPLOAD_ADDRESS: &str = "[upload address not recorded]";
+
 /// What a trace shows for a sharing link.
 const NOT_RECORDED: &str = "[sharing link not recorded]";
 
@@ -357,6 +360,8 @@ pub fn redact_urls(value: &Value, redactor: &Redactor) -> Value {
                 let value = match (key.as_str(), item) {
                     // Whoever has one of these may open the item.
                     ("shareId", Value::String(_)) => NOT_RECORDED.into(),
+                    // Any part of it may be the secret, the path too.
+                    ("uploadUrl", Value::String(_)) => NO_UPLOAD_ADDRESS.into(),
                     ("link", Value::Object(link)) => {
                         let mut link = link.clone();
                         for secret in ["webUrl", "webHtml"] {

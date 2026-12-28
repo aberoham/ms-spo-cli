@@ -507,6 +507,9 @@ where
     .await
 }
 
+/// How long a stopped command may take to clean up.
+const CLEANUP_TIME: Duration = Duration::from_secs(10);
+
 /// Parses, runs and prints one command line: the flag defaults from
 /// `Env::vars`, the output options and globals, the command, then the
 /// document or error, and the checks that both streams were written.
@@ -543,6 +546,22 @@ async fn drive<P>(
                 }
                 (Err(error), _) | (_, Err(error)) => Err(error),
             };
+            if let Some(cleanup) = env.cleanup.take().filter(|_| result.is_err()) {
+                if !env.sent_write {
+                    let said = tokio::time::timeout(CLEANUP_TIME, cleanup)
+                        .await
+                        .unwrap_or_else(|_| {
+                            "the unfinished upload could not be cancelled in time. SharePoint \
+                             drops it when it expires"
+                                .to_owned()
+                        });
+                    // Every other error of an upload says so itself.
+                    if matches!(result, Err(SpoError::Interrupted)) {
+                        let _ = writeln!(env.stderr, "note: nothing was changed");
+                    }
+                    let _ = writeln!(env.stderr, "note: {}", sanitize(&said));
+                }
+            }
             match result {
                 Ok(outcome) => printer.deliver(&mut env, outcome),
                 // A command that failed because stdout refused its output
@@ -826,7 +845,11 @@ async fn run(
         Access(commands::access::Ready),
         Admin(commands::admin::Ready),
     }
-    let changes_tenant = matches!(command, Command::Folder { .. });
+    let changes_tenant = match &command {
+        Command::Folder { .. } => true,
+        Command::File { command } => command.changes_tenant(),
+        _ => false,
+    };
     if changes_tenant && globals.no_write {
         return Err(SpoError::WriteRefused);
     }
@@ -873,7 +896,7 @@ async fn run(
     let session = Session::open(env, globals, account, credential)?;
     let mut result = match ready {
         Ready::Site(ready) => ready.run(env, options, &session).await,
-        Ready::File(ready) => ready.run(env, options, &session).await,
+        Ready::File(ready) => ready.run(env, options, &session, approval).await,
         Ready::Folder(ready) => ready.run(env, options, &session, approval).await,
         Ready::List(ready) => ready.run(env, options, &session).await,
         Ready::Item(ready) => ready.run(env, options, &session).await,

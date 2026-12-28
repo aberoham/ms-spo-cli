@@ -48,7 +48,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `DownloadMismatch` | The bytes do not match the size or hash that Graph gave. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
 | `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
 | `TargetExists` | The local file exists | `--force` replaces it |
-| `AlreadyExists` | Something in SharePoint has that name. Nothing was changed | Choose another name |
+| `AlreadyExists` | Something in SharePoint has that name. Nothing was changed | Choose another name. `file upload --replace` adds a version to a file |
 | `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was changed | Answer `y`, or add `--yes` |
 | `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was changed | Compare it with the plan that was approved |
 | `WriteRefused` | `--no-write` or `SPO_NO_WRITE` is set | Leave it out if you want the change |

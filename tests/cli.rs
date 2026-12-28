@@ -346,7 +346,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             .collect();
         let expected: &[&str] = match group {
             "site" => &["list", "get", "admins", "help"],
-            "file" => &["list", "get", "versions", "download", "help"],
+            "file" => &["list", "get", "versions", "download", "upload", "help"],
             "folder" => &["create", "help"],
             "list" => &["list", "get", "fields", "help"],
             "item" => &["list", "get", "help"],

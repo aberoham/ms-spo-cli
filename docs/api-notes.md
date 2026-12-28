@@ -16,6 +16,8 @@ labels are those of [the specification](SPEC.md).
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Observed: 200, and 404 for a free name |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
+| Start an upload | Graph `POST …/items/{id}:/{name}:/createUploadSession`, or `…/items/{id}/createUploadSession` with `If-Match` for a new version | Docs |
+| Send a part, ask what is expected, cancel | `PUT`, `GET` and `DELETE` on the session's own address, without a token | Docs |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
@@ -143,6 +145,11 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |
 | Graph's answer to a name that is taken is not documented (nor seen, because the look before it finds the name), and its pages disagree on whether `conflictBehavior` belongs in the body | Looks first, sends `fail` in the body as the example does, and reads back by name and id | `check` in `--json`, or an `AlreadyExists` error with status 409 |
 | A new folder may not show at once (Assumption: it does) | Reads once, and reports `different` if it is not there | `outcome.reasons` in `--json` |
+| Whether SharePoint checks `If-Match` again when an upload ends is not documented | Reads the file's ETag again just before each attempt at the last part | An error and a cancelled upload, or `unverified` if an earlier attempt may have arrived |
+| Opening a session may change the ETag of the file (Assumption: it does not) | Stops, and changes nothing | `--replace` always says that the file has changed |
+| SharePoint may give an Office file a later version by itself after an upload (unknown) | Cannot tell that from someone's edit, so it says `unverified` | `check` in `--json`, exit code 4 |
+| The upload address is on one of the tenant's own hosts (Assumption) | Refuses any other | `ForeignOrigin` |
+| No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
 | An account that is not an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
@@ -170,3 +177,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
 | Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one: not seen |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
+| Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | |
