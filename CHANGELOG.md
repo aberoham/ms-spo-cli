@@ -7,7 +7,7 @@
   or limit, it exits 4 when SharePoint sends fewer rows than the list says it holds.
 - `auth default` chooses the account that commands use without `--account`.
 - Results show web addresses whole and exactly as they are stored. Errors, `--verbose` and `--trace`
-  still leave out most query values.
+  still leave out most query values, and now also the part of a sharing link that opens the file.
 - A filter on a column that does not exist fails at once instead of after three attempts.
 
 ## v0.1.0-rc.2 - 2026-12-28

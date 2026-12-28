@@ -2061,6 +2061,7 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
     };
     for (second, third, exit, count) in [
         (page(&[1], false), None, 4, 2),
+        (page(&[1, 1], false), None, 4, 2),
         (page(&[1], true), Some(page(&[1, 2, 3], false)), 0, 3),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
@@ -2077,6 +2078,7 @@ async fn rows_too_large_for_one_answer_are_read_in_smaller_pages() {
             .await
             .expect(exit);
         assert_eq!(run.json()["count"], count);
+        assert_eq!(run.json()["results"][1]["id"], 2);
     }
 }
 
@@ -2118,7 +2120,9 @@ async fn r31_an_encoded_secret_in_a_row_is_not_printed() {
     mount_list(&harness, 1).await;
     let text =
         "https://contoso.example/r?key=canary%2Drefresh-0001 and /r?key=canary%2Drefresh-0001";
-    let rows = json!({"value": [{"Id": 1, "Title": text}]});
+    // Nobody typed this link, so nothing has registered it.
+    let link = "https://contoso.sharepoint.com/:x:/s/finance/Eshared0001";
+    let rows = json!({"value": [{"Id": 1, "Title": text, "Link": link}]});
     let target = rows_target("$top=500&$select=Id,Title");
     harness.json(TENANT, &target, rows).await;
     for format in ["--json", "--plain", "--verbose"] {
@@ -2139,6 +2143,7 @@ async fn r31_an_encoded_secret_in_a_row_is_not_printed() {
     for file in files {
         let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
         assert!(!text.contains("%2Drefresh"), "{text}");
+        assert!(!text.contains("Eshared0001"), "{text}");
     }
 }
 

@@ -262,7 +262,7 @@ pub async fn rows(
                 ));
                 return Ok(best);
             }
-            Ok(listing) if listing.items.len() < best.items.len() => {
+            Ok(listing) if listing.distinct_rows() < best.distinct_rows() => {
                 best.stopped = listing.stopped.or_else(|| {
                     Some(
                         "a second reading, in smaller pages, got fewer rows, so the list probably \

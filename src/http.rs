@@ -211,6 +211,18 @@ pub struct Listing {
     pub too_large: bool,
 }
 
+impl Listing {
+    /// How many different rows of a list it holds.
+    pub fn distinct_rows(&self) -> usize {
+        let ids: HashSet<String> = self
+            .items
+            .iter()
+            .filter_map(|row| row.get("Id").map(Value::to_string))
+            .collect();
+        ids.len()
+    }
+}
+
 /// A complete response.
 struct Reply {
     status: u16,

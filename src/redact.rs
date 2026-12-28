@@ -490,7 +490,8 @@ pub const REDACTED_QUERY_VALUE: &str = "REDACTED";
 /// The parts that are kept are checked against `redactor` decoded, before
 /// they are encoded again: a registered secret holding `+` or `/` would
 /// otherwise pass as `%2B` or `%2F`. A path segment, kept query value or
-/// fragment that holds a secret becomes `REDACTED`.
+/// fragment that holds a secret becomes `REDACTED`, and so does the part of
+/// a sharing link that opens the file.
 /// The result still goes through the Redactor at its sink.
 pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
     let mut clean = value.clone();
@@ -507,10 +508,17 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
         clean.set_fragment(None);
     }
     if let Some(segments) = value.path_segments() {
+        let shown = if is_sharing_link(value) {
+            2
+        } else {
+            usize::MAX
+        };
         let segments: Vec<String> = segments
-            .map(|segment| {
+            .take(shown.saturating_add(1))
+            .enumerate()
+            .map(|(index, segment)| {
                 let decoded = percent_decode(segment);
-                if redactor.recognises(&decoded) || redactor.recognises(segment) {
+                if index >= shown || redactor.recognises(&decoded) || redactor.recognises(segment) {
                     REDACTED_QUERY_VALUE.to_owned()
                 } else {
                     decoded
@@ -577,6 +585,25 @@ pub fn shown(text: &str, redactor: &Redactor) -> String {
     urls_in_text(&redactor.redact(text), redactor)
 }
 
+/// Whether `value` is a SharePoint sharing link, `/:x:/s/…`, which can itself
+/// be the permission. `/:x:/r/…` is not: it holds the file's own path.
+fn is_sharing_link(value: &::url::Url) -> bool {
+    let mut segments = value
+        .path_segments()
+        .into_iter()
+        .flatten()
+        .map(percent_decode);
+    let kind = segments.next().unwrap_or_default();
+    let kind = kind
+        .strip_prefix(':')
+        .and_then(|kind| kind.strip_suffix(':'));
+    kind.is_some_and(|kind| !kind.is_empty())
+        && segments
+            .next()
+            .is_some_and(|scope| !scope.eq_ignore_ascii_case("r"))
+        && segments.next().is_some()
+}
+
 /// What `urls_in_text` writes in place of a URL in free text that does not
 /// parse.
 pub const UNREADABLE_URL: &str = "[unreadable URL]";
@@ -602,7 +629,7 @@ pub fn urls_in_text(text: &str, redactor: &Redactor) -> String {
 }
 
 /// Whether `text`, which parsed as `parsed`, has no user information, query,
-/// fragment or registered secret. `url` would still rewrite it, by adding a
+/// fragment, sharing link or registered secret. `url` would still rewrite it, by adding a
 /// final slash or changing its escapes, and the value of a column must not
 /// change unless something was removed from it.
 fn is_harmless(text: &str, parsed: &::url::Url, redactor: &Redactor) -> bool {
@@ -610,6 +637,7 @@ fn is_harmless(text: &str, parsed: &::url::Url, redactor: &Redactor) -> bool {
         && parsed.password().is_none()
         && parsed.query().is_none()
         && parsed.fragment().is_none()
+        && !is_sharing_link(parsed)
         && !redactor.recognises(text)
         && !redactor.recognises(&percent_decode(text))
         && !redactor.recognises(parsed.as_str())
@@ -1275,6 +1303,24 @@ mod tests {
         let mut values: Vec<_> = shown.as_object().unwrap().values().collect();
         values.sort_by_key(|value| value.as_u64());
         assert_eq!(values, [1, 2]);
+    }
+
+    #[test]
+    fn a_sharing_link_loses_the_part_that_opens_the_file() {
+        let redactor = Redactor::new();
+        let host = "https://contoso.sharepoint.com";
+        for (path, shown) in [
+            ("/:x:/s/finance/Eabc?e=1", "/:x:/s/REDACTED?e=REDACTED"),
+            ("/:f:/g/personal/x/Eabc", "/:f:/g/REDACTED"),
+            ("/%3Ab%3A/t/a/Eabc", "/:b:/t/REDACTED"),
+            ("/:x:/r/sites/a/b.xlsx", "/:x:/r/sites/a/b.xlsx"),
+        ] {
+            let address = format!("{host}{path}");
+            assert_eq!(urls_in_text(&address, &redactor), format!("{host}{shown}"));
+            let once = urls_in_text(&format!("see {address} now"), &redactor);
+            assert!(!once.contains("Eabc"), "{once}");
+            assert_eq!(urls_in_text(&once, &redactor), once);
+        }
     }
 
     #[test]

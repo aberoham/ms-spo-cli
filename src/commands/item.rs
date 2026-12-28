@@ -1,7 +1,5 @@
 //! `item list`.
 
-use std::collections::HashSet;
-
 use clap::{Args, Subcommand};
 use serde_json::Value;
 
@@ -114,14 +112,10 @@ impl Ready {
             &mut env.stderr,
         )
         .await?;
+        let distinct = listing.distinct_rows();
+        let sent = distinct as u64;
         let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
-        let distinct: HashSet<String> = listing
-            .items
-            .iter()
-            .filter_map(|row| row.get("Id").map(Value::to_string))
-            .collect();
-        let sent = distinct.len() as u64;
-        if distinct.len() < listing.items.len() && reasons.is_empty() {
+        if distinct < listing.items.len() && reasons.is_empty() {
             reasons.push(
                 "SharePoint sent some rows more than once, so the list probably changed while it \
                  was read; run the command again"
