@@ -336,14 +336,15 @@ Revoke a sharing link, by the id that
 .Cm link list
 .Fl Fl json
 shows, through Microsoft Graph; a revoked link cannot be restored.
-.It Cm access grant
-Grant permissions through SharePoint REST without breaking inheritance as a side effect; the plan records the earlier state and who gains access.
-.It Cm access revoke
-Revoke permissions through SharePoint REST; the plan records the earlier state and who loses access.
-.It Cm access break\-inheritance
-Break permission inheritance on an object, recording the earlier state in the plan.
-.It Cm access restore\-inheritance
-Restore inherited permissions on an object, recording the earlier state in the plan.
+.It Cm access grant Ar target Fl Fl person Ar person | Fl Fl group Ar group Fl Fl role Ar role
+Give a person or SharePoint group a role, through SharePoint REST.
+A target that follows the permissions of what holds it is refused; inheritance is never broken as a side effect.
+.It Cm access revoke Ar target Fl Fl person Ar person | Fl Fl group Ar group Oo Fl Fl role Ar role Oc
+Take away a role that was given directly on the target, through SharePoint REST.
+.It Cm access break\-inheritance Ar target
+Give a library, list, folder or file permissions of its own, which start as a copy of those it follows.
+.It Cm access restore\-inheritance Ar target
+Make a library, list, folder or file follow the permissions of what holds it again; its own are lost, and the plan lists who loses and who gains access.
 .It Cm group member add Ar site Ar group Ar person
 Add a person or group to a SharePoint group through SharePoint REST.
 The person is named by the address that they sign in with, or by a login name.

@@ -1,0 +1,938 @@
+//! `access grant`, `access revoke`, `access break-inheritance` and
+//! `access restore-inheritance`.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use clap::Args;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use super::access::{kind_name, permissions};
+use super::file::{Target, TargetArgs};
+use super::group::find;
+use super::group_write::{named, own_ending, refuse, stand_in, Who};
+use super::{cell, Session};
+use crate::capability::{Need, SHAREPOINT_ADMIN};
+use crate::cli::Outcome;
+use crate::env::Env;
+use crate::error::{Result, SpoError};
+use crate::hosts::Resource;
+use crate::http::WriteAnswer;
+use crate::model::access::{self, is_link, Assignment, Role};
+use crate::model::group::Member;
+use crate::model::permission::PermissionMask;
+use crate::output::{hidden_characters, sanitize, OutputOptions};
+use crate::path::Place;
+use crate::routes::{GroupRef, Securable, SecurityChange, WriteRoute};
+use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::surface::rest;
+use crate::token::Access;
+
+const fn need(command: &'static str) -> Need {
+    Need {
+        command,
+        access: Access::Write,
+        resources: &[Resource::Tenant],
+        graph: &[],
+        // To manage who has access (Assumption, Q4).
+        sharepoint: SHAREPOINT_ADMIN,
+        role: None,
+        per_site: true,
+    }
+}
+
+pub const GRANT: Need = need("access grant");
+pub const REVOKE: Need = need("access revoke");
+pub const BREAK: Need = need("access break-inheritance");
+pub const RESTORE: Need = need("access restore-inheritance");
+
+pub const GRANT_ABOUT: &str = "\
+Give one person or SharePoint group a role on a site, library, folder, file \
+or list, such as Read or Edit.
+
+The target must have permissions of its own. If it follows those of what \
+holds it, nothing is sent: give the access there, or use \
+'spo access break-inheritance' first. This command never does that for you.
+
+The person must be known to the site already. If they are not, add them to a \
+SharePoint group with 'spo group member add'.";
+
+pub const REVOKE_ABOUT: &str = "\
+Take one role on a site, library, folder, file or list away from one person or \
+SharePoint group. Only what was given to them directly there can be taken away. \
+They keep the access that they have in any other way, such as through a group.
+
+The target must have permissions of its own. Use 'spo link revoke' for a \
+sharing link.";
+
+pub const BREAK_ABOUT: &str = "\
+Give a library, list, folder or file permissions of its own. They start as a \
+copy of those that it follows now, so nobody gains or loses access. Later \
+changes to the permissions above no longer reach it.
+
+What is inside it and has permissions of its own already keeps them.";
+
+pub const RESTORE_ABOUT: &str = "\
+Make a library, list, folder or file follow the permissions of what holds it \
+again. The permissions of its own are lost, and sharing links that depend on \
+them can stop working. The plan lists who gains and who loses access. No \
+command puts the old permissions back, so keep the plan.
+
+What is inside it and has permissions of its own keeps them.";
+
+#[derive(Debug, Clone, Args)]
+#[group(id = "who", required = true, multiple = false)]
+pub struct WhoArgs {
+    #[arg(
+        long,
+        value_name = "PERSON",
+        help = "Address that they sign in with, or a login name as 'spo access show' shows it"
+    )]
+    person: Option<String>,
+    #[arg(
+        long,
+        value_name = "GROUP",
+        help = "Name of a SharePoint group of the site, or its id"
+    )]
+    group: Option<String>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct GrantArgs {
+    #[command(flatten)]
+    target: TargetArgs,
+    #[command(flatten)]
+    who: WhoArgs,
+    #[arg(
+        long,
+        value_name = "ROLE",
+        help = "Name of the role in the language of the site, such as Read, or its id"
+    )]
+    role: String,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct RevokeArgs {
+    #[command(flatten)]
+    target: TargetArgs,
+    #[command(flatten)]
+    who: WhoArgs,
+    #[arg(
+        long,
+        value_name = "ROLE",
+        help = "Name or id of the role to take away; needed when they have several"
+    )]
+    role: Option<String>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct InheritanceArgs {
+    #[command(flatten)]
+    target: TargetArgs,
+}
+
+enum Principal {
+    Person(Who),
+    Group(GroupRef),
+}
+
+impl WhoArgs {
+    fn check(&self) -> Result<Principal> {
+        match (&self.person, &self.group) {
+            (Some(person), None) => Who::parse(person).map(Principal::Person),
+            (None, Some(group)) => GroupRef::parse(group).map(Principal::Group),
+            _ => Err(SpoError::message("give one of --person and --group")),
+        }
+    }
+}
+
+enum Change {
+    Grant(Principal, String),
+    Revoke(Principal, Option<String>),
+    Break,
+    Restore,
+}
+
+pub struct Ready {
+    target: Target,
+    change: Change,
+}
+
+fn role_text(text: &str) -> Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(SpoError::message("--role is empty; give a name or an id"));
+    }
+    Ok(text.to_owned())
+}
+
+impl GrantArgs {
+    pub fn check(self) -> Result<Ready> {
+        Ok(Ready {
+            target: self.target.check()?,
+            change: Change::Grant(self.who.check()?, role_text(&self.role)?),
+        })
+    }
+}
+
+impl RevokeArgs {
+    pub fn check(self) -> Result<Ready> {
+        Ok(Ready {
+            target: self.target.check()?,
+            change: Change::Revoke(
+                self.who.check()?,
+                self.role.as_deref().map(role_text).transpose()?,
+            ),
+        })
+    }
+}
+
+impl InheritanceArgs {
+    pub fn check(self, restore: bool) -> Result<Ready> {
+        Ok(Ready {
+            target: self.target.check()?,
+            change: if restore {
+                Change::Restore
+            } else {
+                Change::Break
+            },
+        })
+    }
+}
+
+/// Something, and who was given what on it. All of it, or an error.
+struct Found {
+    place: Place,
+    web: Place,
+    on: Securable,
+    /// Another thing at the same path has another.
+    id: Uuid,
+    own: bool,
+    given: Vec<Assignment>,
+}
+
+/// An assignment that leaves nothing open: a write is decided by it.
+fn whole(item: &Value) -> Option<Assignment> {
+    let filled = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.trim().is_empty());
+    let one = Assignment::read(item)?;
+    let same = item.get("PrincipalId").and_then(Value::as_u64) == one.member.id.map(u64::from);
+    // The name of a SharePoint group tells whether it stands for a link.
+    let named = one.member.principal_type != Some(8) || filled(&one.member.title);
+    let roles = item.get("RoleDefinitionBindings")?.as_array()?;
+    (same && named && filled(&one.member.login) && roles.iter().all(is_clear)).then_some(one)
+}
+
+/// Whether a role has its id, its name and its kind.
+fn is_clear(role: &Value) -> bool {
+    role.get("Id").is_some_and(Value::is_i64)
+        && role.get("RoleTypeKind").is_some_and(Value::is_i64)
+        && role
+            .get("Name")
+            .and_then(Value::as_str)
+            .is_some_and(|name| !name.trim().is_empty())
+}
+
+fn member_state(member: &Member) -> Value {
+    json!([member.id, member.login, member.title, member.principal_type])
+}
+
+/// A principal and a role, by id.
+type Pair = (u32, i64);
+
+impl Found {
+    async fn read(env: &mut Env, session: &Session, place: Place) -> Result<Self> {
+        let (web, on, _) = permissions(env, session, &place).await?;
+        Self::read_as(env, session, place, web, on).await
+    }
+
+    async fn read_as(
+        env: &mut Env,
+        session: &Session,
+        place: Place,
+        web: Place,
+        on: Securable,
+    ) -> Result<Self> {
+        let transport = &session.transport;
+        let (id, own) = rest::identity(transport, &web, on, &place.path, &mut env.stderr).await?;
+        let listing = rest::assignments(transport, &web, on, &place.path, &mut env.stderr).await?;
+        if let Some(reason) = listing.stopped {
+            return Err(SpoError::message(format!(
+                "the permissions could not all be read: {reason}"
+            )));
+        }
+        let mut ids = HashSet::new();
+        let mut logins = HashSet::new();
+        let mut known: HashMap<Option<i64>, Role> = HashMap::new();
+        let given: Option<Vec<Assignment>> = listing
+            .items
+            .iter()
+            .map(|item| {
+                let one = whole(item)?;
+                let login = one.member.login.as_ref()?.to_lowercase();
+                // A role is the same one wherever it is given, and given once.
+                let mut held = HashSet::new();
+                let clear = one.roles.iter().all(|role| {
+                    held.insert(role.id)
+                        && known.entry(role.id).or_insert_with(|| role.clone()) == role
+                });
+                (clear && ids.insert(one.member.id) && logins.insert(login)).then_some(one)
+            })
+            .collect();
+        let given = given.ok_or_else(|| {
+            SpoError::message("SharePoint did not say clearly who was given what")
+        })?;
+        Ok(Self {
+            place,
+            web,
+            on,
+            id,
+            own,
+            given,
+        })
+    }
+
+    async fn again(&self, env: &mut Env, session: &Session) -> Result<Self> {
+        let (place, web) = (self.place.clone(), self.web.clone());
+        Self::read_as(env, session, place, web, self.on).await
+    }
+
+    /// Without Limited Access, which SharePoint adds and removes by itself.
+    fn pairs(&self) -> BTreeSet<Pair> {
+        self.given
+            .iter()
+            .flat_map(|one| {
+                let who = one.member.id;
+                roles(one).filter_map(move |role| Some((who?, role.id?)))
+            })
+            .collect()
+    }
+
+    /// All that an approval is about.
+    fn state(&self) -> Value {
+        let mut given: Vec<Value> = self
+            .given
+            .iter()
+            .filter(|one| roles(one).next().is_some())
+            .map(|one| {
+                let mut roles: Vec<_> = roles(one).map(|role| (role.id, &role.name)).collect();
+                roles.sort_unstable();
+                json!([member_state(&one.member), roles])
+            })
+            .collect();
+        // SharePoint promises no order.
+        given.sort_by_cached_key(Value::to_string);
+        json!([self.id.to_string(), self.own, given])
+    }
+
+    /// Those of its pairs that `other` lacks, for a person to read.
+    fn beyond(&self, other: &BTreeSet<Pair>) -> Vec<(&Member, Vec<&str>)> {
+        self.given
+            .iter()
+            .filter_map(|one| {
+                let names: Vec<&str> = roles(one)
+                    .filter(|role| {
+                        !matches!((one.member.id, role.id), (Some(who), Some(id))
+                            if other.contains(&(who, id)))
+                    })
+                    .map(|role| role.name.as_str())
+                    .collect();
+                (!names.is_empty()).then_some((&one.member, names))
+            })
+            .collect()
+    }
+
+    fn to_json(&self, address: &str) -> Value {
+        json!({
+            "webUrl": address,
+            "type": kind_name(self.on),
+            "ownPermissions": self.own,
+            "given": self
+                .given
+                .iter()
+                .map(|one| {
+                    let mut who = one.member.to_json();
+                    who["roles"] = roles(one).map(|role| role.name.as_str()).collect();
+                    who
+                })
+                .collect::<Vec<_>>(),
+        })
+    }
+}
+
+fn roles(one: &Assignment) -> impl Iterator<Item = &Role> {
+    one.roles.iter().filter(|role| !role.limited)
+}
+
+/// The one role that `wanted` names, by id or by name in any letter case.
+fn pick_role<'a>(roles: &[&'a Role], wanted: &str) -> Result<Option<&'a Role>> {
+    let by_id = roles
+        .iter()
+        .find(|role| role.id.is_some_and(|id| id.to_string() == wanted));
+    if let Some(role) = by_id {
+        return Ok(Some(role));
+    }
+    let mut named = roles
+        .iter()
+        .filter(|role| role.name.to_lowercase() == wanted.to_lowercase());
+    match (named.next(), named.next()) {
+        (_, Some(_)) => refuse("several roles have that name. Give the id of the role"),
+        (one, None) => Ok(one.copied()),
+    }
+}
+
+fn listed(roles: &[&Role]) -> String {
+    let names: Vec<String> = roles
+        .iter()
+        .map(|role| format!("{} ({})", sanitize(&role.name), cell(&role.id)))
+        .collect();
+    names.join(", ")
+}
+
+/// Whom to give access to. Nobody is added to the site's users for this:
+/// that would be a second change.
+async fn principal(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    who: &Principal,
+) -> Result<Member> {
+    let member =
+        match who {
+            Principal::Group(wanted) => {
+                let (group, id) = find(env, session, web, wanted).await?;
+                Member {
+                    id: Some(id),
+                    login: group.title.clone(),
+                    title: group.title,
+                    principal_type: Some(8),
+                    ..Member::default()
+                }
+            }
+            Principal::Person(who) => {
+                let listing =
+                    rest::site_user(&session.transport, web, &who.login, &mut env.stderr).await?;
+                if let Some(reason) = listing.stopped {
+                    return Err(SpoError::message(format!(
+                        "the people of the site could not all be read: {reason}"
+                    )));
+                }
+                let mut found = listing
+                    .items
+                    .iter()
+                    .map(Member::read)
+                    .filter(|member| who.is(member));
+                match (found.next(), found.next()) {
+                    (Some(member), None) => member,
+                    (None, _) => return refuse(
+                        "the site does not know that sign-in address or login name. A guest has a \
+                         login name of another form. To let somebody new in, add them to a \
+                         SharePoint group with 'spo group member add'",
+                    ),
+                    _ => return refuse("the site knows several people by that login name"),
+                }
+            }
+        };
+    if member
+        .title
+        .as_ref()
+        .is_none_or(|title| title.trim().is_empty())
+    {
+        return refuse("SharePoint did not give the name of the person or group");
+    }
+    Ok(member)
+}
+
+/// Whom a grant names, and the role with the rights that it holds now.
+async fn recipient(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    who: &Principal,
+    wanted: &str,
+) -> Result<(Member, Role, Value)> {
+    let all = rest::roles(&session.transport, web, &mut env.stderr).await?;
+    if let Some(reason) = all.stopped {
+        return refuse(&format!("the roles could not all be read: {reason}"));
+    }
+    // Each with its rights, and each id once.
+    let mut rights = HashMap::new();
+    let roles: Option<Vec<Role>> = all
+        .items
+        .iter()
+        .map(|item| {
+            let role = Role::read(item).filter(|_| is_clear(item))?;
+            let mask = PermissionMask::from_value(item.get("BasePermissions")?)?;
+            let new = rights.insert(role.id, mask).is_none();
+            new.then_some(role)
+        })
+        .collect();
+    let Some(roles) = roles else {
+        return refuse("SharePoint did not say clearly which roles there are");
+    };
+    let open: Vec<&Role> = roles.iter().filter(|role| !role.limited).collect();
+    let Some(role) = pick_role(&open, wanted)? else {
+        return refuse(&format!(
+            "the site has no such role that can be given. It has: {}",
+            listed(&open)
+        ));
+    };
+    let rights = rights.get(&role.id).map(|mask| [mask.high(), mask.low()]);
+    let member = principal(env, session, web, who).await?;
+    let basis = json!([member_state(&member), role.id, role.name, rights]);
+    Ok((member, role.clone(), basis))
+}
+
+/// What was given to `who` directly.
+fn holder<'a>(found: &'a Found, who: &Principal) -> Option<&'a Assignment> {
+    found.given.iter().find(|one| match who {
+        Principal::Person(who) => one.member.principal_type != Some(8) && who.is(&one.member),
+        Principal::Group(GroupRef::Id(id)) => {
+            one.member.principal_type == Some(8) && one.member.id == Some(*id)
+        }
+        Principal::Group(GroupRef::Name(name)) => {
+            one.member.principal_type == Some(8)
+                && one
+                    .member
+                    .title
+                    .as_ref()
+                    .is_some_and(|title| title.trim().to_lowercase() == name.to_lowercase())
+        }
+    })
+}
+
+fn no_link(member: &Member) -> Result<()> {
+    if is_link(member) {
+        return refuse(
+            "that group stands for a sharing link. Use 'spo link create' and 'spo link revoke' \
+             for links",
+        );
+    }
+    Ok(())
+}
+
+/// What the request should bring about: whether the target has permissions of
+/// its own, and who then has which role.
+struct Goal {
+    own: bool,
+    pairs: BTreeSet<Pair>,
+}
+
+impl Goal {
+    /// `None` when it is so, or else what is the case.
+    fn missed(&self, found: &Found) -> Option<&'static str> {
+        if found.own != self.own {
+            return Some(if found.own {
+                "the target has permissions of its own"
+            } else {
+                "the target has no permissions of its own"
+            });
+        }
+        let pairs = found.pairs();
+        if pairs == self.pairs {
+            None
+        } else if self.pairs.is_subset(&pairs) {
+            Some("more roles are given there than the plan says")
+        } else if self.pairs.is_superset(&pairs) {
+            Some("fewer roles are given there than the plan says")
+        } else {
+            Some("other roles are given there than the plan says")
+        }
+    }
+}
+
+/// What a plan says, and the request.
+struct Draft {
+    command: &'static str,
+    change: SecurityChange,
+    goal: Goal,
+    /// Whom and what a grant names, as the site has them.
+    basis: Value,
+    effects: Vec<String>,
+    warnings: Vec<String>,
+}
+
+fn warn_of(warnings: &mut Vec<String>, member: &Member) {
+    let kind = access::kind(member);
+    if kind.starts_with("everyone") {
+        warnings.push(format!("this login stands for {kind}"));
+    }
+    let hidden = hidden_characters(&named(member));
+    if !hidden.is_empty() {
+        warnings.push(format!(
+            "the name holds characters that cannot be seen here: {}",
+            hidden.join(", ")
+        ));
+    }
+}
+
+impl Ready {
+    async fn draft(
+        &self,
+        env: &mut Env,
+        session: &Session,
+        found: &Found,
+        above: Option<&Found>,
+        what: &str,
+    ) -> Result<Draft> {
+        let own_login = |member: &Member| {
+            member
+                .login
+                .as_ref()
+                .is_some_and(|login| login.to_lowercase().ends_with(&own_ending(session)))
+        };
+        let below = "It counts for everything below that follows the permissions of the target";
+        let mut warnings = Vec::new();
+        Ok(match &self.change {
+            Change::Grant(who, wanted) => {
+                let (member, role, basis) =
+                    recipient(env, session, &found.web, who, wanted).await?;
+                no_link(&member)?;
+                // The id is what is sent, so it has to mean one role.
+                let mut there = found.given.iter().flat_map(|one| &one.roles);
+                if there.any(|other| other.id == role.id && *other != role) {
+                    return refuse(
+                        "SharePoint gives the role another name there than in the site's list of \
+                         roles",
+                    );
+                }
+                let (Some(id), Some(role_id)) = (member.id, role.id) else {
+                    return refuse("SharePoint did not give the id of the person or role");
+                };
+                if found.pairs().contains(&(id, role_id)) {
+                    return Err(SpoError::AlreadyExists(format!(
+                        "nothing was sent, because {} has the role {} there already",
+                        sanitize(&named(&member)),
+                        sanitize(&role.name)
+                    )));
+                }
+                let mut effects = vec![
+                    format!("Gives {} the role {} on {what}", named(&member), role.name),
+                    below.to_owned(),
+                ];
+                if member.principal_type != Some(1) {
+                    effects.push(
+                        "This is a group: everybody in it gains the access, now and later"
+                            .to_owned(),
+                    );
+                }
+                effects.push("To undo it, use 'spo access revoke'".to_owned());
+                warn_of(&mut warnings, &member);
+                Draft {
+                    command: GRANT.command,
+                    change: SecurityChange::Grant {
+                        principal: id,
+                        role: role_id,
+                    },
+                    goal: {
+                        let mut pairs = found.pairs();
+                        pairs.insert((id, role_id));
+                        Goal { own: true, pairs }
+                    },
+                    basis,
+                    effects,
+                    warnings,
+                }
+            }
+            Change::Revoke(who, wanted) => {
+                let Some(one) = holder(found, who) else {
+                    return refuse(
+                        "they were given nothing there directly. They may have access in another \
+                         way: 'spo access show' tells",
+                    );
+                };
+                no_link(&one.member)?;
+                let held: Vec<&Role> = roles(one).collect();
+                let role = match (wanted, held.as_slice()) {
+                    (Some(wanted), _) => pick_role(&held, wanted)?,
+                    (None, [only]) => Some(*only),
+                    (None, _) => None,
+                };
+                let Some(role) = role else {
+                    return refuse(&if held.is_empty() {
+                        "they have only Limited Access there, which SharePoint manages by itself"
+                            .to_owned()
+                    } else {
+                        format!(
+                            "--role has to name one of the roles that they have there: {}",
+                            listed(&held)
+                        )
+                    });
+                };
+                let (Some(id), Some(role_id)) = (one.member.id, role.id) else {
+                    return refuse("SharePoint did not give the id of the person or role");
+                };
+                let mut effects = vec![
+                    format!(
+                        "Takes the role {} on {what} from {}",
+                        role.name,
+                        named(&one.member)
+                    ),
+                    below.to_owned(),
+                ];
+                if one.member.principal_type != Some(1) {
+                    effects.push(
+                        "This is a group: everybody in it loses the access that they have only \
+                         through it"
+                            .to_owned(),
+                    );
+                }
+                effects.push("To undo it, use 'spo access grant'".to_owned());
+                warn_of(&mut warnings, &one.member);
+                if own_login(&one.member) {
+                    warnings.push("this is the account that you are signed in with".to_owned());
+                }
+                Draft {
+                    command: REVOKE.command,
+                    change: SecurityChange::Revoke {
+                        principal: id,
+                        role: role_id,
+                    },
+                    goal: {
+                        let mut pairs = found.pairs();
+                        pairs.remove(&(id, role_id));
+                        Goal { own: true, pairs }
+                    },
+                    basis: Value::Null,
+                    effects,
+                    warnings,
+                }
+            }
+            Change::Break => Draft {
+                command: BREAK.command,
+                change: SecurityChange::Break,
+                goal: Goal {
+                    own: true,
+                    pairs: found.pairs(),
+                },
+                basis: Value::Null,
+                effects: vec![
+                    format!("Gives {what} permissions of its own, a copy of those it follows now"),
+                    "Nobody gains or loses access now".to_owned(),
+                    "Later changes to the permissions above no longer reach it".to_owned(),
+                    "To undo it, use 'spo access restore-inheritance'".to_owned(),
+                ],
+                warnings,
+            },
+            Change::Restore => {
+                let Some(above) = above else {
+                    return refuse("what holds the target could not be read");
+                };
+                let holder = format!(
+                    "the {} {}",
+                    kind_name(above.on),
+                    above.place.address(session.hosts()?)
+                );
+                let mut effects = vec![
+                    format!("Makes {what} follow the permissions of {holder}. Its own are lost"),
+                    below.to_owned(),
+                ];
+                let mut say = |verb: &str, changes: Vec<(&Member, Vec<&str>)>| {
+                    if changes.is_empty() {
+                        effects.push(format!("Nobody {verb} a role there"));
+                    }
+                    for (member, names) in changes {
+                        effects.push(format!("{} {verb}: {}", named(member), names.join(", ")));
+                        warn_of(&mut warnings, member);
+                        if verb == "loses" && own_login(member) {
+                            warnings
+                                .push("you lose what was given to you there directly".to_owned());
+                        }
+                        if verb == "loses" && is_link(member) {
+                            warnings.push("a sharing link can stop working".to_owned());
+                        }
+                    }
+                };
+                say("loses", found.beyond(&above.pairs()));
+                say("gains", above.beyond(&found.pairs()));
+                effects.push(
+                    "No command puts the old permissions back. Keep this plan, which lists them"
+                        .to_owned(),
+                );
+                Draft {
+                    command: RESTORE.command,
+                    change: SecurityChange::Restore,
+                    goal: Goal {
+                        own: false,
+                        pairs: above.pairs(),
+                    },
+                    basis: Value::Null,
+                    effects,
+                    warnings,
+                }
+            }
+        })
+    }
+
+    /// Whether the target is in the state that the change starts from.
+    fn fits(&self, found: &Found) -> Result<()> {
+        match (&self.change, found.own) {
+            (Change::Grant(..) | Change::Revoke(..), false) => refuse(
+                "the target has no permissions of its own: it follows those of what holds it. \
+                 'spo access show' tells where they are defined. Change them there, or use 'spo \
+                 access break-inheritance' first",
+            ),
+            (Change::Break | Change::Restore, _) if found.on == Securable::Web => refuse(
+                "this command is for a library, list, folder or file, and the target is a site",
+            ),
+            (Change::Break, true) => refuse("the target has permissions of its own already"),
+            (Change::Restore, false) => {
+                refuse("the target follows the permissions of what holds it already")
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+        approval: &Approval,
+    ) -> Result<Outcome> {
+        let unsent = |error: SpoError| error.context("nothing was sent");
+        let place = super::file::place(env, session, &self.target).await?;
+        let found = Found::read(env, session, place).await.map_err(unsent)?;
+        self.fits(&found)?;
+        // Who gains access is only known from what the target will follow.
+        let above = match (&self.change, found.on) {
+            (Change::Restore, Securable::List) => {
+                let web = found.web.clone();
+                let read = Found::read_as(env, session, web.clone(), web, Securable::Web).await;
+                Some(read)
+            }
+            (Change::Restore, _) => {
+                let parent = Place {
+                    resource: found.place.resource,
+                    path: found.place.path.parent(),
+                };
+                Some(Found::read(env, session, parent).await)
+            }
+            _ => None,
+        };
+        let above = above.transpose().map_err(|error| {
+            error.context("nothing was sent, because what holds the target could not be read")
+        })?;
+        let address = found.place.address(session.hosts()?);
+        let what = format!("the {} {address}", kind_name(found.on));
+        let draft = self
+            .draft(env, session, &found, above.as_ref(), &what)
+            .await?;
+        let states = |found: &Found, above: Option<&Found>, basis: &Value| {
+            stand_in(&json!([found.state(), above.map(Found::state), basis]))
+        };
+        let version = states(&found, above.as_ref(), &draft.basis);
+        let mut preflight = vec![format!(
+            "the target {}",
+            if found.own {
+                "has permissions of its own"
+            } else {
+                "follows the permissions of what holds it"
+            }
+        )];
+        preflight.extend(
+            found
+                .beyond(&BTreeSet::new())
+                .into_iter()
+                .map(|(member, names)| {
+                    format!("before: {} has {}", named(member), names.join(", "))
+                }),
+        );
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: draft.command,
+                route: WriteRoute::ChangeSecurity {
+                    web: found.web.clone(),
+                    on: found.on,
+                    path: found.place.path.clone(),
+                    change: draft.change,
+                },
+                body: Value::Null,
+                if_match: None,
+                // Permissions have no version. What was read stands in.
+                version: Some(version.clone()),
+                content: None,
+                effects: draft.effects,
+                warnings: draft.warnings,
+                preflight,
+            },
+        )?;
+        let look = async |env: &mut Env| {
+            let read = async {
+                let now = found.again(env, session).await?;
+                let above = match &above {
+                    Some(above) => Some(above.again(env, session).await?),
+                    None => None,
+                };
+                let basis = match &self.change {
+                    Change::Grant(who, wanted) => {
+                        recipient(env, session, &now.web, who, wanted).await?.2
+                    }
+                    _ => Value::Null,
+                };
+                Ok(states(&now, above.as_ref(), &basis))
+            }
+            .await
+            .map_err(|error: SpoError| {
+                error.context(
+                    "nothing was sent, because the permissions could not all be read again",
+                )
+            })?;
+            if read == version {
+                return Ok(());
+            }
+            refuse("the permissions have changed since the plan was made. Run the command again")
+        };
+        let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let after = found.again(env, session).await;
+        let check = compare(&sent.answer, &after, found.id, &draft.goal);
+        let fields = vec![
+            ("Target", address.clone()),
+            (
+                "Permissions",
+                match &after {
+                    Ok(after) if after.own => "its own",
+                    Ok(_) => "those of what holds it",
+                    Err(_) => "unknown",
+                }
+                .to_owned(),
+            ),
+        ];
+        let result = after.ok().map(|after| after.to_json(&address));
+        safety::report(env, options, sent, &check, result, fields)
+    }
+}
+
+/// What the permissions after the request say about it.
+fn compare(answer: &WriteAnswer, after: &Result<Found>, id: Uuid, goal: &Goal) -> Check {
+    let sent = match answer {
+        WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
+        WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
+    };
+    let accepted = matches!(answer, WriteAnswer::Accepted(_));
+    let after = match after {
+        Ok(after) => after,
+        Err(error) => {
+            return Check::Unverified(format!(
+                "{sent}, but the permissions could not be read afterwards: {error}"
+            ))
+        }
+    };
+    if after.id != id {
+        return Check::Unverified(format!("{sent}, but something else is at that path now"));
+    }
+    match (accepted, goal.missed(after)) {
+        (true, None) => Check::Verified,
+        (true, Some(why)) => Check::Different(format!("{sent}, but {why}")),
+        (false, None) => Check::Unverified(format!(
+            "{sent}. The permissions are as asked for now. This request may have done it, or \
+             someone else"
+        )),
+        (false, Some(why)) => Check::Unverified(format!(
+            "{sent}, and {why}. Look again before you repeat the command"
+        )),
+    }
+}

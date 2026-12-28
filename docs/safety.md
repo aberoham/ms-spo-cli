@@ -6,8 +6,9 @@
 do what their names say with one file, `file delete` and `folder delete` move
 one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete`
 create, change and delete the rows of a list, `link create` and `link revoke` make and end sharing links,
-and `group member add` and `group member remove` change who is in a SharePoint group. No other command
-changes anything in a tenant.
+`group member add` and `group member remove` change who is in a SharePoint group, and `access grant`,
+`access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. No other
+command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -49,7 +50,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 
-**Sharing links.** Also tested only against simulated servers.
+**Sharing links.** Links for an organisation have been made and revoked on a live tenant, on one file. The rest is
+tested only against simulated servers.
 
 - `link create` always says who may use the link: your organisation or anyone. It never leaves that to the
   tenant's default. The plan warns if people outside the organisation can use it.
@@ -65,13 +67,30 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 
 - A member of a group has all the access of the group, in the whole site collection. The plan shows what the
   group may do on the site itself, and says that it did not look at every library and file.
-- The digest covers the name of the group and what it may do on the site.
+- The digest covers the name of the group and the names of its roles on the site. If a role is changed and keeps its
+  name, or the roles cannot be read, `spo` does not notice a change. The plan says when they could not be read.
 - An address must be the one that somebody signs in with. If it is only the email of a member, such as a guest,
   `spo` stops and shows the login name to give instead.
 - `spo` reads the group and its rights again just before the request, and stops if they have changed. **A change in the moment
   after that is not noticed.**
 - Somebody who is removed keeps the access that they have in any other way.
 - The groups behind sharing links are refused.
+
+**Permissions.** Also tested only against simulated servers.
+
+- `access grant` and `access revoke` change one role of one person or SharePoint group. They refuse a target that
+  follows the permissions of what holds it. **They never break inheritance on the way.**
+- `access grant` refuses somebody whom the site does not know, because adding them would be a second change.
+- `access break-inheritance` starts with a copy of the permissions, so nobody gains or loses access. If who has access is not
+  the same afterwards, it says so and exits 4.
+- `access restore-inheritance` cannot be undone by a command. The plan lists the old permissions, who loses access and
+  who gains it. Keep it.
+- What is below the target and follows its permissions changes with it. That what has permissions of its own keeps them
+  is an Assumption.
+- After each of them, who has which role there must be exactly what the plan says, or `spo` exits 4. That is about roles
+  given directly, without Limited Access. It is not a list of everybody who can reach the target.
+- The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
+  request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 **Renaming, moving and copying.** These work on one file, and the folder it goes to must exist.
 
@@ -120,11 +139,12 @@ throttling limits** that your other tools share.
 
 Other changes are planned, and will work the same way (`docs/SPEC.md` section 7).
 
-## It never gives you access
+## It never gives access without being asked
 
 - A sharing link that has to be accepted first is reported and left alone. Accepting one can grant
   lasting access, so `spo` never sends the header that does it.
-- An administrator without access to a site is told so. `spo` never adds anyone to a site.
+- An administrator without access to a site is told so. `spo` gives nobody access on the way to something else:
+  only the commands named above do, with a plan and an approval.
 
 ## Where secrets go
 

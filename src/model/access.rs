@@ -14,6 +14,22 @@ pub struct Role {
     pub limited: bool,
 }
 
+impl Role {
+    pub const SELECT: &'static str = "Id,Name,RoleTypeKind,BasePermissions";
+
+    pub fn read(role: &Value) -> Option<Self> {
+        let name = text(role, &["Name"]);
+        let kind = role.get("RoleTypeKind").and_then(Value::as_i64);
+        // With neither, it does not say what was given.
+        (name.is_some() || kind.is_some()).then(|| Self {
+            id: role.get("Id").and_then(Value::as_i64),
+            name: name.unwrap_or_else(|| "[no name given]".to_owned()),
+            // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
+            limited: matches!(kind, Some(1 | 9)),
+        })
+    }
+}
+
 /// What one principal was given.
 #[derive(Debug, Clone)]
 pub struct Assignment {
@@ -38,17 +54,7 @@ RoleDefinitionBindings/RoleTypeKind";
             .get("RoleDefinitionBindings")?
             .as_array()?
             .iter()
-            .map(|role| {
-                let name = text(role, &["Name"]);
-                let kind = role.get("RoleTypeKind").and_then(Value::as_i64);
-                // With neither, it does not say what was given.
-                (name.is_some() || kind.is_some()).then(|| Role {
-                    id: role.get("Id").and_then(Value::as_i64),
-                    name: name.unwrap_or_else(|| "[no name given]".to_owned()),
-                    // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
-                    limited: matches!(kind, Some(1 | 9)),
-                })
-            })
+            .map(Role::read)
             .collect::<Option<_>>()?;
         // Nobody is given nothing.
         (!roles.is_empty()).then_some(Self { member, roles })

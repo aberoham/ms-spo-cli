@@ -52,6 +52,43 @@ pub enum Security {
     DefinedAt,
 }
 
+/// What to change about the permissions of a `Securable`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecurityChange {
+    Grant {
+        principal: u32,
+        role: i64,
+    },
+    Revoke {
+        principal: u32,
+        role: i64,
+    },
+    /// Permissions of its own, which start as a copy. What is below and has
+    /// its own keeps them.
+    Break,
+    /// Those of what holds it.
+    Restore,
+}
+
+impl SecurityChange {
+    fn segment(self) -> String {
+        match self {
+            Self::Grant { principal, role } => {
+                format!(
+                    "roleassignments/addroleassignment(principalid={principal},roledefid={role})"
+                )
+            }
+            Self::Revoke { principal, role } => format!(
+                "roleassignments/removeroleassignment(principalid={principal},roledefid={role})"
+            ),
+            Self::Break => {
+                "breakroleinheritance(copyroleassignments=true,clearsubscopes=false)".to_owned()
+            }
+            Self::Restore => "resetroleinheritance()".to_owned(),
+        }
+    }
+}
+
 /// A list by its title or its id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ListRef {
@@ -231,6 +268,8 @@ pub enum ReadRoute {
     },
     /// Everybody whom a site collection knows, groups included.
     SiteUsers(Place),
+    /// The roles that can be given in a web.
+    Roles(Place),
     /// The SharePoint groups of a site collection.
     Groups(Place),
     Group {
@@ -272,6 +311,7 @@ impl ReadRoute {
             | Self::SiteRecycleBin(place)
             | Self::WebRecycleBin(place)
             | Self::SiteUsers(place)
+            | Self::Roles(place)
             | Self::Groups(place) => place.resource,
             Self::DocumentPath { web, .. }
             | Self::MyPermissions { web, .. }
@@ -355,6 +395,7 @@ impl ReadRoute {
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
             Self::RecycleBinEntry { web, whole, id } => api(web, &bin_entry(*whole, *id)),
             Self::SiteUsers(place) => api(place, "web/siteusers"),
+            Self::Roles(place) => api(place, "web/roledefinitions"),
             Self::Groups(place) => api(place, "web/sitegroups"),
             Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
             Self::Members { web, group } => api(web, &format!("web/sitegroups({group})/users")),
@@ -614,6 +655,13 @@ pub enum WriteRoute {
     AddMember { web: Place, group: u32 },
     /// Takes a member out of a SharePoint group.
     RemoveMember { web: Place, group: u32, member: u32 },
+    /// Changes who has access to something.
+    ChangeSecurity {
+        web: Place,
+        on: Securable,
+        path: ServerRelativePath,
+        change: SecurityChange,
+    },
     /// Makes a row in a list.
     CreateRow { web: Place, list: ListRef },
     /// Changes the columns of a row that its body names, and no others.
@@ -634,6 +682,7 @@ impl WriteRoute {
             | Self::RecycleRow { .. }
             | Self::AddMember { .. }
             | Self::RemoveMember { .. }
+            | Self::ChangeSecurity { .. }
             | Self::CreateLink { .. } => "POST",
             Self::UpdateItem { .. } | Self::ChangeRow { .. } => "PATCH",
             Self::DeleteItem { .. } | Self::DeletePermission { .. } => "DELETE",
@@ -653,6 +702,7 @@ impl WriteRoute {
             | Self::UpdateItem { .. }
             | Self::Restore { .. }
             | Self::RemoveMember { .. }
+            | Self::ChangeSecurity { .. }
             | Self::RecycleRow { .. } => 200,
             Self::CopyItem { .. } => 202,
             Self::DeleteItem { .. } | Self::ChangeRow { .. } | Self::DeletePermission { .. } => 204,
@@ -674,6 +724,7 @@ impl WriteRoute {
                 | Self::Restore { .. }
                 | Self::ChangeRow { .. }
                 | Self::RemoveMember { .. }
+                | Self::ChangeSecurity { .. }
                 | Self::DeletePermission { .. }
         )
     }
@@ -704,6 +755,7 @@ impl WriteRoute {
             | Self::ChangeRow { web, .. }
             | Self::AddMember { web, .. }
             | Self::RemoveMember { web, .. }
+            | Self::ChangeSecurity { web, .. }
             | Self::RecycleRow { web, .. } => web.resource,
         }
     }
@@ -757,6 +809,12 @@ impl WriteRoute {
                 web,
                 &format!("web/sitegroups({group})/users/removebyid({member})"),
             ),
+            Self::ChangeSecurity {
+                web,
+                on,
+                path,
+                change,
+            } => api(web, &format!("{}/{}", on.object(path), change.segment())),
             Self::CreateRow { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::ChangeRow { web, list, id } => {
                 api(web, &format!("web/{}/items({id})", list.segment()))

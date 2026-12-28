@@ -1,0 +1,640 @@
+//! The `access` commands that change who can reach something, whole, against
+//! mock hosts.
+
+mod support;
+
+use ms_spo_cli::model::access::{Assignment, Role};
+use ms_spo_cli::model::group::{Group, Member};
+use ms_spo_cli::token::Access;
+use serde_json::{json, Value};
+use support::*;
+use wiremock::ResponseTemplate;
+
+const API: &str = "/sites/finance/_api/web";
+const FILE: &str = "/sites/finance/Docs/f.txt";
+const LIBRARY: &str = "/sites/finance/Docs";
+const SAM: &str = "i:0#.f|membership|sam@contoso.example";
+const GRANT: &str = "/roleassignments/addroleassignment(principalid=11,roledefid=2)";
+const REVOKE: &str = "/roleassignments/removeroleassignment(principalid=11,roledefid=2)";
+const BREAK: &str = "/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)";
+const RESTORE: &str = "/resetroleinheritance()";
+
+fn quoted(path: &str) -> String {
+    format!("'{}'", path.replace('/', "%2F"))
+}
+
+fn file() -> String {
+    let at = quoted(FILE);
+    format!("{API}/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields")
+}
+
+fn library() -> String {
+    format!("{API}/GetList({})", quoted(LIBRARY))
+}
+
+/// One principal with these roles: name, id, kind.
+fn given(id: u32, login: &str, kind: u32, roles: &[(&str, u32, u32)]) -> Value {
+    let roles: Vec<Value> = roles
+        .iter()
+        .map(|(name, id, kind)| json!({"Id": id, "Name": name, "RoleTypeKind": kind}))
+        .collect();
+    json!({"PrincipalId": id,
+           "Member": {"Id": id, "Title": login, "LoginName": login, "PrincipalType": kind},
+           "RoleDefinitionBindings": roles})
+}
+
+const READ: (&str, u32, u32) = ("Read", 2, 2);
+const EDIT: (&str, u32, u32) = ("Edit", 6, 6);
+const LIMITED: (&str, u32, u32) = ("Limited Access", 1, 1);
+
+fn owners() -> Value {
+    given(5, "Finance Owners", 8, &[("Full Control", 5, 5)])
+}
+
+fn sam(roles: &[(&str, u32, u32)]) -> Value {
+    given(11, SAM, 1, roles)
+}
+
+fn standing(at: &str) -> String {
+    let id = if at.ends_with("AllFields") {
+        "GUID"
+    } else {
+        "Id"
+    };
+    format!("{at}?$select={id},HasUniqueRoleAssignments")
+}
+
+fn assignments(at: &str) -> String {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
+}
+
+fn own(own: bool) -> ResponseTemplate {
+    let id = "00000000-0000-4000-8000-000000000007";
+    json_response(
+        200,
+        json!({"Id": id, "GUID": id, "HasUniqueRoleAssignments": own}),
+    )
+}
+
+fn all(value: &[Value]) -> ResponseTemplate {
+    json_response(200, json!({ "value": value }))
+}
+
+/// The web that holds `path`, and what kind of thing is there.
+async fn found(harness: &Harness, path: &str, at: &str) {
+    let address = format!("https://{TENANT}{path}")
+        .replace(':', "%3A")
+        .replace('/', "%2F");
+    let target = format!("/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27{address}%27");
+    let web = json!({"value": format!("https://{TENANT}/sites/finance")});
+    harness.json(TENANT, &target, web).await;
+    let mask = json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}});
+    let target = format!("{at}/EffectiveBasePermissions");
+    harness.json(TENANT, &target, mask).await;
+}
+
+/// The state of `at` for the first two reads, and then another.
+async fn states(harness: &Harness, at: &str, before: (bool, &[Value]), after: (bool, &[Value])) {
+    harness.first(TENANT, &standing(at), 2, own(before.0)).await;
+    harness.on(TENANT, &standing(at), own(after.0)).await;
+    let target = assignments(at);
+    harness.first(TENANT, &target, 2, all(before.1)).await;
+    harness.on(TENANT, &target, all(after.1)).await;
+}
+
+fn role(id: u32, name: &str, kind: u32, low: &str) -> Value {
+    json!({"Id": id, "Name": name, "RoleTypeKind": kind,
+           "BasePermissions": {"High": "176", "Low": low}})
+}
+
+fn roles_target() -> String {
+    format!("{API}/roledefinitions?$select={}", Role::SELECT)
+}
+
+fn site_roles(read: &str) -> ResponseTemplate {
+    all(&[
+        role(2, "Read", 2, read),
+        role(6, "Edit", 6, "2"),
+        role(1, "Limited Access", 1, "0"),
+    ])
+}
+
+async fn roles_and_people(harness: &Harness) {
+    harness.on(TENANT, &roles_target(), site_roles("1")).await;
+    harness.on(TENANT, &people_target(), known()).await;
+}
+
+/// Sam, as the site knows them.
+fn known() -> ResponseTemplate {
+    all(&[json!({"Id": 11, "Title": "Sam Rivera", "LoginName": SAM, "PrincipalType": 1})])
+}
+
+fn people_target() -> String {
+    let who = SAM
+        .replace('#', "%23")
+        .replace(':', "%3A")
+        .replace('|', "%7C")
+        .replace('@', "%40");
+    format!(
+        "{API}/siteusers?$select={}&$filter=LoginName%20eq%20%27{who}%27",
+        Member::SELECT
+    )
+}
+
+async fn ready() -> Harness {
+    let harness = Harness::signed_in(Access::Write).await;
+    found(&harness, FILE, &file()).await;
+    roles_and_people(&harness).await;
+    harness
+}
+
+fn args<'a>(verb: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
+    [&["access", verb, FILE, "--yes", "--json"], rest].concat()
+}
+
+const TO_SAM: &[&str] = &["--person", "sam@contoso.example", "--role", "read"];
+
+async fn allow(harness: &Harness, request: &str, answer: ResponseTemplate) {
+    let target = format!("{}{request}", file());
+    harness
+        .on_change("POST", TENANT, &target, None, answer)
+        .await;
+}
+
+fn done() -> ResponseTemplate {
+    json_response(200, json!({"odata.null": true}))
+}
+
+/// R-28: a grant to what follows the permissions above sends nothing. It
+/// does not break inheritance to get there.
+#[tokio::test]
+async fn r28_granting_access_never_breaks_inheritance() {
+    for (verb, rest) in [("grant", TO_SAM), ("revoke", TO_SAM)] {
+        let harness = ready().await;
+        states(
+            &harness,
+            &file(),
+            (false, &[owners()]),
+            (false, &[owners()]),
+        )
+        .await;
+        let error = harness.run(&args(verb, rest)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("break-inheritance"), "{message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+    // It stops having its own between the plan and the request.
+    let harness = ready().await;
+    harness
+        .first(TENANT, &standing(&file()), 1, own(true))
+        .await;
+    harness.on(TENANT, &standing(&file()), own(false)).await;
+    harness
+        .on(TENANT, &assignments(&file()), all(&[owners()]))
+        .await;
+    let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("have changed since the plan"), "{message}");
+    assert_eq!(harness.written(TENANT).await, 0);
+}
+
+#[tokio::test]
+async fn a_role_is_given_and_taken_away_once() {
+    let (without, with) = ([owners()], [owners(), sam(&[READ])]);
+    let more = [owners(), sam(&[READ]), given(9, "Visitors", 8, &[EDIT])];
+    for (verb, request, before, after) in [
+        ("grant", GRANT, &without[..], &with[..]),
+        ("revoke", REVOKE, &with[..], &without[..]),
+    ] {
+        for (answer, own_after, after, exit, check) in [
+            (done(), true, after, 0, "verified"),
+            (ResponseTemplate::new(200), true, after, 0, "verified"),
+            (done(), true, before, 4, "different"),
+            // Somebody else's access changed as well.
+            (done(), true, &more[..], 4, "different"),
+            (done(), true, &[][..], 4, "different"),
+            // Followed again: the role may be there, but it is not its own.
+            (done(), false, after, 4, "different"),
+            (ResponseTemplate::new(503), true, after, 4, "unverified"),
+            (ResponseTemplate::new(503), true, before, 4, "unverified"),
+        ] {
+            let harness = ready().await;
+            states(&harness, &file(), (true, before), (own_after, after)).await;
+            allow(&harness, request, answer).await;
+            let value = harness.run(&args(verb, TO_SAM)).await.expect(exit).json();
+            assert_eq!(value["results"]["check"], check);
+            let plan = &value["results"]["plan"];
+            let earlier = plan["preflight"].to_string();
+            assert!(earlier.contains("Finance Owners"), "{earlier}");
+            assert!(earlier.contains("Full Control"), "{earlier}");
+            assert!(plan["effects"].to_string().contains("sam@contoso.example"));
+            assert_eq!(harness.written(TENANT).await, 1);
+        }
+    }
+}
+
+#[tokio::test]
+async fn only_what_is_plain_is_given_or_taken_away() {
+    let two = [owners(), sam(&[READ, EDIT])];
+    let limited = [owners(), sam(&[LIMITED])];
+    let link = [given(6, "SharingLinks.x.OrganizationEdit.y", 8, &[EDIT])];
+    let same = [owners(), owners()];
+    let mut torn = sam(&[READ]);
+    torn["PrincipalId"] = 12.into();
+    let mut nameless = given(6, "x", 8, &[EDIT]);
+    nameless["Member"]["Title"] = Value::Null;
+    let mut kindless = sam(&[READ]);
+    kindless["RoleDefinitionBindings"][0]["RoleTypeKind"] = Value::Null;
+    let mut two_names = sam(&[READ, EDIT]);
+    two_names["RoleDefinitionBindings"][1]["Id"] = 2.into();
+    let renamed = [given(9, "Visitors", 8, &[("Full Control", 2, 5)])];
+    let elsewhere = [sam(&[READ]), given(9, "Visitors", 8, &[("Edit", 2, 6)])];
+    let twice = [sam(&[READ]), given(12, SAM, 1, &[READ])];
+    let person = &["--person", "sam@contoso.example"][..];
+    let role = |role: &'static str| [person, &["--role", role]].concat();
+    for (verb, rest, there, says) in [
+        ("grant", role("Read"), &two[..], "there already"),
+        ("grant", role("Read"), &renamed[..], "another name there"),
+        ("grant", role("Limited Access"), &two[..], "no such role"),
+        ("grant", role("Nothing"), &two[..], "Read (2), Edit (6)"),
+        ("grant", role("Read"), &same[..], "who was given what"),
+        ("revoke", role("Read"), &twice[..], "who was given what"),
+        ("revoke", role("Read"), &[torn][..], "who was given what"),
+        (
+            "revoke",
+            vec!["--group", "6"],
+            &[nameless][..],
+            "who was given what",
+        ),
+        (
+            "revoke",
+            role("Read"),
+            &[kindless][..],
+            "who was given what",
+        ),
+        (
+            "revoke",
+            role("Read"),
+            &[two_names][..],
+            "who was given what",
+        ),
+        ("revoke", role("Read"), &elsewhere[..], "who was given what"),
+        ("revoke", person.to_vec(), &two[..], "Read (2), Edit (6)"),
+        (
+            "revoke",
+            role("Full Control"),
+            &two[..],
+            "Read (2), Edit (6)",
+        ),
+        (
+            "revoke",
+            person.to_vec(),
+            &limited[..],
+            "only Limited Access",
+        ),
+        (
+            "revoke",
+            person.to_vec(),
+            &[owners()][..],
+            "nothing there directly",
+        ),
+        ("revoke", vec!["--group", "6"], &link[..], "sharing link"),
+    ] {
+        let harness = ready().await;
+        states(&harness, &file(), (true, there), (true, there)).await;
+        let run = harness.run(&args(verb, &rest)).await;
+        let error = run.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+    // Nobody is added to the site on the way.
+    let harness = Harness::signed_in(Access::Write).await;
+    found(&harness, FILE, &file()).await;
+    let one = [owners()];
+    states(&harness, &file(), (true, &one), (true, &one)).await;
+    harness.on(TENANT, &roles_target(), site_roles("1")).await;
+    harness.on(TENANT, &people_target(), all(&[])).await;
+    let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("does not know"), "{message}");
+}
+
+#[tokio::test]
+async fn a_group_is_given_a_role() {
+    let harness = ready().await;
+    let visitors = given(9, "Visitors", 8, &[READ]);
+    let (before, after) = ([owners()], [owners(), visitors]);
+    states(&harness, &file(), (true, &before), (true, &after)).await;
+    let target = format!(
+        "{API}/sitegroups/getbyname('Visitors')?$select={}",
+        Group::SELECT
+    );
+    let group = json!({"Id": 9, "Title": "Visitors"});
+    harness.json(TENANT, &target, group).await;
+    let request = "/roleassignments/addroleassignment(principalid=9,roledefid=2)";
+    allow(&harness, request, done()).await;
+    let rest = ["--group", "Visitors", "--role", "2"];
+    let value = harness.run(&args("grant", &rest)).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    assert!(effects.contains("everybody in it gains"), "{effects}");
+    let after = &value["results"]["result"]["given"][1];
+    assert_eq!(after["roles"], json!(["Read"]));
+}
+
+#[tokio::test]
+async fn breaking_inheritance_keeps_who_has_access() {
+    let (one, two) = ([owners()], [owners(), sam(&[READ])]);
+    for (own_after, after, exit, check) in [
+        (true, &one[..], 0, "verified"),
+        (true, &two[..], 4, "different"),
+        (true, &[][..], 4, "different"),
+        (false, &one[..], 4, "different"),
+    ] {
+        let harness = ready().await;
+        states(&harness, &file(), (false, &one), (own_after, after)).await;
+        allow(&harness, BREAK, done()).await;
+        let run = harness.run(&args("break-inheritance", &[])).await;
+        assert_eq!(run.expect(exit).json()["results"]["check"], check);
+        assert_eq!(harness.written(TENANT).await, 1);
+    }
+}
+
+/// The library that holds the file: neither a file nor a folder.
+async fn above(harness: &Harness) {
+    found(harness, LIBRARY, &library()).await;
+    let at = quoted(LIBRARY);
+    for route in [
+        "GetFileByServerRelativePath",
+        "GetFolderByServerRelativePath",
+    ] {
+        let target =
+            format!("{API}/{route}(decodedUrl={at})/ListItemAllFields/EffectiveBasePermissions");
+        harness
+            .on(TENANT, &target, sharepoint_error(404, "-1, X"))
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn restoring_inheritance_says_who_loses_and_who_gains() {
+    let mine = [owners(), sam(&[READ, EDIT])];
+    let holder = [owners(), sam(&[READ]), given(9, "Visitors", 8, &[READ])];
+    for (own_after, after, exit, check) in [
+        (false, &holder[..], 0, "verified"),
+        (true, &holder[..], 4, "different"),
+        // It follows, but others have access than the plan says.
+        (false, &mine[..], 4, "different"),
+    ] {
+        let harness = ready().await;
+        above(&harness).await;
+        states(&harness, &file(), (true, &mine), (own_after, after)).await;
+        states(&harness, &library(), (true, &holder), (true, &holder)).await;
+        allow(&harness, RESTORE, done()).await;
+        let run = harness.run(&args("restore-inheritance", &[])).await;
+        let value = run.expect(exit).json();
+        assert_eq!(value["results"]["check"], check);
+        let effects: Vec<String> =
+            serde_json::from_value(value["results"]["plan"]["effects"].clone()).unwrap();
+        let has = |end: &str| effects.iter().any(|effect| effect.ends_with(end));
+        assert!(
+            has("(i:0#.f|membership|sam@contoso.example) loses: Edit"),
+            "{effects:?}"
+        );
+        assert!(has("(Visitors) gains: Read"), "{effects:?}");
+        assert!(
+            effects[0].contains("follow the permissions of the list"),
+            "{effects:?}"
+        );
+        assert!(effects[1].contains("everything below"), "{effects:?}");
+        assert_eq!(effects.len(), 5, "{effects:?}");
+    }
+    // What would be followed changes, or cannot be read.
+    let harness = ready().await;
+    above(&harness).await;
+    states(&harness, &file(), (true, &mine), (true, &mine)).await;
+    harness.on(TENANT, &standing(&library()), own(true)).await;
+    let target = assignments(&library());
+    harness.first(TENANT, &target, 1, all(&holder)).await;
+    harness.on(TENANT, &target, all(&[owners()])).await;
+    let run = harness.run(&args("restore-inheritance", &[])).await;
+    let error = run.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("have changed since the plan"), "{message}");
+    let harness = ready().await;
+    above(&harness).await;
+    states(&harness, &file(), (true, &mine), (true, &mine)).await;
+    harness
+        .on(
+            TENANT,
+            &standing(&library()),
+            sharepoint_error(403, "-1, X"),
+        )
+        .await;
+    let run = harness.run(&args("restore-inheritance", &[])).await;
+    assert!(run.expect(1).stdout().contains("nothing was sent"));
+}
+
+#[tokio::test]
+async fn inheritance_is_not_changed_twice_or_for_a_site() {
+    for (verb, there, says) in [
+        ("break-inheritance", true, "of its own already"),
+        ("restore-inheritance", false, "follows the permissions"),
+    ] {
+        let harness = ready().await;
+        let one = [owners()];
+        states(&harness, &file(), (there, &one), (there, &one)).await;
+        let run = harness.run(&args(verb, &[])).await.expect(1);
+        assert!(run.stdout().contains(says), "{}", run.stdout());
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, "/sites/finance", API).await;
+        states(&harness, API, (there, &one), (there, &one)).await;
+        let run = harness
+            .run(&["access", verb, "/sites/finance", "--yes"])
+            .await;
+        assert!(run.expect(1).stderr().contains("the target is a site"));
+    }
+}
+
+#[tokio::test]
+async fn the_safety_options_hold_and_something_else_is_not_the_target() {
+    let harness = ready().await;
+    let (before, after) = ([owners()], [owners(), sam(&[READ])]);
+    let args = args("grant", TO_SAM);
+    let refused = harness.run(&[&args[..], &["--no-write"]].concat()).await;
+    assert_eq!(refused.expect(1).json()["error"]["code"], "WriteRefused");
+    assert!(harness.asked(TENANT).await.is_empty());
+    harness.on(TENANT, &standing(&file()), own(true)).await;
+    harness
+        .on(TENANT, &assignments(&file()), all(&before))
+        .await;
+    let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+    assert_eq!(plan.expect(0).json()["results"]["applied"], false);
+    assert_eq!(harness.written(TENANT).await, 0);
+    // Another file is at the path when it is read back.
+    let harness = ready().await;
+    harness
+        .first(TENANT, &standing(&file()), 2, own(true))
+        .await;
+    let other = json!({"GUID": "00000000-0000-4000-8000-000000000008",
+                       "HasUniqueRoleAssignments": true});
+    harness.json(TENANT, &standing(&file()), other).await;
+    harness
+        .first(TENANT, &assignments(&file()), 2, all(&before))
+        .await;
+    harness.on(TENANT, &assignments(&file()), all(&after)).await;
+    allow(&harness, GRANT, done()).await;
+    let value = harness.run(&args).await.expect(4).json();
+    assert_eq!(value["results"]["check"], "unverified");
+}
+
+/// The digest covers whom the site means and what the role allows.
+#[tokio::test]
+async fn an_approval_is_for_the_role_as_it_was() {
+    let there = [owners()];
+    let harness = ready().await;
+    states(&harness, &file(), (true, &there), (true, &there)).await;
+    let args = args("grant", TO_SAM);
+    let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+    let digest = plan.expect(0).json()["results"]["plan"]["digest"].clone();
+    for (first, exit) in [("1", 1), ("3", 3)] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness
+            .first(TENANT, &roles_target(), 1, site_roles(first))
+            .await;
+        // Read lets people do more now.
+        harness.on(TENANT, &roles_target(), site_roles("3")).await;
+        harness.on(TENANT, &people_target(), known()).await;
+        states(&harness, &file(), (true, &there), (true, &there)).await;
+        let approved = [&args[..], &["--expect-digest", digest.as_str().unwrap()]].concat();
+        harness.run(&approved).await.expect(exit);
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
+/// A library follows the site, and the one role somebody has needs no name.
+#[tokio::test]
+async fn a_library_follows_the_site_and_warnings_are_given() {
+    let me = format!("i:0#.f|membership|{ALEX}");
+    let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    let link = "SharingLinks.x.OrganizationEdit.y";
+    let mine = [
+        owners(),
+        given(12, &me, 1, &[READ]),
+        given(6, link, 8, &[EDIT]),
+    ];
+    let site = [owners(), given(13, everyone, 4, &[READ])];
+    let harness = Harness::signed_in(Access::Write).await;
+    above(&harness).await;
+    states(&harness, &library(), (true, &mine), (false, &site)).await;
+    states(&harness, API, (true, &site), (true, &site)).await;
+    let target = format!("{}{RESTORE}", library());
+    harness
+        .on_change("POST", TENANT, &target, None, done())
+        .await;
+    let args = ["access", "restore-inheritance", LIBRARY, "--yes", "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    let plan = &value["results"]["plan"];
+    let effects = plan["effects"].to_string();
+    assert!(effects.contains("permissions of the site"), "{effects}");
+    let warnings = plan["warnings"].to_string();
+    for says in [
+        "you lose",
+        "a sharing link can stop",
+        "everyone except guests",
+    ] {
+        assert!(warnings.contains(says), "{warnings}");
+    }
+
+    let harness = ready().await;
+    states(
+        &harness,
+        &file(),
+        (true, &mine),
+        (true, &[mine[0].clone(), mine[2].clone()]),
+    )
+    .await;
+    let request = "/roleassignments/removeroleassignment(principalid=12,roledefid=2)";
+    allow(&harness, request, done()).await;
+    let run = harness
+        .run(&[
+            "access",
+            "revoke",
+            FILE,
+            "--person",
+            ALEX,
+            "--yes",
+            "--json",
+            "--wrap-untrusted",
+        ])
+        .await;
+    let value = run.expect(0).json();
+    let warnings = value["results"]["plan"]["warnings"].to_string();
+    assert!(warnings.contains("signed in with"), "{warnings}");
+    let name = &value["results"]["result"]["given"][0]["title"];
+    assert!(name.as_str().unwrap().contains("UNTRUSTED"), "{name}");
+}
+
+/// A list that stops early decides nothing.
+#[tokio::test]
+async fn a_part_of_the_permissions_or_roles_is_not_taken_as_whole() {
+    let more = |path: &str, first: Value| {
+        let next = format!("https://{TENANT}{path}?p=2");
+        json_response(200, json!({"value": [first], "odata.nextLink": next}))
+    };
+    let given_at = format!("{}/RoleAssignments", file());
+    let roles_at = format!("{API}/roledefinitions");
+    for at in [&given_at, &roles_at] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &standing(&file()), own(true)).await;
+        if at == &given_at {
+            harness
+                .on(TENANT, &assignments(&file()), more(at, owners()))
+                .await;
+        } else {
+            harness
+                .on(TENANT, &assignments(&file()), all(&[owners()]))
+                .await;
+            harness
+                .on(TENANT, &roles_target(), more(at, role(2, "Read", 2, "1")))
+                .await;
+        }
+        harness
+            .on(TENANT, &format!("{at}?p=2"), sharepoint_error(403, "-1, X"))
+            .await;
+        let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("could not all be read"), "{message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
+/// Without its rights, or with two meanings, a role is not given.
+#[tokio::test]
+async fn a_role_that_is_not_clear_is_not_given() {
+    let mut empty = role(2, "Read", 2, "1");
+    empty["BasePermissions"] = json!({});
+    let mut half = role(2, "Read", 2, "1");
+    half["BasePermissions"] = json!({"High": "176"});
+    let double = role(2, "Full Control", 5, "4294967295");
+    for roles in [
+        vec![empty],
+        vec![half],
+        vec![role(2, "Read", 2, "1"), double],
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &standing(&file()), own(true)).await;
+        harness
+            .on(TENANT, &assignments(&file()), all(&[owners()]))
+            .await;
+        harness.on(TENANT, &roles_target(), all(&roles)).await;
+        let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("which roles there are"), "{message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}

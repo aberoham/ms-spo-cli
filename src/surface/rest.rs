@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
-use crate::model::access::Assignment;
+use crate::model::access::{Assignment, Role};
 use crate::model::group::{Group, Member};
 use crate::model::list::{Column, List};
 use crate::model::permission::PermissionMask;
@@ -307,6 +307,37 @@ pub async fn inheritance(
         .map(|answer| answer.get(UNIQUE).and_then(Value::as_bool))
 }
 
+/// What tells something from anything else that is at its path later, and
+/// whether it has permissions of its own. Both, or an error.
+pub async fn identity(
+    transport: &Transport,
+    web: &Place,
+    on: Securable,
+    path: &ServerRelativePath,
+    log: Log<'_>,
+) -> Result<(Uuid, bool)> {
+    let route = security(web, on, path, Security::Inheritance);
+    // The number of a row is that of another row in another library.
+    let (id, select) = match on {
+        Securable::File | Securable::Folder => ("GUID", "GUID,HasUniqueRoleAssignments"),
+        Securable::List | Securable::Web => ("Id", "Id,HasUniqueRoleAssignments"),
+    };
+    let answer = transport.get(&route, &[("$select", select)], log).await?;
+    let id = text(&answer, &[id]).and_then(|id| Uuid::parse_str(&id).ok());
+    match (id, answer.get(UNIQUE).and_then(Value::as_bool)) {
+        (Some(id), Some(own)) => Ok((id, own)),
+        _ => Err(unreadable("whether it has permissions of its own")),
+    }
+}
+
+/// The roles that can be given in a site.
+pub async fn roles(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
+    let route = ReadRoute::Roles(web.clone());
+    transport
+        .list(&route, &[("$select", Role::SELECT)], None, log)
+        .await
+}
+
 /// The nearest thing with permissions of its own, whatever kind it is.
 pub async fn defined_at(
     transport: &Transport,
@@ -353,6 +384,20 @@ pub async fn site_admins(transport: &Transport, web: &Place, log: Log<'_>) -> Re
         ("$select", Member::SELECT),
         ("$filter", "IsSiteAdmin eq true"),
     ];
+    transport.list(&route, &query, None, log).await
+}
+
+/// Whoever has this login name among the users of a site collection.
+pub async fn site_user(
+    transport: &Transport,
+    web: &Place,
+    login: &str,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::SiteUsers(web.clone());
+    // The query is encoded when the request is built.
+    let filter = format!("LoginName eq '{}'", login.replace('\'', "''"));
+    let query = [("$select", Member::SELECT), ("$filter", filter.as_str())];
     transport.list(&route, &query, None, log).await
 }
 

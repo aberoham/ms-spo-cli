@@ -26,8 +26,8 @@ labels are those of [the specification](SPEC.md).
 | One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
 | One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. That it is 404 once revoked: Assumption |
-| Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs: 201, or 200 with an equal link that exists |
-| Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs: 204 |
+| Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs, and Observed for `organization`: 201, or 200 with an equal link that exists, which has the same id |
+| Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound` |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
@@ -51,6 +51,10 @@ labels are those of [the specification](SPEC.md).
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
+| The roles of a site | REST `GET …/web/roledefinitions` | Community |
+| Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
+| Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder or file | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -177,7 +181,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | Adding a file to a folder does not change the folder's ETag (Observed) | Warns in the plan that what is added may be deleted too | `warnings` in the plan |
 | The ETag of a file holds its document id (Assumption) | `file delete` refuses the address of an open document if the id is not in the ETag | The error. A path works |
 | A recycle bin answers 400, `-2147024809, System.ArgumentException`, about an entry that has left it (Observed) | Assumption: it always means that. Counts that code or a 404 as gone, only for an entry that could be read just before the restore, and only besides the item in its old place | `outcome.reasons` in `--json` |
-| A restore answers 200 (Observed) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
+| A restore answers 200 (Observed). A file and a folder were then in their old place, and `spo` reported `verified` for both (Observed) | Takes any other success as `unverified`, and looks in the old place | `check` in `--json`, exit code 4 |
 | What a restore does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is | `AlreadyExists` |
 | The upload address is on one of the tenant's own hosts (Observed for one tenant) | Refuses any other | `ForeignOrigin` |
 | What a rename or a move does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is. Reads the file back by its id | `AlreadyExists`, or `check` in `--json` |
@@ -220,5 +224,6 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q19 Do a rename, a move and a copy work as documented, where is the status address of a copy, and is an Office file rewritten? | On a site named for tests: `file rename`, `file move` and `file copy` with `--verbose --json`, for a `.txt` and a `.docx`, and once to another library | |
 | Q20 Does an app sign in with its certificate, and what do `/_api/web/currentuser` and the `-admin` host answer it? | `spo auth login --certificate`, then `spo doctor`, with an app for `Sites.Selected` | |
 | Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` | |
-| Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item always get permissions of its own, which `link revoke` relies on? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` | |
+| Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item always get permissions of its own, which `link revoke` relies on? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` |  On a file, by an account that may not manage permissions: links for the organisation were made, one with an end, which was then shown, and revoked. The file had permissions of its own by then (Observed). Not seen: links for anyone, folders, whether the end is kept exactly |
 | Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | |
+| Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? Does what is below and has permissions of its own keep them? Does a row give its `GUID` when asked by path? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` | |

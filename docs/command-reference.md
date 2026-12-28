@@ -947,6 +947,112 @@ Needs:
 'spo doctor --for "access broken"' checks these for your sign-in.
 ```
 
+## `spo access grant`
+
+Give one person or SharePoint group a role on a site, library, folder, file or list, such as Read or Edit.
+
+The target must have permissions of its own. If it follows those of what holds it, nothing is sent: give the access there, or use 'spo access break-inheritance' first. This command never does that for you.
+
+The person must be known to the site already. If they are not, add them to a SharePoint group with 'spo group member add'.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--person <PERSON>` | Address that they sign in with, or a login name as 'spo access show' shows it |
+| `--group <GROUP>` | Name of a SharePoint group of the site, or its id |
+| `--role <ROLE>` | Name of the role in the language of the site, such as Read, or its id |
+
+```text
+Examples:
+  spo access grant '/sites/finance/Shared Documents/2026' --person sam@contoso.example --role Read --dry-run
+  spo access grant /sites/finance --group "Finance Visitors" --role Read --yes --json
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access grant"' checks these for your sign-in.
+```
+
+## `spo access revoke`
+
+Take one role on a site, library, folder, file or list away from one person or SharePoint group. Only what was given to them directly there can be taken away. They keep the access that they have in any other way, such as through a group.
+
+The target must have permissions of its own. Use 'spo link revoke' for a sharing link.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+| `--person <PERSON>` | Address that they sign in with, or a login name as 'spo access show' shows it |
+| `--group <GROUP>` | Name of a SharePoint group of the site, or its id |
+| `--role <ROLE>` | Name or id of the role to take away; needed when they have several |
+
+```text
+Examples:
+  spo access revoke '/sites/finance/Shared Documents/2026' --person sam@contoso.example --dry-run
+  spo access revoke /sites/finance --group "Finance Visitors" --role Read --yes --json
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access revoke"' checks these for your sign-in.
+```
+
+## `spo access break-inheritance`
+
+Give a library, list, folder or file permissions of its own. They start as a copy of those that it follows now, so nobody gains or loses access. Later changes to the permissions above no longer reach it.
+
+What is inside it and has permissions of its own already keeps them.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo access break-inheritance '/sites/finance/Shared Documents/2026' --dry-run
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access break-inheritance"' checks these for your sign-in.
+```
+
+## `spo access restore-inheritance`
+
+Make a library, list, folder or file follow the permissions of what holds it again. The permissions of its own are lost, and sharing links that depend on them can stop working. The plan lists who gains and who loses access. No command puts the old permissions back, so keep the plan.
+
+What is inside it and has permissions of its own keeps them.
+
+| Option | |
+|---|---|
+| `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
+| `--site <SITE>` | Address or path of the site |
+| `--library <NAME>` | Name of the library, exactly as the site shows it |
+| `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
+
+```text
+Examples:
+  spo access restore-inheritance '/sites/finance/Shared Documents/2026' --dry-run
+
+Needs:
+  access level   write
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access restore-inheritance"' checks these for your sign-in.
+```
+
 ## `spo admin settings get`
 
 Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention. The SharePoint admin center has more.

@@ -94,13 +94,13 @@ pub struct Ready {
 }
 
 /// Somebody, as typed.
-struct Who {
+pub struct Who {
     typed: String,
-    login: String,
+    pub login: String,
 }
 
 impl Who {
-    fn parse(text: &str) -> Result<Self> {
+    pub fn parse(text: &str) -> Result<Self> {
         let typed = text.trim();
         let spaced = typed.chars().any(char::is_whitespace);
         // A login name has a claim before its bars.
@@ -124,7 +124,7 @@ impl Who {
     }
 
     /// Whether a login name is the one that was typed.
-    fn is(&self, member: &Member) -> bool {
+    pub fn is(&self, member: &Member) -> bool {
         same_text(&member.login, &self.login)
     }
 
@@ -163,7 +163,7 @@ impl MemberCommand {
     }
 }
 
-fn refuse<T>(what: &str) -> Result<T> {
+pub fn refuse<T>(what: &str) -> Result<T> {
     Err(SpoError::message(format!(
         "nothing was sent, because {what}"
     )))
@@ -287,7 +287,7 @@ async fn rights(env: &mut Env, session: &Session, place: &Place, group: u32) -> 
     Rights { text, roles }
 }
 
-fn named(member: &Member) -> String {
+pub fn named(member: &Member) -> String {
     let login = cell(&member.login);
     match &member.title {
         Some(title) => format!("\"{title}\" ({login})"),
@@ -416,7 +416,7 @@ impl Ready {
                 if_match: None,
                 // A group has no version. What was read of it stands in, so
                 // that an approval is for these rights only.
-                version: Some(state(&title, &rights_now)),
+                version: Some(stand_in(&json!([title, rights_now.text, rights_now.roles]))),
                 content: None,
                 effects,
                 warnings,
@@ -481,15 +481,14 @@ impl Ready {
 }
 
 /// How the login name of the signed-in person ends.
-fn own_ending(session: &Session) -> String {
+pub fn own_ending(session: &Session) -> String {
     format!("|{}", session.account.email.to_lowercase())
 }
 
-/// Stands in for the version of a group: its name and its rights.
-fn state(title: &str, rights: &Rights) -> String {
-    // As JSON, so that no two states are written alike.
+/// Stands in for a version, for what has none: a hash of what was read.
+pub fn stand_in(read: &Value) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(json!([title, rights.text, rights.roles]).to_string());
+    hasher.update(read.to_string());
     let hex: String = hasher
         .finalize()
         .iter()

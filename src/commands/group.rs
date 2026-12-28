@@ -181,8 +181,19 @@ pub async fn open(
     wanted: &GroupRef,
 ) -> Result<(Place, Group, u32)> {
     let place = super::site::place(session, site)?;
+    let (group, id) = find(env, session, &place, wanted).await?;
+    Ok((place, group, id))
+}
+
+/// A group of a site, which is the one that was asked for.
+pub async fn find(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+    wanted: &GroupRef,
+) -> Result<(Group, u32)> {
     let transport = &session.transport;
-    let group = rest::group(transport, &place, wanted, &mut env.stderr).await?;
+    let group = rest::group(transport, place, wanted, &mut env.stderr).await?;
     let id = group
         .id
         .ok_or_else(|| SpoError::message("SharePoint's answer about the group lacks its id"))?;
@@ -200,7 +211,7 @@ pub async fn open(
              record it",
         ));
     }
-    Ok((place, group, id))
+    Ok((group, id))
 }
 
 async fn members(

@@ -122,8 +122,8 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
-`group member add` and `group member remove` also need `AllSites.FullControl` (Assumption, Q23 in
-`docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
+`group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
+(Assumption, Q23 and Q24 in `docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
@@ -175,6 +175,10 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access show` | `read` | – | `AllSites.Read` | – | yes |
 | `access mine` | `read` | – | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
+| `access grant` | `write` | – | `AllSites.FullControl` | – | yes |
+| `access revoke` | `write` | – | `AllSites.FullControl` | – | yes |
+| `access break-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
+| `access restore-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |

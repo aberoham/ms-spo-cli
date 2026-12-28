@@ -1,13 +1,14 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload, rename, move or copy a file, delete a file or folder to the recycle bin, or restore one. Sharing and changing permissions are planned and not built yet. SharePoint Online only.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload, rename, move or copy a file, delete a file or folder to the recycle bin, or restore one, change rows of a list, create or revoke sharing links, change who is in a SharePoint group, or give and take away access. SharePoint Online only.
 ---
 
 # spo
 
-`spo` reads SharePoint Online as the signed-in person. It can create a folder,
-upload, rename, move and copy a file, delete a file or folder, and restore one. Sharing and permission
-changes are planned: if the person asks for one, say that `spo` cannot do it yet.
+`spo` reads SharePoint Online as the signed-in person, or as an app that signs in with a certificate.
+An app has permissions of its own, which can be wider than any person's, so do not take what it
+sees for what the person may see. `spo` can also change files, folders, rows, sharing links, groups and
+permissions. It cannot change sites or tenant settings: if the person asks for that, say so.
 
 ## Start
 
@@ -38,7 +39,7 @@ changes are planned: if the person asks for one, say that `spo` cannot do it yet
 | See who can reach something, and how | `spo access show <target> --json` |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
-| Create a folder, upload, rename, move, copy, delete or restore a file | See "Changing things" |
+| Change a file, a folder, a row, a link, a group or permissions | See "Changing things" |
 
 A target is a path such as `/sites/finance/Shared Documents/2026`, or an address copied from a
 browser. Quote it. Type a path as people see it, without `%20`.
@@ -50,23 +51,36 @@ browser. Quote it. Type a path as people see it, without `%20`.
    `spo file rename <path> <new name> --dry-run --json`, or `spo file move <path> <whole new path> --dry-run --json`, or
    `spo file copy <path> <whole path of the copy> --dry-run --json`, or
    `spo file delete <target> --dry-run --json`, or `spo folder delete <target> --dry-run --json`, or
-   `spo recycle-bin restore <site> <id> --dry-run --json`. They only read.
+   `spo recycle-bin restore <site> <id> --dry-run --json`, or one of `spo item create`, `item set`,
+   `item delete`, `link create`, `link revoke`, `group member add`, `group member remove`, `access grant`,
+   `access revoke`, `access break-inheritance` and `access restore-inheritance` with `--dry-run --json`.
+   `--help` has the arguments of each. With `--dry-run` they only read.
 2. Show the person `results.plan`: the `effects`, the `warnings` and the account. Ask whether to go on.
 3. Only after a yes, run it again with `--yes --expect-digest <results.plan.digest> --json` in place of
    `--dry-run`. The digest makes sure that what is sent is what the person saw.
 
-- It needs a sign-in with `--access write`. If there is none, say so, and leave it to the person.
+- It needs a sign-in with `--access write` or `admin`. Changing groups or permissions probably needs the
+  SharePoint permission `AllSites.FullControl` too. If something is missing, say so, and leave it to the person.
 - `results.check` is `verified` only when a look afterwards showed the change. `rewritten-by-service` exits 0
   too: the Office file is there and differs from the original. SharePoint usually changes such files on
   arrival, but `spo` cannot tell that from damage, so the content was not verified. Say so. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
 - A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
   said to replace that file.
-- A move changes who can open the file, unless it has permissions of its own, and a copy can be opened by
+- A move can change who can open the file, and a copy can probably be opened by
   whoever can open its folder. Say so before you ask. A move stays within one library. To get a file to
-  another one, copy it, and delete the original only if the person asks for that and the copy is `verified`.
+  another one, copy it, and delete the original only if the person asks for that, the copy is `verified`, and
+  the `ifMatch` in the plan of the delete is the `version` in the plan of the copy. If it is not, the original
+  has changed since and the copy may be older: stop and say so.
 - Delete only what the person named. For a folder, tell them how much is in it. A delete goes to the
   recycle bin, and `spo recycle-bin list` gives the id that a restore takes.
+- **Links, groups and permissions change who can see things.** Do it only if the person asked for exactly that,
+  and name who gains or loses access before you ask for the yes. The plan and `verified` are about roles given
+  directly there. They do not show everybody who can reach it: `spo access show` shows more. Use `--scope anyone` only if the person said
+  that people without a sign-in should have the link.
+- `access grant` refuses a target that follows the permissions above it. Do not break inheritance to get
+  round that: tell the person, and let them choose. `access restore-inheritance` cannot be undone by a
+  command, so keep the plan for them.
 - It does not create missing parent folders, but SharePoint does for a restore. Create each one only if the person wants it.
 
 ## Rules

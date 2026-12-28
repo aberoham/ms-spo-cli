@@ -633,12 +633,14 @@ The first three steps are `purview`'s, unchanged. A write runs read-only preflig
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
 the account and its object id, the tenant, host, method, path and body, the version that the write
 pins or, for a copy, was made from, and for an upload the SHA-256 of the content. For the members of a
-group, which has no version, a hash of its name and its rights on the site stands in for one. `--dry-run`,
-`--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
+group, which has no version, a hash of its name and its rights on the site stands in for one. Permissions
+have none either, so there it is a hash of who was given what, and for a grant of the role. `--dry-run`,
+`--yes` or a prompt decides, and `--expect-digest` stops a plan that is another one. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
 The fourth step is new. **After every write the tool reads the result back** and reports
-`verified`, `different` or `unverified`; the last two exit 4. SharePoint makes this necessary:
+`verified`, `different` or `unverified`; the last two exit 4. An Office file that differs after an
+upload or a copy is `rewritten-by-service` and exits 0. A request that was plainly refused is an error. SharePoint makes this necessary:
 
 - a rename succeeded and did nothing (py#183);
 - a batch succeeded and created 0 of 5 items (py#868);
@@ -888,7 +890,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
   people, lookups, links and several choices are refused so far. **6.2** `link create`, for the
   organisation or anyone, and `link revoke`. Built. Links for named people are still to come.
   **6.3** `group member add` and
-  `remove`. Built. `access` writes (R-28). **6.4 live.**
+  `remove`. Built. `access` writes (R-28). Built. **6.4 live.**
 
 ### Phase 7: tenant writes
 
