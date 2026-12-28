@@ -2,6 +2,7 @@
 //! section 8).
 
 pub mod access;
+pub mod admin;
 pub mod group;
 pub mod hit;
 pub mod link;

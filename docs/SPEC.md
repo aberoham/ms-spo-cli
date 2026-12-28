@@ -832,7 +832,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **3.0 live:** try the `-admin` REST routes that existing clients use, and decide REST or CSOM for
   each command. Prefer documented Graph, then REST, then CSOM.
 - **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). **3.2** `admin site list` and `get` (R-29).
-  **3.3** `admin site admins`, `admin deleted-site list`. **3.4** `admin settings get --all`.
+  Built: `get`, over REST. **3.3** `admin site admins`, `admin deleted-site list`. Built: the first,
+  over REST. The two lists wait for 3.0, which has to show how REST gives the next page. **3.4** `admin settings get --all`.
 
 The `-admin` API is undocumented; one route that cli-microsoft365 uses is
 under `SPOInternalUseOnly.Tenant`. It stays inside `surface/admin.rs`, tolerates unknown fields, and
@@ -916,7 +917,7 @@ Settled by the maintainer on 27 December 2026.
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |
 | Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator | 1.9 |
 | Q6 | What are the exact `High` and `Low` values of full control? | 1.6 |
-| Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? Does CSOM need a digest? | 3.0 |
+| Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Does CSOM need a digest? | 3.0 |
 | Q8 | What does search return for a `Sites.Selected` app? | 4.4 |
 | Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? | 5.5 |
 | Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree | 7.3 |

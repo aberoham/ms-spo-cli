@@ -458,18 +458,31 @@ pub enum ReadPost {
         from: usize,
         size: usize,
     },
+    /// What the tenant administration keeps about one site. SharePoint makes
+    /// it a `POST` because the address is in the body; it returns the
+    /// properties and has nothing to set (Community, from two clients).
+    SiteProperties {
+        /// The whole address of the site.
+        address: String,
+    },
+    /// The administrators of one site. SharePoint's own description of the
+    /// service says that it has no side effect (Community).
+    SiteAdministrators { site: Uuid },
 }
 
 impl ReadPost {
     pub fn resource(&self) -> Resource {
         match self {
             Self::Search { .. } => Resource::Graph,
+            Self::SiteProperties { .. } | Self::SiteAdministrators { .. } => Resource::Admin,
         }
     }
 
     pub fn url(&self, hosts: Option<&TenantHosts>) -> Result<Url> {
         let path = match self {
             Self::Search { .. } => "v1.0/search/query",
+            Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
+            Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
@@ -484,6 +497,8 @@ impl ReadPost {
                 "from": from,
                 "size": size,
             }]}),
+            Self::SiteProperties { address } => json!({"url": address, "includeDetail": true}),
+            Self::SiteAdministrators { site } => json!({"siteId": site.to_string()}),
         }
     }
 }

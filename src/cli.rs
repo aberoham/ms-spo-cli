@@ -824,7 +824,7 @@ async fn run(
         Group(commands::group::Ready),
         Links(commands::file::Target),
         Access(commands::access::Ready),
-        AdminSettings,
+        Admin(commands::admin::Ready),
     }
     let changes_tenant = matches!(command, Command::Folder { .. });
     if changes_tenant && globals.no_write {
@@ -858,7 +858,7 @@ async fn run(
         Command::Group { command } => (command.name(), Ready::Group(command.check()?)),
         Command::Link { command } => (command.name(), Ready::Links(command.check()?)),
         Command::Access { command } => (command.name(), Ready::Access(command.check()?)),
-        Command::Admin { command } => (command.name(), Ready::AdminSettings),
+        Command::Admin { command } => (command.name(), Ready::Admin(command.check()?)),
     };
     let need = capability::need(name)
         .ok_or_else(|| SpoError::message("this command does not declare what it needs"))?;
@@ -882,7 +882,7 @@ async fn run(
         Ready::Group(ready) => ready.run(env, options, &session).await,
         Ready::Links(target) => commands::link::list(env, options, &session, &target).await,
         Ready::Access(ready) => ready.run(env, options, &session).await,
-        Ready::AdminSettings => commands::admin::settings_get(env, options, &session).await,
+        Ready::Admin(ready) => ready.run(env, options, &session).await,
     };
     let waited = session.transport.waited();
     if waited >= Duration::from_secs(1) && (result.is_ok() || options.format != OutputFormat::Json)

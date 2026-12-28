@@ -63,6 +63,9 @@ pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.FullControl",
 ];
 
+/// The `-admin` host takes no less from a signed-in person (Community).
+pub const SHAREPOINT_ADMIN: &[&str] = &["AllSites.FullControl"];
+
 /// Every declared need, in the order `doctor` shows them.
 pub fn needs() -> impl Iterator<Item = &'static Need> {
     [

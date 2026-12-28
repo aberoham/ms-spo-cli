@@ -354,7 +354,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
             "group" => &["list", "members", "help"],
             "link" => &["list", "help"],
             "access" => &["show", "mine", "broken", "help"],
-            _ => &["settings", "help"],
+            _ => &["settings", "site", "help"],
         };
         assert_eq!(commands, expected, "{group}: {text}");
     }

@@ -612,6 +612,50 @@ Needs:
 'spo doctor --for "admin settings get"' checks these for your sign-in.
 ```
 
+## `spo admin site get`
+
+Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It works for a site that you cannot open yourself.
+
+It uses the SharePoint admin center's own interface, which Microsoft does not document. A field that is empty was not sent or has no value.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+
+```text
+Examples:
+  spo admin site get /sites/finance
+  spo admin site get https://contoso.sharepoint.com/sites/finance --json
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site get"' checks these for your sign-in.
+```
+
+## `spo admin site admins`
+
+Show the administrators of a site, also of one that you cannot open yourself. 'spo site admins' shows them to somebody who is one of them.
+
+An administrator can be a group; the people in it are not shown. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+
+```text
+Examples:
+  spo admin site admins /sites/finance
+  spo admin site admins /sites/finance --json
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site admins"' checks these for your sign-in.
+```
+
 ## Options for every command
 
 | Option | |
