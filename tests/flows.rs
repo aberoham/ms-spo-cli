@@ -1260,6 +1260,9 @@ async fn groups_and_their_members() {
     let answer = run.expect(0).json();
     assert_eq!(answer["results"][0]["id"], 5);
     assert_eq!(answer["results"][0]["onlyMembersSeeMembers"], false);
+    let args = ["group", "list", SITE, "--json", "--wrap-untrusted"];
+    let owner = harness.run(&args).await.expect(0).json()["results"][0]["owner"].to_string();
+    assert!(owner.contains("UNTRUSTED"), "{owner}");
 
     // By name, exactly, and by id.
     let by_name = format!("{groups}/getbyname('Finance%20Owners')?{select}");
