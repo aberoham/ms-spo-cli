@@ -199,7 +199,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | `resourceId` of a finished copy is the id that Graph gives the copy (Docs) | With another id there, the copy is not verified. Without one, size and hash both have to match | `check` in `--json` is `unverified` |
 | A status address may answer with a redirect when the copy is done (Community) | Does not follow it, because it could also lead to a page to sign in, and looks in the new place | `--verbose` |
 | A finished copy can take a moment to show (Community) | Looks up to five times more, two seconds apart, while the answer is 404 | `--verbose` |
-| A copied Office file had the size and hash of the original, for one `.docx` made by hand, a real `.docx` and an `.xlsx` in one library (Observed). Whether SharePoint ever rewrites one is not known | Reports a difference as `rewritten-by-service` if it is the file that was made | `check` and `compared` in `--json` |
+| A copied Office file had the size and hash of the original, for two `.docx` and one `.xlsx` in one library (Observed). Whether SharePoint ever rewrites one is not known | Reports a difference as `rewritten-by-service` if it is the file that was made | `check` and `compared` in `--json` |
 | No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
