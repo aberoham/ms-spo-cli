@@ -255,7 +255,7 @@ pub async fn search(
         changed |= page.changed;
         // A number that falls on the way does not say that nothing was lost.
         total = total.max(page.total);
-        let known = seen.len() + unread;
+        let known = seen.len();
         from += page.hits.len();
         for value in &page.hits {
             match Hit::read(value) {
@@ -277,7 +277,7 @@ pub async fn search(
                 whole = true;
                 break;
             }
-            Some(true) if seen.len() + unread > known => {}
+            Some(true) if seen.len() > known => {}
             Some(true) => {
                 found.reasons.push(format!(
                     "page {number} had nothing new, although Microsoft Graph says that there is more"
