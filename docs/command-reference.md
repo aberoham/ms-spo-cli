@@ -489,6 +489,32 @@ Needs:
 'spo doctor --for "access mine"' checks these for your sign-in.
 ```
 
+## `spo access broken`
+
+Find the lists, folders, files and rows of a site that have stopped following the permissions of what holds them. Sharing one file or folder can do that as well. The site itself is shown too when it has permissions of its own, as a top-level site does.
+
+The command reads every row of every list that is not hidden, 500 at a time, so a large site takes minutes. Name one list with --list to read only that. It does not look into subsites.
+
+SharePoint leaves out, without a word, what the account may not see. The command exits 4 when a list holds more rows than SharePoint sent. It also does so for a whole site unless you are an administrator of it, because whole lists could be missing.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--list <LIST>` | Read only this list or library, by its exact title or its id |
+| `--include-hidden` | Read hidden lists as well |
+
+```text
+Examples:
+  spo access broken /sites/finance
+  spo access broken /sites/finance --list Documents --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "access broken"' checks these for your sign-in.
+```
+
 ## `spo admin settings get`
 
 Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention. The SharePoint admin center has more.

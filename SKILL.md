@@ -31,6 +31,7 @@ that `spo` cannot do it yet.
 | See what was deleted from a site | `spo recycle-bin list <site> [--stage 1\|2] --json` |
 | See who administers a site | `spo site admins <site> --json` |
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |
+| Find what has permissions of its own | `spo access broken <site> [--list <list>] --json`. It reads every row, so prefer `--list` on a large site |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
 | Create a folder | See "Changing things" |
