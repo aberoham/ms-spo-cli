@@ -81,6 +81,7 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - `spo` looks whether the new name is free when it makes the plan, and again just before it sends the
   request. **What SharePoint does with a rename or a move if the name is taken in the moment after that is not
   documented.** A copy is told to fail.
+- `spo` also finds the folder in the plan again by its path, and stops if the path leads to another folder.
 - **A move can change who can open the file.** The plan says so, but does not list the people.
 - A copy holds only the latest version. The earlier versions, permissions of the file's own and the values in
   the library's columns may not come with it.

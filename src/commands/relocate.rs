@@ -899,11 +899,8 @@ fn compare_made(
                 .to_owned(),
         );
     }
-    let elsewhere = item.drive.as_ref() != Some(&to.drive)
-        || item
-            .parent
-            .as_ref()
-            .is_some_and(|parent| *parent != to.folder);
+    let elsewhere =
+        item.drive.as_ref() != Some(&to.drive) || item.parent.as_ref() != Some(&to.folder);
     let another = id.is_some() && *id != item.id;
     if item.id.is_none() || elsewhere || another {
         return Check::Unverified(

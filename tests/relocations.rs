@@ -472,6 +472,13 @@ async fn a_copy_that_is_not_seen_to_be_whole_is_not_called_done() {
         // What is not said is not known.
         (
             done("C1"),
+            with(|item| item["parentReference"]["id"] = Value::Null),
+            source(),
+            "unverified",
+        ),
+        (done("C1"), good(), unsaid(&["file"]), "unverified"),
+        (
+            done("C1"),
             with(|item| item["name"] = Value::Null),
             source(),
             "unverified",
@@ -823,9 +830,12 @@ async fn a_busy_new_place_is_asked_no_sooner_than_it_wants() {
 /// A request names the folder by its id, which would follow it to another place.
 #[tokio::test]
 async fn a_folder_that_was_moved_or_replaced_after_the_plan_gets_nothing() {
+    let mut elsewhere = new_folder("NEW", "2027");
+    elsewhere["parentReference"]["driveId"] = "D9".into();
     for args in [MOVE, COPY_ARGS] {
         for (now, said) in [
             (ok(new_folder("OTHER", "2027")), "leads to another folder"),
+            (ok(elsewhere.clone()), "leads to another folder"),
             (absent(), "could not be found again"),
         ] {
             let harness = Harness::signed_in(Access::Write).await;
@@ -887,6 +897,50 @@ async fn another_file_that_is_given_an_office_name_is_not_called_rewritten() {
         &COPY_ARGS[4..],
     ]
     .concat();
+    let run = harness.run(&args).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "different");
+}
+
+#[tokio::test]
+async fn a_rename_and_an_office_copy_with_something_unsaid_are_not_verified() {
+    let harness = ready("D1").await;
+    harness
+        .on(GRAPH, &child("D1", "ROOT", "b.pdf"), absent())
+        .await;
+    let mut unnamed = file("F1", "b.pdf", "ROOT");
+    unnamed["name"] = Value::Null;
+    let body = json!({"name": "b.pdf"});
+    harness
+        .on_patch(GRAPH, ITEM, TAG, &body, ok(unnamed.clone()))
+        .await;
+    harness.json(GRAPH, &by_id(), unnamed).await;
+    let run = harness.run(RENAME).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "unverified");
+
+    let harness = ready("D2").await;
+    harness
+        .json(GRAPH, &at("a.docx"), file("F1", "a.docx", "ROOT"))
+        .await;
+    let target = child("D2", "NEW", "b.docx");
+    harness.first(GRAPH, &target, 2, absent()).await;
+    let mut made = copy_of("b.docx");
+    made["size"] = Value::Null;
+    made["file"]["hashes"]["quickXorHash"] = "OTHER".into();
+    harness.json(GRAPH, &target, made).await;
+    let body = json!({"name": "b.docx", "parentReference": {"driveId": "D2", "id": "NEW"}});
+    harness.on_write(GRAPH, COPY, &body, started(TENANT)).await;
+    harness.on(TENANT, MONITOR, done("C1")).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.docx", "ROOT"))
+        .await;
+    let args = [
+        "file",
+        "copy",
+        "/sites/finance/Docs/a.docx",
+        "/sites/finance/Docs/2027/b.docx",
+        "--yes",
+        "--json",
+    ];
     let run = harness.run(&args).await.expect(4);
     assert_eq!(run.json()["results"]["check"], "different");
 }
