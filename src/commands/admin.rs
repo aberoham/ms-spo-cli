@@ -96,7 +96,7 @@ pub struct AdminSites {
     template: Option<String>,
     #[arg(
         long,
-        help = "Ask for OneDrive sites too. SharePoint may leave some out, and the command then exits 4"
+        help = "Ask for OneDrive sites too; a template of OneDrive sites needs this. If the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4"
     )]
     with_onedrive: bool,
 }
@@ -369,19 +369,21 @@ fn is_personal(template: &str) -> bool {
 /// with. It has to hold every ordinary site too, so a missing one shows it.
 fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> {
     let key = |site: &Value| {
-        text(site, &["SiteId"])
-            .or_else(|| text(site, &["Url"]))
+        // A GUID of zeros is no id, and is read as none.
+        let (read, _) = site_json(site);
+        text(&read, &["id"])
+            .or_else(|| text(&read, &["webUrl"]).map(|address| address.to_lowercase()))
             .unwrap_or_else(|| site.to_string())
-            .to_ascii_lowercase()
     };
-    let known: HashSet<String> = ordinary.iter().map(key).collect();
+    let mut known: HashSet<String> = ordinary.iter().map(key).collect();
     let sent: HashSet<String> = with_onedrive.iter().map(key).collect();
+    let cut = !known.is_subset(&sent);
     ordinary.extend(
         with_onedrive
             .into_iter()
-            .filter(|site| !known.contains(&key(site))),
+            .filter(|site| known.insert(key(site))),
     );
-    (!known.is_subset(&sent)).then(|| {
+    cut.then(|| {
         "SharePoint cut the list with the OneDrive sites short, so OneDrive sites are probably \
          missing. The other sites were asked for on their own"
             .to_owned()
