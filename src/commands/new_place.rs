@@ -1,6 +1,8 @@
 //! Where a command that makes something new puts it: the folder that will
 //! hold it, and its name.
 
+use url::Url;
+
 use super::file::{locate, Target};
 use super::Session;
 use crate::env::Env;
@@ -16,19 +18,20 @@ pub struct NewPlace {
 }
 
 impl NewPlace {
-    /// `kind` is what will be made: a folder or a file.
-    pub fn parse(text: &str, kind: &str) -> Result<Self> {
+    /// `what` is the argument's name, and `kind` what will be made: a folder
+    /// or a file.
+    pub fn parse(what: &str, text: &str, kind: &str) -> Result<Self> {
         // Trimming could drop the last part, and so name another place.
         if text.trim() != text {
-            return Err(SpoError::message(
-                "PATH: it begins or ends with a space; leave the space out",
-            ));
+            return Err(SpoError::message(format!(
+                "{what}: it begins or ends with a space; leave the space out"
+            )));
         }
-        let (parent, name) = Typed::parse("PATH", text)?.split("PATH", kind)?;
+        let (parent, name) = Typed::parse(what, text)?.split(what, kind)?;
         // The plan would not show it, and SharePoint may drop it (Assumption).
         if name.trim() != name {
             return Err(SpoError::message(format!(
-                "PATH: the new {kind}'s name begins or ends with a space; leave the space out"
+                "{what}: the new {kind}'s name begins or ends with a space; leave the space out"
             )));
         }
         Ok(Self { parent, name })
@@ -56,9 +59,30 @@ pub async fn holder(env: &mut Env, session: &Session, parent: Typed, kind: &str)
     Ok(parent)
 }
 
-/// What a plan has to say about a name and an address, because looking at
-/// them does not show it.
-pub fn name_warnings(name: &str, parent: &Item) -> Vec<String> {
+/// Whether a path or an address ends as that of a folder does. An address can
+/// have more after its path, such as `?web=1`, and that of a view names the
+/// folder it shows in its query.
+pub fn names_a_folder(text: &str) -> bool {
+    text.ends_with('/')
+        || Url::parse(text).is_ok_and(|address| {
+            let shown = |value: &str| value.starts_with('/') && value.ends_with('/');
+            address.path().ends_with('/') || address.query_pairs().any(|(_, value)| shown(&value))
+        })
+}
+
+pub fn hidden_warning(what: &str, text: Option<&str>) -> Option<String> {
+    let hidden = text.map(hidden_characters).unwrap_or_default();
+    (!hidden.is_empty()).then(|| {
+        format!(
+            "{what} holds characters that cannot be seen here: {}",
+            hidden.join(", ")
+        )
+    })
+}
+
+/// What a plan has to say about a new name and an address, because looking at
+/// them does not show it. `which` says what `item` is.
+pub fn name_warnings(name: &str, which: &str, item: &Item) -> Vec<String> {
     let mut warnings = Vec::new();
     if decode(name).is_some_and(|decoded| decoded != name) {
         warnings.push(
@@ -69,19 +93,10 @@ pub fn name_warnings(name: &str, parent: &Item) -> Vec<String> {
     }
     for (what, text) in [
         ("the name", Some(name)),
-        (
-            "the address of the folder that will hold it",
-            parent.web_url.as_deref(),
-        ),
-        ("the address of the site", parent.site_url.as_deref()),
+        (which, item.web_url.as_deref()),
+        ("the address of the site", item.site_url.as_deref()),
     ] {
-        let hidden = text.map(hidden_characters).unwrap_or_default();
-        if !hidden.is_empty() {
-            warnings.push(format!(
-                "{what} holds characters that cannot be seen here: {}",
-                hidden.join(", ")
-            ));
-        }
+        warnings.extend(hidden_warning(what, text));
     }
     warnings
 }

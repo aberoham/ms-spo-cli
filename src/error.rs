@@ -360,6 +360,8 @@ pub struct ApiError {
     /// SharePoint's or Graph's id for the request, which support needs.
     pub correlation_id: String,
     pub date: String,
+    /// The wait that the server asked for.
+    pub retry_after: Option<std::time::Duration>,
     /// What fits the evidence, most likely first (`docs/SPEC.md` section
     /// 6.4). Filled in by `capability::explain`.
     pub causes: Vec<String>,
@@ -606,6 +608,17 @@ impl SpoError {
         }
     }
 
+    /// Whether the same read could succeed a little later.
+    pub fn may_pass(&self) -> bool {
+        match self.api() {
+            Some(refusal) => match refusal.status {
+                408 | 429 => true,
+                status => status >= 500 && !ErrorKind::is_permanent(status, &refusal.code),
+            },
+            None => self.metadata().0 == "Unreachable",
+        }
+    }
+
     /// The server's own word that something is missing, or hidden: a 404 that
     /// does not speak of a refusal.
     pub fn is_absent(&self) -> bool {
@@ -764,6 +777,7 @@ mod tests {
             message: "Zugriff verweigert".into(),
             correlation_id: "request-0001".into(),
             date: String::new(),
+            retry_after: None,
             causes: vec!["no permission on the site".into()],
         }))
     }

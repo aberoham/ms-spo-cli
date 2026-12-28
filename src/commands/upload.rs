@@ -4,10 +4,9 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use serde_json::json;
-use url::Url;
 
 use super::file::ids;
-use super::new_place::{holder, name_warnings, NewPlace};
+use super::new_place::{holder, name_warnings, names_a_folder, NewPlace};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE};
 use crate::cli::Outcome;
@@ -58,20 +57,12 @@ pub struct Ready {
 
 impl FileUpload {
     pub fn check(self) -> Result<Ready> {
-        // An address can have more after its path, such as `?web=1`, and that
-        // of a view names the folder it shows in its query.
-        let folder = self.path.ends_with('/')
-            || Url::parse(&self.path).is_ok_and(|address| {
-                let shown = |value: &str| value.starts_with('/') && value.ends_with('/');
-                address.path().ends_with('/')
-                    || address.query_pairs().any(|(_, value)| shown(&value))
-            });
-        if folder {
+        if names_a_folder(&self.path) {
             return Err(SpoError::message(
                 "PATH: it ends with a slash, as a folder does; give the file's own name at the end",
             ));
         }
-        let place = NewPlace::parse(&self.path, "file")?;
+        let place = NewPlace::parse("PATH", &self.path, "file")?;
         // A file that will be refused is refused now.
         upload::open(&self.file)?;
         Ok(Ready {
@@ -190,7 +181,11 @@ impl Ready {
                 version: None,
                 content: Some(content.clone()),
                 effects,
-                warnings: name_warnings(&name, &parent),
+                warnings: name_warnings(
+                    &name,
+                    "the address of the folder that will hold it",
+                    &parent,
+                ),
                 preflight: vec![site, found],
             },
         )?;
@@ -420,7 +415,7 @@ impl Wanted<'_> {
 }
 
 /// Whether SharePoint is known to rewrite such a file (Community).
-fn is_office(name: &str) -> bool {
+pub(super) fn is_office(name: &str) -> bool {
     const KINDS: &[&str] = &[
         "doc", "docm", "docx", "dot", "dotm", "dotx", "pot", "potm", "potx", "pps", "ppsm", "ppsx",
         "ppt", "pptm", "pptx", "xls", "xlsb", "xlsm", "xlsx", "xlt", "xltm", "xltx",

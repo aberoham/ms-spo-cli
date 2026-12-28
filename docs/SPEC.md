@@ -246,7 +246,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 |---|---|---|---|
 | `folder create <path>` | G | recycle bin | 5 |
 | `file upload <file> <path> [--replace]` | G | version history | 5 |
-| `file rename`, `file move`, `file copy` | G | reverse move, or delete the copy | 5 |
+| `file rename <path> <name>`, `file move <path> <new path>`, `file copy <path> <new path>` | G | reverse move, or delete the copy | 5 |
 | `file delete`, `folder delete` | G | recycle bin | 5 |
 | `recycle-bin restore` | R | delete again | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
@@ -264,6 +264,10 @@ a parent that does not exist stops it, and a name that is taken is an error and 
 
 `file upload` takes the local file, then the whole path in SharePoint, its name included. A name that is
 taken is an error; `--replace` adds a version to a file, and never touches a folder.
+
+`file rename`, `file move` and `file copy` take one file. Settled by the maintainer on 28 December 2026: the
+new path is whole, its name included; a move stays within one library; a parent that does not exist stops
+them; and a name that is taken is an error, with no `--replace`. A copy is waited for, for up to five minutes.
 
 `file delete` and `folder delete` each refuse the other's kind, and a whole library. `recycle-bin restore`
 takes the site and an id from `recycle-bin list`. It restores files and folders only, because only for
@@ -293,8 +297,8 @@ experience of file transfer through Graph.
 
 ### 4.2 Crate layout
 
-The layout once every phase is built. There is no `poll.rs`, `csom.rs`, `admin.rs`, `upload.rs` or
-`ReadPost` yet: each arrives with its first use.
+The layout once every phase is built. There is no `csom.rs` yet: it arrives with
+its first use. A copy is waited for in `commands/relocate.rs`, so there is no `poll.rs`.
 
 ```text
 src/
@@ -303,7 +307,7 @@ src/
   auth.rs                     device code, PKCE; certificate assertion (phase 4)
   token.rs                    TokenProvider keyed by Resource
   hosts.rs                    TenantHosts: tenant, -admin, -my; the only source of origins
-  secrets.rs config.rs origin.rs redact.rs trace.rs output.rs poll.rs
+  secrets.rs config.rs origin.rs redact.rs trace.rs output.rs
   error.rs                    SpoError and the error classifier (section 4.6)
   path.rs                     ServerRelativePath, Place (a host and a path), Typed, the encoder
   odata.rs                    ODataLiteral, ODataExpr
@@ -361,9 +365,10 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
 - **Origins.** Send a request only to an exact origin from `hosts.rs`. Redirects are disabled.
   Any other `https` URL is refused. cli-microsoft365 accepts any `https://` URL as a SharePoint
   URL and would request a token for it.
-- **Two exceptions, neither carrying a bearer token.** Graph answers a download with a 302 to a
-  pre-authenticated URL (Docs), and an upload session returns one. Both must be `https` on one
-  of the tenant's own hosts (Assumption, Q11). Any other host is refused and named in the error. Both URLs are **secrets**: registered with the
+- **Three exceptions, none carrying a bearer token.** Graph answers a download with a 302 to a
+  pre-authenticated URL (Docs), an upload session returns one, and so does the start of a copy, for its
+  status. All must be `https` on one
+  of the tenant's own hosts (Assumption, Q11). Any other host is refused and named in the error, except that a copy is then looked for in its new place. All three URLs are **secrets**: registered with the
   redactor and never printed or traced.
 - **Retries, reads only.** Three attempts on connection errors, 429, 502, 503 and 504, honouring
   `Retry-After` in both forms up to 60 s, otherwise exponential back-off with jitter. A 500 is
@@ -371,7 +376,8 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   as a 500 (R-15).
 - **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
-  because someone else may have made the same change. Any other 4xx, or a connection that could not be
+  because someone else may have made the same change. The one exception is a copy whose own status address
+  says that it finished. Any other 4xx, or a connection that could not be
   opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
   the one status that means it was done, and any other 2xx is unclear too. After a 408, 429 or
   5xx the read waits for `Retry-After`, but no longer than 60 s.
@@ -625,10 +631,10 @@ whose output includes the exact command to undo it.
 
 The first three steps are `purview`'s, unchanged. A write runs read-only preflight and builds a
 `WritePlan` (account, host, method, path, body, effects, warnings, SHA-256 digest). The digest covers
-the account and its object id, the tenant, host, method, path and body, and for an upload the version it
-replaces and the SHA-256 of the content. For the members of a group, which has no version, a hash of
-its name and its rights on the site stands in for one. Permissions have none either, so there it is
-a hash of who was given what. `--dry-run`,
+the account and its object id, the tenant, host, method, path and body, the version that the write
+pins or, for a copy, was made from, and for an upload the SHA-256 of the content. For the members of a
+group, which has no version, a hash of its name and its rights on the site stands in for one. Permissions
+have none either, so there it is a hash of who was given what, and for a grant of the role. `--dry-run`,
 `--yes`, a prompt or `--expect-digest` decides. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 
@@ -841,7 +847,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **1.9 Live checks.** Section 11.1. Results go into `docs/api-notes.md`, and labels here are
   updated.
 
-**Release v0.1.0** (read-only, apart from `folder create` and `file upload`).
+**Release v0.1.0** (read-only, apart from the writes of phases 5 and 6 that are built).
 
 ### Phase 2: lists and access reports (read-only)
 
@@ -872,7 +878,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 - **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and worked
   on a live tenant.
   **5.2** `file upload` (R-17, R-22). Built, and worked on a live tenant.
-  **5.3** Rename, move, copy (R-23).
+  **5.3** Rename, move, copy (R-23). Built, against mock servers alone.
   **5.4** Delete and `recycle-bin restore`. Built, and worked on a live tenant.
   **5.5 live**, on a disposable site.
 
@@ -958,6 +964,7 @@ Settled by the maintainer on 27 December 2026.
 | Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
 | Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? | 5.5 |
 | Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? | 5.5 |
+| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? | 5.5 |
 
 ### 12.3 Risks
 

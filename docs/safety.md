@@ -2,12 +2,13 @@
 
 ## It changes a few things, and asks first
 
-`folder create` creates a folder, `file upload` uploads a file, `file delete` and `folder delete` move
-one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete` do the same for the rows of
-a list, and `link create` and `link revoke` make and end sharing links, and `group member add` and
-`group member remove` change who is in a SharePoint group. `access grant`, `access revoke`,
-`access break-inheritance` and `access restore-inheritance` change permissions. No other command changes anything
-in a tenant.
+`folder create` creates a folder, `file upload` uploads a file, `file rename`, `file move` and `file copy`
+do what their names say with one file, `file delete` and `folder delete` move
+one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete`
+create, change and delete the rows of a list, `link create` and `link revoke` make and end sharing links,
+`group member add` and `group member remove` change who is in a SharePoint group, and `access grant`,
+`access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. No other
+command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -89,6 +90,25 @@ tested only against simulated servers.
 - The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
+**Renaming, moving and copying.** These work on one file, and the folder it goes to must exist.
+
+- A rename or a move names the version in the plan, and SharePoint refuses it if the file has changed. A copy
+  cannot name one, so `spo` reads the file again just before it sends the request, and a plan approved with
+  `--expect-digest` is for that version alone.
+- `spo` looks whether the new name is free when it makes the plan, and again just before it sends the
+  request. **What SharePoint does with a rename or a move if the name is taken in the moment after that is not
+  documented.** A copy is told to fail.
+- `spo` also finds the folder in the plan again by its path, and stops if the path leads to another folder.
+- **A move can change who can open the file.** The plan says so, but does not list the people.
+- A copy holds only the latest version. The earlier versions, permissions of the file's own and the values in
+  the library's columns may not come with it.
+- SharePoint makes a copy in its own time. `spo` waits up to five minutes and only reads meanwhile. It then
+  looks at the copy, and whether the original is still in its place. If it stops waiting, **the copy may
+  still appear**. The address that tells how far it is counts as a secret, must be on one of the tenant's own
+  hosts, and gets no token. Without a usable one, `spo` looks in the new place instead.
+  It then takes a file with that name, size and hash for the copy, although somebody else could have put the
+  same file there.
+
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.
 
@@ -102,7 +122,7 @@ one of the tenant's own hosts, and gets no token.
   overwritten.** It then stays in the version history, if the library keeps one.
 
 Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`, apart from the
-three to an upload address (send a part, ask, cancel), which are in `src/http.rs`. Reads are `GET`s
+three to an upload address (send a part, ask, cancel) and the one to the status address of a copy, which are in `src/http.rs`. Reads are `GET`s
 and have a type of their own, so a command that reads cannot send a change. Three reads have to be
 `POST`s: Microsoft Graph's search, and the properties and the administrators of a site on the `-admin`
 host. They have a type of their own as well, which makes their body, so nothing else can be sent that

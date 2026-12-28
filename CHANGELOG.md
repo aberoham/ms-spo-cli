@@ -14,6 +14,9 @@
 - `--wrap-untrusted` also marks the message of an error under `--json`.
 - `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
   administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
+- `file rename`, `file move` and `file copy`. A move stays within one library, and a copy can go to any
+  library or site. A name that is taken is an error. A copy holds only the latest version, and `spo` waits up
+  to five minutes for it, then looks at the copy and at the original.
 
 ## v0.1.0-rc.4 - 2026-12-28
 

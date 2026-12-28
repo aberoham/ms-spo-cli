@@ -148,6 +148,9 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `file versions` | `read` | `Files.Read.All` | – | – | yes |
 | `file download` | `read` | `Files.Read.All` | – | – | yes |
 | `file upload` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `file rename` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `file move` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `file copy` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `file delete` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `folder create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `folder delete` | `write` | `Files.ReadWrite.All` | – | – | yes |

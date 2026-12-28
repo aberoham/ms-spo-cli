@@ -114,6 +114,8 @@ pub struct Item {
     pub kind: ItemKind,
     /// It is known to be in a folder, and so is not a library itself.
     pub in_folder: bool,
+    /// The id of that folder.
+    pub parent: Option<String>,
     pub size: Option<u64>,
     pub children: Option<u64>,
     pub mime_type: Option<String>,
@@ -152,6 +154,7 @@ eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds";
             },
             in_folder: value.get("root").is_none_or(Value::is_null)
                 && text(value, &["parentReference", "id"]).is_some(),
+            parent: text(value, &["parentReference", "id"]),
             size: value.get("size").and_then(Value::as_u64),
             children: at(value, &["folder", "childCount"]).and_then(Value::as_u64),
             mime_type: text(value, &["file", "mimeType"]),

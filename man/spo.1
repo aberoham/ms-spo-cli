@@ -286,10 +286,15 @@ adds a version to the one pinned in the plan.
 That version is checked when the upload starts and just before the last part; a change in the moment after that may be overwritten.
 .It Cm file rename
 Rename a file through Microsoft Graph.
+It stays in its folder, and a new name that is seen to be taken is an error.
+What SharePoint does if the name is taken in the moment before the request arrives is not documented.
 .It Cm file move
-Move a file through Microsoft Graph.
+Move a file to another folder of the same library through Microsoft Graph.
+The whole new path is given, and a name that is seen to be taken is an error, as for a rename.
+Who can open the file can change with its folder.
 .It Cm file copy
-Copy a file through Microsoft Graph, leaving the source intact and polling copy status with reads until completion or the wait deadline.
+Copy a file through Microsoft Graph, leaving the source intact and polling copy status with reads until completion or for up to five minutes.
+The copy can go to another library or site and holds only the latest version.
 .It Cm file delete
 Move a file to the site recycle bin through Microsoft Graph.
 .It Cm folder delete
@@ -589,7 +594,7 @@ Files are never overwritten without
 .Fl Fl replace ,
 only HTTP 404 means an object is absent, deletes move items to the recycle bin, and no write breaks inheritance, creates folders, redeems links or checks out files as a side effect.
 Deleted sites are kept 93 days while a connected Microsoft 365 group's other resources are kept 30 days, so site delete and restore inspect and report both.
-After an upload, Office files rewritten by SharePoint report
+After an upload or a copy, Office files rewritten by SharePoint report
 .Li rewritten\-by\-service
 rather than corruption or retry, and exit 0.
 .Pp
@@ -672,7 +677,7 @@ logs and
 .Fl Fl trace
 files strip query parameter values from addresses (keeping safe parameters such as
 .Li $filter ) ,
-and all output passes through a redactor that removes tokens and pre-authenticated download or upload URLs.
+and all output passes through a redactor that removes tokens and pre-authenticated URLs: those of downloads and uploads, and the status address of a copy.
 .Sh ENVIRONMENT
 Boolean variables accept
 .Li true
@@ -854,7 +859,9 @@ No option disables TLS certificate verification;
 .Fl Fl ca\-bundle
 only adds certificates.
 Requests are sent only to Microsoft's identity platform, Microsoft Graph and the hosts derived from the tenant host.
-Redirects are disabled except for pre-authenticated download or upload URLs on the tenant's own hosts (sent without a bearer token), and downloads can appear in SharePoint audit logs and count toward shared throttling limits.
+Redirects are disabled except for downloads.
+Download and upload URLs and the status address of a copy must be on the tenant's own hosts, and are requested without a bearer token.
+Downloads can appear in SharePoint audit logs and count toward shared throttling limits.
 Sharing links printed in results can grant access to anyone who holds them, and
 .Fl Fl trace
 files contain tenant data that must not be committed or shared.
