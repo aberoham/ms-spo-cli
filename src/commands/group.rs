@@ -25,8 +25,8 @@ pub enum GroupCommand {
         long_about = "\
 Show the SharePoint groups of a site. They belong to the whole site \
 collection, so a subsite shows the same ones. Microsoft 365 groups and \
-security groups are not SharePoint groups; one that was given access shows \
-up as a member of a SharePoint group.",
+security groups are not SharePoint groups, but they can be members of one. \
+Access given to a person or group directly does not show here.",
         after_help = "\
 Examples:
   spo group list /sites/finance
@@ -39,8 +39,10 @@ Examples:
 Show who is in a SharePoint group. A security group or Microsoft 365 group \
 in it is one member; the people in that group are not shown.
 
-A group can be set so that only its members see who is in it. SharePoint \
-then refuses everybody else.",
+A group can be set so that only its members see who is in it. SharePoint may \
+then refuse you.
+
+A GROUP that is a whole number is always taken as an id.",
         after_help = "\
 Examples:
   spo group members /sites/finance \"Finance Owners\"
@@ -163,7 +165,15 @@ async fn members(
     let id = group
         .id
         .ok_or_else(|| SpoError::message("SharePoint's answer about the group lacks its id"))?;
-    if matches!(wanted, GroupRef::Id(asked) if *asked != id) {
+    let same = match wanted {
+        GroupRef::Id(asked) => *asked == id,
+        // Letter case is SharePoint's to judge.
+        GroupRef::Name(asked) => group
+            .title
+            .as_ref()
+            .is_some_and(|title| title.trim().to_lowercase() == asked.to_lowercase()),
+    };
+    if !same {
         return Err(SpoError::message(
             "SharePoint answered about another group; run the command again with --trace to \
              record it",

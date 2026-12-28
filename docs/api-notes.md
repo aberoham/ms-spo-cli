@@ -73,6 +73,14 @@ Nothing here has been seen yet.
 - The restore of phase 5 takes the same `Id` (Community): `POST …/site/RecycleBin/RestoreByIds`.
 - Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
 
+## SharePoint groups
+
+Microsoft documents the addresses, the properties and the numbers of `PrincipalType` (Docs). Nothing
+here has been seen yet.
+
+- Assumption: `OnlyAllowMembersViewMembership` makes `/users` answer 403 to everybody else.
+- Assumption: `/sitegroups` and `/users` send everything or a link to the rest.
+
 ## Where the code accepts more than one answer
 
 | Matter | What the code does | How to see which it was |

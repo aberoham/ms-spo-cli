@@ -396,7 +396,7 @@ Needs:
 
 ## `spo group list`
 
-Show the SharePoint groups of a site. They belong to the whole site collection, so a subsite shows the same ones. Microsoft 365 groups and security groups are not SharePoint groups; one that was given access shows up as a member of a SharePoint group.
+Show the SharePoint groups of a site. They belong to the whole site collection, so a subsite shows the same ones. Microsoft 365 groups and security groups are not SharePoint groups, but they can be members of one. Access given to a person or group directly does not show here.
 
 | Option | |
 |---|---|
@@ -418,7 +418,9 @@ Needs:
 
 Show who is in a SharePoint group. A security group or Microsoft 365 group in it is one member; the people in that group are not shown.
 
-A group can be set so that only its members see who is in it. SharePoint then refuses everybody else.
+A group can be set so that only its members see who is in it. SharePoint may then refuse you.
+
+A GROUP that is a whole number is always taken as an id.
 
 | Option | |
 |---|---|
