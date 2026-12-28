@@ -801,6 +801,7 @@ async fn r10_empty_identifiers_are_refused_before_sign_in() {
     // Nobody is signed in, so an error about sign-in would come second.
     let harness = Harness::new().await;
     for args in [
+        &["admin", "site", "list", "--template", " "],
         &["site", "get", ""][..],
         &["site", "get", "  "],
         &["site", "list", ""],
@@ -2375,7 +2376,7 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
 
 /// R-29: a filter that matches nothing gives an empty list, and never all.
 #[tokio::test]
-async fn a_template_that_no_site_has_gives_an_empty_list() {
+async fn r29_a_template_that_no_site_has_gives_an_empty_list() {
     let site = |template: Value| {
         json!({"Url": format!("https://{TENANT}/sites/finance"), "Title": "Finance",
                "Template": template})

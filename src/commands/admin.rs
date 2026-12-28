@@ -205,7 +205,15 @@ impl AdminCommand {
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
                 AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
-                AdminSiteCommand::List(which) => Ready::Sites(which),
+                AdminSiteCommand::List(mut which) => {
+                    if let Some(template) = &mut which.template {
+                        *template = template.trim().to_owned();
+                        if template.is_empty() {
+                            return Err(SpoError::message("--template is empty"));
+                        }
+                    }
+                    Ready::Sites(which)
+                }
             },
             Self::DeletedSite { .. } => Ready::DeletedSites,
         })
