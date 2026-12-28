@@ -725,7 +725,7 @@ Needs:
 
 ## `spo link revoke`
 
-Revoke one sharing link of a file or folder. Whoever has access only through that link loses it. A revoked link cannot be brought back: a new one has another address. A link on a folder is revoked on that folder.
+Revoke one sharing link of a file or folder. Whoever has access only through that link loses it. A revoked link cannot be brought back. A link on a folder is revoked on that folder.
 
 | Option | |
 |---|---|
@@ -743,6 +743,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
+  SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "link revoke"' checks these for your sign-in.
 ```

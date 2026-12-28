@@ -11,8 +11,9 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::link::Link;
+use crate::model::wire::Item;
 use crate::output::OutputOptions;
-use crate::path::{Named, Typed};
+use crate::path::{Named, Place, Typed};
 use crate::safety::Approval;
 use crate::surface::graph;
 use crate::token::Access;
@@ -72,8 +73,8 @@ Examples:
         about = "Revoke a sharing link, for good",
         long_about = "\
 Revoke one sharing link of a file or folder. Whoever has access only through \
-that link loses it. A revoked link cannot be brought back: a new one has \
-another address. A link on a folder is revoked on that folder.",
+that link loses it. A revoked link cannot be brought back. A link on \
+a folder is revoked on that folder.",
         after_help = "\
 Examples:
   spo link list /sites/finance/Docs/a.pdf --json
@@ -126,6 +127,25 @@ impl Ready {
     }
 }
 
+/// The path of an item that `target` named: what was typed, when that is
+/// enough; else the address that the item came with. Nothing is looked up
+/// twice.
+pub async fn place_of(
+    env: &mut Env,
+    session: &Session,
+    target: &Target,
+    item: &Item,
+) -> Result<Place> {
+    let typed = match (target, item.web_url.as_deref()) {
+        (Target::Typed(typed), _) if !matches!(typed.what, Named::Link(_)) => typed.clone(),
+        (_, Some(address)) => Typed::parse("the item's address", address)?,
+        (_, None) => {
+            return Err(SpoError::message("Microsoft Graph gave no address for it"));
+        }
+    };
+    super::file::place(env, session, &Target::Typed(typed)).await
+}
+
 async fn list(
     env: &mut Env,
     options: &OutputOptions,
@@ -148,17 +168,7 @@ async fn list(
              be links"
         ));
     }
-    // What was typed, when that is enough; else the address that the item
-    // came with. Nothing is looked up twice.
-    let typed = match (target, item.web_url.as_deref()) {
-        (Target::Typed(typed), _) if !matches!(typed.what, Named::Link(_)) => Ok(typed.clone()),
-        (_, Some(address)) => Typed::parse("the item's address", address),
-        (_, None) => Err(SpoError::message("Microsoft Graph gave no address for it")),
-    };
-    let place = match typed {
-        Ok(typed) => super::file::place(env, session, &Target::Typed(typed)).await,
-        Err(error) => Err(error),
-    };
+    let place = place_of(env, session, target, &item).await;
     let mask = match place {
         Ok(place) => super::access::permissions(env, session, &place).await,
         Err(error) => Err(error),

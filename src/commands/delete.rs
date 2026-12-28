@@ -69,16 +69,10 @@ pub async fn run(
     };
     // The address was turned into a path on the way, and another file may have
     // that path by now. SharePoint's ETag holds the document's id.
-    if let Target::Typed(Typed {
-        what: Named::Document { id, .. },
-        ..
-    }) = target
-    {
-        if document_of(e_tag) != Some(*id) {
-            return refuse(
-                "nothing shows that the file found is the document in the address. Give its path",
-            );
-        }
+    if !is_the_document(target, e_tag) {
+        return refuse(
+            "nothing shows that the file found is the document in the address. Give its path",
+        );
     }
     let what = kind.as_str();
     let place = item.web_url.as_deref().unwrap_or("[no address given]");
@@ -173,6 +167,18 @@ pub async fn run(
     ];
     let result = Some(item.to_json(None));
     safety::report(env, options, sent, &check, result, fields)
+}
+
+/// Whether an item with this ETag is the document that the address names by
+/// its id, if it names one.
+pub fn is_the_document(target: &Target, e_tag: &str) -> bool {
+    match target {
+        Target::Typed(Typed {
+            what: Named::Document { id, .. },
+            ..
+        }) => document_of(e_tag) == Some(*id),
+        _ => true,
+    }
 }
 
 /// The document id in an ETag such as `"{…},3"`.

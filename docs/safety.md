@@ -53,9 +53,11 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   tenant's default. The plan warns if people outside the organisation can use it.
 - If an equal link exists, Microsoft Graph may give that one instead of a new one. The plan warns of it, as far
   as your account is shown the item's links.
+- `spo` looks at the item again just before it asks for the link, and stops if the item has changed.
 - Sharing an item for the first time can give it permissions of its own. `spo` asks to keep the ones that it
   inherited. Later changes to the permissions above may then not reach it.
-- `link revoke` is final. A new link has another address.
+- `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
+  a folder above.
 
 An upload goes in parts, to an address that SharePoint opens for it. That address is a secret, must be on
 one of the tenant's own hosts, and gets no token.

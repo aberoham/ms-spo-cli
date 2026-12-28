@@ -9,6 +9,7 @@ use wiremock::ResponseTemplate;
 
 const FILE: &str = "/sites/finance/Docs/a.pdf";
 const ITEM: &str = "/v1.0/drives/D1/items/F1";
+const TAG: &str = "\"{00000000-0000-4000-8000-0000000000AA},3\"";
 const LINK: &str = "https://contoso.sharepoint.com/:b:/s/finance/canaryShareId0001";
 
 fn link(id: &str, kind: &str, scope: &str) -> Value {
@@ -22,11 +23,28 @@ async fn ready(folder: bool) -> Harness {
         item["folder"] = Value::Null;
         item["file"] = json!({});
     }
-    let address = format!("https://{TENANT}{FILE}");
-    let share = ms_spo_cli::path::share_id(&address);
-    let target = format!("/v1.0/shares/{share}/driveItem?{ITEM_QUERY}");
-    harness.json(GRAPH, &target, item).await;
+    item["eTag"] = TAG.into();
+    harness.json(GRAPH, &there(), item).await;
+    // For whose the links are.
+    let web = "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
+               %2Fsites%2Ffinance%2FDocs%2Fa.pdf%27";
+    let site = json!({"value": format!("https://{TENANT}/sites/finance")});
+    harness.json(TENANT, web, site).await;
     harness
+}
+
+fn there() -> String {
+    let share = ms_spo_cli::path::share_id(&format!("https://{TENANT}{FILE}"));
+    format!("/v1.0/shares/{share}/driveItem?{ITEM_QUERY}")
+}
+
+/// Whether the file has permissions of its own.
+async fn owns(harness: &Harness, own: Value) {
+    let target = "/sites/finance/_api/web/GetFileByServerRelativePath(decodedUrl=\
+                  '%2Fsites%2Ffinance%2FDocs%2Fa.pdf')/ListItemAllFields\
+                  ?$select=HasUniqueRoleAssignments";
+    let answer = json!({"Id": 1, "HasUniqueRoleAssignments": own});
+    harness.json(TENANT, target, answer).await;
 }
 
 async fn has(harness: &Harness, links: &[Value]) {
@@ -52,13 +70,17 @@ const REVOKE: &[&str] = &["link", "revoke", FILE, "--id", "L1", "--yes", "--json
 async fn a_link_is_made_for_whom_the_plan_says_and_read_back() {
     let body = json!({"type": "view", "scope": "organization", "retainInheritedPermissions": true});
     let wanted = link("L1", "view", "organization");
-    for (status, found, before, exit, check) in [
+    let odd = json!({"id": "L1", "link": {"type": "view", "webUrl": LINK}});
+    let wide = "anonymous";
+    let ours = "organization";
+    for (status, found, before, exit, check, scope) in [
         (
             201,
             json_response(200, wanted.clone()),
             vec![],
             0,
             "verified",
+            json!(ours),
         ),
         // Graph gave one that was there.
         (
@@ -67,27 +89,39 @@ async fn a_link_is_made_for_whom_the_plan_says_and_read_back() {
             vec![wanted.clone()],
             0,
             "verified",
+            json!(ours),
         ),
         (
             201,
-            json_response(200, link("L1", "edit", "organization")),
+            json_response(200, link("L1", "edit", ours)),
             vec![],
             4,
             "different",
+            json!(ours),
         ),
         (
             201,
-            json_response(200, link("L1", "view", "anonymous")),
+            json_response(200, link("L1", "view", wide)),
             vec![],
             4,
             "different",
+            json!(wide),
         ),
         (
             201,
-            json_response(200, link("L2", "view", "organization")),
+            json_response(200, link("L2", "view", wide)),
             vec![],
             4,
             "unverified",
+            json!(ours),
+        ),
+        (
+            201,
+            json_response(200, odd),
+            vec![],
+            4,
+            "unverified",
+            Value::Null,
         ),
         (
             201,
@@ -95,6 +129,7 @@ async fn a_link_is_made_for_whom_the_plan_says_and_read_back() {
             vec![],
             4,
             "unverified",
+            json!(ours),
         ),
     ] {
         let harness = ready(false).await;
@@ -108,6 +143,7 @@ async fn a_link_is_made_for_whom_the_plan_says_and_read_back() {
         let results = &value["results"];
         assert_eq!(results["check"], check);
         assert_eq!(results["result"]["webUrl"], LINK);
+        assert_eq!(results["result"]["scope"], scope, "as it was read back");
         let existed = !before.is_empty();
         assert_eq!(results["result"]["existedBefore"] == true, existed);
         let warnings = results["plan"]["warnings"].to_string();
@@ -126,6 +162,7 @@ async fn a_link_for_anyone_warns_and_its_end_is_checked() {
                       "expirationDateTime": time});
     for (shown, exit) in [
         (json!(time), 0),
+        (json!("2027-01-31T09:00:00.0000000Z"), 0),
         (json!("2027-01-01T00:00:00Z"), 4),
         (Value::Null, 4),
     ] {
@@ -148,17 +185,121 @@ async fn a_link_for_anyone_warns_and_its_end_is_checked() {
 }
 
 #[tokio::test]
-async fn a_link_that_may_have_been_made_is_not_made_again() {
-    let harness = ready(false).await;
-    has(&harness, &[]).await;
+async fn a_link_that_may_have_been_made_is_looked_for_and_not_made_again() {
     let body = json!({"type": "view", "scope": "organization", "retainInheritedPermissions": true});
-    let answer = ResponseTemplate::new(503);
+    let target = format!("{ITEM}/permissions");
+    let made = json!({"value": [link("L1", "view", "organization")]});
+    for (answer, after, says) in [
+        (
+            ResponseTemplate::new(503),
+            json_response(200, made.clone()),
+            "has a new link",
+        ),
+        (
+            ResponseTemplate::new(503),
+            json_response(200, json!({"value": []})),
+            "no new link",
+        ),
+        (
+            ResponseTemplate::new(503),
+            graph_error(403, "accessDenied"),
+            "could not be read",
+        ),
+        (
+            json_response(201, json!({"id": "L1"})),
+            json_response(200, made),
+            "which link",
+        ),
+    ] {
+        let harness = ready(false).await;
+        let none = json_response(200, json!({"value": []}));
+        harness.first(GRAPH, &target, 1, none).await;
+        harness.on(GRAPH, &target, after).await;
+        harness
+            .on_write(GRAPH, &format!("{ITEM}/createLink"), &body, answer)
+            .await;
+        let run = harness.run(&create(&["--scope", "organization"])).await;
+        let value = run.expect(4).json();
+        assert_eq!(value["results"]["check"], "unverified");
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(says), "{reasons}");
+        assert_eq!(harness.written(GRAPH).await, 1);
+    }
+}
+
+/// No write is mounted: sending one would fail the test.
+#[tokio::test]
+async fn no_link_is_made_on_what_changed_or_was_not_read_whole() {
+    let args = create(&["--scope", "anyone"]);
+    let refused = async |harness: &Harness, says: &str| {
+        let error = harness.run(&args).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("nothing was sent"), "{message}");
+        assert!(message.contains(says), "{message}");
+    };
+    // The file is replaced between the plan and the request.
+    let harness = Harness::signed_in(Access::Write).await;
+    let mut item = new_folder("F1", "a.pdf");
+    item["eTag"] = TAG.into();
+    harness
+        .first(GRAPH, &there(), 1, json_response(200, item.clone()))
+        .await;
+    item["eTag"] = TAG.replace(",3", ",4").into();
+    harness.json(GRAPH, &there(), item).await;
+    has(&harness, &[]).await;
+    refused(&harness, "has changed since").await;
+
+    // The second page of the links fails.
+    let harness = ready(false).await;
+    let next = format!("https://{GRAPH}{ITEM}/permissions?$skiptoken=2");
+    let page = json!({"value": [], "@odata.nextLink": next});
+    harness
+        .json(GRAPH, &format!("{ITEM}/permissions"), page)
+        .await;
+    let second = format!("{ITEM}/permissions?$skiptoken=2");
+    harness
+        .on(GRAPH, &second, graph_error(403, "accessDenied"))
+        .await;
+    refused(&harness, "could not all be read").await;
+
+    let harness = ready(false).await;
+    has(&harness, &[json!({"id": "1", "link": 7})]).await;
+    refused(&harness, "may be a link").await;
+}
+
+/// A link can be all that somebody needs, so only the result has it.
+#[tokio::test]
+async fn the_address_of_a_link_is_only_in_the_result() {
+    let body = json!({"type": "view", "scope": "organization", "retainInheritedPermissions": true});
+    let made = link("L1", "view", "organization");
+    let harness = ready(false).await;
+    has(&harness, std::slice::from_ref(&made)).await;
     let target = format!("{ITEM}/createLink");
+    let answer = json_response(200, made.clone());
     harness.on_write(GRAPH, &target, &body, answer).await;
-    let run = harness.run(&create(&["--scope", "organization"])).await;
-    let value = run.expect(4).json();
-    assert_eq!(value["results"]["check"], "unverified");
-    assert_eq!(harness.written(GRAPH).await, 1);
+    harness.json(GRAPH, &one("L1"), made).await;
+    let trace = harness.file("trace");
+    let options = [
+        "--scope",
+        "organization",
+        "--verbose",
+        "--trace",
+        trace.to_str().unwrap(),
+    ];
+    let run = harness.run(&create(&options)).await.expect(0);
+    assert!(run.stdout().contains("canaryShareId0001"));
+    assert!(
+        !run.stderr().contains("canaryShareId0001"),
+        "{}",
+        run.stderr()
+    );
+    let mut files = 0;
+    for entry in std::fs::read_dir(&trace).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        assert!(!text.contains("canaryShareId0001"));
+        files += 1;
+    }
+    assert!(files >= 4, "{files}");
 }
 
 #[tokio::test]
@@ -181,8 +322,21 @@ async fn a_link_is_revoked_once_and_only_a_404_says_that_it_is_gone() {
             "unverified",
         ),
         (ResponseTemplate::new(503), missing(), 4, "unverified"),
+        (
+            ResponseTemplate::new(204),
+            json_response(200, json!({"id": "L1"})),
+            4,
+            "unverified",
+        ),
+        (
+            ResponseTemplate::new(204),
+            json_response(200, link("L2", "view", "users")),
+            4,
+            "unverified",
+        ),
     ] {
         let harness = ready(false).await;
+        owns(&harness, true.into()).await;
         let read = json_response(200, there.clone());
         harness.first(GRAPH, &one("L1"), 2, read).await;
         harness
@@ -206,7 +360,11 @@ async fn what_is_not_this_items_link_is_not_revoked() {
     for (found, says) in [
         (
             json_response(200, json!({"id": "L1", "roles": ["owner"]})),
-            "not a link",
+            "is a link and not",
+        ),
+        (
+            json_response(200, json!({"id": "L1", "link": {}})),
+            "is a link and not",
         ),
         (
             json_response(200, link("L2", "view", "users")),
@@ -222,8 +380,23 @@ async fn what_is_not_this_items_link_is_not_revoked() {
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains(says), "{message}");
     }
+    // Graph does not say for SharePoint that a link comes from above.
+    for (own, says) in [
+        (json!(false), "a folder above"),
+        (Value::Null, "did not say whether"),
+    ] {
+        let harness = ready(false).await;
+        harness
+            .json(GRAPH, &one("L1"), link("L1", "view", "users"))
+            .await;
+        owns(&harness, own).await;
+        let error = harness.run(REVOKE).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{message}");
+    }
     // It changes between the plan and the request.
     let harness = ready(false).await;
+    owns(&harness, true.into()).await;
     let first = json_response(200, link("L1", "view", "users"));
     harness.first(GRAPH, &one("L1"), 1, first).await;
     harness
@@ -238,6 +411,7 @@ async fn what_is_not_this_items_link_is_not_revoked() {
 async fn the_safety_options_hold_for_links() {
     for args in [create(&["--scope", "organization"]), REVOKE.to_vec()] {
         let harness = ready(false).await;
+        owns(&harness, true.into()).await;
         has(&harness, &[]).await;
         harness
             .json(GRAPH, &one("L1"), link("L1", "view", "users"))
