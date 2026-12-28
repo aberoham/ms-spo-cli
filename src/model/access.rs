@@ -8,6 +8,7 @@ use super::wire::text;
 /// One role on something: Full Control, Edit, Read and the like.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Role {
+    pub id: Option<i64>,
     pub name: String,
     /// Limited Access: what sharing one item leaves on everything above it.
     pub limited: bool,
@@ -42,6 +43,7 @@ RoleDefinitionBindings/RoleTypeKind";
                 let kind = role.get("RoleTypeKind").and_then(Value::as_i64);
                 // With neither, it does not say what was given.
                 (name.is_some() || kind.is_some()).then(|| Role {
+                    id: role.get("Id").and_then(Value::as_i64),
                     name: name.unwrap_or_else(|| "[no name given]".to_owned()),
                     // `Guest` and `RestrictedGuest` of `RoleType` (Docs).
                     limited: matches!(kind, Some(1 | 9)),

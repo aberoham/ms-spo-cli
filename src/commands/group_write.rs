@@ -223,7 +223,16 @@ fn pick<'a>(members: &'a [Member], who: &Who) -> Result<Option<&'a Member>> {
 }
 
 /// What the group may do on the site itself.
-async fn rights(env: &mut Env, session: &Session, place: &Place, group: u32) -> String {
+#[derive(Clone, PartialEq, Eq)]
+struct Rights {
+    text: String,
+    /// The roles by id, which tells two of the same name apart.
+    roles: Vec<(Option<i64>, String)>,
+}
+
+/// Rights that cannot be read do not stop the command: the owner of a group
+/// may manage it without seeing the permissions of the site. The plan says so.
+async fn rights(env: &mut Env, session: &Session, place: &Place, group: u32) -> Rights {
     let listing = rest::assignments(
         &session.transport,
         place,
@@ -233,46 +242,49 @@ async fn rights(env: &mut Env, session: &Session, place: &Place, group: u32) -> 
     )
     .await;
     let elsewhere = "It may have access to other places in the site collection too";
+    let unknown = |what: &str| Rights {
+        text: format!(
+            "What the group may do on the site could not {what}be read. {elsewhere}, which was not \
+             looked for"
+        ),
+        roles: Vec::new(),
+    };
     let listing = match listing {
         Ok(listing) if listing.stopped.is_none() => listing,
-        _ => {
-            return format!(
-                "What the group may do on the site could not be read. {elsewhere}, which was not \
-                 looked for"
-            )
-        }
+        _ => return unknown(""),
     };
     let read: Option<Vec<Assignment>> = listing.items.iter().map(Assignment::read).collect();
     let Some(read) = read else {
-        return format!(
-            "What the group may do on the site could not all be read. {elsewhere}, which was not \
-             looked for"
-        );
+        return unknown("all ");
     };
     let given = || {
         read.iter()
             .filter(|assignment| assignment.member.id == Some(group))
             .flat_map(|assignment| &assignment.roles)
     };
-    let mut roles: Vec<String> = given()
-        .filter(|role| !role.limited)
-        .map(|role| role.name.clone())
-        .collect();
-    // SharePoint promises no order, and the text is compared later.
+    let mut roles: Vec<(Option<i64>, String)> =
+        given().map(|role| (role.id, role.name.clone())).collect();
+    // SharePoint promises no order, and they are compared later.
     roles.sort_unstable();
-    if roles.is_empty() && given().next().is_some() {
+    let mut names: Vec<&str> = given()
+        .filter(|role| !role.limited)
+        .map(|role| role.name.as_str())
+        .collect();
+    names.sort_unstable();
+    let text = if !names.is_empty() {
         format!(
-            "The group has only Limited Access on the site itself, which means that it was given \
-             something further down. {elsewhere}"
+            "The group has this on the site: {}. {elsewhere}",
+            names.join(", ")
         )
     } else if roles.is_empty() {
         format!("The group was given nothing on the site itself. {elsewhere}")
     } else {
         format!(
-            "The group has this on the site: {}. {elsewhere}",
-            roles.join(", ")
+            "The group has only Limited Access on the site itself, which means that it was given \
+             something further down. {elsewhere}"
         )
-    }
+    };
+    Rights { text, roles }
 }
 
 fn named(member: &Member) -> String {
@@ -340,7 +352,7 @@ impl Ready {
             } else {
                 "They lose the access that they have only through this group".to_owned()
             },
-            rights_now.clone(),
+            rights_now.text.clone(),
         ];
         let login = wanted.login.clone().unwrap_or_default();
         if !Who::is_person(&login) {
@@ -474,12 +486,10 @@ fn own_ending(session: &Session) -> String {
 }
 
 /// Stands in for the version of a group: its name and its rights.
-fn state(title: &str, rights: &str) -> String {
+fn state(title: &str, rights: &Rights) -> String {
+    // As JSON, so that no two states are written alike.
     let mut hasher = Sha256::new();
-    // The length keeps the two apart.
-    hasher.update((title.len() as u64).to_be_bytes());
-    hasher.update(title);
-    hasher.update(rights);
+    hasher.update(json!([title, rights.text, rights.roles]).to_string());
     let hex: String = hasher
         .finalize()
         .iter()
@@ -510,11 +520,13 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
         }
     };
     let there = members.iter().any(|member| is_same(member, wanted));
-    // A removal names the id, so the id has to be gone as well.
-    let id_there = wanted
-        .id
-        .is_some_and(|id| members.iter().any(|member| member.id == Some(id)));
-    if !add && there != id_there {
+    // A removal names the id, so it has to be gone as well, and an id and a
+    // login name that are both there have to be one member's.
+    let torn = members.iter().any(|member| {
+        let id = wanted.id.is_some() && member.id == wanted.id;
+        id != is_same(member, wanted)
+    });
+    if !add && torn {
         return Check::Unverified(format!(
             "{sent}, but the id and the login name of the member no longer belong together. Look at \
              the group with 'spo group members'"
@@ -525,7 +537,7 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
             // SharePoint can know somebody by another login name, as it does
             // guests.
             let said = Member::read(value);
-            if add && !there && said.login.is_some() && !is_same(&said, wanted) {
+            if add && said.login.is_some() && !is_same(&said, wanted) {
                 return Check::Unverified(format!(
                     "{sent}, but it answered with another login name: {}. Check that this is who \
                      you meant",

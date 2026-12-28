@@ -45,12 +45,16 @@ fn rights_target() -> String {
 }
 
 fn given(role: &str, kind: u32) -> ResponseTemplate {
+    given_as(1, role, kind)
+}
+
+fn given_as(id: u32, role: &str, kind: u32) -> ResponseTemplate {
     json_response(
         200,
         json!({"value": [{
         "PrincipalId": 5,
         "Member": {"Id": 5, "Title": "Visitors", "LoginName": "Visitors", "PrincipalType": 8},
-        "RoleDefinitionBindings": [{"Id": 1, "Name": role, "RoleTypeKind": kind}]}]}),
+        "RoleDefinitionBindings": [{"Id": id, "Name": role, "RoleTypeKind": kind}]}]}),
     )
 }
 
@@ -98,6 +102,13 @@ async fn somebody_is_added_once_and_the_plan_says_what_they_get() {
         (
             json_response(201, guest()),
             list(&[alex(), guest()]),
+            4,
+            "unverified",
+        ),
+        // The one that was meant is there too, but not through this request.
+        (
+            json_response(201, guest()),
+            list(&[guest(), sam()]),
             4,
             "unverified",
         ),
@@ -157,6 +168,12 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
         (
             ResponseTemplate::new(200),
             list(&[person(15, SAM, "")]),
+            4,
+            "unverified",
+        ),
+        (
+            ResponseTemplate::new(200),
+            list(&[person(15, SAM, ""), person(11, "x|y", "")]),
             4,
             "unverified",
         ),
@@ -247,7 +264,12 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
         assert!(message.contains("has changed since the plan"), "{message}");
     }
     // The group gets more rights, or they can no longer be read.
-    for now in [given("Full Control", 5), sharepoint_error(403, "-1, X")] {
+    for now in [
+        given("Full Control", 5),
+        // Another role of the same name.
+        given_as(9, "Read", 2),
+        sharepoint_error(403, "-1, X"),
+    ] {
         let harness = Harness::signed_in(Access::Write).await;
         group(&harness).await;
         harness
