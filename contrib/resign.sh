@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Re-sign a source-built spo binary with a stable code-signing certificate
-# so macOS keychain "Always Allow" grants persist across rebuilds.
+# Sign a source-built spo binary with a code-signing certificate of your own.
 #
-# Why this is needed: macOS ties a keychain authorisation to the *identity of
-# the program* that asked for it. `cargo build` produces an ad-hoc-signed
-# binary whose identity changes with every build, so the system correctly
-# treats each new binary as a different program and asks again. Signing with
-# one stable certificate makes the grant stick.
+# A self-signed certificate does NOT stop the keychain questions. macOS keeps,
+# with each stored item, a list of the programs that may read it. It writes a
+# program there by its Apple team, or, when the signature has no team, by the
+# hash of that one build. A new build has a new hash, so macOS asks for the
+# keychain password again, also after "Always Allow" (seen in the log of
+# securityd on macOS 27).
 #
-# One-time setup, if you have no code-signing certificate yet (Keychain
+# A certificate from Apple, such as "Apple Development", has a team, and may
+# therefore stop the questions. Nobody has tried that with spo yet. Set
+# SIGN_IDENTITY to its name to use it, and keep SPO_BUNDLE_ID the same: a
+# changed identifier makes macOS ask again as well.
+#
+# To make a self-signed certificate, if you have none (Keychain
 # Access, about a minute):
 #   Keychain Access -> Certificate Assistant -> Create a Certificate...
 #     Name:             spo-cli-signer
@@ -21,9 +26,6 @@
 #   SIGN_IDENTITY      certificate name, tried before the defaults below
 #   SIGN_KEYCHAIN      keychain holding it (default: the login keychain)
 #   SPO_BUNDLE_ID  code-signing identifier (default: com.aberoham.spo)
-#
-# Keep SPO_BUNDLE_ID constant once chosen. Changing it, like changing the
-# certificate, makes macOS ask once more.
 #
 # The default target is target/release/spo; explicit binary paths may be
 # supplied as arguments. After a source build:
@@ -39,7 +41,7 @@ BUNDLE_ID="${SPO_BUNDLE_ID:-com.aberoham.spo}"
 KEYCHAIN="${SIGN_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 
 # A certificate made for the sibling Purview, Entra or Teams command-line tools works
-# equally well. What matters is using the same trusted identity every time.
+# equally well.
 CANDIDATES=("${SIGN_IDENTITY:-}" "spo-cli-signer" "purview-cli-signer" "entra-cli-signer" "teams-cli-signer")
 
 IDENTITY=""
@@ -86,4 +88,7 @@ done
 
 echo
 echo "Done ($signed signed) with identity '$IDENTITY'."
-echo "The next keychain prompt is the last one: click 'Always Allow'."
+if grep -qx 'TeamIdentifier=not set' <<<"$(codesign -dv "${BINARIES[0]}" 2>&1 || true)"; then
+  echo "This certificate has no Apple team, so macOS will ask for the keychain password"
+  echo "again after each new build. See the first lines of this script."
+fi
