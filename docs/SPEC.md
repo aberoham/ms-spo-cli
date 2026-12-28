@@ -869,8 +869,8 @@ worth starting **before** the code is ready.
    sends the request document to one. Reusing an existing `entra` or `purview` registration would
    work technically, but would widen a permission set that those tools keep narrow on purpose.
 2. Clone, then `cargo test` and `cargo build --release`. The program is `target/release/spo`. On
-   macOS, `./contrib/resign.sh` stops repeated keychain questions. It needs a certificate, which its
-   first lines explain, and can be skipped.
+   macOS, the keychain asks again after each new build. A self-signed certificate does not stop
+   that (Observed); the first lines of `contrib/resign.sh` say why.
 3. `spo auth login --client-id … --tenant-id … --tenant-host …`
 4. `spo doctor`. **This tells us which persona we have**, and so which phase comes next.
 5. `spo doctor --site` for one site you own, one you only read, and one you cannot open.

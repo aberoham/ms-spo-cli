@@ -81,9 +81,9 @@ cd ms-spo-cli
 ```
 
 On macOS the keychain asks again after every build of your own, because each build looks like a new program.
-`install.sh` prevents that by signing the program with a certificate of your own, and stops if you
-have none. The first lines of `contrib/resign.sh` say how to make one, which takes about a minute.
-`cargo install` needs no certificate, and the keychain will ask.
+A self-signed certificate does not prevent that. `install.sh` still signs the program with a certificate
+of your own, and stops if you have none; the first lines of `contrib/resign.sh` say how to make one.
+`cargo install` needs none. The Homebrew program does not have this problem.
 
 ## Set up
 
