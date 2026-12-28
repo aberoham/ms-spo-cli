@@ -517,10 +517,11 @@ fn command(
             );
         }
     }
-    for (resource, sufficient) in [
-        (Resource::Graph, need.graph),
-        (actual(Resource::Tenant), need.sharepoint),
-    ] {
+    let scopes = need.resources.iter().map(|resource| match resource {
+        Resource::Graph => (Resource::Graph, need.graph),
+        _ => (actual(*resource), need.sharepoint),
+    });
+    for (resource, sufficient) in scopes {
         let Some(least) = sufficient.first() else {
             continue;
         };
@@ -535,6 +536,14 @@ fn command(
         }
     }
     if let Some(name) = need.role {
+        // What was tried also works for a Global Reader, so it does not
+        // prove the role that the `-admin` host may want.
+        if need.resources.contains(&Resource::Admin) {
+            return (
+                Status::Unknown,
+                format!("needs the role {name}, which doctor has no safe way to check"),
+            );
+        }
         if role != Status::Have {
             return (role, format!("needs the role {name}"));
         }

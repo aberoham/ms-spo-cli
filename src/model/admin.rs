@@ -6,60 +6,95 @@ use serde_json::{json, Value};
 
 use super::wire::text;
 
-/// What external people can be given, by its number in the service (Docs).
-pub fn sharing(value: &Value) -> Option<String> {
-    let number = value.get("SharingCapability")?.as_i64()?;
-    Some(match number {
-        0 => "nobody outside".to_owned(),
-        1 => "new and existing guests".to_owned(),
-        2 => "anyone with a link".to_owned(),
-        3 => "existing guests only".to_owned(),
-        other => format!("unknown ({other})"),
-    })
+/// Reads properties, and remembers those that are there in a form that is
+/// not known, so that they do not pass for empty.
+struct Reader<'a> {
+    site: &'a Value,
+    odd: Vec<&'static str>,
 }
 
-/// A GUID that says something: SharePoint sends one of zeros for none.
-fn id(value: &Value, name: &str) -> Option<String> {
-    text(value, &[name]).filter(|id| {
-        uuid::Uuid::parse_str(id.trim_matches(['{', '}'])).is_ok_and(|id| !id.is_nil())
-    })
+impl Reader<'_> {
+    /// `None` for a property that was not sent or is `null`.
+    fn one<T>(&mut self, name: &'static str, read: impl Fn(&Value) -> Option<T>) -> Option<T> {
+        let value = self.site.get(name).filter(|value| !value.is_null())?;
+        let found = read(value);
+        if found.is_none() {
+            self.odd.push(name);
+        }
+        found
+    }
+
+    fn text(&mut self, name: &'static str) -> Option<String> {
+        self.one(name, |value| value.as_str().map(str::to_owned))
+            .filter(|text| !text.is_empty())
+    }
+
+    /// SharePoint can send a 64-bit number as text.
+    fn number(&mut self, name: &'static str) -> Option<i64> {
+        self.one(name, |value| {
+            value.as_i64().or_else(|| value.as_str()?.parse().ok())
+        })
+    }
+
+    fn flag(&mut self, name: &'static str) -> Option<bool> {
+        self.one(name, Value::as_bool)
+    }
+
+    /// SharePoint sends a GUID of zeros, or no text, for none.
+    fn id(&mut self, name: &'static str) -> Option<String> {
+        self.one(name, |value| match value.as_str()? {
+            "" => Some(uuid::Uuid::nil()),
+            text => uuid::Uuid::parse_str(text).ok(),
+        })
+        .filter(|id| !id.is_nil())
+        .map(|id| id.to_string())
+    }
+
+    /// What external people can be given, by its number (Community).
+    fn sharing(&mut self) -> Option<&'static str> {
+        self.one("SharingCapability", |value| match value.as_i64()? {
+            0 => Some("nobody outside"),
+            1 => Some("new and existing guests"),
+            2 => Some("anyone with a link"),
+            3 => Some("existing guests only"),
+            _ => None,
+        })
+    }
 }
 
-pub fn site_json(site: &Value) -> Value {
-    let one = |name: &str| text(site, &[name]);
-    let number = |name: &str| match site.get(name) {
-        // SharePoint can send a 64-bit number as text.
-        Some(Value::String(text)) => text.parse::<i64>().ok(),
-        Some(other) => other.as_i64(),
-        None => None,
+/// A site, and the properties that could not be read.
+pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
+    let mut read = Reader {
+        site,
+        odd: Vec::new(),
     };
-    let flag = |name: &str| site.get(name).and_then(Value::as_bool);
-    json!({
-        "id": id(site, "SiteId"),
-        "webUrl": one("Url"),
-        "title": one("Title"),
-        "template": one("Template"),
-        "status": one("Status"),
-        "owner": one("OwnerName").or_else(|| one("Owner")),
-        "ownerEmail": one("OwnerEmail"),
-        "ownerLoginName": one("OwnerLoginName"),
-        "storageUsedMegabytes": number("StorageUsage"),
-        "storageLimitMegabytes": number("StorageMaximumLevel"),
-        "storageWarningMegabytes": number("StorageWarningLevel"),
-        "sharing": sharing(site),
-        "lockState": one("LockState"),
-        "lockIssue": one("LockIssue"),
-        "archiveStatus": one("ArchiveStatus"),
-        "sensitivityLabel": id(site, "SensitivityLabel").or_else(|| id(site, "SensitivityLabel2")),
-        "groupId": id(site, "GroupId"),
-        "hubSiteId": id(site, "HubSiteId"),
-        "isHubSite": flag("IsHubSite"),
-        "teamsConnected": flag("IsTeamsConnected"),
-        "teamsChannelConnected": flag("IsTeamsChannelConnected"),
-        "restrictedAccessControl": flag("RestrictedAccessControl"),
-        "hiddenFromOrganizationSearch": flag("RestrictContentOrgWideSearch"),
-        "lastContentModified": one("LastContentModifiedDate"),
-    })
+    let shown = json!({
+        "id": read.id("SiteId"),
+        "webUrl": read.text("Url"),
+        "title": read.text("Title"),
+        "template": read.text("Template"),
+        "status": read.text("Status"),
+        "owner": read.text("OwnerName").or_else(|| read.text("Owner")),
+        "ownerEmail": read.text("OwnerEmail"),
+        "ownerLoginName": read.text("OwnerLoginName"),
+        "storageUsedMegabytes": read.number("StorageUsage"),
+        "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "storageWarningMegabytes": read.number("StorageWarningLevel"),
+        "sharing": read.sharing(),
+        "lockState": read.text("LockState"),
+        "lockIssue": read.text("LockIssue"),
+        "archiveStatus": read.text("ArchiveStatus"),
+        "sensitivityLabel": read.id("SensitivityLabel").or_else(|| read.id("SensitivityLabel2")),
+        "groupId": read.id("GroupId"),
+        "hubSiteId": read.id("HubSiteId"),
+        "isHubSite": read.flag("IsHubSite"),
+        "teamsConnected": read.flag("IsTeamsConnected"),
+        "teamsChannelConnected": read.flag("IsTeamsChannelConnected"),
+        "restrictedAccessControl": read.flag("RestrictedAccessControl"),
+        "hiddenFromOrganizationSearch": read.flag("RestrictContentOrgWideSearch"),
+        "lastContentModified": read.text("LastContentModifiedDate"),
+    });
+    (shown, read.odd)
 }
 
 #[derive(Debug, Clone)]
@@ -85,17 +120,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_group_is_not_a_group_and_an_unknown_level_is_not_none() {
-        let site = json!({
+    fn none_is_told_from_what_cannot_be_read() {
+        let (shown, odd) = site_json(&json!({
             "GroupId": "00000000-0000-0000-0000-000000000000",
+            "SensitivityLabel": "",
             "SharingCapability": 9,
             "StorageUsage": "12",
-        });
-        let shown = site_json(&site);
+            "RestrictedAccessControl": "yes",
+            "LockIssue": null,
+        }));
         assert_eq!(shown["groupId"], Value::Null);
-        assert_eq!(shown["sharing"], "unknown (9)");
         assert_eq!(shown["storageUsedMegabytes"], 12);
         assert_eq!(shown["lockState"], Value::Null);
-        assert_eq!(sharing(&json!({})), None);
+        assert_eq!(odd, ["SharingCapability", "RestrictedAccessControl"]);
     }
 }

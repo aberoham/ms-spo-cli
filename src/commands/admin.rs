@@ -73,8 +73,9 @@ pub enum AdminSiteCommand {
         about = "Show a site's owner, storage, sharing, lock, label and group",
         long_about = "\
 Show what the tenant administration keeps about a site: its owner, storage, \
-sharing with people outside, lock, sensitivity label, group and hub. It works \
-for a site that you cannot open yourself.
+sharing with people outside, lock, sensitivity label, group and hub. It asks \
+the administration and not the site, so it should need no permission on the \
+site itself.
 
 It uses the SharePoint admin center's own interface, which Microsoft does not \
 document. A field that is empty was not sent or has no value.",
@@ -87,8 +88,9 @@ Examples:
     #[command(
         about = "Show a site's administrators, as an administrator of the tenant",
         long_about = "\
-Show the administrators of a site, also of one that you cannot open yourself. \
-'spo site admins' shows them to somebody who is one of them.
+Show the administrators of a site. It asks the administration and not the \
+site, so it should need no permission on the site itself. 'spo site admins' \
+shows them to somebody who is one of them.
 
 An administrator can be a group; the people in it are not shown. It uses the \
 SharePoint admin center's own interface, which Microsoft does not document.",
@@ -190,7 +192,7 @@ async fn site_get(
     typed: &Typed,
 ) -> Result<Outcome> {
     let (_, site) = look(env, session, typed).await?;
-    let results = site_json(&site);
+    let (results, odd) = site_json(&site);
     let word = |key: &str| text(&results, &[key]).unwrap_or_default();
     let flag = |key: &str| yes_no(results[key].as_bool());
     let megabytes = |key: &str| {
@@ -219,7 +221,18 @@ async fn site_get(
         ("Hidden from search", flag("hiddenFromOrganizationSearch")),
         ("Content changed", word("lastContentModified")),
     ];
-    let completeness = Completeness::default();
+    let completeness = Completeness {
+        reasons: (!odd.is_empty())
+            .then(|| {
+                format!(
+                    "these properties came in a form this tool does not know: {}",
+                    odd.join(", ")
+                )
+            })
+            .into_iter()
+            .collect(),
+        ..Completeness::default()
+    };
     deliver(
         env,
         options,
@@ -236,17 +249,23 @@ async fn site_admins(
     session: &Session,
     typed: &Typed,
 ) -> Result<Outcome> {
-    const HEADERS: &[&str] = &["NAME", "EMAIL", "PRIMARY", "LOGIN"];
+    const HEADERS: &[&str] = &["NAME", "EMAIL", "OWNER", "LOGIN"];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let (id, site) = look(env, session, typed).await?;
-    let sent = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
+    let (sent, short) = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
     let admins: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
-    let owner = text(&site, &["OwnerLoginName"]);
-    let primary = |one: &Administrator| {
+    // The owner's login can be written in another way than here. When nobody
+    // matches, who the owner is among these is not known.
+    let owner = text(&site, &["OwnerLoginName"]).filter(|owner| {
+        admins
+            .iter()
+            .any(|one| owner.eq_ignore_ascii_case(&one.login))
+    });
+    let is_owner = |one: &Administrator| {
         let owner = owner.as_deref()?;
         Some(owner.eq_ignore_ascii_case(&one.login))
     };
-    let mut reasons = Vec::new();
+    let mut reasons: Vec<String> = short.into_iter().collect();
     if admins.len() < sent.len() {
         reasons.push(format!(
             "{} entries have no login and could not be read",
@@ -264,7 +283,7 @@ async fn site_admins(
                 "title": one.name,
                 "email": one.email,
                 "loginName": one.login,
-                "primary": primary(one),
+                "siteOwner": is_owner(one),
             })
         })
         .collect();
@@ -274,7 +293,7 @@ async fn site_admins(
             vec![
                 cell(&one.name),
                 cell(&one.email),
-                yes_no(primary(one)),
+                yes_no(is_owner(one)),
                 one.login.clone(),
             ]
         })

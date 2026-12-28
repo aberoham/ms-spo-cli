@@ -18,7 +18,11 @@
 If you press Ctrl-C after the request was sent, `spo` says that the change may have been made.
 
 Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`. Reads are `GET`s
-and have a type of their own, so a command that reads cannot send a change. `tests/routes.rs` holds the
+and have a type of their own, so a command that reads cannot send a change. Three reads have to be
+`POST`s: Microsoft Graph's search, and the properties and the administrators of a site on the `-admin`
+host. They have a type of their own as well, which makes their body, so nothing else can be sent that
+way. Microsoft does not document the two on the `-admin` host. That they change nothing is what their
+names, the service's own description and two other clients say. `tests/routes.rs` holds the
 same lists and fails if they differ. Only `src/http.rs` sends HTTP, and a test searches the source for
 anything else that does.
 

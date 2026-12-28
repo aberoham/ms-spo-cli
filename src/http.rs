@@ -5,7 +5,7 @@
 //!   declares, with that resource's token. Paging links are held to the
 //!   same origin and the same collection. Redirects are disabled.
 //! - A write is an approved plan (`safety.rs`), sent once whatever comes back.
-//! - Every other request is a `GET`, made at most `MAX_ATTEMPTS` times: again
+//! - Every other request is a read, a `GET` or a `ReadPost`, made at most `MAX_ATTEMPTS` times: again
 //!   after a connection error, a timeout, a cut-off body, HTTP 429, 502,
 //!   503 or 504, or a 500 whose code is not a known permanent one. The wait
 //!   is `Retry-After` (seconds or a date, up to `MAX_RETRY_AFTER`), or
@@ -303,13 +303,15 @@ impl Transport {
         self.json(&url, reply)
     }
 
-    /// One read that is a `POST`. It is repeated like any other read.
-    pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<Value> {
+    /// One read that is a `POST`. It is repeated like any other read. The
+    /// correlation id comes with the answer, for an error about its form.
+    pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<(Value, String)> {
         let url = route.url(self.hosts())?;
         let reply = self
             .fetch(route.resource(), &url, Some(&route.body()), log)
             .await?;
-        self.json(&url, reply)
+        let correlation = self.clean(&correlation_id(&reply.headers));
+        Ok((self.json(&url, reply)?, correlation))
     }
 
     /// Every page of a collection, or the first `limit` elements. It

@@ -209,6 +209,11 @@ async fn doctor_tells_tenant_roles_apart() {
             check(&value, "Commands", "admin settings get").0,
             statuses.2
         );
+        // The settings open for a Global Reader too, so they do not prove the
+        // role that the `-admin` host may want.
+        let (status, evidence) = check(&value, "Commands", "admin site get");
+        let wanted = if admin_host { "unknown" } else { "missing" };
+        assert_eq!(status, wanted, "{evidence}");
         // A tenant role gives no access to a site's content.
         assert_eq!(check(&value, "Commands", "site get").0, "missing");
     }
@@ -2143,8 +2148,16 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
     assert_eq!(site["groupId"], Value::Null);
     let text = harness.run(&args[..4]).await.expect(0);
     assert!(text.stdout().contains("12 MB"), "{}", text.stdout());
+    let args = ["admin", "site", "get", SITE, "--json", "--wrap-untrusted"];
+    let wrapped = harness.run(&args).await.expect(0).json()["results"].clone();
+    assert!(wrapped["ownerLoginName"].to_string().contains("UNTRUSTED"));
 
-    for (extra, code) in [(None, 0), (Some(json!({"name": "No login"})), 4)] {
+    let link = json!("https://contoso-admin.sharepoint.com/more");
+    for (extra, next, code) in [
+        (None, Value::Null, 0),
+        (Some(json!({"name": "No login"})), Value::Null, 4),
+        (None, link, 4),
+    ] {
         let harness = Harness::signed_in(Access::AdminRead).await;
         mount_admin_site(&harness, SITE).await;
         let mut admins = vec![
@@ -2160,14 +2173,14 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
                 ADMIN,
                 &admin_target("GetSiteAdministrators"),
                 &json!({"siteId": SITE_ID}),
-                json_response(200, json!({"value": admins})),
+                json_response(200, json!({"value": admins, "odata.nextLink": next})),
             )
             .await;
         let args = ["admin", "site", "admins", SITE, "--json"];
         let answer = harness.run(&args).await.expect(code).json();
         assert_eq!(answer["count"], 2);
-        assert_eq!(answer["results"][0]["primary"], true);
-        assert_eq!(answer["results"][1]["primary"], false);
+        assert_eq!(answer["results"][0]["siteOwner"], true);
+        assert_eq!(answer["results"][1]["siteOwner"], false);
     }
 }
 

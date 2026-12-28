@@ -63,7 +63,8 @@ pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.FullControl",
 ];
 
-/// The `-admin` host takes no less from a signed-in person (Community).
+/// What `admin-read` asks for on the `-admin` host. Whether less would do is
+/// not known (`docs/SPEC.md` Q4).
 pub const SHAREPOINT_ADMIN: &[&str] = &["AllSites.FullControl"];
 
 /// Every declared need, in the order `doctor` shows them.

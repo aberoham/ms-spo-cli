@@ -614,7 +614,7 @@ Needs:
 
 ## `spo admin site get`
 
-Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It works for a site that you cannot open yourself.
+Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It asks the administration and not the site, so it should need no permission on the site itself.
 
 It uses the SharePoint admin center's own interface, which Microsoft does not document. A field that is empty was not sent or has no value.
 
@@ -636,7 +636,7 @@ Needs:
 
 ## `spo admin site admins`
 
-Show the administrators of a site, also of one that you cannot open yourself. 'spo site admins' shows them to somebody who is one of them.
+Show the administrators of a site. It asks the administration and not the site, so it should need no permission on the site itself. 'spo site admins' shows them to somebody who is one of them.
 
 An administrator can be a group; the people in it are not shown. It uses the SharePoint admin center's own interface, which Microsoft does not document.
 
