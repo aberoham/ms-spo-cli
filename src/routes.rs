@@ -56,6 +56,42 @@ impl ListRef {
     }
 }
 
+/// A SharePoint group by its name or its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroupRef {
+    Name(String),
+    Id(u32),
+}
+
+impl GroupRef {
+    /// A whole number is an id; anything else is a name.
+    pub fn parse(text: &str) -> Result<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(SpoError::message(
+                "GROUP is empty; give the name or id of a group",
+            ));
+        }
+        let digits = text.bytes().all(|byte| byte.is_ascii_digit());
+        Ok(match text.parse() {
+            Ok(id) if digits => Self::Id(id),
+            _ => Self::Name(text.to_owned()),
+        })
+    }
+
+    fn segment(&self) -> String {
+        match self {
+            Self::Name(name) => {
+                format!(
+                    "sitegroups/getbyname({})",
+                    ODataLiteral::new(name).encoded()
+                )
+            }
+            Self::Id(id) => format!("sitegroups({id})"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadRoute {
     // Microsoft Graph.
@@ -137,6 +173,16 @@ pub enum ReadRoute {
     SiteRecycleBin(Place),
     /// The recycle bin of one web.
     WebRecycleBin(Place),
+    /// The SharePoint groups of a site collection.
+    Groups(Place),
+    Group {
+        web: Place,
+        group: GroupRef,
+    },
+    Members {
+        web: Place,
+        group: u32,
+    },
 }
 
 /// One query option. Names and values are written once, here and in
@@ -163,13 +209,16 @@ impl ReadRoute {
             | Self::CurrentUser(place)
             | Self::Lists(place)
             | Self::SiteRecycleBin(place)
-            | Self::WebRecycleBin(place) => place.resource,
+            | Self::WebRecycleBin(place)
+            | Self::Groups(place) => place.resource,
             Self::DocumentPath { web, .. }
             | Self::MyPermissions { web, .. }
             | Self::List { web, .. }
             | Self::Columns { web, .. }
             | Self::Rows { web, .. }
-            | Self::Row { web, .. } => web.resource,
+            | Self::Row { web, .. }
+            | Self::Group { web, .. }
+            | Self::Members { web, .. } => web.resource,
         }
     }
 
@@ -237,6 +286,9 @@ impl ReadRoute {
             Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
             Self::SiteRecycleBin(place) => api(place, "site/RecycleBin"),
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
+            Self::Groups(place) => api(place, "web/sitegroups"),
+            Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
+            Self::Members { web, group } => api(web, &format!("web/sitegroups({group})/users")),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
             Self::MyPermissions { web, on, path } => {
                 let at = ODataLiteral::new(path.as_str()).encoded();

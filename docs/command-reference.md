@@ -394,6 +394,49 @@ Needs:
 'spo doctor --for "recycle-bin list"' checks these for your sign-in.
 ```
 
+## `spo group list`
+
+Show the SharePoint groups of a site. They belong to the whole site collection, so a subsite shows the same ones. Microsoft 365 groups and security groups are not SharePoint groups; one that was given access shows up as a member of a SharePoint group.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+
+```text
+Examples:
+  spo group list /sites/finance
+  spo group list /sites/finance --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "group list"' checks these for your sign-in.
+```
+
+## `spo group members`
+
+Show who is in a SharePoint group. A security group or Microsoft 365 group in it is one member; the people in that group are not shown.
+
+A group can be set so that only its members see who is in it. SharePoint then refuses everybody else.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `<GROUP>` | Name of the group, exactly as 'spo group list' shows it, or its id |
+
+```text
+Examples:
+  spo group members /sites/finance "Finance Owners"
+  spo group members /sites/finance 5 --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "group members"' checks these for your sign-in.
+```
+
 ## `spo access mine`
 
 Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.

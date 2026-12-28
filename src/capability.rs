@@ -72,6 +72,7 @@ pub fn needs() -> impl Iterator<Item = &'static Need> {
         commands::list::NEEDS,
         commands::item::NEEDS,
         commands::recycle_bin::NEEDS,
+        commands::group::NEEDS,
         commands::access::NEEDS,
         commands::admin::NEEDS,
     ]

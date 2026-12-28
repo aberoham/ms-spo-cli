@@ -25,6 +25,7 @@ labels are those of [the specification](SPEC.md).
 | Columns, rows | REST `GET …/lists(guid'…')/fields`, `…/items` | Observed |
 | One row | REST `GET …/lists(guid'…')/items(<id>)` | Docs, with the list by its title |
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Community; the properties are in Microsoft's CSOM reference (Docs) |
+| SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Docs |
 
 `tests/routes.rs` holds the exact addresses.
 
