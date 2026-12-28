@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.3 - 2026-12-28
+
 - `list list` and `list fields`: the lists and libraries of a site, and the columns of one.
 - `item list`: the rows of a list, with `--field`, `--filter` and `--limit`. Without a filter
   or limit, it exits 4 when SharePoint sends fewer rows than the list says it holds.
@@ -9,6 +11,8 @@
 - Results show web addresses whole and exactly as they are stored. Errors, `--verbose` and `--trace`
   still leave out most query values, and now also the part of a sharing link that opens the file.
 - A filter on a column that does not exist fails at once instead of after three attempts.
+- The guide for agents covers the list commands, and says that commands that change things are
+  planned and not built yet.
 
 ## v0.1.0-rc.2 - 2026-12-28
 
