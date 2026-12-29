@@ -2,22 +2,28 @@
 
 ## Unreleased
 
-- `auth login --certificate`: sign in as the app itself, without a person. `doctor` and the causes of a
-  refusal then name the app's own permissions. Not yet tried on a live tenant.
+## v0.1.0-rc.5 - 2026-12-28
+
+Not yet tried on a live tenant: `access grant`, `access revoke`, `access break-inheritance`,
+`access restore-inheritance`, `group member add` and `group member remove`, `link create` for anyone, for named people or on a folder, signing in with a certificate
+and what an app does then, `file copy` to another library or site, and `item set` on the columns of a file.
+Currency columns and lists with formulas have not been tried either.
+
+- `auth login --certificate`: sign in as the app itself, without a person. `doctor` and the causes of a refusal then name the app's own permissions.
 - `access grant` and `access revoke`: one role for one person or SharePoint group. `access break-inheritance` and
-  `access restore-inheritance`. Not yet tried on a live tenant.
-- `group member add` and `group member remove`: who is in a SharePoint group. Not yet tried on a live tenant.
+  `access restore-inheritance`.
+- `group member add` and `group member remove`: who is in a SharePoint group.
 - `link create`, for your organisation, for anyone or for the people named with `--to`, and `link revoke`.
-  Links for an organisation have worked on a live tenant.
 - `item create`, `item set` and `item delete`: write text, choice, number, yes/no and date columns of a
-  list's rows. `item set` changes only the version in the plan. Not yet tried on a live tenant.
+  list's rows. `item set` changes only the version in the plan. The plan warns of a
+  choice that the column does not offer, and of a required column that is left out.
 - `--wrap-untrusted` also marks the message of an error under `--json`.
 - `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
   administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
   With `--with-onedrive` SharePoint can leave sites out. If an ordinary site is among them, the command says
-    that OneDrive sites are probably missing, and exits 4. A template of OneDrive sites needs that option.
+  that OneDrive sites are probably missing, and exits 4. A template of OneDrive sites needs that option.
   An app that signs in as itself gets the list from Microsoft Graph, with less about each site and without
-  `--template`. Not yet tried on a live tenant.
+  `--template`.
 - `file rename`, `file move` and `file copy`. A move stays within one library, and a copy can go to any
   library or site. A name that is taken is an error. A copy holds only the latest version, and `spo` waits up
   to five minutes for it, then looks at the copy and at the original.

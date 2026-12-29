@@ -1,6 +1,6 @@
 # spo
 
-**SharePoint Online from the terminal. Find out what an account can really do, then search, download, upload, delete and restore.**
+**SharePoint Online from the terminal. Find out what an account can really do, then search, and change files, rows, sharing links and permissions.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
@@ -114,6 +114,8 @@ spo list list /sites/finance                            # lists and libraries
 spo list fields /sites/finance Invoices                 # the column names 'item list' takes
 spo item list /sites/finance Invoices --field Title,Author/Title --filter "Status eq 'Open'"
 spo access mine '/sites/finance/Shared Documents/Q1 report.xlsx'
+spo item set /sites/finance Invoices 7 --field Status=Paid   # needs --access write; asks first
+spo link create '/sites/finance/Shared Documents/Q1 report.xlsx' --scope organization
 spo admin settings get                                  # needs --access admin-read and a role
 spo folder create '/sites/finance/Shared Documents/2027'   # needs --access write; asks first
 spo file upload report.pdf '/sites/finance/Shared Documents/2027/report.pdf'
@@ -135,8 +137,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Changing permissions and tenant settings. Every change is
-shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+Creating and deleting sites, and changing tenant settings. Every change is shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 
 ## Documentation
