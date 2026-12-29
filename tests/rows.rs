@@ -552,6 +552,36 @@ async fn people_and_lookups_are_changed_and_emptied() {
     }
 }
 
+/// A guest has a login name of their own, and no address to find them by. The
+/// login name of a group or an app is refused before anybody is looked up.
+#[tokio::test]
+async fn a_guest_is_written_by_login_name() {
+    let guest = "pat.guest_fabrikam.example#ext#@contoso.example";
+    let harness = ready(0).await;
+    known(&harness, guest, Some(34)).await;
+    let field = format!("Owner=i:0#.f|membership|{guest}");
+    let args = run("create", &["--field", &field, "--dry-run"]);
+    let args: Vec<&str> = args.into_iter().filter(|arg| *arg != "--yes").collect();
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    assert!(
+        effects.contains(&format!("(i:0#.f|membership|{guest})")),
+        "{effects}"
+    );
+
+    let harness = ready(0).await;
+    for claim in [
+        "c:0(.s|true",
+        "c:0t.c|tenant|00000000-0000-4000-8000-000000000004",
+        "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint",
+    ] {
+        let field = format!("Owner={claim}");
+        let error = harness.run(&run("create", &["--field", &field])).await;
+        let error = error.expect(1).json()["error"]["message"].to_string();
+        assert!(error.contains("holds people"), "{error}");
+    }
+}
+
 /// No write is mounted: sending one would fail the test.
 #[tokio::test]
 async fn a_person_or_row_that_is_not_there_is_not_written() {

@@ -132,9 +132,10 @@ impl Who {
         Self::is_person(&self.login)
     }
 
-    /// Whether it is one person: other claims stand for groups.
+    /// Whether it is one person of the directory, a guest included. Other
+    /// claims stand for groups, or for apps, which begin with `i:0i.t|`.
     fn is_person(login: &str) -> bool {
-        login.to_lowercase().starts_with("i:")
+        login.to_lowercase().starts_with("i:0#.f|membership|")
     }
 }
 

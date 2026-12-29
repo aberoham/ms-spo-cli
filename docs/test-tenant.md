@@ -101,7 +101,7 @@ Write `settings.json` in the same folder, `~/.config/spo-test-tenant`. The top o
 Observed delays on a brand-new tenant:
 
 - Search and the list of sites failed with HTTP 500 for more than a day.
-- Microsoft Graph's list of all sites for an app omitted newly created sites for some minutes.
+- Microsoft Graph's list of all sites for an app omitted newly created sites for more than an hour.
 - Right after a site is created, its groups can have other names for some seconds.
 
 ## Run the scenarios and check recordings
