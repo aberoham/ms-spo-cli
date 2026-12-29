@@ -50,6 +50,11 @@ Graph's application permission `SharePointTenantSettings.ReadWrite.All`. The sce
 and gives them back their values. The scenario `tenant` makes the site `/sites/spo-live-made` and removes it for
 good at its end. It stops if a deleted site has that address, because nothing shows whose that is.
 
+`sign_in` signs in as the app, so it needs `--build` as well. The recorder writes down what was asked for a token and which
+permissions came with it, and puts a made-up token in place of the real one. A person's sign-in is not recorded, because
+somebody has to approve it in a browser; `tests/flows.rs` has it with made-up answers. `auth list`, `auth default`, `auth logout`
+and `version` send nothing, so there is nothing to record.
+
 ## Look for changes at Microsoft
 
 ```bash

@@ -54,7 +54,9 @@ pub fn graph_permissions(access: Access) -> &'static [&'static str] {
         Access::Admin => &[
             "Sites.ReadWrite.All",
             "Files.ReadWrite.All",
-            "SharePointTenantSettings.ReadWrite.All",
+            // Enough to read. A token holds the permission to write as well if
+            // the app was granted it, whatever is asked for here.
+            "SharePointTenantSettings.Read.All",
         ],
     }
 }

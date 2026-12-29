@@ -6,6 +6,8 @@
   site or the tenant are only for new libraries.
 - `admin version-trim` shows sizes as MB, GB or TB beside the bytes. Its help says how a large deletion goes on, and that
   `--older-than-days` seems to count from when a newer version replaced one.
+- The set-up script no longer asks for the permission to change settings of the whole tenant with `ACCESS=admin`. Add
+  `TENANT_SETTINGS=write` if you want to use `admin settings set`. An app that already has the permission keeps it.
 - `admin site admin remove --gone` is for disabled accounts too, and the messages say so.
 
 ## v0.1.0-rc.15 - 2026-12-29

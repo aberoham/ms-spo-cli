@@ -331,8 +331,32 @@ test_each_level_plans_its_scopes() {
 read AllSites.Read Sites.Read.All Files.Read.All
 write AllSites.Write Sites.Read.All Files.Read.All Sites.ReadWrite.All Files.ReadWrite.All
 admin-read AllSites.FullControl Sites.Read.All Files.Read.All SharePointTenantSettings.Read.All
-admin AllSites.FullControl Sites.Read.All Files.Read.All Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.Read.All SharePointTenantSettings.ReadWrite.All
+admin AllSites.FullControl Sites.Read.All Files.Read.All Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.Read.All
 EOF
+}
+
+test_changing_tenant_settings_has_to_be_asked_for() {
+  new_case changing_tenant_settings_has_to_be_asked_for
+  write_state
+  run "${restricted_vars[@]}" ACCESS=admin TENANT_SETTINGS=write
+  expect_status 0
+  expect_reads_only
+  expect_out "SharePointTenantSettings.Read.All SharePointTenantSettings.ReadWrite.All offline_access openid profile (will be granted)"
+  end_case
+
+  new_case changing_tenant_settings_needs_the_admin_level
+  write_state
+  run "${restricted_vars[@]}" ACCESS=write TENANT_SETTINGS=write
+  expect_status nonzero
+  expect_err "TENANT_SETTINGS=write needs ACCESS=admin."
+  end_case
+
+  new_case tenant_settings_takes_one_value
+  write_state
+  run "${restricted_vars[@]}" ACCESS=admin TENANT_SETTINGS=yes
+  expect_status nonzero
+  expect_err "TENANT_SETTINGS must be write, or left out."
+  end_case
 }
 
 test_a_tenant_without_sharepoint_is_refused() {

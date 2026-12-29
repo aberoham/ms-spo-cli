@@ -120,8 +120,8 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   the same afterwards, it says so and exits 4.
 - `access restore-inheritance` cannot be undone by a command. The plan lists the old permissions, who loses access and
   who gains it. Keep it.
-- What is below the target and follows its permissions changes with it. That what has permissions of its own keeps them
-  is an Assumption.
+- What is below the target and follows its permissions changes with it. What has permissions of its own keeps them
+  (Observed, for a file and a folder).
 - After each of them, who has which role there must be exactly what the plan says, or `spo` exits 4. That is about roles
   given directly, without Limited Access. It is not a list of everybody who can reach the target.
 - The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the

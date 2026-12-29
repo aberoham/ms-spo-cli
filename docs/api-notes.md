@@ -26,7 +26,7 @@ labels are those of [the specification](SPEC.md).
 | Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match` | Observed: 204, and it is in the recycle bin at once. 412 if it has changed: Docs |
 | One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
-| One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. That it is 404 once revoked: Assumption |
+| One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. 404 once it is revoked (Observed) |
 | Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs, and Observed for `organization`: 201, or 200 with an equal link that exists, which has the same id |
 | Make a link for named people | The same request, with `scope` `users` and `recipients`, a list of `email` | Docs name `recipients` for the beta only. `cli-microsoft365` sends it to v1.0 (Community). Heeded there, for one person on one file (Observed, Q25). The documented way takes a second write, `POST /shares/{id}/permission/grant` |
 | Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound` |
@@ -55,12 +55,12 @@ labels are those of [the specification](SPEC.md).
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for both. The site collection's: refused to a sign-in that is not an administrator, and sent whole to an app with full control and to an administrator (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, for an app too |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
-| Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
-| Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
+| Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. Observed: 201 |
+| Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. Observed: 200 |
 | The roles of a site | REST `GET …/web/roledefinitions` | Community |
-| Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
+| Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Observed: 200, with an empty list for somebody it does not know |
 | Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder, file or row | Docs for a list, Community for the rest. Observed: 200, on two lists and on rows, for a Microsoft 365 group and a SharePoint group. A row is a file with a path such as `/sites/a/Lists/b/91_.000` |
-| Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. Observed: 200, for a list, library, folder, file and row |
 | Take away an administrator whose account is gone | `PATCH {site}/_api/web/siteusers/getbyid({id})` with `{"IsSiteAdmin":false}`, no `If-Match` | Observed: 204 without a body, for an app and a deleted security group. A read of the same address then gave `IsSiteAdmin: false`. For a person who was deleted, from a browser: the same (Observed). An account that is only disabled gets the same `PersonNotFound` from the administration, and can be taken away in the same way (Observed) |
 | Make somebody a site's administrator, or no longer one | CSOM `Tenant.SetSiteAdmin`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200. `ErrorInfo` in the answer is null, or has a code |
 | Change a site | REST `PATCH -admin/_api/SPO.Tenant/sites('<id>')` | Observed: 204 |
@@ -145,7 +145,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
     later all 11 old versions of a file were there. The next save of the file left the newest 5, for a limit of 5. With 59 old
     versions the saves left 39, 19 and 5: each deletes about 20 (Docs say the same). The deleted ones were in no recycle bin, and
     a higher limit did not bring them back. `VersionPolicyFileTypeOverride` has other limits for types of files, such as 30 for
-    `pst`; a change of the library's limit leaves them. That they win over it is from their name (Assumption). A limit for drafts
+    `pst`; a change of the library's limit leaves them. They win over it: with 40 for the library, 45 saves
+    left 40 old versions of a `.txt` and 30 of a `.pst`. A limit for drafts
     was accepted for a library without drafts, and not kept. The answer names no id of the library, so one that is deleted and
     made again with the same title and address is not noticed. A request without `MajorWithMinorVersionsLimit` sets it to 0,
     and so does a change to the automatic limits. The number goes from 1 to 50000, else HTTP 500; less than 30 days gives 400.
@@ -400,7 +401,7 @@ sources before you plan a live test.
 | What a restore does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is | `AlreadyExists` |
 | The upload address is on one of the tenant's own hosts (Observed for one tenant) | Refuses any other | `ForeignOrigin` |
 | What a rename or a move does when the name is taken is not documented | Looks for the plan and again just before it sends, and stops if it is. Reads the file back by its id | `AlreadyExists`, or `check` in `--json` |
-| A file that is moved takes the permissions of its new folder unless it has its own (Assumption) | Says so in the plan | `spo access show` before and after |
+| A file that is moved takes the permissions of its new folder unless it has its own (Observed, with REST) | Says so in the plan | `spo access show` before and after |
 | The status address of a copy is on one of the tenant's own hosts (Docs show an example of one; Observed within one library) | Asks no other, and looks in the new place instead | `--verbose` names the host |
 | `resourceId` of a finished copy is the id that Graph gives the copy (Docs) | With another id there, the copy is not verified. Without one, size and hash both have to match | `check` in `--json` is `unverified` |
 | A status address may answer with a redirect when the copy is done (Community) | Does not follow it, because it could also lead to a page to sign in, and looks in the new place | `--verbose` |

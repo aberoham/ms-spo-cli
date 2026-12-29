@@ -138,13 +138,17 @@ spo --account admin@contoso.example doctor     # for one command
 | `read` | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read` |
 | `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write` |
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
-| `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
+| `admin` | as `write`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 
 `access show`, `group member add` and `remove`, and the `access` commands that write also need
 `AllSites.FullControl` ([sources](api-notes.md#which-permission-is-enough)). If you want to use them, an
 administrator adds it in the Entra admin center, in place of `AllSites.Read` or `AllSites.Write`, and grants
 consent. The script adds it only for `admin-read` and `admin`. Your level stays `read` or `write`, and you
 still need the right on the site itself, which its owners have.
+
+`admin settings set` changes settings for the whole tenant, and also needs `SharePointTenantSettings.ReadWrite.All`. The
+script leaves that out unless it is asked for with `ACCESS=admin TENANT_SETTINGS=write`. Once it is granted, run
+`spo auth refresh`. Every sign-in of the people it was granted for then holds it.
 
 To move to a higher level:
 

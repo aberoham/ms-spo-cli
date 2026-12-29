@@ -39,14 +39,15 @@ class Run:
         for name, text in (files or {}).items():
             (self.tmp / name).write_text(text)
         # `{digest}` is that of the plan which the step before showed.
-        fill = {"{tmp}": str(self.tmp), "{digest}": self.digest()}
+        certificate = os.path.abspath(self.env.get("SPO_LIVE_CERTIFICATE", "no certificate"))
+        fill = {"{tmp}/app.pem": certificate, "{tmp}": str(self.tmp), "{digest}": self.digest()}
         argv = [*(self.filled(str(arg), fill) for arg in args), "--json"]
         env = {**self.env, "SPO_ACCOUNT": self.account}
         if "SPO_LIVE_CERTIFICATE" in env and self.account.startswith("app-"):
             env["SPO_CLIENT_ID"] = self.account.removeprefix("app-")
         done = subprocess.run([self.spo, *argv], env=env, capture_output=True, text=True, timeout=400)
         try:
-            shown = done.stdout.replace(str(self.tmp), "{tmp}")
+            shown = done.stdout.replace(certificate, "{tmp}/app.pem").replace(str(self.tmp), "{tmp}")
             out = json.loads(shown) if shown.strip() else None
         except ValueError:
             out = {"text": done.stdout}
@@ -55,6 +56,10 @@ class Run:
         if self.account == SETTINGS["selected"]:
             # What the token holds is not in a recording, and `doctor` prints it.
             self.steps[-1]["scope"] = "Sites.Selected"
+        if args[:2] == ("auth", "status") and done.returncode == 0:
+            # It prints what the stored token holds.
+            held = {token["resource"]: token["scope"] for token in out["results"]["tokens"]}
+            self.steps[-1]["graphScope"] = held["graph"]
         # `None`: whatever comes is worth recording.
         good = expect is None or done.returncode == expect
         mark = "ok " if good else "BAD"
