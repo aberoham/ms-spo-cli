@@ -1,0 +1,155 @@
+# Look after sites with spo
+
+Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests when run by an app signing in with a certificate. A signed-in person has not tried the changing `admin` commands yet.
+
+## Sign in and check what you can do
+
+Sign in with the `admin` access level:
+
+```sh
+spo auth login --access admin \
+  --client-id 00000000-0000-4000-8000-000000000001 \
+  --tenant-id 00000000-0000-4000-8000-000000000002 \
+  --tenant-host contoso.sharepoint.com
+```
+
+Run `spo doctor` to see what the signed-in account can do. See [auth.md](auth.md) for sign-in details and [troubleshooting.md](troubleshooting.md) if a check fails.
+
+## Approve changes and read exit codes
+
+Every command that changes something makes a plan first. `--dry-run` shows the plan and stops. Without it, `spo` shows the plan and you answer `y`. `--yes` skips the question, and the change is sent without showing you the plan first.
+
+Three commands ask for stronger confirmation: `admin site set`, `admin site delete`, and `admin settings set`. A person must type the site address or the setting names. Passing `--yes` alone fails with `DigestRequired` and exit code `3`. A script must pass `--yes --expect-digest <digest>`, using the digest shown in the plan.
+
+Check the exit code after each write:
+
+- `0`: done, and verified by reading back. A dry run also gives `0`.
+- `1`: failed; nothing was changed.
+- `3`: not approved; nothing was changed.
+- `4`: sent, but what was read back does not match what you asked for, or could not be read. Look before you repeat the command.
+- `130`: interrupted. If the change was already sent, look before you repeat the command.
+
+See [safety.md](safety.md) for the approval rules and [command-reference.md](command-reference.md) for all flags.
+
+## Open a site you cannot reach
+
+Being a tenant administrator does not grant access to a site by itself. Add yourself as a site administrator, previewing the plan first:
+
+```sh
+spo admin site admin add /sites/finance --me --dry-run
+spo admin site admin add /sites/finance --me
+```
+
+The plan prints the undo command (`spo admin site admin remove …`).
+
+Watch out for these rules:
+
+- `spo` never removes the only administrator of a site.
+- `--me` works for a signed-in person, not an app.
+- A guest or a security group requires its login name, which `spo admin site admins /sites/finance` shows. SharePoint identifies a guest by a login name containing `#ext#`, not by their own email address.
+
+## Lock or unlock a site
+
+Change a site's lock state with `--lock`:
+
+```sh
+spo admin site set /sites/finance --lock read-only
+spo admin site set /sites/finance --lock no-access
+spo admin site set /sites/finance --lock none
+```
+
+- `read-only`: who could read still can; nobody can change content.
+- `no-access`: nobody can open the site, including its administrators.
+- `none`: removes the lock.
+
+SharePoint stays busy with the site for some seconds after a lock change. The next `admin site set` waits for it, up to about half a minute. Other commands do not wait and can fail in that time. SharePoint refuses to change administrators on a locked site and refuses to delete a locked site.
+
+## Change external sharing and storage limits
+
+Set external sharing with `--sharing`:
+
+```sh
+spo admin site set /sites/finance --sharing existing-guests
+```
+
+Valid values are `nobody`, `existing-guests`, `guests`, and `anyone`. A site cannot allow broader sharing than the tenant allows.
+
+Set storage limits in megabytes:
+
+```sh
+spo admin site set /sites/finance --storage-limit-mb 2048 --storage-warning-mb 1900
+```
+
+When the tenant manages storage automatically (`isSitesStorageLimitAutomatic` is `true` in `spo admin settings get`), SharePoint accepts the request and ignores it. `spo` reads back the unchanged limit and exits `4`.
+
+## Create a site
+
+Create a communication site or a team site without a Microsoft 365 group:
+
+```sh
+spo admin site create /sites/finance --title Finance --template team --owner sam@contoso.example
+```
+
+The default template is `communication`. To create a site backed by a Microsoft 365 group, create the group in Microsoft Teams or Microsoft Entra.
+
+Creation took about two seconds on a test tenant. `spo` stops if an active or deleted site already uses the address. A new site's groups can have other names for some seconds after creation, so reference them by id in scripts.
+
+## Delete and restore a site
+
+Delete a site:
+
+```sh
+spo admin site delete /sites/finance
+```
+
+`spo` refuses to delete the root site, OneDrive sites, hubs, locked sites, and sites that belong to a Microsoft 365 group or team. Deleted sites are kept for 93 days. The approval covers when content last changed: if somebody edits the site after you view the plan, `spo` stops and you must make a new plan. It looks for the last time just before it sends the request, so an edit in the moment after that goes unnoticed.
+
+List and restore deleted sites:
+
+```sh
+spo admin deleted-site list
+spo admin deleted-site restore /sites/finance
+```
+
+A Microsoft 365 group does not return with its site. Restore the group in Microsoft Entra within 30 days.
+
+## Grant an app access to one site
+
+An app registered with `Sites.Selected` in Microsoft Entra has access to no sites until granted. Add a grant for one site:
+
+```sh
+spo admin app-grant add /sites/finance \
+  --app 00000000-0000-4000-8000-000000000007 \
+  --name "Invoice reader" \
+  --role read
+```
+
+Valid roles are `read`, `write`, `manage`, and `full-control`. See the grants with `spo admin app-grant list /sites/finance`, and take one away with `spo admin app-grant remove /sites/finance --app …`.
+
+All three `app-grant` commands require Microsoft Graph's `Sites.FullControl.All`. A person's usual sign-in lacks this permission; an app signing in with a certificate can hold it. SharePoint does not check `--name`; the app id counts. To change a role, remove the grant and add it again.
+
+Observed behaviour: with `read`, the app read the site, its files, and its lists. With `write`, it created and deleted a folder, and was refused the list of who has access.
+
+## Read and change tenant settings
+
+Inspect settings, then change one or more by repeating `--setting`:
+
+```sh
+spo admin settings get
+spo admin settings set --setting isLoopEnabled=false
+```
+
+A list value replaces the existing list; separate items with commas. The plan prints old values, new values, and the undo command. If Microsoft did not send an old value, the plan warns you and has no undo command. You cannot set `idleSessionSignOut` with `spo`.
+
+## Repair a library cut off by a sharing link
+
+Observed behaviour: after the first sharing link on a file or folder, the whole library gained permissions of its own that nobody asked for. Roles granted on the site later did not reach that library, and revoking the link did not undo the break.
+
+Find libraries with broken inheritance and restore them:
+
+```sh
+spo access broken /sites/finance
+spo access restore-inheritance "/sites/finance/Shared Documents"
+```
+
+Restoring inheritance makes the library follow the site again and removes other permissions unique to that library. The plan lists the people and groups that lose or gain a role given directly. It does not list the members of those groups. An `anyone` link still worked after restoring inheritance; other link kinds have not been tried. See [api-notes.md](api-notes.md) for what has been observed on live tenants.
