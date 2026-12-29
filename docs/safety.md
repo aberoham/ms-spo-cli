@@ -53,7 +53,7 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   `spo` cannot write yet are refused before anything is sent.
 - Columns for people, lookups, links and several choices are tested only against simulated servers. The plan
   names the person that `spo` found, and shows the row that a lookup will point to. `spo` refuses somebody
-  whom the site does not know, because making it know them is a change of its own. Values given for a column
+  whom SharePoint does not show on the site, because making it know them is a change of its own. Values given for a column
   that holds several replace the ones that are there.
 
 **Sharing links.** Links for an organisation have been made and revoked on a live tenant, on one file. The rest is

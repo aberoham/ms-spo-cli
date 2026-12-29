@@ -82,6 +82,7 @@ LastItemModifiedDate,RootFolder/ServerRelativeUrl";
 /// A column, which SharePoint calls a field.
 #[derive(Debug, Clone, Default)]
 pub struct Column {
+    pub id: Option<String>,
     /// The name in a row, which filters and `--field` take. It is the
     /// internal name, with `OData_` before one that starts with `_`.
     pub name: Option<String>,
@@ -108,6 +109,7 @@ impl Column {
                 .or_else(|| at(choices, &["results"])?.as_array())
         });
         Self {
+            id: text(value, &["Id"]),
             name: text(value, &["EntityPropertyName"]).or_else(|| text(value, &["InternalName"])),
             internal_name: text(value, &["InternalName"]),
             title: text(value, &["Title"]),
@@ -136,6 +138,8 @@ impl Column {
 /// Where a lookup column gets its values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LookupSource {
+    /// The id of the column, as in `Column`.
+    pub id: Option<String>,
     pub name: Option<String>,
     /// The id of the other list in braces, or `Self`.
     pub list: Option<String>,
@@ -149,6 +153,7 @@ impl LookupSource {
 
     pub fn read(value: &Value) -> Self {
         Self {
+            id: text(value, &["Id"]),
             name: text(value, &["EntityPropertyName"]).or_else(|| text(value, &["InternalName"])),
             list: text(value, &["LookupList"]),
             shows: text(value, &["LookupField"]),

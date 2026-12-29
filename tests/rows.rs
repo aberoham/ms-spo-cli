@@ -41,7 +41,7 @@ async fn ready(base_type: u8) -> Harness {
         column("Owner", "User", false), column("Team", "UserMulti", false),
         column("Project", "Lookup", false), column("Parts", "LookupMulti", false),
         column("Site", "URL", false), column("Tags", "MultiChoice", false),
-        column("Term", "TaxonomyFieldType", false), column("Modified", "DateTime", true),
+        column("Term", "TaxonomyFieldType", false), column("OwnerId", "Number", false), column("Modified", "DateTime", true),
     ]});
     let target = format!("{}/fields?$select={}", list(), Column::SELECT);
     harness.json(TENANT, &target, columns).await;
@@ -411,7 +411,7 @@ async fn known(harness: &Harness, address: &str, id: Option<u32>) {
             .replace('@', "%40")
     );
     let found: Vec<Value> = id
-        .map(|id| json!({"Id": id, "Title": address.split('@').next(), "LoginName": login}))
+        .map(|id| json!({"Id": id, "Title": address.split('@').next(), "LoginName": login, "PrincipalType": 1}))
         .into_iter()
         .collect();
     harness
@@ -508,19 +508,19 @@ async fn people_and_lookups_are_changed_and_emptied() {
     let harness = ready(0).await;
     let item = format!("{}/items(7)", list());
     let before = format!(
-        "{item}?$select=Id,OwnerId,TeamId,ProjectId,Site,Tags,Owner%2FTitle,Team%2FTitle,\
-         Project%2FTitle,FileSystemObjectType&$expand=Owner,Team,Project"
+        "{item}?$select=Id,OwnerId,TeamId,ProjectId,Site,Tags,Owner%2FId,Owner%2FTitle,\
+         Team%2FId,Team%2FTitle,Project%2FId,Project%2FTitle,FileSystemObjectType&$expand=Owner,Team,Project"
     );
     let old = json!({
-        "OwnerId": 5, "Owner": {"Title": "Sam"}, "TeamId": [5, 9],
-        "Team": [{"Title": "Sam"}, {"Title": "Alex"}], "ProjectId": 12,
-        "Project": {"Title": "Alpha"}, "Tags": ["Open"],
+        "OwnerId": 5, "Owner": {"Id": 5, "Title": "Sam"}, "TeamId": [5, 9],
+        "Team": [{"Id": 9, "Title": "Alex"}, {"Id": 5, "Title": "Sam"}], "ProjectId": 12,
+        "Project": {"Id": 12, "Title": "Alpha"}, "Tags": ["Open"],
         "Site": {"Url": "https://contoso.example/a", "Description": "A"},
     });
     harness
         .first(TENANT, &before, 1, row(&old, Some(TAG)))
         .await;
-    let source = json!({"value": [{"Id": "1", "EntityPropertyName": "Project",
+    let source = json!({"value": [{"Id": "Project", "EntityPropertyName": "Project",
                                    "LookupList": "Self", "LookupField": "Title"}]});
     let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
     harness.json(TENANT, &target, source).await;
@@ -545,7 +545,7 @@ async fn people_and_lookups_are_changed_and_emptied() {
     let effects = value["results"]["plan"]["effects"].to_string();
     for says in [
         r#"Owner: from \"Sam\" (id 5) to empty"#,
-        r#"Team: from \"Sam\", \"Alex\" (ids 5, 9) to empty"#,
+        r#"Team: from \"Sam\" (id 5), \"Alex\" (id 9) to empty"#,
         r#"Project: from \"Alpha\" (id 12) to empty"#,
     ] {
         assert!(effects.contains(says), "{says}: {effects}");
@@ -563,7 +563,10 @@ async fn a_person_or_row_that_is_not_there_is_not_written() {
     let harness = ready(0).await;
     known(&harness, "sam@contoso.example", None).await;
     let said = message(&harness, &create("Owner=sam@contoso.example")).await;
-    assert!(said.contains("does not know sam@contoso.example"), "{said}");
+    assert!(
+        said.contains("nobody on the site who signs in as sam@contoso.example"),
+        "{said}"
+    );
 
     let harness = ready(0).await;
     let missing = sharepoint_error(404, "-2130575338, System.ArgumentException");
@@ -593,4 +596,113 @@ async fn a_person_or_row_that_is_not_there_is_not_written() {
         .await;
     let said = message(&harness, &create("Project=12")).await;
     assert!(said.contains("which list Project"), "{said}");
+}
+
+/// Answers that contradict themselves or are not whole. No write is mounted.
+#[tokio::test]
+async fn an_unclear_answer_about_people_and_lookups_stops_the_write() {
+    let message = async |harness: &Harness, args: &[&str]| {
+        let error = harness.run(args).await.expect(1).json();
+        error["error"]["message"].as_str().unwrap().to_owned()
+    };
+    // `Owner` is sent as `OwnerId`.
+    for fields in [
+        ["Owner=sam@contoso.example", "OwnerId=12"],
+        ["OwnerId=12", "Owner=sam@contoso.example"],
+    ] {
+        let harness = ready(0).await;
+        known(&harness, "sam@contoso.example", Some(5)).await;
+        let args = run("create", &["--field", fields[0], "--field", fields[1]]);
+        let said = message(&harness, &args).await;
+        assert!(said.contains("under the same name"), "{said}");
+    }
+    let harness = ready(0).await;
+    let group = "Owner=c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
+    let said = message(&harness, &run("create", &["--field", group])).await;
+    assert!(said.contains("signs in with"), "{said}");
+    let twice = [
+        "--field",
+        "Team=sam@contoso.example",
+        "--field",
+        "Team=Sam@contoso.example",
+    ];
+    let said = message(&harness, &run("create", &twice)).await;
+    assert!(said.contains("the same value twice"), "{said}");
+
+    let source = |id: &str| {
+        json!({"Id": id, "EntityPropertyName": "Project", "LookupList": format!("{{{OTHER}}}"),
+               "LookupField": "Title"})
+    };
+    let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
+    for answer in [
+        json!({"value": [source("Project"), source("Project")]}),
+        json!({"value": [source("another")]}),
+        json!({"value": [source("Project"), 42]}),
+    ] {
+        let harness = ready(0).await;
+        harness.json(TENANT, &target, answer).await;
+        let said = message(&harness, &run("create", &["--field", "Project=12"])).await;
+        assert!(said.contains("nothing was sent"), "{said}");
+    }
+
+    let item = format!("{}/items(7)", list());
+    let owner = format!(
+        "{item}?$select=Id,OwnerId,Owner%2FId,Owner%2FTitle,FileSystemObjectType&$expand=Owner"
+    );
+    let plain = |name: &str| format!("{item}?$select=Id,{name},FileSystemObjectType");
+    for (target, old, field) in [
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": {"Id": 9, "Title": "Alex"}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": {"results": [5]}}),
+            "Owner=",
+        ),
+        (owner, json!({"OwnerId": ""}), "Owner="),
+        (
+            plain("Site"),
+            json!({"Site": "https://contoso.example/a, A"}),
+            "Site=",
+        ),
+        (plain("Tags"), json!({"Tags": "Open"}), "Tags="),
+    ] {
+        let harness = ready(0).await;
+        harness.on(TENANT, &target, row(&old, Some(TAG))).await;
+        let said = message(&harness, &run("set", &["7", "--field", field])).await;
+        assert!(said.contains("in a form that spo does not know"), "{said}");
+    }
+}
+
+/// An empty text is not how a person is shown to be gone.
+#[tokio::test]
+async fn an_emptied_person_has_to_be_null() {
+    let harness = ready(0).await;
+    let item = format!("{}/items(7)", list());
+    let before = format!(
+        "{item}?$select=Id,OwnerId,Owner%2FId,Owner%2FTitle,FileSystemObjectType&$expand=Owner"
+    );
+    // The name may be missing: the person can have been deleted.
+    let old = json!({"OwnerId": 5});
+    harness.on(TENANT, &before, row(&old, Some(TAG))).await;
+    harness
+        .on_patch(
+            TENANT,
+            &item,
+            TAG,
+            &json!({"OwnerId": null}),
+            ResponseTemplate::new(204),
+        )
+        .await;
+    let after = format!("{item}?$select=Id,OwnerId,FileSystemObjectType");
+    harness
+        .on(TENANT, &after, row(&json!({"OwnerId": ""}), Some(NEWER)))
+        .await;
+    let run = harness.run(&run("set", &["7", "--field", "Owner="])).await;
+    let value = run.expect(4).json();
+    assert_eq!(value["results"]["check"], "different");
+    let effects = value["results"]["plan"]["effects"].to_string();
+    assert!(effects.contains("Owner: from id 5 to empty"), "{effects}");
 }
