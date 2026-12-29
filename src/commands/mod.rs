@@ -20,6 +20,7 @@ pub mod link_revoke_listed;
 pub mod link_write;
 pub mod list;
 pub mod new_place;
+mod other_ways;
 pub mod outside;
 pub mod recycle_bin;
 pub mod relocate;

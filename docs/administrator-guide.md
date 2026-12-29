@@ -248,6 +248,13 @@ spo link revoke-listed links.json --dry-run
 spo link revoke-listed links.json --yes --expect-digest <digest>
 ```
 
+Some people may need to keep access after a link ends. Give them a role of their own first. The plan for the link then says that they keep access:
+
+```sh
+spo access grant "/sites/finance/Docs/Budget.xlsx" --person sam@contoso.example --role Read
+spo link revoke "/sites/finance/Docs/Budget.xlsx" --id <linkId>
+```
+
 To choose by folder, use `select(.linkId and (.path | startswith("/sites/finance/Docs/2024/")))`; for one guest, `select(.linkId and .email == "pat@fabrikam.example")`. A link made for several people ends for all of them, and the plan names them. Access given to somebody directly, or through a group, is not a link: use `spo access revoke` or `spo group member remove`.
 
 ## Repair a library cut off by a sharing link

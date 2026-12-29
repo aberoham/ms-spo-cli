@@ -47,6 +47,7 @@ use crate::hosts::{self, Resource, TenantHosts};
 use crate::model::wire::text;
 use crate::origin::Origin;
 use crate::output::sanitize;
+use crate::quiet::Quiet;
 use crate::redact::{self, Redactor};
 use crate::routes::{Query, ReadPost, ReadRoute};
 use crate::safety::{ApprovedWrite, WritePlan};
@@ -236,6 +237,7 @@ pub struct Transport {
     clock: Arc<dyn Clock>,
     trace_failed: AtomicBool,
     waited: Mutex<Duration>,
+    pub quiet: Quiet,
 }
 
 impl std::fmt::Debug for Transport {
@@ -315,6 +317,7 @@ impl Transport {
             clock,
             trace_failed: AtomicBool::new(false),
             waited: Mutex::default(),
+            quiet: Quiet::default(),
         }
     }
 
@@ -536,7 +539,8 @@ impl Transport {
             let token = self.token(resource, &host, &mut *log).await?;
             self.log(&mut *log, &format!("{} {shown}", read_method(body)));
             let started = self.clock.elapsed();
-            let outcome = self.attempt(url, Some(token.expose()), body, maximum).await;
+            let asked = self.attempt(url, Some(token.expose()), body, maximum);
+            let outcome = self.quiet.watch(asked, &mut *log).await;
             drop(token);
             let took = self.clock.elapsed().saturating_sub(started).as_millis();
             self.record(url, body, &outcome, &mut *log);
@@ -614,6 +618,7 @@ impl Transport {
                             "Waiting {}, because {host} asked for it",
                             describe_wait(asked)
                         );
+                        self.quiet.spoke();
                     }
                     asked
                 }
@@ -710,7 +715,7 @@ impl Transport {
         if let Some(e_tag) = plan.if_match() {
             request = request.header(IF_MATCH, e_tag);
         }
-        let sent = request.send().await;
+        let sent = self.quiet.watch(request.send(), &mut *log).await;
         drop(token);
         let failed = |reason: &str, log: Log<'_>| {
             self.log(&mut *log, reason);
@@ -731,7 +736,8 @@ impl Transport {
         };
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let (received, cut) = match read_body(response, MAX_RESPONSE_BYTES).await {
+        let read = read_body(response, MAX_RESPONSE_BYTES);
+        let (received, cut) = match self.quiet.watch(read, &mut *log).await {
             Ok(received) => (received, None),
             Err(BodyFailure::Cut(reason)) => (Vec::new(), Some(reason)),
             Err(BodyFailure::TooLarge) => (Vec::new(), Some("the answer was too large".to_owned())),
@@ -995,7 +1001,8 @@ impl Transport {
                     // their length.
                     .header(ACCEPT_ENCODING, "identity")
                     .send();
-                match tokio::time::timeout(self.settings.timeout, request).await {
+                let request = tokio::time::timeout(self.settings.timeout, request);
+                match self.quiet.watch(request, &mut *log).await {
                     Ok(Ok(response)) => Ok(response),
                     Ok(Err(error)) => Err(transport_failure(&error)),
                     Err(_) => Err("the request timed out".to_owned()),
@@ -1048,14 +1055,17 @@ impl Transport {
                 let headers = response.headers().clone();
                 // Only for the code in it, so a body that does not arrive
                 // is no error of its own.
-                let body = tokio::time::timeout(
+                let read = tokio::time::timeout(
                     self.settings.timeout,
                     read_body(response, MAX_ERROR_BYTES),
-                )
-                .await
-                .ok()
-                .and_then(|read| read.ok())
-                .unwrap_or_default();
+                );
+                let body = self
+                    .quiet
+                    .watch(read, &mut *log)
+                    .await
+                    .ok()
+                    .and_then(|read| read.ok())
+                    .unwrap_or_default();
                 let asked = header(&headers, RETRY_AFTER.as_str())
                     .and_then(|value| retry_after(&value, self.clock.now()));
                 let error = self.refusal(
@@ -1089,10 +1099,10 @@ impl Transport {
     pub async fn wait_to_look(&self, asked: Option<Duration>, log: Log<'_>) {
         if let Some(asked) = asked.map(|asked| asked.min(MAX_RETRY_AFTER)) {
             self.log(
-                log,
+                &mut *log,
                 &format!("waiting {} ms before looking", asked.as_millis()),
             );
-            self.pause(asked).await;
+            self.pause(asked, log).await;
         }
     }
 
@@ -1128,9 +1138,11 @@ impl Transport {
     ) -> Fragment {
         let end = offset + bytes.len() as u64;
         let range = format!("bytes {offset}-{}/{total}", end.saturating_sub(1));
+        self.quiet.moved("sent", offset, Some(total));
         let sent = self
             .ask_unsigned(Method::PUT, session.unsigned(), Some((bytes, range)), log)
             .await;
+        self.quiet.arrived();
         let reply = match sent {
             Ok(reply) => reply,
             Err(NoAnswer {
@@ -1313,7 +1325,7 @@ impl Transport {
             }
         };
         let started = self.clock.elapsed();
-        let response = match request.send().await {
+        let response = match self.quiet.watch(request.send(), &mut *log).await {
             Ok(response) => response,
             Err(error) => {
                 let reason = transport_failure(&error);
@@ -1328,7 +1340,8 @@ impl Transport {
         };
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let body = match read_body(response, MAX_RESPONSE_BYTES).await {
+        let read = read_body(response, MAX_RESPONSE_BYTES);
+        let body = match self.quiet.watch(read, &mut *log).await {
             Ok(body) => body,
             // The status and the headers of a refusal are what matters.
             Err(_) if !(200..300).contains(&status) => Vec::new(),
@@ -1690,10 +1703,12 @@ impl Transport {
     fn log(&self, log: Log<'_>, line: &str) {
         if self.settings.verbose {
             let _ = writeln!(log, "[verbose] {line}");
+            self.quiet.spoke();
         }
     }
 
     fn log_reply(&self, reply: &Reply, took: u128, log: Log<'_>) {
+        self.quiet.answered();
         let correlation = correlation_id(&reply.headers);
         self.log(
             log,
@@ -1718,23 +1733,23 @@ impl Transport {
 
     async fn wait(&self, wait: Duration, attempt: u32, log: Log<'_>) {
         self.log(
-            log,
+            &mut *log,
             &format!(
                 "waiting {} ms before attempt {} of {MAX_ATTEMPTS}",
                 wait.as_millis(),
                 attempt + 1
             ),
         );
-        self.pause(wait).await;
+        self.pause(wait, log).await;
     }
 
     /// A wait for a busy server, which the summary of the run counts.
-    pub async fn pause(&self, wait: Duration) {
+    pub async fn pause(&self, wait: Duration, log: Log<'_>) {
         *self
             .waited
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) += wait;
-        self.clock.sleep(wait).await;
+        self.quiet.watch(self.clock.sleep(wait), log).await;
     }
 }
 

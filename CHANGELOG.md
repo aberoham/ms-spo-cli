@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.0-rc.18 - 2026-12-29
+
+- The plans of `link revoke` and `access revoke` say for each person who loses a way in whether another one is left there: a role
+  of their own, a SharePoint group, another link, or being an administrator of the site. Where that cannot be seen, such as in a security group,
+  the plan says so and why.
+- The plan of `link revoke-listed` counts for each person on how many of the links they are named.
+- A command that has been silent for 10 seconds of network time says on stderr that it is still working, and then every 30 seconds:
+  how many answers came so far, or how much of a file.
+- The plan of `link revoke` for a folder says that the link can also be on items below with permissions of their own.
+
 ## v0.1.0-rc.17 - 2026-12-29
 
 - `link revoke-listed` revokes the sharing links that a file names, such as a part of what `access outside --json` prints, under

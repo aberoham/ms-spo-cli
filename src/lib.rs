@@ -17,6 +17,7 @@ pub mod odata;
 pub mod origin;
 pub mod output;
 pub mod path;
+pub mod quiet;
 pub mod redact;
 pub mod routes;
 pub mod safety;

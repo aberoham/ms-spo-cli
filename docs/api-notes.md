@@ -354,6 +354,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `{"odata.null": true}` (Observed, on one site).
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
+- Since March 2018, guests count as "everyone" only if the tenant says so (Docs, support article 4089534).
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
   `spo-grid-all-users` is everyone except guests (Community).
 - A link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`. The kinds seen are `AnonymousView`,

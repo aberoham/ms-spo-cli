@@ -125,6 +125,7 @@ def groups(spo):
 
 def access(spo):
     """Permissions of their own on a folder and a file."""
+    spo.account = SETTINGS["app"]
     sites()
     here = f"{DOCS}/access"
     gone(here)
@@ -189,6 +190,7 @@ def row_access(spo):
 
 def links(spo):
     """Sharing links: for the organisation, for people, for anyone; one from a folder above."""
+    spo.account = SETTINGS["app"]
     sites()
     here, open_ = f"{DOCS}/links", "/Shared Documents/spo-live-links"
     gone(here)
@@ -202,8 +204,9 @@ def links(spo):
     spo("link", "create", f"{here}/a.txt", "--scope", "organization", "--yes")
     spo("link", "create", f"{here}/a.txt", "--scope", "organization", "--type", "edit",
         "--expires", "2036-01-31T09:00:00Z", "--yes")
-    spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", SAM, "--yes")
-    spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", KIM, "--to", SAM, "--yes")
+    for_sam = spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", SAM, "--yes")["results"]["result"]["id"]
+    for_two = spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", KIM, "--to", SAM,
+                  "--type", "edit", "--yes")["results"]["result"]["id"]
     spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", NOBODY, "--yes", expect=None)
     spo("link", "create", f"{here}/a.txt", "--scope", "anyone", "--yes", expect=1)
     above = spo("link", "create", here, "--scope", "organization", "--yes")["results"]["result"]["id"]
@@ -212,6 +215,9 @@ def links(spo):
     spo("link", "revoke", here, "--id", above, "--yes")
     spo("link", "revoke", f"{here}/a.txt", "--id", one, "--yes")
     spo("link", "revoke", f"{here}/a.txt", "--id", one, "--yes", expect=1)
+    # The plan says that the other link still lets one of them in, and then only that a link for the organisation is left.
+    spo("link", "revoke", f"{here}/a.txt", "--id", for_sam, "--yes")
+    spo("link", "revoke", f"{here}/a.txt", "--id", for_two, "--dry-run")
     spo("access", "show", f"{here}/a.txt")
     # One link was enough to give the whole library permissions of its own.
     spo("access", "broken", SITE, "--list", "Documents")
