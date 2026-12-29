@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 70,
+   "count": 71,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2514,6 +2514,12 @@
      },
      {
       "check": "admin site list",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site list --usage",
       "evidence": "",
       "section": "Commands",
       "status": "have"

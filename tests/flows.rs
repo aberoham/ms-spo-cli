@@ -2864,6 +2864,177 @@ async fn old_versions_are_told_and_sorted_by() {
     assert!(total.unwrap().ends_with(" 151"), "{table}");
 }
 
+/// When sites were last used comes from the admin center's own list. What it
+/// does not know is empty, and is never read as "not used".
+#[tokio::test]
+async fn the_use_of_the_sites() {
+    use ms_spo_cli::routes::ReadPost;
+    let id = |number: usize| format!("00000000-0000-4000-8000-{number:012}");
+    // The tests' clock stands in January 2026.
+    let site = |number: usize, created: i64| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"), "Title": "Finance",
+               "SiteId": id(number), "Template": "STS#3", "StorageUsage": 5,
+               "VersionSize": 0, "CreatedTime": format!("/Date({created})/")})
+    };
+    let old = 1_500_000_000_000;
+    let row = |number: usize, used: &str, files: &str| {
+        json!({"ID": number.to_string(), "SiteId": format!("{{{}}}", id(number).to_uppercase()), "LastActivityOn": used,
+               "NumOfFiles": "1,234", "NumOfFiles.": files, "PageViews.": "",
+               "SiteOwnerEmail": "sam@contoso.example", "DesignatedSiteOwnerEmail": ""})
+    };
+    let list = "/_api/SPO.Tenant/RenderAdminListData";
+    let first = ReadPost::SiteUse { after: None }.body();
+    let second = ReadPost::SiteUse {
+        after: Some("Paged=TRUE&p_ID=2".into()),
+    }
+    .body();
+    let next = "?Paged=TRUE&p_ID=2";
+    let one = json!([
+        row(1, "2025-12-30T00:00:00Z", "1234.0000"),
+        row(2, "2020-02-03T00:00:00Z", "7.0")
+    ]);
+    // Site 9 was deleted. Site 3 is not in it, and 4 has no activity.
+    let two = json!([row(9, "", ""), row(4, "", "")]);
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let young = harness.now().as_millisecond() - 1000;
+    let all = json!([site(1, old), site(2, old), site(3, old), site(4, young)]);
+    harness
+        .on_sites(&all_sites(false, "0"), sites_page(all, Value::Null))
+        .await;
+    harness
+        .on_write(
+            ADMIN,
+            list,
+            &first,
+            json_response(200, json!({"Row": one, "NextHref": next})),
+        )
+        .await;
+    harness
+        .on_write(
+            ADMIN,
+            list,
+            &second,
+            json_response(200, json!({"Row": two})),
+        )
+        .await;
+    let count = "/_api/SPO.Tenant/GetSPListItemCount";
+    harness
+        .on_write(
+            ADMIN,
+            count,
+            &json!({}),
+            json_response(200, json!({"value": 4})),
+        )
+        .await;
+    let run = async |more: &[&str]| {
+        let args = [&["admin", "site", "list", "--json"], more].concat();
+        let got = harness.run(&args).await.expect(0).json();
+        let shown: Vec<String> = got["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|site| {
+                site["webUrl"]
+                    .as_str()
+                    .unwrap()
+                    .rsplit('/')
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        (shown.concat(), got)
+    };
+    let (order, got) = run(&["--usage"]).await;
+    assert_eq!(order, "1234");
+    assert_eq!(got["results"][0]["fileCount"], 1234);
+    assert_eq!(got["results"][0]["pageViews"], Value::Null);
+    assert_eq!(got["results"][0]["ownerEmail"], "sam@contoso.example");
+    assert_eq!(got["results"][1]["lastActivity"], "2020-02-03T00:00:00Z");
+    assert_eq!(got["results"][2]["lastActivity"], Value::Null);
+    assert_eq!(run(&["--sort", "files"]).await.0, "1234");
+    assert_eq!(run(&["--sort", "activity"]).await.0, "3421");
+    // Nobody knows when 3 was used, so it is shown. 4 is too young for it.
+    assert_eq!(run(&["--inactive-days", "365"]).await.0, "23");
+
+    let args = ["admin", "site", "list", "--inactive-days", "365"];
+    let table = harness.run(&args).await.expect(0).stdout();
+    let unknown = table
+        .lines()
+        .find(|line| line.starts_with("without a known"));
+    assert!(unknown.unwrap().ends_with(" 1"), "{table}");
+
+    // Not whole, or not understood: said, and the sites are there.
+    let good = || json_response(200, json!({"Row": [row(1, "", "")]}));
+    let counted = |number: u64| json_response(200, json!({"value": number}));
+    for (answer, count_answer, says) in [
+        (good(), counted(2), "sent 1"),
+        // One entry twice does not make up for one that is missing.
+        (
+            json_response(200, json!({"Row": [row(1, "", ""), row(1, "", "")]})),
+            counted(2),
+            "sent 1",
+        ),
+        (
+            json_response(200, json!({"Row": [row(1, "", "-1.0")]})),
+            counted(1),
+            "NumOfFiles.",
+        ),
+        (good(), denied(), "failed"),
+        (
+            good(),
+            json_response(200, json!({})),
+            "did not say of how many",
+        ),
+        (
+            json_response(200, json!({"Row": [row(1, "gestern", "")]})),
+            counted(1),
+            "LastActivityOn",
+        ),
+        (
+            json_response(200, json!({"Row": [row(1, "", "viele")]})),
+            counted(1),
+            "NumOfFiles.",
+        ),
+        (
+            json_response(200, json!({"Row": [{"LastActivityOn": ""}]})),
+            counted(1),
+            "without the id",
+        ),
+        (
+            json_response(200, json!({"Row": [], "NextHref": "x"})),
+            counted(0),
+            "in the form this tool knows",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        let all = sites_page(json!([site(1, old)]), Value::Null);
+        harness.on_sites(&all_sites(false, "0"), all).await;
+        harness.on_write(ADMIN, list, &first, answer).await;
+        harness
+            .on_write(ADMIN, count, &json!({}), count_answer)
+            .await;
+        let args = ["admin", "site", "list", "--usage", "--json"];
+        let got = harness.run(&args).await.expect(4).json();
+        assert_eq!(got["count"], 1);
+        assert!(
+            got["outcome"]["reasons"].to_string().contains(says),
+            "{got}"
+        );
+    }
+
+    // The same page for ever ends.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let all = sites_page(json!([site(1, old)]), Value::Null);
+    harness.on_sites(&all_sites(false, "0"), all).await;
+    let again = || json_response(200, json!({"Row": [row(1, "", "")], "NextHref": next}));
+    harness.on_write(ADMIN, list, &first, again()).await;
+    harness.on_write(ADMIN, list, &second, again()).await;
+    let args = ["admin", "site", "list", "--usage"];
+    let run = harness.run(&args).await.expect(4);
+    assert!(run.stderr().contains("repeated a page"));
+}
+
 #[tokio::test]
 async fn the_storage_of_the_tenant() {
     let target = "/_api/StorageQuotas()?api-version=1.3.2";

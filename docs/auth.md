@@ -113,7 +113,8 @@ made for tests, with an app that may do everything (`Sites.FullControl.All`) and
 - The key must be RSA, in PKCS#8 form and without a password. For other files, the error names the
   `openssl` command that converts them.
 - There is no option for a client secret: SharePoint refuses tokens that were got with one (Docs).
-- For an app, `admin site list` asks Microsoft Graph, and has a line of its own in the table below.
+- For an app, `admin site list` asks Microsoft Graph, and has a line of its own in the table below. With `--template`, `--sort`,
+  `--usage` or `--inactive-days` it asks the administration: that is the line `admin site list --usage`.
 - `search` does not work for an app. The table below names the permissions for a person. For an app, the
   SharePoint ones are `Sites.Read.All`, `Sites.ReadWrite.All` and `Sites.FullControl.All`.
 
@@ -222,6 +223,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list`, for an app | `read` | `Sites.Read.All` | – | – | – |
+| `admin site list --usage` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site admin add` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site admin remove` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |

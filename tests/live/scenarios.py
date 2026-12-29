@@ -498,6 +498,8 @@ def app(spo):
     spo("admin", "site", "admins", SITE)
     spo("admin", "deleted-site", "list")
     spo("admin", "storage")
+    spo("admin", "site", "list", "--usage")
+    spo("admin", "site", "list", "--inactive-days", "1", "--sort", "versions")
     spo("admin", "settings", "get", expect=None)
     spo("admin", "settings", "get", "--all")
     spo("site", "list", expect=None)

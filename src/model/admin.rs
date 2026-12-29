@@ -133,6 +133,49 @@ pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
     Some((shown, read.odd))
 }
 
+/// What the admin center's own list knows about a site: its id, and what is
+/// added to it. Everything in that list is text; a number has its plain form
+/// under the name with a dot (Observed).
+pub fn site_use(row: &Value) -> Option<(String, Value, Vec<&'static str>)> {
+    let mut read = Reader {
+        from: row,
+        odd: Vec::new(),
+    };
+    let id = read.id("SiteId")?;
+    let mut number = |name: &'static str| {
+        read.one(name, |value| match value.as_str()? {
+            "" => Some(None),
+            // Such as `1234.00000000`.
+            text => {
+                let (whole, rest) = text.split_once('.').unwrap_or((text, ""));
+                let whole = i64::from(whole.parse::<u32>().ok()?);
+                rest.bytes()
+                    .all(|digit| digit == b'0')
+                    .then_some(Some(whole))
+            }
+        })
+        .flatten()
+    };
+    let files = number("NumOfFiles.");
+    let views = number("PageViews.");
+    let used = read
+        .one("LastActivityOn", |value| match value.as_str()? {
+            "" => Some(None),
+            text => text
+                .parse::<jiff::Timestamp>()
+                .ok()
+                .map(|time| Some(time.to_string())),
+        })
+        .flatten();
+    let added = json!({
+        "lastActivity": used,
+        "fileCount": files,
+        "pageViews": views,
+        "ownerEmail": read.text("DesignatedSiteOwnerEmail").or_else(|| read.text("SiteOwnerEmail")),
+    });
+    Some((id, added, read.odd))
+}
+
 /// What a tenant uses in one region, and the properties that could not be
 /// read. The names are those that the admin center's own answer has
 /// (Observed), and what each stands for is read from them (Derived).

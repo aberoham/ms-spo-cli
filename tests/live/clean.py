@@ -193,7 +193,9 @@ def write(recorded, out, scenarios=()):
                     not found[0].startswith("0000000000004000") for found in BARE_GUID.finditer(layer)
                     if not found[0].startswith("0" * 20)):
                 sys.exit(f"{raw.name}: a real id is left; nothing was written for it")
-        for found in ENCODED.findall(re.sub("00000000-0000-4000-8000-0000000000..", " ", text)):
+        # The administration's list of sites has the same address in every tenant, and is sent with `%5F` for `_`.
+        known = r"00000000-0000-4000-8000-0000000000..|%2FLists%2FDO%5FNOT%5FDELETE%5FSPLIST%5FTENANTADMIN%5FAGGREGATED%5FSITECOLLECTIONS"
+        for found in ENCODED.findall(re.sub(known, " ", text)):
             if any(len(part) >= 80 and not decoded(part) for part in found.split("/")):
                 sys.exit(f"{raw.name}: a long encoded text that no rule knows ({found[:12]}…, {len(found)} characters); nothing was written for it")
         (out / f"{raw.name}.json").write_text(text)

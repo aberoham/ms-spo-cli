@@ -208,6 +208,77 @@ async fn all_sites(
     ))
 }
 
+/// What the admin center knows about the use of the sites, and why it is not
+/// all. The list holds deleted sites as well.
+pub async fn site_use(transport: &Transport, log: Log<'_>) -> Result<(Vec<Value>, Option<String>)> {
+    let mut all: Vec<Value> = Vec::new();
+    let mut after: Option<String> = None;
+    let mut asked = std::collections::HashSet::new();
+    let short = loop {
+        let first = after.is_none();
+        let route = ReadPost::SiteUse {
+            after: after.clone(),
+        };
+        let (mut answer, correlation) = match transport.ask(&route, &mut *log).await {
+            Ok(answer) => answer,
+            Err(error) if first => return Err(error),
+            Err(error) => {
+                break Some(format!(
+                    "a later page of the use of the sites failed: {error}"
+                ))
+            }
+        };
+        match answer.get_mut("Row").map(Value::take) {
+            Some(Value::Array(rows)) => all.extend(rows),
+            _ if first => return Err(changed("the use of the sites", &correlation)),
+            _ => break Some(changed("the use of the sites", &correlation).to_string()),
+        }
+        match answer.get("NextHref") {
+            None | Some(Value::Null) => break None,
+            Some(next) => {
+                let next = next.as_str().and_then(|next| next.strip_prefix('?'));
+                let Some(next) = next.filter(|next| !next.is_empty()) else {
+                    break Some(changed("the use of the sites", &correlation).to_string());
+                };
+                if asked.len() >= MAX_PAGES || !asked.insert(next.to_owned()) {
+                    break Some(
+                        "SharePoint repeated a page before the use of the sites ended".to_owned(),
+                    );
+                }
+                after = Some(next.to_owned());
+            }
+        }
+    };
+    if short.is_some() {
+        return Ok((all, short));
+    }
+    // Two pages that overlap would hide that another entry is missing.
+    let different: std::collections::HashSet<String> =
+        all.iter().filter_map(|row| text(row, &["ID"])).collect();
+    // The list says that it ended, and its own count that nothing is missing.
+    let short = match transport.ask(&ReadPost::SiteUseCount, &mut *log).await {
+        Err(error) => Some(format!(
+            "asking of how many sites SharePoint knows the use failed: {error}"
+        )),
+        Ok((answer, _)) => {
+            let count = answer["value"]
+                .as_u64()
+                .or_else(|| answer["value"].as_str()?.parse().ok());
+            match count {
+                Some(count) if count > different.len() as u64 => Some(format!(
+                    "SharePoint knows of the use of {count} sites and sent {}",
+                    different.len()
+                )),
+                Some(_) => None,
+                None => {
+                    Some("SharePoint did not say of how many sites it knows the use".to_owned())
+                }
+            }
+        }
+    };
+    Ok((all, short))
+}
+
 /// Writes GUIDs and times as REST does. The older protocol has `/Guid(…)/`
 /// and `/Date(…)/`, with the milliseconds since 1970, or with the parts of a
 /// time without a zone, its month counted from 0. The year 1 stands for none

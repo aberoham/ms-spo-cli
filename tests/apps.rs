@@ -354,15 +354,25 @@ async fn an_app_lists_the_sites_through_graph() {
     let note = value["outcome"]["note"].as_str().unwrap();
     assert!(note.contains("made a short while ago"), "{note}");
 
-    // Refused, and not answered with nothing.
+    // Graph knows no template, so that needs the administration.
     let asked = harness.asked(GRAPH).await.len();
-    for template in ["GROUP#0", "SPSPERS#10"] {
-        let chosen = [&list[..], &["--template", template]].concat();
-        let error = harness.run(&chosen).await.expect(1).json();
-        let message = error["error"]["message"].as_str().unwrap();
-        assert!(message.contains("Leave out --template"), "{message}");
-    }
+    let chosen = [&list[..], &["--template", "GROUP#0"]].concat();
+    let error = harness.run(&chosen).await.expect(1).json();
+    assert_eq!(error["error"]["code"], "AccessLevelTooLow");
     assert_eq!(harness.asked(GRAPH).await.len(), asked);
+    let harness = Harness::new().await;
+    mount_tokens(&harness, &["Sites.FullControl.All"]).await;
+    mount_root(&harness).await;
+    login(&harness, &["--access", "admin-read"]).await.expect(0);
+    let made = json!([
+        {"Url": format!("https://{TENANT}/sites/1"), "Template": "GROUP#0"},
+        {"Url": format!("https://{TENANT}/sites/2"), "Template": "STS#3"},
+    ]);
+    harness
+        .on_sites(&all_sites(false, "0"), sites_page(made, Value::Null))
+        .await;
+    let value = harness.run(&chosen).await.expect(0).json();
+    assert_eq!(value["count"], 1);
 
     // What is not whole is not passed off as whole.
     let elsewhere = format!("https://{GRAPH}/v1.0/sites?$skiptoken=2");
