@@ -288,7 +288,10 @@ fn the_table_of_needs_matches_the_declarations() {
             "| `{}` | `{}` | {} | {} | {} | {} |",
             need.command,
             need.access.as_str(),
-            least(need.graph),
+            match need.graph_for_some_targets() {
+                [] => least(need.graph),
+                some => format!("{}, only for a sharing link or `--library`", least(some)),
+            },
             least(need.sharepoint),
             need.role.unwrap_or("–"),
             if need.per_site { "yes" } else { "–" },

@@ -638,3 +638,64 @@ async fn a_role_that_is_not_clear_is_not_given() {
         assert_eq!(harness.written(TENANT).await, 0);
     }
 }
+
+/// Graph finds what a sharing link or `--library` names. A sign-in without
+/// its permission can still use every other target, and is told which not.
+#[tokio::test]
+async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
+    let words = "only for a sharing link or --library";
+    let harness = Harness::new().await;
+    for command in ["show", "mine", "grant", "revoke"] {
+        let help = harness.run(&["access", command, "--help"]).await.expect(0);
+        assert!(help.stdout().contains(words), "{}", help.stdout());
+    }
+    let help = harness.run(&["access", "broken", "--help"]).await;
+    assert!(!help.expect(0).stdout().contains("Graph   "));
+    drop(harness);
+
+    let site = format!("/v1.0/sites/{TENANT}:/sites/finance");
+    let args = [
+        "access",
+        "mine",
+        "--site",
+        "/sites/finance",
+        "--library",
+        "Documents",
+    ];
+    for (scope, told) in [("User.Read", true), ("User.Read Files.Read.All", false)] {
+        let harness = Harness::new().await;
+        harness.store_sign_in(Access::Read, scope);
+        harness
+            .on(GRAPH, &site, graph_error(403, "accessDenied"))
+            .await;
+        let error = harness.run(&args).await.expect(1);
+        let error = error.stderr();
+        assert_eq!(
+            error.contains("does not hold Files.Read.All"),
+            told,
+            "{error}"
+        );
+
+        let root = json!({"siteCollection": {"hostname": TENANT}});
+        harness.json(GRAPH, ROOT_SITE, root).await;
+        for host in [TENANT, MY] {
+            let user = json!({"Id": 1});
+            harness
+                .json(
+                    host,
+                    "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin",
+                    user,
+                )
+                .await;
+        }
+        let answer = harness.run(&["doctor", "--json"]).await.expect(0).json();
+        let checks = answer["results"]["checks"].as_array().unwrap();
+        for (command, takes_a_link) in [("access mine", true), ("access broken", false)] {
+            let one = checks.iter().find(|one| one["check"] == command).unwrap();
+            assert_eq!(one["status"], "unknown", "{one}");
+            let evidence = one["evidence"].as_str().unwrap();
+            let limited = evidence.contains("not for a sharing link or --library");
+            assert_eq!(limited, told && takes_a_link, "{evidence}");
+        }
+    }
+}

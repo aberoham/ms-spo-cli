@@ -173,13 +173,13 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
-| `access show` | `read` | – | `AllSites.Read` | – | yes |
-| `access mine` | `read` | – | `AllSites.Read` | – | yes |
+| `access show` | `read` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.Read` | – | yes |
+| `access mine` | `read` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
-| `access grant` | `write` | – | `AllSites.FullControl` | – | yes |
-| `access revoke` | `write` | – | `AllSites.FullControl` | – | yes |
-| `access break-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
-| `access restore-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
+| `access grant` | `write` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.FullControl` | – | yes |
+| `access revoke` | `write` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.FullControl` | – | yes |
+| `access break-inheritance` | `write` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.FullControl` | – | yes |
+| `access restore-inheritance` | `write` | `Files.Read.All`, only for a sharing link or `--library` | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 | `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |

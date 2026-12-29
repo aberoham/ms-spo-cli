@@ -35,6 +35,17 @@ pub const NEEDS: &[Need] = &[
     access_write::RESTORE,
 ];
 
+/// These take a sharing link or a path with `--library` too, and find what it
+/// names through Graph (`file::place`). `access broken` takes a site only.
+pub const TAKES_ANY_TARGET: &[&str] = &[
+    "access show",
+    "access mine",
+    "access grant",
+    "access revoke",
+    "access break-inheritance",
+    "access restore-inheritance",
+];
+
 #[derive(Debug, Clone, Subcommand)]
 pub enum AccessCommand {
     #[command(

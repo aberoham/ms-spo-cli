@@ -137,6 +137,17 @@ impl Need {
         self.command == "search"
     }
 
+    /// The Graph permissions, of which one is enough, for the targets that
+    /// only Graph can find: a sharing link, or a path with `--library`. The
+    /// command does without Graph for any other target, so `graph` is empty.
+    pub fn graph_for_some_targets(&self) -> &'static [&'static str] {
+        if commands::access::TAKES_ANY_TARGET.contains(&self.command) {
+            GRAPH_FILES
+        } else {
+            &[]
+        }
+    }
+
     /// The need for whoever signed in: an app takes another way for one
     /// command.
     pub fn for_sign_in(&self, credential: &Credential) -> Self {
@@ -168,6 +179,11 @@ impl Need {
         )];
         if let Some(least) = self.graph.first() {
             lines.push(format!("  Graph          {least}"));
+        }
+        if let Some(least) = self.graph_for_some_targets().first() {
+            lines.push(format!(
+                "  Graph          {least}, only for a sharing link or --library"
+            ));
         }
         if let Some(least) = self.sharepoint.first() {
             lines.push(format!("  SharePoint     {least}"));
@@ -270,6 +286,7 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             .unwrap_or(Resource::Tenant)
     };
     let sufficient = match resource {
+        Resource::Graph if need.graph.is_empty() => need.graph_for_some_targets(),
         Resource::Graph => need.graph,
         _ => need.sharepoint,
     };
