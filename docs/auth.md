@@ -178,17 +178,17 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `site list` | `read` | `Sites.Read.All` | – | – | – |
 | `site get` | `read` | `Sites.Read.All` | `AllSites.Read` | – | yes |
 | `site admins` | `read` | – | `AllSites.Read` | – | yes |
-| `file list` | `read` | `Files.Read.All` | – | – | yes |
-| `file get` | `read` | `Files.Read.All` | – | – | yes |
-| `file versions` | `read` | `Files.Read.All` | – | – | yes |
-| `file download` | `read` | `Files.Read.All` | – | – | yes |
+| `file list` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | – | – | yes |
+| `file get` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
+| `file versions` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
+| `file download` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
 | `file upload` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `file rename` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `file move` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `file copy` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `file delete` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `file rename` | `write` | `Files.ReadWrite.All` | `AllSites.Read`, for the address of an open document | – | yes |
+| `file move` | `write` | `Files.ReadWrite.All` | `AllSites.Read`, for the address of an open document | – | yes |
+| `file copy` | `write` | `Files.ReadWrite.All` | `AllSites.Read`, for the address of an open document | – | yes |
+| `file delete` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
 | `folder create` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `folder delete` | `write` | `Files.ReadWrite.All` | – | – | yes |
+| `folder delete` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | – | – | yes |
 | `list list` | `read` | – | `AllSites.Read` | – | yes |
 | `list get` | `read` | – | `AllSites.Read` | – | yes |
 | `list fields` | `read` | – | `AllSites.Read` | – | yes |
@@ -199,36 +199,36 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `item delete` | `write` | – | `AllSites.Write` | – | yes |
 | `search` | `read` | `Sites.Read.All` | – | – | – |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
-| `recycle-bin restore` | `write` | `Files.ReadWrite.All` | `AllSites.Write` | – | yes |
+| `recycle-bin restore` | `write` | `Sites.Read.All` | `AllSites.Write` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
 | `group member add` | `write` | – | `AllSites.FullControl` | – | yes |
 | `group member remove` | `write` | – | `AllSites.FullControl` | – | yes |
-| `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
-| `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
-| `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
-| `access show` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
-| `access mine` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.Read` | – | yes |
+| `link list` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
+| `link create` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
+| `link revoke` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
+| `access show` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
+| `access mine` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
-| `access grant` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
-| `access revoke` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
-| `access break-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
-| `access restore-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
+| `access grant` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
+| `access revoke` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
+| `access break-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
+| `access restore-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
-| `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list`, for an app | `read` | `Sites.Read.All` | – | – | – |
-| `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 <!-- needs:end -->
 
-The permission named is the least that is enough. A target given by `--library`, by a sharing link or
-by a path that Graph does not take directly is looked up through both APIs, so sign in with all the
-read permissions above. That `Files.Read.All` alone is enough for a sharing link is an assumption:
-this lookup has been seen to work with both read permissions, for the address of a file and of a
-library. Your own access counts as well: a permission lets the app act for you, and never gives you a
-site you could not open.
+The permission named is the least that is enough. A permission "for" a kind of target is needed besides, when
+the target is given that way. A path that Graph does not take directly is looked up through both APIs, for
+every command that uses Graph, so sign in with all the read permissions above. That `Files.Read.All` alone is
+enough for a sharing link is an assumption: this lookup has been seen to work with both read permissions, for
+the address of a file and of a library. Your own access counts as well: a permission lets the app act for you,
+and never gives you a site you could not open.
 
 ## Four hosts, four tokens
 

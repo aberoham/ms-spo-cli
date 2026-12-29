@@ -31,7 +31,7 @@ const fn need(command: &'static str) -> Need {
         resources: &[Resource::Admin],
         graph: &[],
         sharepoint: SHAREPOINT_ADMIN,
-        role: Some("SharePoint Administrator"),
+        role: Some("SharePoint Administrator or Global Reader"),
         per_site: false,
     }
 }

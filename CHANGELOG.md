@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+- `--help`, `doctor` and refusals now say that the `file`, `folder` and `link` commands need `Sites.Read.All` when
+  the target is named with `--library`. For the address of an open document they name `AllSites.Read`.
+- `recycle-bin restore` sends nothing when it could not look into the library that held the item. Before, a
+  "not found" for the address alone could count as a free name.
+- `recycle-bin restore` says that it needs `Sites.Read.All` on Microsoft Graph, which it only reads. It said
+  `Files.ReadWrite.All`.
 - `access show` says that it needs `AllSites.FullControl`, in its help, in `doctor` and when it is refused. It
   said `AllSites.Read`, with which SharePoint refuses it.
+- `link list` marks a link that has expired. Microsoft Graph goes on listing it.
+- The `admin` commands say that Global Reader is enough, and `doctor` checks the role for them.
+- Tried on a live tenant since rc.6, and it worked: `access show`, on a OneDrive, its library and files.
 - The manual page describes only commands that exist, and names the planned ones in a section of their own.
 - The guides say how to use more than one account and how to move to a higher access level, and the
   request to an administrator covers every kind of change.

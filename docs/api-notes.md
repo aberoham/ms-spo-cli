@@ -39,7 +39,7 @@ labels are those of [the specification](SPEC.md).
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
-| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Community. Observed: 403 to an ordinary member, on a site, a library and a file |
+| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Observed: 200 with full control, on a OneDrive, its library and files, where `access show` named the same people with the same roles as the page for permissions in a browser, and for links the same people as Graph; 403 to an ordinary member, on a site, a library and a file |
 | Where permissions are defined | REST `GET …/FirstUniqueAncestorSecurableObject` | Community |
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
@@ -221,13 +221,16 @@ sources before you plan a live test.
 
 | What is asked | Permission of the app | Evidence |
 |---|---|---|
-| Who was given what (`RoleAssignments`) | `AllSites.FullControl` | Derived; cli-microsoft365 for a file and a row (Community). Observed: 403 with `AllSites.Read`, on a site where the same account has full control in a browser. That full control is enough has not been seen |
+| Who was given what (`RoleAssignments`) | `AllSites.FullControl` | Observed, on a OneDrive: enough for the administrator of it, who gets 403 with `AllSites.Read`. cli-microsoft365 for a file and a row (Community) |
 | `HasUniqueRoleAssignments`, one's own `EffectiveBasePermissions` | `AllSites.Read` | One's own permissions, and the flag of a row: Observed. The flag of a list or site: Community (Windsor, in the research notes) |
 | Groups and their members, read | `AllSites.Read` | cli-microsoft365 (Community). The groups: Observed |
 | Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
-| The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host |
-| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community) |
+| The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
+| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community). `spo` also looks through Graph at the place that the item had |
+| A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
+| The libraries of a site whose id is known, and what is in them, through Graph | `Files.Read.All` | Docs |
+| `/shares`, read | `Files.ReadWrite` | Docs. Seen to work with `Files.Read.All` and `Sites.Read.All` together (Observed, Q13). That `Files.Read.All` alone is enough is an Assumption |
 
 ## Where the code accepts more than one answer
 
@@ -260,8 +263,9 @@ sources before you plan a live test.
 | Whether SharePoint refuses the id of a row that is not in the other list is not known | Reads that row first, and stops if it is not there. A lookup to a list in another site is refused for that reason (Assumption: not tried) | The message |
 | Which column is written when a list has a person or lookup column `Owner` and another column `OwnerId` is not known | Refuses to write either | The message |
 | No way to upload an empty file is documented | Refuses one | |
+| Graph goes on listing a link after it has expired, and SharePoint no longer names it among who was given what (Observed, for one link for the organisation) | `link list` marks it as expired | `expiresAt` in `--json` |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
-| The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
+| The `-admin` host needs a role besides `AllSites.FullControl` (Derived: without one, 403 for a site and its administrators) | Reports what it said | `spo doctor --json` |
 | A sign-in that SharePoint does not treat as an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
@@ -275,13 +279,13 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 
 | Question | How to find out | Answer |
 |---|---|---|
-| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | In part. `/_api/web/currentuser` on `-admin` answered 200 to an account with Global Reader and without SharePoint Administrator. No tenant data was asked for there. Microsoft's page on roles gives Global Reader the "Read APIs" of SharePoint (Docs) |
+| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo admin site list`, `site get`, `site admins`, `deleted-site list` and `settings get --all` | Yes, for reading. An account with Global Reader, and without SharePoint Administrator or Global Administrator, read the sites, the deleted sites, one site, its administrators and what `admin settings get --all` shows (Observed). It has other roles too, so that Global Reader is the one that counts is Derived; Microsoft's page on roles gives it the "Read APIs" of SharePoint (Docs). An account without any role got 403 for one site and its administrators, with the same permission in the token (Observed) |
 | Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Archived, on two sites: 423 from Graph, `notAllowed` with the inner code `resourceLocked`, and 403 without a body from SharePoint. Read-only, on one: 200 from both. Locked against everybody: not seen |
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | Microsoft names `AllSites.FullControl` (Docs) |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | |
 | Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | `High` 2147483647 and `Low` 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks the bit 262144, `AddAndCustomizePages` |
-| Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it. OneDrive: not seen |
+| Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it, and `-my` for a file on a OneDrive (Observed) |
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |

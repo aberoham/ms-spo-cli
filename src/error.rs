@@ -276,7 +276,10 @@ impl ErrorKind {
         let hresult = hresult_of(code);
         match (status, hresult) {
             (_, Some(hresult::LIST_VIEW_THRESHOLD)) => Self::ListViewThreshold,
-            (401 | 403, _) if claims_challenge => Self::ClaimsChallenge,
+            // Graph can say it in the code as well as in a header (Docs).
+            (401 | 403, _) if claims_challenge || code == "insufficient_claims" => {
+                Self::ClaimsChallenge
+            }
             (401, _) => Self::TokenRefused,
             (403, _) | (_, Some(hresult::ACCESS_DENIED)) => Self::AccessDenied,
             (404, _) | (_, Some(hresult::FILE_NOT_FOUND | hresult::PATH_NOT_FOUND)) => {

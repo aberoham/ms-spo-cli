@@ -1,6 +1,7 @@
 //! `link list`. `link_write.rs` has the commands that write.
 
 use clap::{Args, Subcommand};
+use jiff::Timestamp;
 
 use super::file::{ids, locate, Target, TargetArgs};
 use super::link_write::{self, LinkCreate, LinkRevoke};
@@ -12,7 +13,7 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::link::Link;
 use crate::model::wire::Item;
-use crate::output::OutputOptions;
+use crate::output::{OutputFormat, OutputOptions};
 use crate::path::{Named, Place, Typed};
 use crate::safety::Approval;
 use crate::surface::graph;
@@ -148,6 +149,21 @@ pub async fn place_of(
     super::file::place(env, session, &Target::Typed(typed)).await
 }
 
+/// When a link ends, and whether that has passed. Graph goes on listing a link
+/// that has expired (Observed).
+fn expiry(ends: &Option<String>, now: Timestamp) -> String {
+    let past = ends
+        .as_deref()
+        .and_then(|date| date.parse::<Timestamp>().ok())
+        .is_some_and(|end| end <= now);
+    let shown = cell(ends);
+    if past {
+        format!("{shown} (expired)")
+    } else {
+        shown
+    }
+}
+
 async fn list(
     env: &mut Env,
     options: &OutputOptions,
@@ -194,7 +210,11 @@ async fn list(
                 cell(&link.kind),
                 link.who(),
                 link.named().join(", "),
-                cell(&link.expires),
+                match options.format {
+                    OutputFormat::Table => expiry(&link.expires, env.clock.now()),
+                    // A script reads a date here.
+                    _ => cell(&link.expires),
+                },
                 yes_no(link.password),
                 if link.from_above { "yes" } else { "-" }.to_owned(),
                 cell(&link.address),

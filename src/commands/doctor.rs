@@ -176,8 +176,11 @@ pub async fn run(
     }
     let credential = session.provider.credential().await;
 
-    let settings = settings(env, session, &credential, &hosts, &mut completeness).await;
-    let role = settings.status;
+    let (settings, role) = settings(env, session, &credential, &hosts, &mut completeness).await;
+    let tenant = Tenant {
+        settings: settings.status,
+        role,
+    };
     checks.push(settings);
 
     let mut site_status = None;
@@ -190,9 +193,12 @@ pub async fn run(
         site_facts = facts;
     }
 
+    // The requests may have renewed a token.
+    let credential = session.provider.credential().await;
     for need in capability::needs() {
         if doctor.need.is_none_or(|wanted| wanted == need) {
-            let (status, evidence) = command(need, &credential, &hosts, role, site_status.as_ref());
+            let (status, evidence) =
+                command(need, &credential, &hosts, tenant, site_status.as_ref());
             checks.push(Check::new("Commands", need.command, status, evidence));
         }
     }
@@ -299,16 +305,30 @@ async fn host(env: &mut Env, session: &Session, resource: Resource) -> (Status, 
     }
 }
 
-/// Whether the tenant's settings can be read, which tells an administrator
-/// or Global Reader from everybody else.
+/// What Graph's answer about the tenant's settings showed.
+#[derive(Clone, Copy)]
+struct Tenant {
+    /// Whether they can be read.
+    settings: Status,
+    /// Whether the account is an administrator or Global Reader. Missing only
+    /// when a token that holds the permission was refused them.
+    role: Status,
+}
+
+/// Whether the tenant's settings can be read, and whether the account has one
+/// of the roles that they open for.
 async fn settings(
     env: &mut Env,
     session: &Session,
     credential: &Credential,
     hosts: &[(Resource, Status)],
     completeness: &mut Completeness,
-) -> Check {
-    let check = |status, evidence: String| Check::new("Tenant", "read settings", status, evidence);
+) -> (Check, Status) {
+    let judged = |status, role, evidence: String| {
+        let check = Check::new("Tenant", "read settings", status, evidence);
+        (check, role)
+    };
+    let check = |status, evidence: String| judged(status, Status::Unknown, evidence);
     if !credential.access.allows(Access::AdminRead) {
         return check(
             Status::Unknown,
@@ -327,10 +347,17 @@ async fn settings(
         );
     }
     match graph::tenant_settings(&session.transport, &mut env.stderr).await {
-        Ok(_) => check(Status::Have, "Microsoft Graph showed them".into()),
+        Ok(_) => judged(
+            Status::Have,
+            Status::Have,
+            "Microsoft Graph showed them".into(),
+        ),
         Err(error) if error.kind() == Some(ErrorKind::AccessDenied) => {
+            // The request may have renewed the token.
+            let credential = &session.provider.credential().await;
             let scope = credential.scope(Resource::Graph).unwrap_or_default();
-            if scope_holds(scope, GRAPH_SETTINGS) == Some(false) {
+            let holds = scope_holds(scope, GRAPH_SETTINGS);
+            if holds == Some(false) {
                 check(
                     Status::Missing,
                     format!(
@@ -344,21 +371,25 @@ async fn settings(
                     ),
                 )
             } else {
-                check(
-                    Status::Missing,
-                    if credential.is_app() {
-                        format!(
-                            "HTTP 403, and the token {}",
-                            match scope_holds(scope, GRAPH_SETTINGS) {
-                                Some(_) => "does hold a permission that is enough".to_owned(),
-                                None =>
-                                    format!("does not show whether it holds {}", GRAPH_SETTINGS[0]),
-                            },
-                        )
-                    } else {
-                        "HTTP 403: needs SharePoint Administrator or Global Reader".into()
-                    },
-                )
+                let untold = format!("does not show whether it holds {}", GRAPH_SETTINGS[0]);
+                match (credential.is_app(), holds) {
+                    (true, Some(_)) => check(
+                        Status::Missing,
+                        "HTTP 403, and the token does hold a permission that is enough".into(),
+                    ),
+                    (true, None) => {
+                        check(Status::Missing, format!("HTTP 403, and the token {untold}"))
+                    }
+                    (false, Some(_)) => judged(
+                        Status::Missing,
+                        Status::Missing,
+                        "HTTP 403: needs SharePoint Administrator or Global Reader".into(),
+                    ),
+                    (false, None) => check(
+                        Status::Missing,
+                        format!("HTTP 403, and the token {untold}, so the role is not known"),
+                    ),
+                }
             }
         }
         Err(error) => {
@@ -529,44 +560,80 @@ fn command(
     need: &Need,
     credential: &Credential,
     hosts: &[(Resource, Status)],
-    role: Status,
+    tenant: Tenant,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
-    let (status, mut evidence) = with_a_plain_target(need, credential, hosts, role, site);
-    let targets = need.graph_for_some_targets();
+    let (status, mut evidence) = with_a_plain_target(need, credential, hosts, tenant, site);
+    let targets = need.for_some_targets();
     if targets.is_empty() || status == Status::Missing {
         return (status, evidence);
     }
-    let closed =
-        |(host, answer): &(Resource, Status)| *host == Resource::Graph && *answer != Status::Have;
     let mut add = |target: &str, why: &str| {
         if !evidence.is_empty() {
             evidence.push_str("; ");
         }
         evidence.push_str(&format!("{target} may not work: {why}"));
     };
-    if hosts.iter().any(closed) {
-        add(
-            "--library or a sharing link",
-            "it depends on the graph host",
-        );
-        return (status, evidence);
-    }
-    let scope = credential.scope(Resource::Graph).unwrap_or_default();
-    let mut library_is_named = false;
-    for (target, sufficient) in targets {
-        if need.is_held(scope, sufficient) == Some(false) {
-            library_is_named |= *target == "--library";
-            let least = sufficient[0];
-            add(target, &format!("the graph token does not hold {least}"));
+    for resource in [Resource::Graph, Resource::Tenant] {
+        let targets: Vec<_> = targets
+            .iter()
+            .filter(|target| target.resource == resource)
+            .collect();
+        if targets.is_empty() {
+            continue;
         }
-    }
-    match site.map(|site| site.graph) {
+        // The command needs the host for every target, and that was said.
+        let always = need.resources.contains(&resource);
+        // A personal site is on a host of its own.
+        let host = match site {
+            Some(site) if resource == Resource::Tenant => site.resource,
+            _ => resource,
+        };
+        if hosts
+            .iter()
+            .any(|(known, answer)| *known == host && *answer != Status::Have)
+        {
+            if !always {
+                let names: Vec<_> = targets.iter().map(|target| target.target).collect();
+                add(
+                    &names.join(" or "),
+                    &format!("it depends on the {} host", host.as_str()),
+                );
+            }
+            continue;
+        }
+        let scope = credential.scope(host).unwrap_or_default();
+        let mut site_is_named = false;
+        for target in targets {
+            if need.is_held(scope, target.sufficient) == Some(false) {
+                site_is_named |= target.target != "a sharing link";
+                let least = capability::named_for(target.sufficient[0], credential.is_app());
+                add(
+                    target.target,
+                    &format!("the {} token does not hold {least}", host.as_str()),
+                );
+            }
+        }
         // One reason is enough, and the missing permission explains the rest.
-        _ if library_is_named => {}
-        Some(Status::Missing) => add("--library", "Graph does not show this site"),
-        Some(Status::Unknown) => add("--library", "whether Graph shows this site is not known"),
-        _ => {}
+        if always || site_is_named {
+            continue;
+        }
+        let (target, name, answer) = match resource {
+            Resource::Graph => ("--library", "Graph", site.map(|site| site.graph)),
+            _ => (
+                "the address of an open document",
+                "SharePoint",
+                site.map(|site| site.web),
+            ),
+        };
+        match answer {
+            Some(Status::Missing) => add(target, &format!("{name} does not show this site")),
+            Some(Status::Unknown) => add(
+                target,
+                &format!("whether {name} shows this site is not known"),
+            ),
+            _ => {}
+        }
     }
     (status, evidence)
 }
@@ -577,7 +644,7 @@ fn with_a_plain_target(
     need: &Need,
     credential: &Credential,
     hosts: &[(Resource, Status)],
-    role: Status,
+    tenant: Tenant,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
     let need = &need.for_sign_in(credential);
@@ -671,25 +738,29 @@ fn with_a_plain_target(
                 }),
             )
         } else {
-            (role, "from the tenant's settings".to_owned())
+            (tenant.settings, "from the tenant's settings".to_owned())
         };
     }
+    let administers = need.resources.contains(&Resource::Admin);
     if let Some(name) = need.role {
-        // What was tried also works for a Global Reader, so it does not
-        // prove the role that the `-admin` host may want.
-        if need.resources.contains(&Resource::Admin) {
-            return (
-                Status::Unknown,
-                format!("needs the role {name}, which doctor has no safe way to check"),
-            );
-        }
-        if role != Status::Have {
-            return (role, format!("needs the role {name}"));
+        match (tenant.role, tenant.settings) {
+            (Status::Missing, _) => return (Status::Missing, format!("needs the role {name}")),
+            (_, status) if !administers && status != Status::Have => {
+                return (status, "from the tenant's settings".to_owned())
+            }
+            (Status::Unknown, _) if administers => {
+                return (
+                    Status::Unknown,
+                    format!("needs the role {name}, which could not be checked"),
+                )
+            }
+            _ => {}
         }
     }
     if !need.per_site {
-        // The settings were read, which proves more than the token's words.
-        let proven = need.role.is_some() && role == Status::Have;
+        // Graph showed the settings, which proves more than its token's words.
+        // It proves nothing about the token for the administration.
+        let proven = need.role.is_some() && !administers;
         if let Some(untold) = untold.filter(|_| !proven) {
             return (Status::Unknown, untold);
         }
@@ -748,7 +819,14 @@ fn with_a_plain_target(
         // A file can be shared with someone who may not open its site.
         (
             Status::Unknown,
-            "this site is closed to the account; single files in it may be shared".to_owned(),
+            format!(
+                "{}; single files in it may be shared",
+                match (site.graph, site.web) {
+                    (Status::Missing, Status::Missing) => "this site is closed to the account",
+                    (Status::Missing, _) => "Graph does not show this site",
+                    _ => "SharePoint does not show this site",
+                }
+            ),
         )
     }
 }

@@ -346,6 +346,27 @@ async fn a_restore_does_not_replace_and_refuses_what_it_cannot_check() {
     let run = harness.run(&restore_args()).await.expect(1);
     assert_eq!(run.json()["error"]["code"], "AccessDenied");
 
+    // Neither is a 404 for the address when its library was not looked into.
+    let site = "/v1.0/sites/contoso.sharepoint.com:/sites/finance";
+    for (failing, answer) in [
+        (site, graph_error(404, "itemNotFound")),
+        (
+            "/v1.0/sites/S1/drives?$select=id,name,driveType,webUrl",
+            json_response(200, json!({"value": []})),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        harness.first(GRAPH, failing, 9, answer).await;
+        harness
+            .first(GRAPH, &at("a.pdf"), 9, graph_error(404, "itemNotFound"))
+            .await;
+        leads_to_the_old_place(&harness).await;
+        let in_bin = format!("{}?{SELECT}", bin("site"));
+        harness.json(TENANT, &in_bin, entry(1, "a.pdf")).await;
+        harness.run(&restore_args()).await.expect(1);
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+
     let mut another = entry(1, "a.pdf");
     another["Id"] = "00000000-0000-4000-8000-000000000032".into();
     let mut nowhere = entry(1, "a.pdf");
