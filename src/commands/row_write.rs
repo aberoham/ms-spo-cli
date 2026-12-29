@@ -255,6 +255,19 @@ impl Cell {
     }
 }
 
+impl Column {
+    /// The name under which a row holds what is written.
+    fn key(&self) -> Option<String> {
+        let name = self.name.as_deref()?;
+        let by_id = self.kind.as_deref().is_some_and(is_reference);
+        Some(if by_id {
+            format!("{name}Id")
+        } else {
+            name.to_owned()
+        })
+    }
+}
+
 /// Rows and people are named by a whole number.
 fn is_reference(kind: &str) -> bool {
     matches!(kind, "User" | "UserMulti" | "Lookup" | "LookupMulti")
@@ -325,6 +338,22 @@ impl On<'_> {
                     "SharePoint does not show {typed} as a column that people may write"
                 ));
             }
+            // `Owner` is sent as `OwnerId`. Which one SharePoint would write if
+            // that is a column too is not known, and reading it back would not
+            // show it.
+            let key = column.key().unwrap_or_default();
+            if let Some(other) = columns.iter().find(|other| {
+                other.name != column.name
+                    && other
+                        .key()
+                        .is_some_and(|other| other.eq_ignore_ascii_case(&key))
+            }) {
+                return refuse(&format!(
+                    "{typed} and {} are both {key} to SharePoint, and spo cannot tell which one it \
+                     would write",
+                    other.name.as_deref().unwrap_or_default()
+                ));
+            }
             let kind = column.kind.as_deref().unwrap_or_default();
             if texts.len() > 1 && !holds_several(kind) {
                 return refuse(&format!(
@@ -375,18 +404,6 @@ impl On<'_> {
                 warnings.push(format!(
                     "the value of {typed} holds characters that cannot be seen here: {}",
                     hidden.join(", ")
-                ));
-            }
-            // `Owner` is sent as `OwnerId`, which can be a column too.
-            let key = cell.key.as_str();
-            if let Some(other) = cells
-                .iter()
-                .find(|other| other.key.as_str().eq_ignore_ascii_case(key))
-            {
-                return refuse(&format!(
-                    "{} and {typed} go to SharePoint under the same name, {key}. Write them one \
-                     after the other",
-                    other.name.as_str()
                 ));
             }
             cells.push(cell);

@@ -41,7 +41,7 @@ async fn ready(base_type: u8) -> Harness {
         column("Owner", "User", false), column("Team", "UserMulti", false),
         column("Project", "Lookup", false), column("Parts", "LookupMulti", false),
         column("Site", "URL", false), column("Tags", "MultiChoice", false),
-        column("Term", "TaxonomyFieldType", false), column("OwnerId", "Number", false), column("Modified", "DateTime", true),
+        column("Term", "TaxonomyFieldType", false), column("Keeper", "User", false), column("KeeperId", "Number", false), column("Modified", "DateTime", true),
     ]});
     let target = format!("{}/fields?$select={}", list(), Column::SELECT);
     harness.json(TENANT, &target, columns).await;
@@ -605,16 +605,18 @@ async fn an_unclear_answer_about_people_and_lookups_stops_the_write() {
         let error = harness.run(args).await.expect(1).json();
         error["error"]["message"].as_str().unwrap().to_owned()
     };
-    // `Owner` is sent as `OwnerId`.
+    // `Keeper` is sent as `KeeperId`, which is a column too.
     for fields in [
-        ["Owner=sam@contoso.example", "OwnerId=12"],
-        ["OwnerId=12", "Owner=sam@contoso.example"],
+        &["--field", "Keeper=sam@contoso.example"][..],
+        &["--field", "KeeperId=12"],
+        &["--field", "KeeperId=12", "--field", "Keeper="],
     ] {
         let harness = ready(0).await;
-        known(&harness, "sam@contoso.example", Some(5)).await;
-        let args = run("create", &["--field", fields[0], "--field", fields[1]]);
-        let said = message(&harness, &args).await;
-        assert!(said.contains("under the same name"), "{said}");
+        let said = message(&harness, &run("create", fields)).await;
+        assert!(said.contains("both KeeperId to SharePoint"), "{said}");
+        let set = [&["7"], fields].concat();
+        let said = message(&harness, &run("set", &set)).await;
+        assert!(said.contains("both KeeperId to SharePoint"), "{said}");
     }
     let harness = ready(0).await;
     let group = "Owner=c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
