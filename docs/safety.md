@@ -52,15 +52,14 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 
-**Sharing links.** Links for an organisation have been made and revoked on a live tenant, on one file. The rest is
-tested only against simulated servers.
+**Sharing links.** Links for an organisation, and one for a named person, have been made and revoked on a live
+tenant, each on one file. The rest is tested only against simulated servers.
 
 - `link create` always says who may use the link: your organisation, anyone, or the people that you name. It
   never leaves that to the tenant's default. The plan warns if people outside the organisation can use it, or
   may be among those named. It cannot tell for certain who is a guest.
 - A link for named people is made with one request. The reference of Graph v1.0 does not have the part that names
-  them. It is not known yet
-  whether that part is heeded. So `spo` reads afterwards who the link is for, and exits 4 unless exactly those
+  them, though it was heeded for one person on a live tenant. So `spo` reads afterwards who the link is for, and exits 4 unless exactly those
   people are named. If the item has such links already, the plan names their people, and the approval covers them. It does not ask for a mail to them.
 - If an equal link exists, Microsoft Graph may give that one instead of a new one. The plan warns of it, as far
   as your account is shown the item's links.
