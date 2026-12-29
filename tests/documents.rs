@@ -290,7 +290,7 @@ fn the_table_of_needs_matches_the_declarations() {
             need.access.as_str(),
             match need.graph_for_some_targets() {
                 [] => least(need.graph),
-                some => format!("{}, only for a sharing link or `--library`", least(some)),
+                some => format!("{}, only for `--library` or a sharing link", least(some)),
             },
             least(need.sharepoint),
             need.role.unwrap_or("–"),

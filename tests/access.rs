@@ -643,7 +643,7 @@ async fn a_role_that_is_not_clear_is_not_given() {
 /// its permission can still use every other target, and is told which not.
 #[tokio::test]
 async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
-    let words = "only for a sharing link or --library";
+    let words = "Sites.Read.All, only for --library or a sharing link";
     let harness = Harness::new().await;
     for command in ["show", "mine", "grant", "revoke"] {
         let help = harness.run(&["access", command, "--help"]).await.expect(0);
@@ -662,7 +662,11 @@ async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
         "--library",
         "Documents",
     ];
-    for (scope, told) in [("User.Read", true), ("User.Read Files.Read.All", false)] {
+    for (scope, told) in [
+        ("User.Read", true),
+        ("User.Read Files.Read.All", true),
+        ("User.Read Sites.Read.All", false),
+    ] {
         let harness = Harness::new().await;
         harness.store_sign_in(Access::Read, scope);
         harness
@@ -671,7 +675,7 @@ async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
         let error = harness.run(&args).await.expect(1);
         let error = error.stderr();
         assert_eq!(
-            error.contains("does not hold Files.Read.All"),
+            error.contains("does not hold Sites.Read.All"),
             told,
             "{error}"
         );
@@ -694,7 +698,7 @@ async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
             let one = checks.iter().find(|one| one["check"] == command).unwrap();
             assert_eq!(one["status"], "unknown", "{one}");
             let evidence = one["evidence"].as_str().unwrap();
-            let limited = evidence.contains("not for a sharing link or --library");
+            let limited = evidence.contains("--library or a sharing link may not work");
             assert_eq!(limited, told && takes_a_link, "{evidence}");
         }
     }

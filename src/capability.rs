@@ -138,11 +138,14 @@ impl Need {
     }
 
     /// The Graph permissions, of which one is enough, for the targets that
-    /// only Graph can find: a sharing link, or a path with `--library`. The
-    /// command does without Graph for any other target, so `graph` is empty.
+    /// only Graph can find: a path with `--library`, whose site it looks up
+    /// (Docs), or a sharing link. For links Microsoft documents only write
+    /// permissions, and whether these do is not known (`docs/SPEC.md` Q13).
+    /// The command does without Graph for any other target, so `graph` is
+    /// empty.
     pub fn graph_for_some_targets(&self) -> &'static [&'static str] {
         if commands::access::TAKES_ANY_TARGET.contains(&self.command) {
-            GRAPH_FILES
+            GRAPH_SITES
         } else {
             &[]
         }
@@ -182,7 +185,7 @@ impl Need {
         }
         if let Some(least) = self.graph_for_some_targets().first() {
             lines.push(format!(
-                "  Graph          {least}, only for a sharing link or --library"
+                "  Graph          {least}, only for --library or a sharing link"
             ));
         }
         if let Some(least) = self.sharepoint.first() {

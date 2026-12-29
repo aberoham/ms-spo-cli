@@ -498,17 +498,26 @@ fn command(
 ) -> (Status, String) {
     let (status, mut evidence) = with_a_plain_target(need, credential, hosts, role, site);
     let sufficient = need.graph_for_some_targets();
+    let Some(least) = sufficient.first().filter(|_| status != Status::Missing) else {
+        return (status, evidence);
+    };
     let scope = credential.scope(Resource::Graph).unwrap_or_default();
-    if let (Some(least), Some(false)) = (sufficient.first(), need.is_held(scope, sufficient)) {
-        if status != Status::Missing {
-            if !evidence.is_empty() {
-                evidence.push_str("; ");
-            }
-            evidence.push_str(&format!(
-                "not for a sharing link or --library: the graph token does not hold {least}"
-            ));
-        }
+    let refused = |(host, answer): &(Resource, Status)| {
+        *host == Resource::Graph && *answer == Status::Missing
+    };
+    let why = if need.is_held(scope, sufficient) == Some(false) {
+        format!("the graph token does not hold {least}")
+    } else if hosts.iter().any(refused) {
+        "it depends on the graph host".to_owned()
+    } else if site.is_some_and(|site| site.graph == Status::Missing) {
+        "Graph does not show this site".to_owned()
+    } else {
+        return (status, evidence);
+    };
+    if !evidence.is_empty() {
+        evidence.push_str("; ");
     }
+    evidence.push_str(&format!("--library or a sharing link may not work: {why}"));
     (status, evidence)
 }
 

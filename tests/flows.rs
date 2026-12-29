@@ -154,6 +154,10 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
         );
         assert_eq!(check(&value, "Site", "sensitivity label").0, "unknown");
         assert_eq!(check(&value, "Commands", "file list").0, "have");
+        assert_eq!(
+            check(&value, "Commands", "access mine"),
+            ("have", "on this site")
+        );
         assert_eq!(value["results"]["siteFacts"]["lockIssue"], "Audit");
     }
 
@@ -170,6 +174,11 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     assert_eq!(check(&value, "Commands", "site get").0, "missing");
     // One file may still be shared.
     assert_eq!(check(&value, "Commands", "file get").0, "unknown");
+    let (_, evidence) = check(&value, "Commands", "access mine");
+    assert!(
+        evidence.contains("Graph does not show this site"),
+        "{evidence}"
+    );
 }
 
 /// An administrator, a Global Reader whom the admin host refuses, and an

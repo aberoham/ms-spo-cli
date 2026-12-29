@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- `--help`, `doctor` and the causes of a refusal now say that the `access` commands need a Microsoft Graph
-  permission when the target is a sharing link or is named with `--library`.
+- `--help` and `doctor` now say that the `access` commands need a Microsoft Graph permission when the target is
+  named with `--library` or is a sharing link. With `--library`, so does a refusal.
 - `admin settings get --all`: the tenant settings that the SharePoint admin center's own interface sends, with
   their names and values as they come. Without `--all` the command shows Graph's settings, as before.
 
