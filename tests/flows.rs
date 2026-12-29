@@ -2339,6 +2339,69 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
     }
 }
 
+/// The administration's settings come from its own host, and Graph is not
+/// asked. An answer in another form is an error, not an empty list.
+#[tokio::test]
+async fn all_settings_come_from_the_administration() {
+    let target = "/_api/SPO.Tenant";
+    let args = ["admin", "settings", "get", "--all"];
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness
+        .json(
+            ADMIN,
+            target,
+            json!({"odata.metadata": "x", "SharingCapability": 1, "LegacyAuthProtocolsEnabled": false,
+                   "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"],
+                   "CompatibilityRange": "15,15"}),
+        )
+        .await;
+    let table = harness.run(&args).await.expect(0).stdout();
+    let row = |name: &str| {
+        let line = table.lines().find(|line| line.starts_with(name)).unwrap();
+        line[name.len()..].trim().to_owned()
+    };
+    assert_eq!(row("SharingCapability"), "1");
+    assert_eq!(row("LegacyAuthProtocolsEnabled"), "false");
+    assert_eq!(row("NoAccessRedirectUrl"), "");
+    assert_eq!(row("DisabledWebPartIds"), "a, b");
+    let got = harness
+        .run(&[&args[..], &["--json"]].concat())
+        .await
+        .expect(0)
+        .json();
+    assert_eq!(
+        got["results"],
+        json!({"SharingCapability": 1, "LegacyAuthProtocolsEnabled": false, "NoAccessRedirectUrl": null,
+               "DisabledWebPartIds": ["a", "b"], "CompatibilityRange": "15,15"})
+    );
+    assert_eq!(harness.asked(ADMIN).await, [target, target]);
+
+    for answer in [
+        json!({}),
+        json!({"value": []}),
+        json!({"odata.metadata": "x"}),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        harness.json(ADMIN, target, answer).await;
+        let run = harness.run(&args).await.expect(1);
+        assert!(
+            run.stderr().contains("the tenant's settings"),
+            "{}",
+            run.stderr()
+        );
+    }
+
+    // The refusal names what this way needs, and not what Graph's does.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness.on(ADMIN, target, denied()).await;
+    let refused = harness.run(&args).await.expect(1);
+    assert!(!refused.stderr().contains("SharePointTenantSettings"));
+    let harness = Harness::signed_in(Access::Read).await;
+    let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+    assert_eq!(run.expect(1).json()["error"]["code"], "AccessLevelTooLow");
+    assert!(harness.asked(ADMIN).await.is_empty());
+}
+
 #[tokio::test]
 async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let site = |number: usize, template: &str| {

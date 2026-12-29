@@ -429,7 +429,12 @@ pub fn command() -> clap::Command {
         }
     }
     capability::needs().fold(Cli::command(), |command, need| {
-        let path: Vec<&str> = need.command.split(' ').collect();
+        // The need of an option goes below the need of its command.
+        let path: Vec<&str> = need
+            .command
+            .split(' ')
+            .filter(|word| !word.starts_with("--"))
+            .collect();
         add(command, &path, &need.help())
     })
 }

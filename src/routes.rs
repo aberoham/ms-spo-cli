@@ -216,6 +216,10 @@ pub enum ReadRoute {
     },
     TenantSettings,
 
+    // The administration, on the `-admin` host.
+    /// Every setting of the tenant.
+    AllSettings,
+
     // SharePoint REST, on the host of the place.
     /// The address of the web that contains a page, file or folder.
     WebOf(Place),
@@ -306,6 +310,7 @@ impl ReadRoute {
             | Self::ItemPermission { .. }
             | Self::Content { .. }
             | Self::TenantSettings => Resource::Graph,
+            Self::AllSettings => Resource::Admin,
             Self::WebOf(place)
             | Self::Web(place)
             | Self::SiteCollection(place)
@@ -386,6 +391,7 @@ impl ReadRoute {
             } => item(drive, i, &format!("permissions/{}", id(permission)?))?,
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
+            Self::AllSettings => "_api/SPO.Tenant".to_owned(),
             Self::WebOf(_) => "_api/SP.Web.GetWebUrlFromPageUrl(@v)".to_owned(),
             Self::Web(place) => api(place, "web"),
             Self::SiteCollection(place) => api(place, "site"),

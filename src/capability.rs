@@ -158,7 +158,14 @@ impl Need {
 
     /// The paragraph `--help` ends with.
     pub fn help(&self) -> String {
-        let mut lines = vec![format!("Needs:\n  access level   {}", self.access.as_str())];
+        let title = match self.command.split_once(" --") {
+            Some((_, option)) => format!("With --{option} it needs"),
+            None => "Needs".to_owned(),
+        };
+        let mut lines = vec![format!(
+            "{title}:\n  access level   {}",
+            self.access.as_str()
+        )];
         if let Some(least) = self.graph.first() {
             lines.push(format!("  Graph          {least}"));
         }

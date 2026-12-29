@@ -864,6 +864,7 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). **3.2** `admin site list` and `get` (R-29).
   Built, over REST. **3.3** `admin site admins`, `admin deleted-site list`. Built, over REST. In 3.0 REST
   named no next page for either list, so both say that they cannot tell whether they are complete. **3.4** `admin settings get --all`.
+  Built, over REST.
 
 The `-admin` API is undocumented; one route that cli-microsoft365 uses is
 under `SPOInternalUseOnly.Tenant`. It stays inside `surface/admin.rs`, tolerates unknown fields, and

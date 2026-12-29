@@ -32,6 +32,7 @@ labels are those of [the specification](SPEC.md).
 | Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound` |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
+| Every tenant setting, for a tenant administrator | REST `GET {admin}/_api/SPO.Tenant` | Observed: 200 |
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The sites, and the deleted sites, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters` and `…/GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
@@ -69,6 +70,10 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - Microsoft does not document `SPO.Tenant` on the `-admin` host. Both existing clients read a site's
   properties and administrators through it with a `POST` that changes nothing (Community).
 - It needs no form digest from a signed-in person (Observed).
+- A plain `GET` of `SPO.Tenant` answers with the tenant's settings in one object, more than 300 of them
+  (Observed, in one tenant). cli-microsoft365 reads them through CSOM (Community). Whether CSOM sends any that REST does not
+  is not known. The names are not Graph's, and many choices are numbers. `spo` shows them as they come, and takes an answer without
+  `SharingCapability` for an error.
 - Assumption: `includeDetail` true fills in more of the properties.
 - The service describes `GetSitePropertiesFromSharePointByFilters` and
   `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry

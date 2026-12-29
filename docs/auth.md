@@ -181,6 +181,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access break-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
 | `access restore-inheritance` | `write` | – | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
+| `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |

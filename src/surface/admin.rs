@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::error::{Result, SpoError};
 use crate::http::{Log, Transport};
 use crate::model::wire::text;
-use crate::routes::ReadPost;
+use crate::routes::{ReadPost, ReadRoute};
 
 fn changed(what: &str, correlation: &str) -> SpoError {
     let id = if correlation.is_empty() {
@@ -34,6 +34,17 @@ pub async fn site(transport: &Transport, address: &str, log: Log<'_>) -> Result<
     match id {
         Some(id) if text(&site, &["Url"]).is_some() => Ok((id, site)),
         _ => Err(changed("the site's id and address", &correlation)),
+    }
+}
+
+/// Every setting of the tenant that the administration sends, in one object.
+pub async fn settings(transport: &Transport, log: Log<'_>) -> Result<Value> {
+    let settings = transport.get(&ReadRoute::AllSettings, &[], log).await?;
+    // The clients that read these settings know this one.
+    if settings.get("SharingCapability").is_some() {
+        Ok(settings)
+    } else {
+        Err(changed("the tenant's settings", ""))
     }
 }
 

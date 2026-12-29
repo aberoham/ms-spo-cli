@@ -171,6 +171,7 @@ fn the_routes_are_exactly_these() {
             item: id(),
         },
         ReadRoute::TenantSettings,
+        ReadRoute::AllSettings,
         ReadRoute::WebOf(web()),
         ReadRoute::Web(web()),
         ReadRoute::SiteCollection(web()),
@@ -250,6 +251,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::ItemPermission { .. }
             | ReadRoute::Content { .. }
             | ReadRoute::TenantSettings
+            | ReadRoute::AllSettings
             | ReadRoute::WebOf(_)
             | ReadRoute::Web(_)
             | ReadRoute::SiteCollection(_)
@@ -298,6 +300,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/content",
             "graph /v1.0/admin/sharepoint/settings",
+            "contoso-admin /_api/SPO.Tenant",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
             "contoso /sites/a/_api/web",
             "contoso /sites/a/_api/site",
