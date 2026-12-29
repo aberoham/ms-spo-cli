@@ -92,7 +92,10 @@ jobs:
           fi
           rustc --version
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-      - run: cargo test --all-targets --locked
+      # The tests of `cargo test --all-targets --locked`, several programs at once.
+      - name: Test
+        shell: bash
+        run: python3 .github/scripts/run_tests.py
       - run: cargo build --release --locked
       - name: Smoke-test the release build
         shell: bash

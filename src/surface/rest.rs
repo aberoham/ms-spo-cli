@@ -9,7 +9,7 @@ use crate::error::{Result, SpoError};
 use crate::http::{Listing, Log, Transport};
 use crate::model::access::{Assignment, Role};
 use crate::model::group::{Group, Member};
-use crate::model::list::{Column, List};
+use crate::model::list::{Column, List, LookupSource};
 use crate::model::permission::PermissionMask;
 use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
@@ -248,6 +248,21 @@ pub async fn columns(
         web: web.clone(),
         list,
     };
+    transport.list(&route, &query, None, log).await
+}
+
+/// Where the lookup columns of a list get their values.
+pub async fn lookups(
+    transport: &Transport,
+    web: &Place,
+    list: ListRef,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::Columns {
+        web: web.clone(),
+        list,
+    };
+    let query = [("$select", LookupSource::SELECT)];
     transport.list(&route, &query, None, log).await
 }
 

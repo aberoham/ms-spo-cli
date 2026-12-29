@@ -3,6 +3,7 @@
 use clap::Args;
 use serde_json::{json, Map, Value};
 
+use super::group_write::{named, Who};
 use super::list::{shown, ListArgs, ListTarget};
 use super::Session;
 use crate::capability::{Need, SHAREPOINT_WRITE};
@@ -11,7 +12,8 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
-use crate::model::list::{row_json, Column, List};
+use crate::model::group::Member;
+use crate::model::list::{row_json, Column, List, LookupSource};
 use crate::odata::{is_moment, ODataField};
 use crate::output::{hidden_characters, OutputOptions};
 use crate::path::Place;
@@ -40,9 +42,12 @@ pub const VALUES: &str = "\
 Columns go by the names that 'spo list fields' shows. A value is sent as you \
 type it, for the type of its column: text and choices as they are, a number \
 such as 12.5, true or false for a yes/no column, and a date and time in UTC \
-such as 2026-01-31T09:00:00Z. Nothing after the = empties any but a \
-yes/no column. spo \
-cannot write other types yet, such as people, lookups and links.";
+such as 2026-01-31T09:00:00Z. A link is its address, then a space and the text \
+to show, which may be left out. A person is the address that they sign in with, \
+and has to be known to the site already. A lookup is the id of the row in the \
+other list. For a column that holds several values, repeat --field with the same \
+name; they replace the values that are there. Nothing after the = empties any \
+but a yes/no column. spo cannot write other types yet.";
 
 #[derive(Debug, Clone, Args)]
 pub struct Values {
@@ -50,7 +55,7 @@ pub struct Values {
         long = "field",
         value_name = "NAME=VALUE",
         required = true,
-        help = "Column to write and its new value; repeat it for more columns"
+        help = "Column to write and its new value; repeat it for more columns, or for more values of one that holds several"
     )]
     fields: Vec<String>,
 }
@@ -83,8 +88,8 @@ pub struct ItemSet {
     values: Values,
 }
 
-/// Names and values as typed. The types come from the list.
-type Typed = Vec<(ODataField, String)>;
+/// Names, each with the values typed for it. The types come from the list.
+type Typed = Vec<(ODataField, Vec<String>)>;
 
 impl Values {
     fn check(self) -> Result<Typed> {
@@ -99,16 +104,21 @@ impl Values {
                     "--field takes a column here, not a part of one such as Author/Title",
                 ));
             }
-            if values
-                .iter()
-                .any(|(other, _)| other.as_str().eq_ignore_ascii_case(name.as_str()))
+            // Whether the column holds several values is known only later.
+            match values
+                .iter_mut()
+                .find(|(other, _)| other.as_str().eq_ignore_ascii_case(name.as_str()))
             {
-                return Err(SpoError::message(format!(
-                    "--field names the column {} twice",
-                    name.as_str()
-                )));
+                Some((other, all)) if *other == name => all.push(value.to_owned()),
+                Some((other, _)) => {
+                    return Err(SpoError::message(format!(
+                        "--field names one column as {} and as {}",
+                        other.as_str(),
+                        name.as_str()
+                    )))
+                }
+                None => values.push((name, vec![value.to_owned()])),
             }
-            values.push((name, value.to_owned()));
         }
         Ok(values)
     }
@@ -204,7 +214,67 @@ struct On<'a> {
 /// One column and what is sent for it.
 struct Cell {
     name: ODataField,
+    /// Its name in a row: people and lookups are ids there, under another one.
+    key: ODataField,
+    kind: String,
     value: Value,
+    /// The new value for a person.
+    said: String,
+    /// The part of a person or of another row that says who or what it is.
+    part: Option<ODataField>,
+}
+
+impl Cell {
+    /// Whether a row shows what is sent. Only a text may be empty in two ways.
+    fn is(&self, found: &Value) -> bool {
+        if self.value.is_null() && (is_reference(&self.kind) || self.kind == "URL") {
+            found.is_null()
+        } else {
+            same(&self.value, found)
+        }
+    }
+
+    /// Whether a value from a row has a form that this type is known to have.
+    fn can_hold(&self, found: &Value) -> bool {
+        let id = |value: &Value| value.as_u64().is_some_and(|id| id > 0);
+        let all = |each: &dyn Fn(&Value) -> bool| {
+            found.is_null() || found.as_array().is_some_and(|all| all.iter().all(each))
+        };
+        match self.kind.as_str() {
+            "User" | "Lookup" => found.is_null() || id(found),
+            "UserMulti" | "LookupMulti" => all(&id),
+            "MultiChoice" => all(&Value::is_string),
+            "URL" => {
+                let shown = found.get("Description");
+                found.is_null()
+                    || found.get("Url").is_some_and(Value::is_string)
+                        && shown.is_none_or(|shown| shown.is_null() || shown.is_string())
+            }
+            _ => true,
+        }
+    }
+}
+
+impl Column {
+    /// The name under which a row holds what is written.
+    fn key(&self) -> Option<String> {
+        let name = self.name.as_deref()?;
+        let by_id = self.kind.as_deref().is_some_and(is_reference);
+        Some(if by_id {
+            format!("{name}Id")
+        } else {
+            name.to_owned()
+        })
+    }
+}
+
+/// Rows and people are named by a whole number.
+fn is_reference(kind: &str) -> bool {
+    matches!(kind, "User" | "UserMulti" | "Lookup" | "LookupMulti")
+}
+
+fn holds_several(kind: &str) -> bool {
+    matches!(kind, "MultiChoice" | "UserMulti" | "LookupMulti")
 }
 
 impl On<'_> {
@@ -251,8 +321,9 @@ impl On<'_> {
         }
         let columns: Vec<Column> = listing.items.iter().map(Column::read).collect();
         let mut warnings = Vec::new();
-        let mut cells = Vec::new();
-        for (name, text) in values {
+        let mut cells: Vec<Cell> = Vec::new();
+        let mut sources = None;
+        for (name, texts) in values {
             let typed = name.as_str();
             let Some(column) = columns
                 .iter()
@@ -267,35 +338,75 @@ impl On<'_> {
                     "SharePoint does not show {typed} as a column that people may write"
                 ));
             }
-            let value = value(column.kind.as_deref().unwrap_or_default(), text)
-                .or_else(|reason| refuse(&format!("{typed} {reason}")))?;
-            if column.kind.as_deref() == Some("Choice")
-                && !text.is_empty()
-                && !column
-                    .choices
-                    .iter()
-                    .flatten()
-                    .any(|choice| choice.as_str() == Some(text))
-            {
-                warnings.push(format!(
-                    "\"{text}\" is not one of the choices that {typed} offers. SharePoint may store \
-                     it all the same"
+            // `Owner` is sent as `OwnerId`. Which one SharePoint would write if
+            // that is a column too is not known, and reading it back would not
+            // show it.
+            let key = column.key().unwrap_or_default();
+            if let Some(other) = columns.iter().find(|other| {
+                other.name != column.name
+                    && other
+                        .key()
+                        .is_some_and(|other| other.eq_ignore_ascii_case(&key))
+            }) {
+                return refuse(&format!(
+                    "{typed} and {} are both {key} to SharePoint, and spo cannot tell which one it \
+                     would write",
+                    other.name.as_deref().unwrap_or_default()
                 ));
             }
-            if column.required == Some(true) && text.is_empty() {
+            let kind = column.kind.as_deref().unwrap_or_default();
+            if texts.len() > 1 && !holds_several(kind) {
+                return refuse(&format!(
+                    "{typed} holds one value, and --field gives {}",
+                    texts.len()
+                ));
+            }
+            if texts.len() > 1 && texts.iter().any(String::is_empty) {
+                return refuse(&format!(
+                    "--field gives {typed} values and empties it as well"
+                ));
+            }
+            let cell = if is_reference(kind) {
+                self.reference(env, column, name, texts, &mut sources)
+                    .await?
+            } else {
+                let value =
+                    value(kind, texts).or_else(|reason| refuse(&format!("{typed} {reason}")))?;
+                Cell {
+                    name: name.clone(),
+                    key: name.clone(),
+                    kind: kind.to_owned(),
+                    said: said(&value),
+                    value,
+                    part: None,
+                }
+            };
+            if matches!(kind, "Choice" | "MultiChoice") {
+                let offered = |text: &String| {
+                    let mut choices = column.choices.iter().flatten();
+                    choices.any(|choice| choice.as_str() == Some(text))
+                };
+                for text in texts
+                    .iter()
+                    .filter(|text| !text.is_empty() && !offered(text))
+                {
+                    warnings.push(format!(
+                        "\"{text}\" is not one of the choices that {typed} offers. SharePoint may \
+                         store it all the same"
+                    ));
+                }
+            }
+            if column.required == Some(true) && texts.iter().all(String::is_empty) {
                 warnings.push(format!("the list requires a value in {typed}"));
             }
-            let hidden = hidden_characters(text);
+            let hidden = hidden_characters(&texts.concat());
             if !hidden.is_empty() {
                 warnings.push(format!(
                     "the value of {typed} holds characters that cannot be seen here: {}",
                     hidden.join(", ")
                 ));
             }
-            cells.push(Cell {
-                name: name.clone(),
-                value,
-            });
+            cells.push(cell);
         }
         if new {
             let left_out: Vec<String> = columns
@@ -319,8 +430,230 @@ impl On<'_> {
         Ok((cells, warnings))
     }
 
-    async fn row(&self, env: &mut Env, id: u32, cells: &[Cell]) -> Result<(Value, Option<String>)> {
-        let mut fields: Vec<ODataField> = cells.iter().map(|cell| cell.name.clone()).collect();
+    /// People and rows of another list, by the ids that a row holds for them.
+    async fn reference(
+        &self,
+        env: &mut Env,
+        column: &Column,
+        name: &ODataField,
+        texts: &[String],
+        sources: &mut Option<Vec<LookupSource>>,
+    ) -> Result<Cell> {
+        let typed = name.as_str();
+        let kind = column.kind.as_deref().unwrap_or_default();
+        let people = kind.starts_with("User");
+        // The column of the other list, and the list.
+        let (list, shows) = if people {
+            (None, ODataField::parse("Title")?)
+        } else {
+            let (list, shows) = self.source(env, column, typed, sources).await?;
+            (Some(list), shows)
+        };
+        let mut ids: Vec<u32> = Vec::new();
+        let mut names = Vec::new();
+        let same_text = |a: &String, b: &String| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let repeated =
+            |(at, text): (usize, &String)| texts[..at].iter().any(|other| same_text(other, text));
+        if texts.iter().enumerate().any(repeated) {
+            return refuse(&format!("--field gives {typed} the same value twice"));
+        }
+        for text in texts.iter().filter(|text| !text.is_empty()) {
+            let (id, name) = match &list {
+                None => self.person(env, typed, text).await?,
+                Some(list) => self.other_row(env, typed, list, &shows, text).await?,
+            };
+            if ids.contains(&id) {
+                return refuse(&format!("--field gives {typed} the same value twice"));
+            }
+            ids.push(id);
+            names.push(name);
+        }
+        Ok(Cell {
+            name: name.clone(),
+            key: ODataField::parse(&format!("{typed}Id"))?,
+            kind: kind.to_owned(),
+            value: if holds_several(kind) {
+                json!(ids)
+            } else {
+                json!(ids.first())
+            },
+            said: if names.is_empty() {
+                "empty".to_owned()
+            } else {
+                names.join(", ")
+            },
+            part: Some(ODataField::parse(&format!("{typed}/{}", shows.as_str()))?),
+        })
+    }
+
+    /// Somebody whom the site knows. Making it know somebody is a change of
+    /// its own, which nobody asked for.
+    async fn person(&self, env: &mut Env, typed: &str, text: &str) -> Result<(u32, String)> {
+        // A login name with a claim can be a group's.
+        let who = match Who::parse(text) {
+            Ok(who) if !text.contains('|') => who,
+            _ => {
+                return refuse(&format!(
+                    "{typed} holds people: give the address that somebody signs in with, such as \
+                     sam@contoso.example"
+                ))
+            }
+        };
+        let listing = rest::site_user(
+            &self.session.transport,
+            &self.place,
+            &who.login,
+            &mut env.stderr,
+        )
+        .await?;
+        let found: Vec<Member> = listing.items.iter().map(Member::read).collect();
+        match found.as_slice() {
+            [one] if listing.stopped.is_none() && who.is(one) && one.kind() == "user" => {
+                match one.id.filter(|id| *id > 0) {
+                    Some(id) => Ok((id, named(one))),
+                    None => refuse(&format!("SharePoint did not give the id of {text}")),
+                }
+            }
+            [] if listing.stopped.is_none() => refuse(&format!(
+                "SharePoint shows you nobody on the site who signs in as {text}. The site may not \
+                 know them yet, and spo does not add people to a site"
+            )),
+            _ => refuse(&format!("SharePoint did not say clearly who {text} is")),
+        }
+    }
+
+    /// The list that a lookup column points to, and the column it shows.
+    async fn source(
+        &self,
+        env: &mut Env,
+        column: &Column,
+        typed: &str,
+        sources: &mut Option<Vec<LookupSource>>,
+    ) -> Result<(ListRef, ODataField)> {
+        let sources = match sources {
+            Some(sources) => sources,
+            None => {
+                let listing = rest::lookups(
+                    &self.session.transport,
+                    &self.place,
+                    self.id.clone(),
+                    &mut env.stderr,
+                )
+                .await?;
+                if let Some(reason) = listing.stopped {
+                    return refuse(&format!(
+                        "where the lookups of the list point could not all be read: {reason}"
+                    ));
+                }
+                sources.insert(listing.items.iter().map(LookupSource::read).collect())
+            }
+        };
+        let mut named = sources
+            .iter()
+            .filter(|source| source.name.as_deref() == Some(typed));
+        // It has to be the column whose type was read, and the only one.
+        let source = match (named.next(), named.next()) {
+            (Some(one), None) if one.id.is_some() && one.id == column.id => Some(one),
+            _ => None,
+        };
+        let list = source.and_then(|source| {
+            let list = source.list.as_deref()?;
+            if list.eq_ignore_ascii_case("self") {
+                return Some(self.id.clone());
+            }
+            ListRef::parse(list)
+                .ok()
+                .filter(|list| matches!(list, ListRef::Id(_)))
+        });
+        let shows = source.and_then(|source| {
+            let shows = source.shows.clone()?;
+            // As in `Column::name`.
+            let name = if shows.starts_with('_') {
+                format!("OData_{shows}")
+            } else {
+                shows
+            };
+            ODataField::parse(&name)
+                .ok()
+                .filter(|name| name.expanded().is_none())
+        });
+        match (list, shows) {
+            (Some(list), Some(shows)) => Ok((list, shows)),
+            _ => refuse(&format!(
+                "SharePoint did not say which list {typed} takes its values from"
+            )),
+        }
+    }
+
+    /// A row of the list that a lookup points to. It has to be there: whether
+    /// SharePoint would refuse one that is not is not known.
+    async fn other_row(
+        &self,
+        env: &mut Env,
+        typed: &str,
+        list: &ListRef,
+        shows: &ODataField,
+        text: &str,
+    ) -> Result<(u32, String)> {
+        let Some(id) = text
+            .parse::<u32>()
+            .ok()
+            .filter(|id| *id > 0 && id.to_string() == text)
+        else {
+            return refuse(&format!(
+                "{typed} points to a row of another list: give the id of that row, a whole number"
+            ));
+        };
+        let row = rest::row(
+            &self.session.transport,
+            &self.place,
+            list.clone(),
+            id,
+            std::slice::from_ref(shows),
+            false,
+            &mut env.stderr,
+        )
+        .await
+        .map_err(|error| {
+            let absent = error.is_absent();
+            error.context(if absent {
+                format!(
+                    "nothing was sent, because row {id} of the list that {typed} points to is \
+                     missing or hidden, or that list is in another site"
+                )
+            } else {
+                format!("nothing was sent, because the row that {typed} is to point to could not be read")
+            })
+        })?;
+        if row.get("Id").and_then(Value::as_u64) != Some(u64::from(id)) {
+            return refuse(&format!("SharePoint's answer is not row {id}"));
+        }
+        Ok((
+            id,
+            match row.get(shows.as_str()) {
+                Some(what) => format!("{} (row {id})", said(what)),
+                None => format!("row {id}, whose {} SharePoint did not show", shows.as_str()),
+            },
+        ))
+    }
+
+    /// With `parts`, also who or what the ids in the row stand for.
+    async fn row(
+        &self,
+        env: &mut Env,
+        id: u32,
+        cells: &[Cell],
+        parts: bool,
+    ) -> Result<(Value, Option<String>)> {
+        let mut fields: Vec<ODataField> = cells.iter().map(|cell| cell.key.clone()).collect();
+        if parts {
+            for part in cells.iter().filter_map(|cell| cell.part.as_ref()) {
+                if let Some(column) = part.expanded() {
+                    fields.push(ODataField::parse(&format!("{column}/Id"))?);
+                }
+                fields.push(part.clone());
+            }
+        }
         // Without columns SharePoint sends its own choice, this one included.
         if !fields.is_empty() {
             fields.push(ODataField::parse("FileSystemObjectType")?);
@@ -345,7 +678,7 @@ impl On<'_> {
 
     /// The row as it is now, with its version.
     async fn current(&self, env: &mut Env, id: u32, cells: &[Cell]) -> Result<(Value, String)> {
-        match self.row(env, id, cells).await? {
+        match self.row(env, id, cells, true).await? {
             // A weak tag may stay the same when the row changes.
             (_, Some(e_tag)) if e_tag.starts_with("W/") => {
                 refuse("SharePoint gave a version of the row that does not name one version")
@@ -370,7 +703,7 @@ impl On<'_> {
         effects.extend(
             cells
                 .iter()
-                .map(|cell| format!("{} will be {}", cell.name.as_str(), said(&cell.value))),
+                .map(|cell| format!("{} will be {}", cell.name.as_str(), cell.said)),
         );
         effects.push("To undo it, delete the row".to_owned());
         let plan = WritePlan::new(
@@ -411,7 +744,7 @@ impl On<'_> {
         let (check, row) = match id {
             Err(reason) => (Check::Unverified(reason), None),
             Ok(id) => {
-                let found = self.row(env, id, &cells).await;
+                let found = self.row(env, id, &cells, false).await;
                 let check = compare(&sent.answer, &found, &cells, id);
                 // Its id is known even if it could not be read.
                 let row = found.map_or_else(|_| json!({ "Id": id }), |(row, _)| row);
@@ -429,13 +762,32 @@ impl On<'_> {
         }
         if let Some(cell) = cells
             .iter()
-            .find(|cell| row.get(cell.name.as_str()).is_none())
+            .find(|cell| row.get(cell.key.as_str()).is_none())
         {
             return refuse(&format!(
                 "SharePoint did not show what {} holds now",
                 cell.name.as_str()
             ));
         }
+        // What the plan says about the old values, checked before anybody
+        // approves it.
+        let mut before = Vec::new();
+        for cell in &cells {
+            let old = &row[cell.key.as_str()];
+            let known = match &cell.part {
+                _ if !cell.can_hold(old) => None,
+                Some(part) => said_reference(old, &row, part),
+                None => Some(said(old)),
+            };
+            let Some(known) = known else {
+                return refuse(&format!(
+                    "SharePoint showed what {} holds now in a form that spo does not know",
+                    cell.name.as_str()
+                ));
+            };
+            before.push(known);
+        }
+        let mut before = before.into_iter();
         let mut effects = vec![format!(
             "Changes {} {id} of \"{}\" in {}",
             if self.list.is_library() {
@@ -449,12 +801,12 @@ impl On<'_> {
         // Only what changes is sent.
         cells.retain(|cell| {
             let name = cell.name.as_str();
-            let old = &row[name];
-            let stays = same(&cell.value, old);
+            let stays = cell.is(&row[cell.key.as_str()]);
+            let before = before.next().unwrap_or_default();
             effects.push(if stays {
-                format!("{name} is {} already and is not sent", said(old))
+                format!("{name} is {before} already and is not sent")
             } else {
-                format!("{name}: from {} to {}", said(old), said(&cell.value))
+                format!("{name}: from {before} to {}", cell.said)
             });
             !stays
         });
@@ -497,7 +849,7 @@ impl On<'_> {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
         };
-        let found = self.row(env, id, &cells).await;
+        let found = self.row(env, id, &cells, false).await;
         let check = compare(&sent.answer, &found, &cells, id);
         self.report(env, sent, &check, found.ok().map(|(row, _)| row))
     }
@@ -562,7 +914,7 @@ impl On<'_> {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
         };
-        let found = self.row(env, id, &[]).await.map(|_| ());
+        let found = self.row(env, id, &[], false).await.map(|_| ());
         let check = gone(&sent.answer, &found);
         self.report(env, sent, &check, Some(row))
     }
@@ -586,7 +938,7 @@ impl On<'_> {
 fn body(cells: &[Cell]) -> Value {
     cells
         .iter()
-        .map(|cell| (cell.name.as_str().to_owned(), cell.value.clone()))
+        .map(|cell| (cell.key.as_str().to_owned(), cell.value.clone()))
         .collect::<Map<_, _>>()
         .into()
 }
@@ -596,15 +948,84 @@ fn said(value: &Value) -> String {
     match value {
         Value::Null => "empty".to_owned(),
         Value::String(text) if text.is_empty() => "empty".to_owned(),
+        Value::Array(all) if all.is_empty() => "empty".to_owned(),
+        Value::Array(all) => all.iter().map(said).collect::<Vec<_>>().join(", "),
+        Value::Object(link) if link.contains_key("Url") => {
+            let part = |name: &str| link.get(name).unwrap_or(&Value::Null);
+            format!(
+                "{} shown as {}",
+                said(part("Url")),
+                said(part("Description"))
+            )
+        }
         other => other.to_string(),
     }
 }
 
-/// The JSON of a value for a column of this type, or why there is none.
-fn value(kind: &str, text: &str) -> std::result::Result<Value, String> {
+/// The ids that a row holds, with what they stand for if the row says it.
+/// None if the row contradicts itself or says it in an unknown form.
+fn said_reference(ids: &Value, row: &Value, part: &ODataField) -> Option<String> {
+    let listed = |value: &Value| match value {
+        Value::Null => Vec::new(),
+        Value::Array(all) => all.clone(),
+        one => vec![one.clone()],
+    };
+    let (column, name) = part.as_str().split_once('/')?;
+    let expanded = row.get(column).unwrap_or(&Value::Null);
+    if expanded.is_array() && !ids.is_array() && !ids.is_null() {
+        return None;
+    }
+    let ids = listed(ids);
+    let mut shown: Vec<(u64, Option<Value>)> = Vec::new();
+    for one in listed(expanded) {
+        let one = one.as_object()?;
+        // Nobody, or somebody of whom nothing is shown.
+        if one.values().all(Value::is_null) {
+            continue;
+        }
+        let id = one.get("Id")?.as_u64()?;
+        let held = ids.iter().any(|known| known.as_u64() == Some(id));
+        if !held || shown.iter().any(|(other, _)| *other == id) {
+            return None;
+        }
+        shown.push((id, one.get(name).cloned()));
+    }
+    if ids.is_empty() {
+        return Some("empty".to_owned());
+    }
+    let one = |id: &Value| {
+        let name = shown
+            .iter()
+            .find(|(known, _)| Some(*known) == id.as_u64())
+            .and_then(|(_, name)| name.as_ref());
+        match name {
+            Some(name) => format!("{} (id {id})", said(name)),
+            None => format!("id {id}"),
+        }
+    };
+    Some(ids.iter().map(one).collect::<Vec<_>>().join(", "))
+}
+
+/// The JSON of the values for a column of this type, or why there is none.
+/// Only a column of several values gets more than one.
+fn value(kind: &str, texts: &[String]) -> std::result::Result<Value, String> {
+    if kind == "MultiChoice" {
+        let choices: Vec<&String> = texts.iter().filter(|text| !text.is_empty()).collect();
+        let twice = |(at, text): (usize, &&String)| choices[..at].contains(text);
+        if choices.iter().enumerate().any(twice) {
+            return Err("gets the same choice twice".to_owned());
+        }
+        return Ok(json!(choices));
+    }
+    let text = texts.first().map_or("", String::as_str);
     match kind {
         "Text" | "Note" | "Choice" => Ok(text.into()),
-        "Number" | "Currency" | "DateTime" if text.is_empty() => Ok(Value::Null),
+        "Number" | "Currency" | "DateTime" | "URL" if text.is_empty() => Ok(Value::Null),
+        "URL" => link(text).ok_or_else(|| {
+            "holds a link: give a full web address, with its https, then a space and the \
+             text to show if you want one"
+                .to_owned()
+        }),
         "Number" | "Currency" => number(text).ok_or_else(|| {
             "holds numbers: give one with a point for decimals, at most 15 digits, and no exponent or zeros in \
              front, such as 12.5"
@@ -624,6 +1045,23 @@ fn value(kind: &str, text: &str) -> std::result::Result<Value, String> {
             "is a column of type {other}, which spo cannot write yet"
         )),
     }
+}
+
+/// An address and the text to show, which is the address if there is none.
+fn link(text: &str) -> Option<Value> {
+    let (address, shown) = text.split_once(' ').unwrap_or((text, ""));
+    let url = url::Url::parse(address).ok()?;
+    let web = matches!(url.scheme(), "https" | "http") && url.has_host();
+    // The parser would also mend `https:/` and turn a backslash.
+    let whole = address.split_once("://").is_some_and(|(scheme, rest)| {
+        scheme.eq_ignore_ascii_case(url.scheme()) && !rest.starts_with('/')
+    });
+    // The parser would pass over a line end or a tab inside it.
+    let plain = !address
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '\\');
+    let shown = if shown.is_empty() { address } else { shown };
+    (web && whole && plain).then(|| json!({"Url": address, "Description": shown}))
 }
 
 /// A number that SharePoint, which keeps 15 digits (Docs), can hold as typed.
@@ -646,7 +1084,21 @@ fn same(sent: &Value, found: &Value) -> bool {
         Value::String(text) => Some(text.replace("\r\n", "\n")),
         _ => None,
     };
+    // SharePoint may keep several values in an order of its own.
+    let several = |value: &Value| match value {
+        Value::Null => Some(Vec::new()),
+        Value::Array(all) => {
+            let mut all: Vec<String> = all.iter().map(Value::to_string).collect();
+            all.sort();
+            Some(all)
+        }
+        _ => None,
+    };
     match (sent, found) {
+        (Value::Array(_), _) => several(found) == several(sent),
+        (Value::Object(sent), Value::Object(found)) => ["Url", "Description"]
+            .iter()
+            .all(|part| sent.get(*part).is_some() && sent.get(*part) == found.get(*part)),
         (Value::Number(sent), Value::Number(found)) => sent.as_f64() == found.as_f64(),
         (Value::Bool(sent), Value::Bool(found)) => sent == found,
         _ => text(sent).is_some_and(|sent| text(found) == Some(sent)),
@@ -674,7 +1126,7 @@ fn compare(
             ))
         }
     };
-    let named = |wanted: &dyn Fn(&Cell) -> bool| {
+    let listed = |wanted: &dyn Fn(&Cell) -> bool| {
         let names: Vec<&str> = cells
             .iter()
             .filter(|cell| wanted(cell))
@@ -682,11 +1134,11 @@ fn compare(
             .collect();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let other = named(&|cell| {
-        row.get(cell.name.as_str())
-            .is_some_and(|found| !same(&cell.value, found))
+    let other = listed(&|cell| {
+        row.get(cell.key.as_str())
+            .is_some_and(|found| !cell.is(found))
     });
-    let silent = named(&|cell| row.get(cell.name.as_str()).is_none());
+    let silent = listed(&|cell| row.get(cell.key.as_str()).is_none());
     match (answer, other, silent) {
         (WriteAnswer::Unclear(reason), None, None) => Check::Unverified(format!(
             "the request got no clear answer ({reason}). Row {id} has the new values now. This \
@@ -737,6 +1189,10 @@ fn gone(answer: &WriteAnswer, found: &Result<()>) -> Check {
 mod tests {
     use super::*;
 
+    fn value(kind: &str, text: &str) -> std::result::Result<Value, String> {
+        super::value(kind, &[text.to_owned()])
+    }
+
     /// R-24: nothing turns one value into another on the way.
     #[test]
     fn a_value_has_the_type_of_its_column_and_not_of_its_look() {
@@ -773,9 +1229,41 @@ mod tests {
         for bad in ["2026-01-31", "31.01.2026", "2026-01-31T09:00:00+01:00"] {
             assert!(value("DateTime", bad).is_err(), "{bad}");
         }
-        for kind in ["User", "Lookup", "URL", "MultiChoice", "File", ""] {
+        for kind in ["TaxonomyFieldType", "File", ""] {
             assert!(value(kind, "x").is_err(), "{kind}");
         }
+    }
+
+    #[test]
+    fn links_and_several_choices_have_a_form_of_their_own() {
+        let link = |address: &str, shown: &str| Ok(json!({"Url": address, "Description": shown}));
+        let a = "https://contoso.example/a?b=1,2#c";
+        assert_eq!(value("URL", a), link(a, a));
+        assert_eq!(
+            value("URL", &format!("{a} Two  words")),
+            link(a, "Two  words")
+        );
+        assert_eq!(value("URL", ""), Ok(Value::Null));
+        for bad in [
+            "contoso.example",
+            "https:contoso.example/a",
+            "https:/contoso.example/a",
+            "https:\\\\contoso.example/a",
+            "javascript:alert(1)",
+            "/sites/a",
+            "https://",
+            " https://contoso.example/a",
+            "https://contoso.example/a\tb",
+        ] {
+            assert!(value("URL", bad).is_err(), "{bad:?}");
+        }
+        let several = |all: &[&str]| {
+            let all: Vec<String> = all.iter().map(|&text| text.to_owned()).collect();
+            super::value("MultiChoice", &all)
+        };
+        assert_eq!(several(&["Red", "a;#b"]), Ok(json!(["Red", "a;#b"])));
+        assert_eq!(several(&[""]), Ok(json!([])));
+        assert!(several(&["Red", "Red"]).is_err());
     }
 
     #[test]
@@ -784,6 +1272,12 @@ mod tests {
             (json!("a\nb"), json!("a\r\nb")),
             (json!(""), Value::Null),
             (json!(3), json!(3.0)),
+            (json!([2, 10]), json!([10, 2])),
+            (json!([]), Value::Null),
+            (
+                json!({"Url": "u", "Description": "d"}),
+                json!({"Description": "d", "Url": "u", "x": 1}),
+            ),
         ] {
             assert!(same(&sent, &found), "{sent} {found}");
         }
@@ -792,6 +1286,11 @@ mod tests {
             (json!("7"), json!(7)),
             (json!(false), Value::Null),
             (json!(0), Value::Null),
+            (json!([1]), json!(1)),
+            (json!([1]), json!([1, 2])),
+            (json!([1]), Value::Null),
+            (json!({"Url": "u", "Description": "d"}), Value::Null),
+            (json!({"Url": "u", "Description": "d"}), json!({"Url": "u"})),
             (json!("a"), json!("a ")),
         ] {
             assert!(!same(&sent, &found), "{sent} {found}");
