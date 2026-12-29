@@ -156,8 +156,8 @@ impl List {
         match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
             Ok(Some(true)) => {}
             Ok(Some(false)) => reasons.push(
-                "this account is not an administrator of the site, so SharePoint may have left \
-                 out what other people deleted"
+                "SharePoint does not treat this sign-in as an administrator of the site, so it \
+                 may have left out what other people deleted"
                     .to_owned(),
             ),
             Ok(None) => reasons.push(

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `doctor`, `access` and `recycle-bin list` no longer say that you are not an administrator of a site when
+  SharePoint only says so of the sign-in. It can say so to an administrator whose token does not hold
+  `AllSites.FullControl`.
+- An archived site is reported as such, with the code `SiteLocked`, and not as a file that someone has open.
+- `doctor` understands SharePoint's answer on a read-only site that has no record of you.
 - `--help` and `doctor` now say that the `access` commands need a Microsoft Graph permission when the target is
   named with `--library` or is a sharing link. With `--library`, so does a refusal.
 - `item create` and `item set` also write columns for people, lookups, links and several choices. Repeat

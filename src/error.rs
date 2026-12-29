@@ -259,6 +259,8 @@ pub enum ErrorKind {
     ListViewThreshold,
     FileLocked,
     CheckedOut,
+    /// Graph's answer for a whole site, such as an archived one.
+    SiteLocked,
     Changed,
     NameTaken,
     ClaimsChallenge,
@@ -282,6 +284,7 @@ impl ErrorKind {
             (412, _) => Self::Changed,
             (409, _) if code == "nameAlreadyExists" => Self::NameTaken,
             (423, Some(hresult::CHECKED_OUT)) => Self::CheckedOut,
+            (423, _) if code == "notAllowed" => Self::SiteLocked,
             (423, _) => Self::FileLocked,
             _ => Self::Other,
         }
@@ -306,6 +309,7 @@ impl ErrorKind {
             Self::ListViewThreshold => "ListViewThreshold",
             Self::FileLocked => "FileLocked",
             Self::CheckedOut => "CheckedOut",
+            Self::SiteLocked => "SiteLocked",
             Self::Changed => "Changed",
             Self::NameTaken => "AlreadyExists",
             Self::ClaimsChallenge => "ClaimsChallenge",
@@ -326,6 +330,10 @@ impl ErrorKind {
             }
             Self::FileLocked => "the file is locked, probably because someone has it open",
             Self::CheckedOut => "the file is checked out",
+            Self::SiteLocked => {
+                "the site is archived or locked, so nobody can open it; 'spo admin site get' shows \
+                 which to an administrator"
+            }
             Self::Changed => "the item changed since it was read; run the command again",
             Self::NameTaken => "something with that name is already there",
             Self::ClaimsChallenge => {

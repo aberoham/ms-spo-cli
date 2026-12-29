@@ -7,7 +7,9 @@ use serde_json::{json, Value};
 
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
-use crate::capability::{self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS};
+use crate::capability::{
+    self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS, SHAREPOINT_ADMIN,
+};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -122,7 +124,7 @@ fn judge(error: &SpoError) -> (Status, bool) {
         || is_answer(error)
         || matches!(
             error.kind(),
-            Some(ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge)
+            Some(ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge | ErrorKind::SiteLocked)
         )
         // Any other refusal by the identity platform: a policy, an
         // unknown host, an app that is not assigned.
@@ -426,16 +428,27 @@ async fn site(
             .ok()
             .and_then(|user| user.get("IsSiteAdmin"))
             .and_then(Value::as_bool);
-        let flag = |status: Option<bool>| match status {
-            Some(true) => Status::Have,
-            Some(false) => Status::Missing,
-            None => Status::Unknown,
-        };
+        // SharePoint also says no to an administrator whose token lacks full
+        // control (Observed on one site).
+        let scope = session.credential.scope(place.resource).unwrap_or_default();
+        let told = scope_holds(scope, SHAREPOINT_ADMIN) == Some(true);
         checks.push(Check::new(
             "Site",
             "site admin",
-            flag(admin),
+            match admin {
+                Some(true) => Status::Have,
+                Some(false) if told => Status::Missing,
+                _ => Status::Unknown,
+            },
             match (&user, admin) {
+                (Ok(_), Some(false)) if !told => format!(
+                    "SharePoint says no to this sign-in, but it can say so to an administrator \
+                     too when the token does not hold {}",
+                    SHAREPOINT_ADMIN[0]
+                ),
+                (Ok(user), None) if rest::is_nobody(user) => {
+                    "SharePoint has no record of you on this site".to_owned()
+                }
                 (Ok(_), Some(_)) => "from SharePoint's record of you on the site".to_owned(),
                 (Ok(_), None) => "SharePoint's answer did not say".to_owned(),
                 (Err(error), _) => error.to_string(),

@@ -84,6 +84,75 @@ async fn mount_site(harness: &Harness, admin: bool, high: &str, low: &str) {
         .await;
 }
 
+/// SharePoint says "no" to an administrator too when the token holds less than
+/// full control, and has no record at all of some.
+#[tokio::test]
+async fn doctor_does_not_take_a_no_about_an_administrator_for_certain() {
+    for (access, answer, status, why) in [
+        (
+            Access::Read,
+            json!({"IsSiteAdmin": false}),
+            "unknown",
+            "does not hold AllSites.FullControl",
+        ),
+        (
+            Access::AdminRead,
+            json!({"IsSiteAdmin": false}),
+            "missing",
+            "SharePoint's record of you",
+        ),
+        (
+            Access::Read,
+            json!({"odata.null": true}),
+            "unknown",
+            "has no record of you",
+        ),
+    ] {
+        let harness = Harness::signed_in(access).await;
+        let user = format!("{SITE}{CURRENT_USER}");
+        harness
+            .first(TENANT, &user, 9, json_response(200, answer))
+            .await;
+        mount_hosts(&harness).await;
+        if access == Access::AdminRead {
+            harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+            harness
+                .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+                .await;
+        }
+        mount_site(&harness, false, "176", "138612833").await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.json();
+        let (found, evidence) = check(&value, "Site", "site admin");
+        assert_eq!(found, status, "{evidence}");
+        assert!(evidence.contains(why), "{evidence}");
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(!reasons.contains("site admin"), "{reasons}");
+    }
+}
+
+/// An archived site: Graph says 423 with a code of its own, SharePoint 403.
+#[tokio::test]
+async fn doctor_says_that_a_whole_site_is_locked() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_hosts(&harness).await;
+    let site = format!("/v1.0/sites/{TENANT}:{SITE}");
+    harness
+        .on(GRAPH, &site, graph_error(423, "notAllowed"))
+        .await;
+    let empty = ResponseTemplate::new(403);
+    harness.on(TENANT, &format!("{SITE}{WEB}"), empty).await;
+    let args = ["doctor", "--site", SITE, "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    let (status, evidence) = check(&value, "Site", "through Graph");
+    assert_eq!(status, "missing");
+    assert!(
+        evidence.contains("the site is archived or locked"),
+        "{evidence}"
+    );
+    assert!(!evidence.contains("has it open"), "{evidence}");
+}
+
 async fn close_site(harness: &Harness) {
     harness
         .on(
@@ -144,7 +213,7 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
         let value = run.json();
         assert_eq!(
             check(&value, "Site", "site admin").0,
-            if admin { "have" } else { "missing" }
+            if admin { "have" } else { "unknown" }
         );
         assert_eq!(check(&value, "Site", "your permissions"), ("have", summary));
         assert_eq!(check(&value, "Site", "write locked"), ("have", "yes"));

@@ -613,6 +613,12 @@ async fn mine(
     };
     let hosts = session.hosts()?;
     let site_admin = user.get("IsSiteAdmin").and_then(Value::as_bool);
+    if site_admin != Some(true) {
+        completeness.note = Some(
+            "this is what SharePoint allows this sign-in; the account itself can be allowed more \
+             than spo was granted",
+        );
+    }
     let kind = kind_name(kind);
     let login = text(&user, &["LoginName"]);
     let results = json!({
@@ -795,8 +801,8 @@ async fn broken(
         if !matches!(admin, Ok(Some(true))) {
             scan.reasons.push(
                 if matches!(admin, Ok(Some(false))) {
-                    "this account is not an administrator of the site, so SharePoint may have \
-                     left out whole lists that it may not see"
+                    "SharePoint does not treat this sign-in as an administrator of the site, so \
+                     it may have left out whole lists"
                 } else {
                     "whether this account is an administrator of the site is not known; if it is \
                      not, SharePoint may have left out whole lists"

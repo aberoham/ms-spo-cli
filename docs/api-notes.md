@@ -158,7 +158,7 @@ All Observed:
 
 ## Recycle bin
 
-- To a member who is not an administrator of the site, `site/RecycleBin` answers 403,
+- To a sign-in that SharePoint does not treat as an administrator of the site, `site/RecycleBin` answers 403,
   `-2147024891, System.UnauthorizedAccessException`, and `web/RecycleBin` answers 200 with entries of
   the first stage (Observed). Whether it leaves any out is not known. An administrator's view: not
   seen.
@@ -180,9 +180,15 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 
 - With `OnlyAllowMembersViewMembership`, `/users` answers 403 to somebody who is not a member,
   `-2147024891, System.UnauthorizedAccessException` (Observed).
-- To somebody who is not an administrator of the site, `/siteusers` says `IsSiteAdmin: false` of
-  everybody, and the filter gives an empty list with 200. Neither says that anything is hidden
-  (Observed). Assumption: an administrator sees them all.
+- To a sign-in that SharePoint does not treat as an administrator of the site, `/siteusers` says
+  `IsSiteAdmin: false` of everybody, and the filter gives an empty list with 200. Neither says that
+  anything is hidden (Observed). Assumption: an administrator sees them all.
+- **A "no" is about the sign-in and not about the person.** The administration named an account as the
+  administrator of its own OneDrive. With a token for `AllSites.Read`, the same account got `IsSiteAdmin: false`
+  there, `EffectiveBasePermissions` without `ManagePermissions`, and a 403 for the recycle bin of the site
+  collection (Observed, on one site). Derived: SharePoint takes away what the app was not granted.
+- On a read-only site where the account has no record, `/web/currentuser` answers 200 with
+  `{"odata.null": true}` (Observed, on one site).
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
@@ -241,7 +247,7 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Question | How to find out | Answer |
 |---|---|---|
 | Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | In part. `/_api/web/currentuser` on `-admin` answered 200 to an account with Global Reader and without SharePoint Administrator. No tenant data was asked for there |
-| Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Locked and archived: not seen |
+| Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Archived, on two sites: 423 from Graph, `notAllowed` with the inner code `resourceLocked`, and 403 without a body from SharePoint. Read-only, on one: 200 from both. Locked against everybody: not seen |
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | |

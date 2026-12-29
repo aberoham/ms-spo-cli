@@ -381,7 +381,8 @@ pub async fn administrators(
         ),
         Ok(Some(true)) => {}
         Ok(Some(false)) => reasons.push(
-            "this account is not an administrator of the site, and SharePoint then hides who is"
+            "SharePoint does not treat this sign-in as an administrator of the site, and then hides \
+             who is"
                 .to_owned(),
         ),
         Ok(None) => reasons.push(
