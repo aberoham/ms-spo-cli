@@ -16,7 +16,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
-use crate::model::admin::{deleted_site, listed_site, site_json, Administrator};
+use crate::model::admin::{deleted_site, listed_site, site_json, storage, Administrator};
 use crate::model::wire::{graph_site, text};
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
@@ -63,6 +63,7 @@ pub const NEEDS: &[Need] = &[
         per_site: false,
     },
     need(ALL_SETTINGS),
+    need("admin storage"),
     need("admin site get"),
     need("admin site admins"),
     need("admin site list"),
@@ -86,6 +87,21 @@ pub enum AdminCommand {
         #[command(subcommand)]
         command: SettingsCommand,
     },
+    #[command(
+        about = "Show how much storage the tenant uses, and how much of it is old versions",
+        long_about = "\
+Show how much of its storage the tenant uses, how much of that is old versions \
+of files, and what is kept only for a retention policy or a hold. \
+'spo admin site list --sort versions' shows which sites have the old versions.
+
+It uses the SharePoint admin center's own interface, which Microsoft does not \
+document.",
+        after_help = "\
+Examples:
+  spo admin storage
+  spo admin storage --json"
+    )]
+    Storage,
     #[command(about = "Look at, make, change and delete sites as an administrator of the tenant")]
     Site {
         #[command(subcommand)]
@@ -156,7 +172,7 @@ pub struct AdminSites {
         long,
         value_enum,
         value_name = "BY",
-        help = "Put the sites that use the most storage first; not for an app"
+        help = "Put the sites that use the most storage first, or those with the most in old versions; not for an app"
     )]
     sort: Option<SiteOrder>,
 }
@@ -164,6 +180,7 @@ pub struct AdminSites {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum SiteOrder {
     Storage,
+    Versions,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -212,7 +229,8 @@ Examples:
     #[command(
         about = "List the sites of the tenant",
         long_about = "\
-List the sites of the tenant with their owner, storage, sharing and lock. It \
+List the sites of the tenant with their owner, storage, the part of it that \
+old versions of files take, sharing and lock. It \
 asks the administration, so it also shows sites that the signed-in account \
 cannot open. 'spo admin site get' has more about one site.
 
@@ -232,6 +250,7 @@ Microsoft does not document.",
 Examples:
   spo admin site list
   spo admin site list --sort storage
+  spo admin site list --sort versions
   spo admin site list --template GROUP#0 --json
   spo admin site list --with-onedrive"
     )]
@@ -297,6 +316,7 @@ Examples:
 /// A command whose arguments have been read, before any sign-in.
 pub enum Ready {
     Settings(SettingsArgs),
+    Storage,
     Site(Typed),
     Admins(Typed),
     Sites(AdminSites),
@@ -369,6 +389,7 @@ impl AdminCommand {
             Self::Settings {
                 command: SettingsCommand::Set(_),
             } => admin_write::SETTINGS_SET.command,
+            Self::Storage => "admin storage",
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(_) => "admin site get",
                 AdminSiteCommand::Admins(_) => "admin site admins",
@@ -395,6 +416,7 @@ impl AdminCommand {
             Self::Settings {
                 command: SettingsCommand::Set(args),
             } => Ready::Write(args.check()?),
+            Self::Storage => Ready::Storage,
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
                 AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
@@ -433,6 +455,7 @@ impl Ready {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
             Self::Settings(which) => settings_get(env, options, session, &which).await,
+            Self::Storage => tenant_storage(env, options, session).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,
             Self::Admins(typed) => site_admins(env, options, session, &typed).await,
             Self::Sites(which) => site_list(env, options, session, &which).await,
@@ -467,6 +490,128 @@ pub(super) async fn look(
     Ok((id, site))
 }
 
+/// What a new library of the site gets. Libraries that are there keep their
+/// own limits (Docs).
+fn version_limits(limits: &Value) -> String {
+    let number = |key: &str| limits[key].as_i64().filter(|number| *number > 0);
+    if limits["fromTenant"] == true {
+        return "those of the tenant".to_owned();
+    }
+    if limits["automatic"] == true {
+        return "automatic".to_owned();
+    }
+    let most = number("majorVersions").map(|number| format!("{number} major versions"));
+    let days = number("expireAfterDays").map(|days| format!("{days} days"));
+    most.into_iter().chain(days).collect::<Vec<_>>().join(", ")
+}
+
+fn nearest_megabyte(bytes: i64) -> i64 {
+    bytes.saturating_add(1 << 19) >> 20
+}
+
+/// `1058816 MB (1.0 TB)`.
+fn size(megabytes: i64) -> String {
+    let larger = |by: f64, unit: &str| {
+        let number = megabytes as f64 / by;
+        format!("{megabytes} MB ({number:.1} {unit})")
+    };
+    match megabytes {
+        ..1024 => format!("{megabytes} MB"),
+        1024..1_048_576 => larger(1024.0, "GB"),
+        _ => larger(1_048_576.0, "TB"),
+    }
+}
+
+/// The tenant's storage. The limit is the tenant's, and the rest is told for
+/// each region.
+async fn tenant_storage(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+) -> Result<Outcome> {
+    let (sent, short) = admin::storage(&session.transport, &mut env.stderr).await?;
+    let mut reasons: Vec<String> = short.into_iter().collect();
+    // 0 is the only kind that has been seen.
+    let other = sent.iter().filter(|region| region["QuotaType"] != 0);
+    let other = other.count();
+    if other > 0 {
+        reasons.push(format!(
+            "{other} entries are of a kind this tool does not know, and are left out"
+        ));
+    }
+    let mut regions = Vec::new();
+    for region in sent.iter().filter(|region| region["QuotaType"] == 0) {
+        let (region, odd) = storage(region);
+        if !odd.is_empty() {
+            reasons.push(format!(
+                "these properties came in a form this tool does not know: {}",
+                odd.join(", ")
+            ));
+        }
+        regions.push(region);
+    }
+    // A number that a region lacks is not passed off as nothing.
+    let mut total = |key: &str| -> Option<i64> {
+        let known: Vec<i64> = regions.iter().filter_map(|one| one[key].as_i64()).collect();
+        if known.len() < regions.len() || known.is_empty() {
+            reasons.push(format!("SharePoint did not say {key} for every region"));
+            return None;
+        }
+        Some(known.iter().fold(0, |sum, one| sum.saturating_add(*one)))
+    };
+    let used = total("usedMegabytes");
+    let versions = total("versionsMegabytes");
+    let held = total("preservationHoldMegabytes");
+    let held_onedrive = total("onedrivePreservationHoldMegabytes");
+    let archived = total("archivedMegabytes");
+    let mut limits = regions
+        .iter()
+        .map(|one| one["tenantLimitMegabytes"].as_i64());
+    let mut limit = limits.next().flatten();
+    if limit.is_none() || limits.any(|other| other != limit) {
+        limit = None;
+        reasons.push("SharePoint did not give one limit for the tenant".to_owned());
+    }
+    let shown = |number: Option<i64>| number.map_or_else(String::new, size);
+    let left = limit
+        .zip(used)
+        .map(|(limit, used)| limit.saturating_sub(used));
+    let fields = vec![
+        ("Limit", shown(limit)),
+        ("Used", shown(used)),
+        match left {
+            Some(left) if left < 0 => ("Over the limit by", size(left.saturating_neg())),
+            left => ("Left", shown(left)),
+        },
+        ("Old versions", shown(versions)),
+        ("Kept by a retention policy or hold", shown(held)),
+        ("The same in OneDrive", shown(held_onedrive)),
+        ("Archived", shown(archived)),
+    ];
+    let results = json!({
+        "limitMegabytes": limit,
+        "usedMegabytes": used,
+        "leftMegabytes": left,
+        "versionsMegabytes": versions,
+        "preservationHoldMegabytes": held,
+        "onedrivePreservationHoldMegabytes": held_onedrive,
+        "archivedMegabytes": archived,
+        "regions": regions,
+    });
+    let completeness = Completeness {
+        reasons,
+        ..Completeness::default()
+    };
+    deliver(
+        env,
+        options,
+        results,
+        1,
+        &completeness,
+        Human::Fields(fields),
+    )
+}
+
 async fn site_get(
     env: &mut Env,
     options: &OutputOptions,
@@ -492,6 +637,13 @@ async fn site_get(
         ("Owner's address", word("ownerEmail")),
         ("Storage used", megabytes("storageUsedMegabytes")),
         ("Storage limit", megabytes("storageLimitMegabytes")),
+        (
+            "Old versions",
+            results["versionsBytes"]
+                .as_i64()
+                .map_or_else(String::new, |bytes| size(nearest_megabyte(bytes))),
+        ),
+        ("Version limits", version_limits(&results["versionLimits"])),
         ("Sharing outside", word("sharing")),
         ("Lock", word("lockState")),
         ("Lock reason", word("lockIssue")),
@@ -616,7 +768,14 @@ async fn site_list(
         return sites_for_app(env, options, session, which).await;
     }
     const HEADERS: &[&str] = &[
-        "TITLE", "TEMPLATE", "OWNER", "USED MB", "SHARING", "LOCK", "URL",
+        "TITLE",
+        "TEMPLATE",
+        "OWNER",
+        "USED MB",
+        "VERSIONS MB",
+        "SHARING",
+        "LOCK",
+        "URL",
     ];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let template = which.template.as_deref();
@@ -661,11 +820,19 @@ async fn site_list(
             text(site, &["template"]).is_some_and(|has| has.eq_ignore_ascii_case(template))
         });
     }
-    if which.sort == Some(SiteOrder::Storage) {
-        // Those without a number go last.
-        sites.sort_by_key(|site| {
-            std::cmp::Reverse(site["storageUsedMegabytes"].as_i64().unwrap_or(-1))
-        });
+    if let Some(order) = which.sort {
+        let by = match order {
+            SiteOrder::Storage => "storageUsedMegabytes",
+            SiteOrder::Versions => "versionsBytes",
+        };
+        let untold = sites.iter().filter(|site| site[by].as_i64().is_none());
+        let untold = untold.count();
+        if untold > 0 {
+            reasons.push(format!(
+                "{untold} sites came without the number to sort by, and are last"
+            ));
+        }
+        sites.sort_by_key(|site| std::cmp::Reverse(site[by].as_i64().unwrap_or(-1)));
     }
     let rows = sites
         .iter()
@@ -676,6 +843,9 @@ async fn site_list(
                 word("template"),
                 word("owner"),
                 number(&site["storageUsedMegabytes"]),
+                site["versionsBytes"]
+                    .as_i64()
+                    .map_or_else(String::new, |bytes| nearest_megabyte(bytes).to_string()),
                 word("sharing"),
                 word("lockState"),
                 word("webUrl"),
@@ -683,16 +853,26 @@ async fn site_list(
         })
         .collect();
     let count = sites.len();
-    let known = || {
-        sites
-            .iter()
-            .filter_map(|site| site["storageUsedMegabytes"].as_i64())
+    let together = |key: &str| {
+        let known = || sites.iter().filter_map(|site| site[key].as_i64());
+        let sum = known().fold(0, i64::saturating_add);
+        let mut sum = if key.ends_with("Bytes") {
+            nearest_megabyte(sum)
+        } else {
+            sum
+        }
+        .to_string();
+        let untold = count - known().count();
+        if untold > 0 {
+            sum.push_str(&format!(" (no number came for {untold})"));
+        }
+        sum
     };
-    let mut used = known().fold(0, i64::saturating_add).to_string();
-    let untold = count - known().count();
-    if untold > 0 {
-        used.push_str(&format!(" (no number came for {untold})"));
-    }
+    let about = vec![
+        ("sites", count.to_string()),
+        ("used MB together", together("storageUsedMegabytes")),
+        ("old versions MB together", together("versionsBytes")),
+    ];
     deliver(
         env,
         options,
@@ -703,7 +883,7 @@ async fn site_list(
             ..Completeness::default()
         },
         Human::Table {
-            about: vec![("sites", count.to_string()), ("used MB together", used)],
+            about,
             headers: HEADERS,
             rows,
         },

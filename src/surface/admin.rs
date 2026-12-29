@@ -62,6 +62,25 @@ pub async fn settings(transport: &Transport, log: Log<'_>) -> Result<(Value, Opt
     Ok((settings, reason))
 }
 
+/// What the tenant uses of its storage, for each of its regions.
+pub async fn storage(transport: &Transport, log: Log<'_>) -> Result<(Vec<Value>, Option<String>)> {
+    // The admin center asks for this version (Observed).
+    let (mut answer, correlation) = transport
+        .get_with_id(&ReadRoute::StorageQuotas, &[("api-version", "1.3.2")], log)
+        .await?;
+    match answer.get_mut("value").map(Value::take) {
+        Some(Value::Array(regions)) if !regions.is_empty() => {
+            let more = names_more(&answer)
+                || counted(&answer).is_some_and(|count| count > regions.len() as u64);
+            Ok((
+                regions,
+                more.then(|| "SharePoint has more regions than it sent".to_owned()),
+            ))
+        }
+        _ => Err(changed("the tenant's storage", &correlation)),
+    }
+}
+
 /// Whether an answer names a next page.
 fn names_more(answer: &Value) -> bool {
     answer.as_object().is_some_and(|answer| {

@@ -223,6 +223,9 @@ pub enum ReadRoute {
     // The administration, on the `-admin` host.
     /// The settings of the tenant.
     AllSettings,
+    /// What the whole tenant uses of its storage. It is answered only with
+    /// an `api-version` (Observed).
+    StorageQuotas,
 
     // SharePoint REST, on the host of the place.
     /// The address of the web that contains a page, file or folder.
@@ -319,7 +322,7 @@ impl ReadRoute {
             | Self::ItemPermission { .. }
             | Self::Content { .. }
             | Self::TenantSettings => Resource::Graph,
-            Self::AllSettings => Resource::Admin,
+            Self::AllSettings | Self::StorageQuotas => Resource::Admin,
             Self::WebOf(place)
             | Self::WebOfInSite(place)
             | Self::Web(place)
@@ -403,6 +406,7 @@ impl ReadRoute {
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
             Self::AllSettings => "_api/SPO.Tenant".to_owned(),
+            Self::StorageQuotas => "_api/StorageQuotas()".to_owned(),
             Self::WebOfInSite(place) => api(
                 &Place {
                     resource: place.resource,

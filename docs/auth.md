@@ -217,6 +217,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access restore-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 | `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin storage` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |

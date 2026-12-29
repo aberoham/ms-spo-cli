@@ -36,7 +36,7 @@ OPERATION = re.compile(r"(/operations/)(?!\$)[^\"'\s]+")
 ENCODED = re.compile(r"[A-Za-z0-9+/_=%-]{80,}")
 PUID = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{16}(?![0-9A-Za-z])")
 # Ids that Microsoft documents and that are the same in every tenant.
-KNOWN = {"00000000-0000-0000-0000-000000000000", "268004ae-ef6b-4e9b-8425-127220d84719",
+KNOWN = {"00000000-0000-0000-0000-000000000000", "268004ae-ef6b-4e9b-8425-127220d84719", "b92aeee2-c92c-4b67-abcc-024e471bc140",
          "00000003-0000-0000-c000-000000000000",
          "00000003-0000-0ff1-ce00-000000000000"}
 # The ends of made-up ids. Each has a letter, so that it has a small and a capital form.

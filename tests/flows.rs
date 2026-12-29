@@ -2826,13 +2826,108 @@ async fn sites_are_sorted_by_storage() {
         harness.on_sites(&all_sites(false, start), answer).await;
     }
     let args = ["admin", "site", "list", "--sort", "storage"];
-    let table = harness.run(&args).await.expect(0).stdout();
+    // One came without a number, so the order is not whole.
+    let table = harness.run(&args).await.expect(4).stdout();
     let place = |text: &str| table.find(text).unwrap();
     assert!(
         table.contains("4000000005 (no number came for 1)"),
         "{table}"
     );
     assert!(place("/sites/3") < place("/sites/1") && place("/sites/1") < place("/sites/2"));
+}
+
+/// Old versions come in bytes, and the rest in megabytes.
+#[tokio::test]
+async fn old_versions_are_told_and_sorted_by() {
+    let site = |number: usize, versions: Value| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"), "Title": "Finance",
+               "Template": "STS#3", "StorageUsage": 5, "VersionSize": versions, "VersionCount": 7})
+    };
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    // The first two are the same in megabytes, and make one together.
+    let sites = json!([
+        site(1, json!(400_000)),
+        site(3, json!(400_001)),
+        site(2, json!("157286411"))
+    ]);
+    harness
+        .on_sites(&all_sites(false, "0"), sites_page(sites, Value::Null))
+        .await;
+    let args = ["admin", "site", "list", "--sort", "versions", "--json"];
+    let got = harness.run(&args).await.expect(0).json();
+    let bytes = |number: usize| got["results"][number]["versionsBytes"].as_i64();
+    assert_eq!(bytes(0), Some(157_286_411));
+    assert_eq!(bytes(1), Some(400_001));
+    assert_eq!(got["results"][1]["versionCount"], 7);
+    let table = harness.run(&args[..5]).await.expect(0).stdout();
+    let total = table.lines().find(|line| line.starts_with("old versions"));
+    assert!(total.unwrap().ends_with(" 151"), "{table}");
+}
+
+#[tokio::test]
+async fn the_storage_of_the_tenant() {
+    let target = "/_api/StorageQuotas()?api-version=1.3.2";
+    let region = |used: Value, kind: u8| {
+        json!({"GeoLocation": "NAM", "QuotaType": kind, "TenantStorageMB": "1000",
+               "GeoUsedStorageMB": used, "GeoUsedVersionSizeStorageMB": "150",
+               "GeoUsedPreservationHoldTotalSizeStorageMB": "3",
+               "GeoUsedPreservationHoldVersionSizeStorageMB": "1",
+               "GeoUsedOneDrivePreservationHoldTotalSizeStorageMB": "0",
+               "GeoUsedArchiveStorageMB": "0"})
+    };
+    for (sent, code, used, left) in [
+        (json!([region(json!("277"), 0)]), 0, json!(277), json!(723)),
+        // Two regions share one limit.
+        (
+            json!([region(json!("600"), 0), region(json!("700"), 0)]),
+            0,
+            json!(1300),
+            json!(-300),
+        ),
+        // What is not known is not nothing.
+        (
+            json!([region(json!("277"), 0), region(Value::Null, 0)]),
+            4,
+            Value::Null,
+            Value::Null,
+        ),
+        (
+            json!([region(json!("277"), 0), region(json!("5"), 1)]),
+            4,
+            json!(277),
+            json!(723),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        harness.json(ADMIN, target, json!({"value": sent})).await;
+        let got = harness.run(&["admin", "storage", "--json"]).await;
+        let got = got.expect(code).json();
+        assert_eq!(got["results"]["limitMegabytes"], 1000);
+        assert_eq!(got["results"]["usedMegabytes"], used);
+        assert_eq!(got["results"]["leftMegabytes"], left);
+        assert_eq!(got["outcome"]["complete"], code == 0);
+        if left == -300 {
+            let text = harness.run(&["admin", "storage"]).await.expect(0).stdout();
+            assert!(text.contains("Over the limit by"), "{text}");
+        }
+    }
+    // Limits that differ are no limit, and a count tells of a region that is
+    // not there.
+    let mut other = region(json!("5"), 0);
+    other["TenantStorageMB"] = json!("2000");
+    let one = region(json!("277"), 0);
+    for (sent, limit) in [
+        (json!({"value": [one, other]}), Value::Null),
+        (json!({"value": [one], "@odata.count": 2}), json!(1000)),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        harness.json(ADMIN, target, sent).await;
+        let got = harness.run(&["admin", "storage", "--json"]).await;
+        assert_eq!(got.expect(4).json()["results"]["limitMegabytes"], limit);
+    }
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness.json(ADMIN, target, json!({"value": []})).await;
+    harness.run(&["admin", "storage"]).await.expect(1);
 }
 
 /// A server that wants fewer requests has a code of its own, and its wait.

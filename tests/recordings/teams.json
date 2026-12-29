@@ -444,6 +444,14 @@
      "teamsConnected": false,
      "template": "STS#3",
      "title": "Under teams",
+     "versionCount": 0,
+     "versionLimits": {
+      "automatic": false,
+      "expireAfterDays": 0,
+      "fromTenant": true,
+      "majorVersions": 0
+     },
+     "versionsBytes": 0,
      "webUrl": "https://contoso.sharepoint.com/teams/spo-live-made"
     }
    }

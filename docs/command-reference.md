@@ -1084,6 +1084,24 @@ Needs:
 'spo doctor --for "access restore-inheritance"' checks these for your sign-in.
 ```
 
+## `spo admin storage`
+
+Show how much of its storage the tenant uses, how much of that is old versions of files, and what is kept only for a retention policy or a hold. 'spo admin site list --sort versions' shows which sites have the old versions.
+
+It uses the SharePoint admin center's own interface, which Microsoft does not document.
+
+```text
+Examples:
+  spo admin storage
+  spo admin storage --json
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator or Global Reader
+'spo doctor --for "admin storage"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## `spo admin site get`
 
 Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It asks the administration and not the site, so it should need no permission on the site itself.
@@ -1130,7 +1148,7 @@ Needs:
 
 ## `spo admin site list`
 
-List the sites of the tenant with their owner, storage, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
+List the sites of the tenant with their owner, storage, the part of it that old versions of files take, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
 
 An app that signs in as itself gets the sites from Microsoft Graph instead: their titles, addresses and ids, and whether each is a OneDrive. Graph says nothing of templates, so --template does not work there.
 
@@ -1142,12 +1160,13 @@ The list has no owner for the site of a Microsoft 365 group: those are the owner
 |---|---|
 | `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0; not for an app |
 | `--with-onedrive` | Ask for OneDrive sites too; a template of OneDrive sites needs this. For a person, if the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4 |
-| `--sort <BY>` | Put the sites that use the most storage first; not for an app |
+| `--sort <BY>` | Put the sites that use the most storage first, or those with the most in old versions; not for an app |
 
 ```text
 Examples:
   spo admin site list
   spo admin site list --sort storage
+  spo admin site list --sort versions
   spo admin site list --template GROUP#0 --json
   spo admin site list --with-onedrive
 
