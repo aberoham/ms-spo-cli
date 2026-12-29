@@ -49,6 +49,34 @@ pub const NEEDS: &[Need] = &[
     delete::FILE,
 ];
 
+/// The commands that find files through Graph and take `--library`.
+pub const TAKES_A_LIBRARY: &[&str] = &[
+    "file list",
+    "file get",
+    "file versions",
+    "file download",
+    "file delete",
+    "folder delete",
+    "link list",
+    "link create",
+    "link revoke",
+];
+
+/// The commands that find a file through Graph, and ask SharePoint first which
+/// one it is when its address names it only by an id.
+pub const TAKES_AN_OPEN_DOCUMENT: &[&str] = &[
+    "file get",
+    "file versions",
+    "file download",
+    "file rename",
+    "file move",
+    "file copy",
+    "file delete",
+    "link list",
+    "link create",
+    "link revoke",
+];
+
 #[derive(Debug, Clone, Subcommand)]
 pub enum FileCommand {
     #[command(

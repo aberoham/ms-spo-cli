@@ -562,40 +562,76 @@ fn command(
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
     let (status, mut evidence) = with_a_plain_target(need, credential, hosts, tenant, site);
-    let targets = need.graph_for_some_targets();
+    let targets = need.for_some_targets();
     if targets.is_empty() || status == Status::Missing {
         return (status, evidence);
     }
-    let closed =
-        |(host, answer): &(Resource, Status)| *host == Resource::Graph && *answer != Status::Have;
     let mut add = |target: &str, why: &str| {
         if !evidence.is_empty() {
             evidence.push_str("; ");
         }
         evidence.push_str(&format!("{target} may not work: {why}"));
     };
-    if hosts.iter().any(closed) {
-        add(
-            "--library or a sharing link",
-            "it depends on the graph host",
-        );
-        return (status, evidence);
-    }
-    let scope = credential.scope(Resource::Graph).unwrap_or_default();
-    let mut library_is_named = false;
-    for (target, sufficient) in targets {
-        if need.is_held(scope, sufficient) == Some(false) {
-            library_is_named |= *target == "--library";
-            let least = sufficient[0];
-            add(target, &format!("the graph token does not hold {least}"));
+    for resource in [Resource::Graph, Resource::Tenant] {
+        let targets: Vec<_> = targets
+            .iter()
+            .filter(|target| target.resource == resource)
+            .collect();
+        if targets.is_empty() {
+            continue;
         }
-    }
-    match site.map(|site| site.graph) {
+        // The command needs the host for every target, and that was said.
+        let always = need.resources.contains(&resource);
+        // A personal site is on a host of its own.
+        let host = match site {
+            Some(site) if resource == Resource::Tenant => site.resource,
+            _ => resource,
+        };
+        if hosts
+            .iter()
+            .any(|(known, answer)| *known == host && *answer != Status::Have)
+        {
+            if !always {
+                let names: Vec<_> = targets.iter().map(|target| target.target).collect();
+                add(
+                    &names.join(" or "),
+                    &format!("it depends on the {} host", host.as_str()),
+                );
+            }
+            continue;
+        }
+        let scope = credential.scope(host).unwrap_or_default();
+        let mut site_is_named = false;
+        for target in targets {
+            if need.is_held(scope, target.sufficient) == Some(false) {
+                site_is_named |= target.target != "a sharing link";
+                let least = capability::named_for(target.sufficient[0], credential.is_app());
+                add(
+                    target.target,
+                    &format!("the {} token does not hold {least}", host.as_str()),
+                );
+            }
+        }
         // One reason is enough, and the missing permission explains the rest.
-        _ if library_is_named => {}
-        Some(Status::Missing) => add("--library", "Graph does not show this site"),
-        Some(Status::Unknown) => add("--library", "whether Graph shows this site is not known"),
-        _ => {}
+        if always || site_is_named {
+            continue;
+        }
+        let (target, name, answer) = match resource {
+            Resource::Graph => ("--library", "Graph", site.map(|site| site.graph)),
+            _ => (
+                "the address of an open document",
+                "SharePoint",
+                site.map(|site| site.web),
+            ),
+        };
+        match answer {
+            Some(Status::Missing) => add(target, &format!("{name} does not show this site")),
+            Some(Status::Unknown) => add(
+                target,
+                &format!("whether {name} shows this site is not known"),
+            ),
+            _ => {}
+        }
     }
     (status, evidence)
 }

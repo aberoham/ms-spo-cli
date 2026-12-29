@@ -227,7 +227,10 @@ sources before you plan a live test.
 | Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
 | The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
-| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community) |
+| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community). `spo` also looks through Graph at the place that the item had |
+| A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
+| The libraries of a site whose id is known, and what is in them, through Graph | `Files.Read.All` | Docs |
+| `/shares`, read | `Files.ReadWrite` | Docs. Seen to work with `Files.Read.All` and `Sites.Read.All` together (Observed, Q13). That `Files.Read.All` alone is enough is an Assumption |
 
 ## Where the code accepts more than one answer
 

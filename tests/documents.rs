@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use ms_spo_cli::auth::{graph_permissions, sharepoint_permission};
 use ms_spo_cli::capability;
+use ms_spo_cli::hosts::Resource;
 use ms_spo_cli::token::Access;
 
 fn root() -> PathBuf {
@@ -323,25 +324,29 @@ fn the_table_of_needs_matches_the_declarations() {
          |---|---|---|---|---|---|\n",
     );
     for need in capability::needs() {
+        let some = need.for_some_targets();
+        let cell = |always: &[&str], resource: Resource| {
+            let mut all = Vec::new();
+            if !always.is_empty() {
+                all.push(least(always));
+            }
+            for one in some.iter().filter(|one| one.resource == resource) {
+                let target = one.target.replace("--library", "`--library`");
+                all.push(format!("{}, only for {target}", least(one.sufficient)));
+            }
+            if all.is_empty() {
+                "–".to_owned()
+            } else {
+                all.join("; ")
+            }
+        };
         writeln!(
             table,
             "| `{}` | `{}` | {} | {} | {} | {} |",
             need.command,
             need.access.as_str(),
-            if need.graph_for_some_targets().is_empty() {
-                least(need.graph)
-            } else {
-                let one = |(target, some): &(&str, &[&str])| {
-                    format!(
-                        "{}, only for {}",
-                        least(some),
-                        target.replace("--library", "`--library`")
-                    )
-                };
-                let all: Vec<String> = need.graph_for_some_targets().iter().map(one).collect();
-                all.join("; ")
-            },
-            least(need.sharepoint),
+            cell(need.graph, Resource::Graph),
+            cell(need.sharepoint, Resource::Tenant),
             need.role.unwrap_or("–"),
             if need.per_site { "yes" } else { "–" },
         )
@@ -474,5 +479,24 @@ fn links_between_documents_lead_somewhere() {
                 assert!(anchors.iter().any(|a| a == anchor), "{file}: {target}");
             }
         }
+    }
+}
+
+/// Whoever adds `--library` to a command also declares what it needs.
+#[test]
+fn every_command_with_a_library_declares_what_that_needs() {
+    for need in capability::needs() {
+        let (command, option) = need.command.split_once(" --").unwrap_or((need.command, ""));
+        let mut clap = ms_spo_cli::cli::command();
+        let mut at = &mut clap;
+        for word in command.split(' ') {
+            at = at.find_subcommand_mut(word).unwrap();
+        }
+        let takes = option.is_empty() && at.get_arguments().any(|one| one.get_id() == "library");
+        let declares = need
+            .for_some_targets()
+            .iter()
+            .any(|one| one.target == "--library");
+        assert_eq!(declares, takes, "{}", need.command);
     }
 }

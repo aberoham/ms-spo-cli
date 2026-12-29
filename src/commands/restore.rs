@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::file::{locate, Target};
 use super::{cell, Session};
-use crate::capability::{Need, GRAPH_FILES_WRITE, SHAREPOINT_WRITE};
+use crate::capability::{Need, GRAPH_SITES, SHAREPOINT_WRITE};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -25,7 +25,9 @@ pub const NEED: Need = Need {
     command: "recycle-bin restore",
     access: Access::Write,
     resources: &[Resource::Tenant, Resource::Graph],
-    graph: GRAPH_FILES_WRITE,
+    // Graph is only read. Nothing is in the old place yet, so `locate` finds the
+    // site by its path.
+    graph: GRAPH_SITES,
     sharepoint: SHAREPOINT_WRITE,
     role: None,
     per_site: true,

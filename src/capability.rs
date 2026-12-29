@@ -30,6 +30,18 @@ pub struct Need {
     pub per_site: bool,
 }
 
+/// What a command needs only for one kind of target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TargetNeed {
+    /// The target, as a person would name it.
+    pub target: &'static str,
+    /// Graph, or SharePoint: the tenant host stands for the one that has the
+    /// site.
+    pub resource: Resource,
+    /// The permissions of which one is enough, least first.
+    pub sufficient: &'static [&'static str],
+}
+
 /// Graph permissions that let a signed-in person read sites and files.
 pub const GRAPH_SITES: &[&str] = &[
     "Sites.Read.All",
@@ -137,17 +149,37 @@ impl Need {
         self.command == "search"
     }
 
-    /// The targets that only Graph can find, each with the permissions of
-    /// which one is enough. `--library` looks up the site first (Docs). For a
-    /// sharing link Microsoft documents write permissions; these are the ones
-    /// that the `file` commands declare for it (`docs/SPEC.md` Q13). The
-    /// command does without Graph for any other target, so `graph` is empty.
-    pub fn graph_for_some_targets(&self) -> &'static [(&'static str, &'static [&'static str])] {
-        if commands::access::TAKES_ANY_TARGET.contains(&self.command) {
-            &[("--library", GRAPH_SITES), ("a sharing link", GRAPH_FILES)]
-        } else {
-            &[]
+    /// What some targets need besides. `--library` looks up the site first,
+    /// for which no permission for files is enough (Docs). For a sharing link
+    /// Microsoft documents write permissions; these are the ones that the
+    /// `file` commands declare for it (`docs/SPEC.md` Q13).
+    pub fn for_some_targets(&self) -> Vec<TargetNeed> {
+        let any = commands::access::TAKES_ANY_TARGET.contains(&self.command);
+        let mut needs = Vec::new();
+        if any || commands::file::TAKES_A_LIBRARY.contains(&self.command) {
+            needs.push(TargetNeed {
+                target: "--library",
+                resource: Resource::Graph,
+                sufficient: GRAPH_SITES,
+            });
         }
+        if any {
+            needs.push(TargetNeed {
+                target: "a sharing link",
+                resource: Resource::Graph,
+                sufficient: GRAPH_FILES,
+            });
+        }
+        if commands::file::TAKES_AN_OPEN_DOCUMENT.contains(&self.command)
+            && self.sharepoint.is_empty()
+        {
+            needs.push(TargetNeed {
+                target: "the address of an open document",
+                resource: Resource::Tenant,
+                sufficient: SHAREPOINT_READ,
+            });
+        }
+        needs
     }
 
     /// The need for whoever signed in: an app takes another way for one
@@ -182,12 +214,17 @@ impl Need {
         if let Some(least) = self.graph.first() {
             lines.push(format!("  Graph          {least}"));
         }
-        for (target, sufficient) in self.graph_for_some_targets() {
-            lines.push(format!(
-                "  Graph          {}, only for {target}",
-                sufficient[0]
-            ));
-        }
+        let some = self.for_some_targets();
+        let mut only = |resource: Resource, title: &str| {
+            for need in some.iter().filter(|need| need.resource == resource) {
+                lines.push(format!(
+                    "  {title:<15}{}, only for {}",
+                    need.sufficient[0], need.target
+                ));
+            }
+        };
+        only(Resource::Graph, "Graph");
+        only(Resource::Tenant, "SharePoint");
         if let Some(least) = self.sharepoint.first() {
             lines.push(format!("  SharePoint     {least}"));
         }
@@ -288,21 +325,29 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             .unwrap_or(Resource::Tenant)
     };
     let sufficient = match resource {
-        // A refused sharing link has a message of its own and never gets here.
-        Resource::Graph if need.graph.is_empty() => need
-            .graph_for_some_targets()
-            .first()
-            .map_or(need.graph, |(_, sufficient)| sufficient),
         Resource::Graph => need.graph,
         _ => need.sharepoint,
     };
     let scope = credential.scope(resource).unwrap_or_default();
     let mut causes = Vec::new();
-    if let (Some(least), Some(false)) = (sufficient.first(), need.is_held(scope, sufficient)) {
+    let some = need.for_some_targets();
+    // A refused sharing link has a message of its own and never gets here.
+    let for_a_target = some
+        .iter()
+        .find(|some| (some.resource == Resource::Graph) == (resource == Resource::Graph));
+    let lacks = |sufficient: &[&str]| need.is_held(scope, sufficient) == Some(false);
+    if let Some(least) = sufficient.first().filter(|_| lacks(sufficient)) {
         causes.push(format!(
             "the token for this host does not hold {}, so an administrator has to consent \
              to it",
             named_for(least, credential.is_app())
+        ));
+    } else if let Some(some) = for_a_target.filter(|some| lacks(some.sufficient)) {
+        causes.push(format!(
+            "the token for this host does not hold {}, which is needed for {}; an administrator \
+             has to consent to it",
+            named_for(some.sufficient[0], credential.is_app()),
+            some.target
         ));
     }
     if let Some(role) = need.role.filter(|_| !credential.is_app()) {

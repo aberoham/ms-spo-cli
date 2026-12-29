@@ -712,3 +712,49 @@ async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
         }
     }
 }
+
+/// Permission for files is not enough to find a site, which `--library` needs.
+/// The other targets work without it.
+#[tokio::test]
+async fn a_library_needs_more_than_permission_for_files() {
+    let site = format!("/v1.0/sites/{TENANT}:/sites/finance");
+    let args = [
+        "file",
+        "list",
+        "--site",
+        "/sites/finance",
+        "--library",
+        "Documents",
+    ];
+    for (scope, told) in [
+        ("User.Read Files.Read.All", true),
+        ("User.Read Files.Read.All Sites.Read.All", false),
+    ] {
+        let harness = Harness::new().await;
+        harness.store_sign_in(Access::Read, scope);
+        harness
+            .on(GRAPH, &site, graph_error(403, "accessDenied"))
+            .await;
+        let error = harness.run(&args).await.expect(1);
+        let words = "does not hold Sites.Read.All, which is needed for --library";
+        assert_eq!(error.stderr().contains(words), told, "{}", error.stderr());
+
+        let root = json!({"siteCollection": {"hostname": TENANT}});
+        harness.json(GRAPH, ROOT_SITE, root).await;
+        for host in [TENANT, MY] {
+            harness
+                .json(
+                    host,
+                    "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin",
+                    json!({"Id": 1}),
+                )
+                .await;
+        }
+        let answer = harness.run(&["doctor", "--json"]).await.expect(0).json();
+        let checks = answer["results"]["checks"].as_array().unwrap();
+        let one = checks.iter().find(|one| one["check"] == "file list");
+        let evidence = one.unwrap()["evidence"].as_str().unwrap();
+        let library = evidence.contains("--library may not work");
+        assert_eq!(library, told, "{evidence}");
+    }
+}
