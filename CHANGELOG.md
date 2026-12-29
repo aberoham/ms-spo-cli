@@ -2,20 +2,33 @@
 
 ## Unreleased
 
-- `--help`, `doctor` and refusals now say that the `file`, `folder` and `link` commands need `Sites.Read.All` when
-  the target is named with `--library`. For the address of an open document they name `AllSites.Read`.
+## v0.1.0-rc.7 - 2026-12-28
+
+Not yet tried on a live tenant: `access show` on a team site or a channel, `access grant`, `access revoke`,
+`access break-inheritance`, `access restore-inheritance`, `group member add` and `group member remove`,
+`link create` for anyone, for somebody else than yourself or for several people, signing in with a certificate
+and what an app does then, `file copy` to another library or site, and `item set` on other columns of a file
+than its title. Currency columns, lists with formulas, rows with more than one person or a guest in a column, a
+lookup to another list, and required columns of the new types have not been tried either.
+
 - `recycle-bin restore` sends nothing when it could not look into the library that held the item. Before, a
   "not found" for the address alone could count as a free name.
+- `access show` says that it needs `AllSites.FullControl`, in its help, in `doctor` and when it is refused. It
+  said `AllSites.Read`, with which SharePoint refuses it. `doctor --site` says "unknown" for it unless the
+  site says that this sign-in may see who has access.
 - `recycle-bin restore` says that it needs `Sites.Read.All` on Microsoft Graph, which it only reads. It said
   `Files.ReadWrite.All`.
-- `access show` says that it needs `AllSites.FullControl`, in its help, in `doctor` and when it is refused. It
-  said `AllSites.Read`, with which SharePoint refuses it.
-- `link list` marks a link that has expired. Microsoft Graph goes on listing it.
-- The `admin` commands say that Global Reader is enough, and `doctor` checks the role for them.
-- Tried on a live tenant since rc.6, and it worked: `access show`, on a OneDrive, its library and files.
+- `--help`, `doctor` and refusals now say that the `file`, `folder` and `link` commands need `Sites.Read.All` when
+  the target is named with `--library`. For the address of an open document they name `AllSites.Read`.
+- The `admin` commands name Global Reader beside SharePoint Administrator, and `doctor` checks the role for them.
+- `link list` marks a link that has expired in its table. Microsoft Graph goes on listing it. `--plain` and
+  `--json` show the date as before.
+- A refusal with the code `insufficient_claims` is now called `ClaimsChallenge`, with the advice to sign in
+  again, also when the answer has no header that asks for it.
 - The manual page describes only commands that exist, and names the planned ones in a section of their own.
 - The guides say how to use more than one account and how to move to a higher access level, and the
   request to an administrator covers every kind of change.
+- Tried on a live tenant since rc.6, and it worked: `access show`, on a OneDrive, its library and files.
 
 ## v0.1.0-rc.6 - 2026-12-28
 
