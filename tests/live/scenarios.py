@@ -443,7 +443,7 @@ def app(spo):
     spo("doctor", "--site", SITE)
 
 
-def tenant(spo, person=False):
+def tenant(spo, person=False, owner=SETTINGS["owner"], other=KIM):
     """What an administrator changes: a site of its own, its administrators, apps, and settings of the tenant."""
     if not person:
         spo.account = SETTINGS["app"]
@@ -476,16 +476,16 @@ def tenant(spo, person=False):
         spo(*args, "--dry-run")
         spo(*args, "--yes", "--expect-digest", "{digest}", expect=expect)
 
-    made = ("admin", "site", "create", here, "--title", "Made & kept", "--owner", SETTINGS["owner"])
+    made = ("admin", "site", "create", here, "--title", "Made & kept", "--owner", owner)
     spo(*made, "--dry-run")
     spo(*made, "--yes")
     spo(*made, "--yes", expect=1)
     spo("admin", "site", "get", here)
-    spo("admin", "site", "admin", "add", here, KIM, "--yes")
-    spo("admin", "site", "admin", "add", here, KIM, "--yes", expect=1)
+    spo("admin", "site", "admin", "add", here, other, "--yes")
+    spo("admin", "site", "admin", "add", here, other, "--yes", expect=1)
     spo("admin", "site", "admin", "add", here, NOBODY, "--yes", expect=1)
-    spo("admin", "site", "admin", "remove", here, KIM, "--yes")
-    spo("admin", "site", "admin", "remove", here, KIM, "--yes", expect=1)
+    spo("admin", "site", "admin", "remove", here, other, "--yes")
+    spo("admin", "site", "admin", "remove", here, other, "--yes", expect=1)
     if person:
         # Whoever runs this owns the site, so `--me` finds nothing to do there.
         spo("admin", "site", "admin", "add", here, "--me", "--yes", expect=1)
@@ -501,7 +501,7 @@ def tenant(spo, person=False):
     # The tenant manages storage by itself, so SharePoint takes no notice.
     approved("admin", "site", "set", here, "--storage-limit-mb", "2048", expect=4)
     approved("admin", "site", "set", here, "--lock", "read-only")
-    spo("admin", "site", "admin", "add", here, KIM, "--yes", expect=1)
+    spo("admin", "site", "admin", "add", here, other, "--yes", expect=1)
     spo("admin", "site", "delete", here, "--dry-run", expect=1)
     approved("admin", "site", "set", here, "--lock", "none")
     time.sleep(5)
@@ -547,6 +547,20 @@ def person(spo):
     """The same as `tenant` and `settings`, by an administrator who is signed in."""
     tenant(spo, person=True)
     settings(spo, person=True)
+    somebody_elses(spo)
+
+
+def role(spo):
+    """The same by somebody who is a SharePoint Administrator and nothing more, and has signed in to `spo`.
+
+    It answered as `person` did, so there is no recording of it."""
+    spo.account = KIM
+    tenant(spo, person=True, owner=KIM, other=SAM)
+    settings(spo, person=True)
+    somebody_elses(spo)
+
+
+def somebody_elses(spo):
     # A site of somebody else, which being an administrator of the tenant does not open.
     closed = "/sites/spo-closed"
     if call("GET", f"{closed}/_api/web?$select=Id")[0] != 200:
@@ -623,4 +637,4 @@ ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows
        "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search}
 # Has to be named to be run, until the test tenant's search finds sites.
-NAMED = {"site_list": site_list}
+NAMED = {"site_list": site_list, "role": role}
