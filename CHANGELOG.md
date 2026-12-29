@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.8 - 2026-12-29
 
 An administrator can now change sites and the tenant. Each of these has worked on a tenant made for tests, signed in as an
 app with a certificate. None has been tried yet by a person who is signed in.
