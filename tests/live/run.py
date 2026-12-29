@@ -60,8 +60,8 @@ class Run:
             # It prints what the stored token holds.
             held = {token["resource"]: token["scope"] for token in out["results"]["tokens"]}
             self.steps[-1]["graphScope"] = held["graph"]
-        # `None`: whatever comes is worth recording.
-        good = expect is None or done.returncode == expect
+        # `None`: whatever comes is worth recording. Several codes: one of them.
+        good = expect is None or done.returncode in (expect if isinstance(expect, tuple) else (expect,))
         mark = "ok " if good else "BAD"
         print(f"  {mark} exit {done.returncode}: spo {' '.join(map(str, args))[:150]}")
         if not good or expect is None:
