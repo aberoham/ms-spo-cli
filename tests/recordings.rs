@@ -252,7 +252,9 @@ async fn play(name: &str) {
         let printed = run
             .stdout()
             .replace(&here.replace('\\', "\\\\"), "{tmp}")
-            .replace(&here, "{tmp}");
+            .replace(&here, "{tmp}")
+            // As Windows writes a file below it.
+            .replace("{tmp}\\\\", "{tmp}/");
         let result = match printed.trim() {
             "" => Value::Null,
             text => serde_json::from_str(text).unwrap(),
