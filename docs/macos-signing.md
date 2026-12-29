@@ -15,7 +15,7 @@ accept the program.
 changes its items in place. rc.5 asked again after an upgrade from rc.4 where a build without this
 signature had made the item (Observed). `spo auth logout` and a new sign-in with the released program make
 the item new. That later releases then do not ask is an Assumption until the next one is out. A build of
-your own always asks.
+your own can ask again each time it changes.
 
 **Who can sign.** The credentials are in the GitHub environment `release`. It accepts only `v*` tags
 and waits for the maintainer's approval, which administrators cannot skip. Only an administrator can

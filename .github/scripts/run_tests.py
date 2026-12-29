@@ -3,7 +3,7 @@
 
 Cargo runs one test program after another, and most of ours wait more than they
 compute. A program that fails has its whole output printed, and the others still
-run. Without a single test program, or with one that reports no result, this
+run. One that hangs is stopped. Without a single test program, or with one that reports no result, this
 fails too.
 """
 import json
@@ -12,9 +12,10 @@ import re
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 AT_ONCE = 4
+LONGEST = 900  # seconds for one program; the slowest takes about 50 on a Mac
 RESULT = re.compile(r"^test result: ok\. (\d+) passed", re.MULTILINE)
 
 
@@ -36,11 +37,17 @@ def programs(messages):
 def run(program):
     name, path, folder = program
     started = time.monotonic()
-    done = subprocess.run([path], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    result = RESULT.search(done.stdout)
-    passed = int(result.group(1)) if done.returncode == 0 and result else None
-    return name, passed, time.monotonic() - started, done
+    process = subprocess.Popen([path], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+    try:
+        output, end = process.communicate(timeout=LONGEST)[0], None
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, end = process.communicate()[0], f"stopped after {LONGEST} s"
+    output = output.decode("utf-8", errors="replace")
+    result = RESULT.search(output)
+    passed = int(result.group(1)) if process.returncode == 0 and result and not end else None
+    return name, passed, time.monotonic() - started, end or f"exit code {process.returncode}", output
 
 
 def main():
@@ -56,10 +63,12 @@ def main():
         return 1
     failed, total = [], 0
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        for name, passed, seconds, done in pool.map(run, found):
+        # As they end, so that one that hangs does not hold back a failure.
+        for ended in as_completed([pool.submit(run, program) for program in found]):
+            name, passed, seconds, end, output = ended.result()
             if passed is None:
                 failed.append(name)
-                print(f"FAILED {name}, exit code {done.returncode}\n{done.stdout}", flush=True)
+                print(f"FAILED {name}, {end}\n{output}", flush=True)
             else:
                 total += passed
                 print(f"ok     {name}: {passed} passed in {seconds:.1f}s", flush=True)
