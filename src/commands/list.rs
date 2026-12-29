@@ -1,7 +1,10 @@
 //! `list list`, `list get` and `list fields`.
 
+use std::collections::BTreeMap;
+
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
+use uuid::Uuid;
 
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, SHAREPOINT_READ};
@@ -35,6 +38,12 @@ pub const NEEDS: &[Need] = &[need("list list"), need("list get"), need("list fie
 pub enum ListCommand {
     #[command(
         about = "Show the lists and libraries of a site",
+        long_about = "\
+Show the lists and libraries of a site.
+
+MODIFIED is SharePoint's own date for the list. It can be new although no row \
+has changed for years. To see when the rows of a list were last changed, use \
+'spo item list SITE LIST --field Modified,Created'.",
         after_help = "\
 Examples:
   spo list list /sites/finance
@@ -51,9 +60,17 @@ Examples:
     Get(ListArgs),
     #[command(
         about = "Show the columns of a list, with the names that 'item list' takes",
+        long_about = "\
+Show the columns of a list, with the names that 'spo item list' takes.
+
+BUILT-IN says whether every list of that kind has the column. With --own the \
+command leaves those out. SharePoint adds a few others by itself, which are \
+shown, and so are columns of unknown origin. LOOKS IN is the list that a \
+lookup column takes its values from, or its id if the title cannot be read.",
         after_help = "\
 Examples:
   spo list fields /sites/finance Invoices
+  spo list fields /sites/finance Invoices --own
   spo list fields /sites/finance Invoices --plain --select NAME,TYPE"
     )]
     Fields(ListFields),
@@ -85,6 +102,8 @@ pub struct ListFields {
     target: ListArgs,
     #[arg(long, help = "Show hidden columns as well")]
     include_hidden: bool,
+    #[arg(long, help = "Leave out the columns that every list of that kind has")]
+    own: bool,
 }
 
 /// `ListArgs`, read before any sign-in.
@@ -125,9 +144,18 @@ fn site(text: &str) -> Result<Typed> {
 }
 
 pub enum Ready {
-    List { site: Typed, hidden: bool },
-    Get { target: ListTarget },
-    Fields { target: ListTarget, hidden: bool },
+    List {
+        site: Typed,
+        hidden: bool,
+    },
+    Get {
+        target: ListTarget,
+    },
+    Fields {
+        target: ListTarget,
+        hidden: bool,
+        own: bool,
+    },
 }
 
 impl ListCommand {
@@ -151,6 +179,7 @@ impl ListCommand {
             Self::Fields(args) => Ready::Fields {
                 target: args.target.check()?,
                 hidden: args.include_hidden,
+                own: args.own,
             },
         })
     }
@@ -166,7 +195,11 @@ impl Ready {
         match self {
             Self::List { site, hidden } => lists(env, options, session, &site, hidden).await,
             Self::Get { target } => get(env, options, session, &target).await,
-            Self::Fields { target, hidden } => fields(env, options, session, &target, hidden).await,
+            Self::Fields {
+                target,
+                hidden,
+                own,
+            } => fields(env, options, session, &target, hidden, own).await,
         }
     }
 }
@@ -245,6 +278,7 @@ async fn fields(
     session: &Session,
     target: &ListTarget,
     hidden: bool,
+    own: bool,
 ) -> Result<Outcome> {
     let (place, list) = target.open(env, session).await?;
     let listing = rest::columns(
@@ -252,10 +286,16 @@ async fn fields(
         &place,
         list.reference()?,
         hidden,
+        true,
         &mut env.stderr,
     )
     .await?;
-    let columns: Vec<Column> = listing.items.iter().map(Column::read).collect();
+    let mut columns: Vec<Column> = listing.items.iter().map(Column::read).collect();
+    if own {
+        // One that says nothing about it stays.
+        columns.retain(|column| column.built_in != Some(true));
+    }
+    name_lookups(env, session, &place, &list, &mut columns).await;
     let rows = columns
         .iter()
         .map(|column| {
@@ -265,6 +305,8 @@ async fn fields(
                 cell(&column.kind),
                 yes_no(column.required),
                 yes_no(column.read_only),
+                yes_no(column.built_in),
+                cell(&column.looks_in.as_ref().or(column.looks_in_id.as_ref())),
             ]
         })
         .collect();
@@ -279,10 +321,66 @@ async fn fields(
         },
         Human::Table {
             about: about(session, &place, &list)?,
-            headers: &["NAME", "TITLE", "TYPE", "REQUIRED", "READ-ONLY"],
+            headers: &[
+                "NAME",
+                "TITLE",
+                "TYPE",
+                "REQUIRED",
+                "READ-ONLY",
+                "BUILT-IN",
+                "LOOKS IN",
+            ],
             rows,
         },
     )
+}
+
+/// Finds the titles of the lists that lookup columns take their values from.
+/// Without one, the id is shown: the list may be in another site, or hidden.
+async fn name_lookups(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+    list: &List,
+    columns: &mut [Column],
+) {
+    let mut known: BTreeMap<Uuid, Option<String>> = BTreeMap::new();
+    let itself = list.id.as_deref().and_then(|id| Uuid::parse_str(id).ok());
+    if let Some(id) = itself {
+        known.insert(id, list.title.clone());
+    }
+    let mut busy = false;
+    for column in columns {
+        if column
+            .looks_in_id
+            .as_deref()
+            .is_some_and(|id| id.eq_ignore_ascii_case("self"))
+        {
+            column.looks_in_id = itself.map(|id| id.to_string());
+        }
+        let Some(id) = column
+            .looks_in_id
+            .as_deref()
+            .and_then(|id| Uuid::parse_str(id).ok())
+        else {
+            continue;
+        };
+        if let std::collections::btree_map::Entry::Vacant(new) = known.entry(id) {
+            // A server that wants fewer requests is not asked for more titles.
+            if busy {
+                continue;
+            }
+            let found =
+                rest::list(&session.transport, place, &ListRef::Id(id), &mut env.stderr).await;
+            busy = found
+                .as_ref()
+                .err()
+                .and_then(SpoError::api)
+                .is_some_and(|refusal| matches!(refusal.status, 429 | 503));
+            new.insert(found.ok().and_then(|list| list.title));
+        }
+        column.looks_in = known.get(&id).cloned().flatten();
+    }
 }
 
 /// The lines that say which list a name reached.

@@ -673,7 +673,9 @@ fn choose_library<'a>(drives: &'a [Drive], name: &str) -> Result<&'a str> {
     match ids.as_slice() {
         [id] => Ok(id),
         [] => Err(SpoError::NotFound(format!(
-            "the site shows no library with exactly that name. Its libraries: {}",
+            "Microsoft Graph shows no library of the site with exactly that name. It leaves out some \
+             that 'spo list list' shows, such as Site Assets: give the address of such a library \
+             instead. The libraries that it shows: {}",
             drives
                 .iter()
                 .filter_map(|drive| drive.name.as_deref())

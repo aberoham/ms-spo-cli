@@ -345,7 +345,8 @@ Examples:
         about = "Make a new site",
         long_about = "\
 Make a communication site, or a team site without a Microsoft 365 group. The \
-command waits for up to two minutes until the site is there.
+command waits for about two minutes until the site is there, or longer if \
+SharePoint asks for a wait.
 
 It stops if a site or a deleted site has the address already. Sites with a \
 group are made by making the group, in Microsoft Teams or Microsoft Entra.",

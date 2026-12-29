@@ -23,7 +23,7 @@
        "childCount": 6
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-29T18:56:05Z",
+      "lastModifiedDateTime": "2026-12-29T19:14:32Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -98,11 +98,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T18:57:45Z",
-       "lastModifiedDateTime": "2026-12-29T18:57:45Z"
+       "createdDateTime": "2026-12-29T19:20:39Z",
+       "lastModifiedDateTime": "2026-12-29T19:20:39Z"
       },
       "folder": {
        "childCount": 0
@@ -117,7 +117,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:45Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -153,7 +153,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -168,7 +168,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:46Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -187,7 +187,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "70",
+       "listItemId": "76",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -239,11 +239,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-29T18:57:45Z",
+     "createdAt": "2026-12-29T19:20:39Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-29T18:57:46Z",
+     "lastModifiedAt": "2026-12-29T19:20:39Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "bin",
@@ -276,7 +276,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -291,7 +291,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:46Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -310,7 +310,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "70",
+       "listItemId": "76",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -361,7 +361,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-29T19:12:47.014Z",
+      "expirationDateTime": "2026-12-29T19:35:41.308Z",
       "nextExpectedRanges": [
        "0-"
       ],
@@ -398,7 +398,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T18:57:47Z",
+      "createdDateTime": "2026-12-29T19:20:41Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -410,8 +410,8 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T18:57:47Z",
-       "lastModifiedDateTime": "2026-12-29T18:57:47Z"
+       "createdDateTime": "2026-12-29T19:20:41Z",
+       "lastModifiedDateTime": "2026-12-29T19:20:42Z"
       },
       "id": "01MADEUPITEM0003",
       "isAuthoritative": false,
@@ -424,7 +424,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:47Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:42Z",
       "name": "one.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -457,7 +457,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
-      "createdDateTime": "2026-12-29T18:57:47Z",
+      "createdDateTime": "2026-12-29T19:20:41Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -476,7 +476,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:47Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:42Z",
       "name": "one.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -495,7 +495,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "71",
+       "listItemId": "77",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001a",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -558,11 +558,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-29T18:57:47Z",
+     "createdAt": "2026-12-29T19:20:41Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-29T18:57:47Z",
+     "lastModifiedAt": "2026-12-29T19:20:42Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "one.txt",
@@ -595,7 +595,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 1
@@ -610,7 +610,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:46Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -629,7 +629,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "70",
+       "listItemId": "76",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -680,7 +680,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-29T19:12:49.588Z",
+      "expirationDateTime": "2026-12-29T19:35:43.979Z",
       "nextExpectedRanges": [
        "0-"
       ],
@@ -717,7 +717,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T18:57:49Z",
+      "createdDateTime": "2026-12-29T19:20:44Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -729,8 +729,8 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T18:57:49Z",
-       "lastModifiedDateTime": "2026-12-29T18:57:51Z"
+       "createdDateTime": "2026-12-29T19:20:44Z",
+       "lastModifiedDateTime": "2026-12-29T19:20:44Z"
       },
       "id": "01MADEUPITEM0004",
       "isAuthoritative": false,
@@ -743,7 +743,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:51Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:44Z",
       "name": "two.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -776,7 +776,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
-      "createdDateTime": "2026-12-29T18:57:49Z",
+      "createdDateTime": "2026-12-29T19:20:44Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -795,7 +795,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:51Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:44Z",
       "name": "two.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -814,7 +814,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "72",
+       "listItemId": "78",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001c",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -877,11 +877,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-29T18:57:49Z",
+     "createdAt": "2026-12-29T19:20:44Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
      "id": "01MADEUPITEM0004",
-     "lastModifiedAt": "2026-12-29T18:57:51Z",
+     "lastModifiedAt": "2026-12-29T19:20:44Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "two.txt",
@@ -914,7 +914,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 2
@@ -929,7 +929,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:46Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -948,7 +948,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "70",
+       "listItemId": "76",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -999,7 +999,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-29T19:12:52.173Z",
+      "expirationDateTime": "2026-12-29T19:35:46.675Z",
       "nextExpectedRanges": [
        "0-"
       ],
@@ -1036,7 +1036,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T18:57:53Z",
+      "createdDateTime": "2026-12-29T19:20:46Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001E},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -1048,8 +1048,8 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T18:57:53Z",
-       "lastModifiedDateTime": "2026-12-29T18:57:52Z"
+       "createdDateTime": "2026-12-29T19:20:46Z",
+       "lastModifiedDateTime": "2026-12-29T19:20:48Z"
       },
       "id": "01MADEUPITEM0005",
       "isAuthoritative": false,
@@ -1062,7 +1062,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:52Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:48Z",
       "name": "three.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1095,7 +1095,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001E},2\"",
-      "createdDateTime": "2026-12-29T18:57:53Z",
+      "createdDateTime": "2026-12-29T19:20:46Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001E},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -1114,7 +1114,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:52Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:48Z",
       "name": "three.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1133,7 +1133,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "73",
+       "listItemId": "79",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001e",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -1196,11 +1196,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-29T18:57:53Z",
+     "createdAt": "2026-12-29T19:20:46Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001E},2\"",
      "id": "01MADEUPITEM0005",
-     "lastModifiedAt": "2026-12-29T18:57:52Z",
+     "lastModifiedAt": "2026-12-29T19:20:48Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "three.txt",
@@ -1232,7 +1232,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
-      "createdDateTime": "2026-12-29T18:57:47Z",
+      "createdDateTime": "2026-12-29T19:20:41Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -1251,7 +1251,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:47Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:42Z",
       "name": "one.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1270,7 +1270,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "71",
+       "listItemId": "77",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001a",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -1337,18 +1337,18 @@
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0003",
      "preflight": [
-      "the file is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 2000 bytes and was last changed at 2026-12-29T18:57:47Z by SharePoint App"
+      "the file is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 2000 bytes and was last changed at 2026-12-29T19:20:42Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": []
     },
     "result": {
      "childCount": null,
-     "createdAt": "2026-12-29T18:57:47Z",
+     "createdAt": "2026-12-29T19:20:41Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-29T18:57:47Z",
+     "lastModifiedAt": "2026-12-29T19:20:42Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "one.txt",
@@ -1380,7 +1380,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
-      "createdDateTime": "2026-12-29T18:57:49Z",
+      "createdDateTime": "2026-12-29T19:20:44Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -1399,7 +1399,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:51Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:44Z",
       "name": "two.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1418,7 +1418,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "72",
+       "listItemId": "78",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001c",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -1485,18 +1485,18 @@
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0004",
      "preflight": [
-      "the file is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 2000 bytes and was last changed at 2026-12-29T18:57:51Z by SharePoint App"
+      "the file is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 2000 bytes and was last changed at 2026-12-29T19:20:44Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": []
     },
     "result": {
      "childCount": null,
-     "createdAt": "2026-12-29T18:57:49Z",
+     "createdAt": "2026-12-29T19:20:44Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001C},2\"",
      "id": "01MADEUPITEM0004",
-     "lastModifiedAt": "2026-12-29T18:57:51Z",
+     "lastModifiedAt": "2026-12-29T19:20:44Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "two.txt",
@@ -1528,7 +1528,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T18:57:45Z",
+      "createdDateTime": "2026-12-29T19:20:39Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 1
@@ -1543,7 +1543,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T18:57:46Z",
+      "lastModifiedDateTime": "2026-12-29T19:20:39Z",
       "name": "bin",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1562,7 +1562,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "70",
+       "listItemId": "76",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-2",
@@ -1630,7 +1630,7 @@
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002",
      "preflight": [
-      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 0 bytes and was last changed at 2026-12-29T18:57:46Z by SharePoint App"
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live-2. It has 0 bytes and was last changed at 2026-12-29T19:20:39Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": [
@@ -1639,11 +1639,11 @@
     },
     "result": {
      "childCount": 1,
-     "createdAt": "2026-12-29T18:57:45Z",
+     "createdAt": "2026-12-29T19:20:39Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-29T18:57:46Z",
+     "lastModifiedAt": "2026-12-29T19:20:39Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "bin",
@@ -1678,13 +1678,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        },
        {
@@ -1692,13 +1692,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -1706,7 +1706,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -1753,13 +1753,13 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:54Z",
+     "deletedAt": "2026-12-29T19:20:49Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents/bin",
      "id": "00000000-0000-4000-8000-00000000002a",
      "name": "one.txt",
-     "size": 2566,
+     "size": 2563,
      "stage": 1,
      "title": "one.txt",
      "type": "file"
@@ -1767,13 +1767,13 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:56Z",
+     "deletedAt": "2026-12-29T19:20:51Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents/bin",
      "id": "00000000-0000-4000-8000-00000000002b",
      "name": "two.txt",
-     "size": 2563,
+     "size": 2562,
      "stage": 1,
      "title": "two.txt",
      "type": "file"
@@ -1781,7 +1781,7 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:58Z",
+     "deletedAt": "2026-12-29T19:20:52Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents",
@@ -1839,13 +1839,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        },
        {
@@ -1853,13 +1853,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -1867,7 +1867,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -1937,13 +1937,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        },
        {
@@ -1951,13 +1951,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -1965,7 +1965,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2033,13 +2033,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        },
        {
@@ -2047,13 +2047,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -2061,7 +2061,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2104,7 +2104,7 @@
       "Deletes 3 entries, 8.8 KB together, from the recycle bin of https://contoso.sharepoint.com/sites/spo-live-2 and all its subsites, for good. Nobody can bring them back",
       "In the first stage: 3, 8.8 KB, which count toward the storage of the site",
       "By kind: file: 2, folder: 1",
-      "Deleted between 2026-12-29T18:57:54Z and 2026-12-29T18:57:58Z",
+      "Deleted between 2026-12-29T19:20:49Z and 2026-12-29T19:20:52Z",
       "Among the largest: folder \"sites/spo-live-2/Shared Documents/bin\", 3.8 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/one.txt\", 2.5 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/two.txt\", 2.5 KB",
@@ -2147,13 +2147,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        },
        {
@@ -2161,13 +2161,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -2175,7 +2175,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2222,13 +2222,13 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:54Z",
+     "deletedAt": "2026-12-29T19:20:49Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents/bin",
      "id": "00000000-0000-4000-8000-00000000002a",
      "name": "one.txt",
-     "size": 2566,
+     "size": 2563,
      "stage": 1,
      "title": "one.txt",
      "type": "file"
@@ -2236,13 +2236,13 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:56Z",
+     "deletedAt": "2026-12-29T19:20:51Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents/bin",
      "id": "00000000-0000-4000-8000-00000000002b",
      "name": "two.txt",
-     "size": 2563,
+     "size": 2562,
      "stage": 1,
      "title": "two.txt",
      "type": "file"
@@ -2250,7 +2250,7 @@
     {
      "author": "SharePoint App",
      "authorEmail": null,
-     "deletedAt": "2026-12-29T18:57:58Z",
+     "deletedAt": "2026-12-29T19:20:52Z",
      "deletedBy": "SharePoint App",
      "deletedByEmail": null,
      "folder": "sites/spo-live-2/Shared Documents",
@@ -2308,13 +2308,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -2322,7 +2322,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2336,13 +2336,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 2,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        }
       ]
@@ -2370,9 +2370,9 @@
      "digest": "be9a5a883ea13ad74169e65129ca4ab8f898b76350cb3725716b4dd81935a75f",
      "effects": [
       "Deletes 1 entries, 2.5 KB together, from the recycle bin of https://contoso.sharepoint.com/sites/spo-live-2 and all its subsites, for good. Nobody can bring them back",
-      "In the second stage: 1, 2.5 KB, which do not, unless they are subsites",
+      "In the second stage: 1, 2.5 KB, which do not, except deleted subsites",
       "By kind: file: 1",
-      "Deleted between 2026-12-29T18:57:54Z and 2026-12-29T18:57:54Z",
+      "Deleted between 2026-12-29T19:20:49Z and 2026-12-29T19:20:49Z",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/one.txt\", 2.5 KB",
       "2 other entries stay in the bin",
       "What is deleted from now on stays in the bin"
@@ -2433,13 +2433,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -2447,7 +2447,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2461,13 +2461,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 2,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        }
       ]
@@ -2498,9 +2498,9 @@
      "effects": [
       "Deletes 3 entries, 8.8 KB together, from the recycle bin of https://contoso.sharepoint.com/sites/spo-live-2 and all its subsites, for good. Nobody can bring them back",
       "In the first stage: 2, 6.3 KB, which count toward the storage of the site",
-      "In the second stage: 1, 2.5 KB, which do not, unless they are subsites",
+      "In the second stage: 1, 2.5 KB, which do not, except deleted subsites",
       "By kind: file: 2, folder: 1",
-      "Deleted between 2026-12-29T18:57:54Z and 2026-12-29T18:57:58Z",
+      "Deleted between 2026-12-29T19:20:49Z and 2026-12-29T19:20:52Z",
       "Among the largest: folder \"sites/spo-live-2/Shared Documents/bin\", 3.8 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/one.txt\", 2.5 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/two.txt\", 2.5 KB",
@@ -2564,13 +2564,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:56Z",
+        "DeletedDate": "2026-12-29T19:20:51Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002b",
         "ItemState": 1,
         "ItemType": 1,
         "LeafName": "two.txt",
-        "Size": "2563",
+        "Size": "2562",
         "Title": "two.txt"
        },
        {
@@ -2578,7 +2578,7 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:58Z",
+        "DeletedDate": "2026-12-29T19:20:52Z",
         "DirName": "sites/spo-live-2/Shared Documents",
         "Id": "00000000-0000-4000-8000-00000000002c",
         "ItemState": 1,
@@ -2592,13 +2592,13 @@
         "AuthorName": "SharePoint App",
         "DeletedByEmail": "",
         "DeletedByName": "SharePoint App",
-        "DeletedDate": "2026-12-29T18:57:54Z",
+        "DeletedDate": "2026-12-29T19:20:49Z",
         "DirName": "sites/spo-live-2/Shared Documents/bin",
         "Id": "00000000-0000-4000-8000-00000000002a",
         "ItemState": 2,
         "ItemType": 1,
         "LeafName": "one.txt",
-        "Size": "2566",
+        "Size": "2563",
         "Title": "one.txt"
        }
       ]
@@ -2692,9 +2692,9 @@
      "effects": [
       "Deletes 3 entries, 8.8 KB together, from the recycle bin of https://contoso.sharepoint.com/sites/spo-live-2 and all its subsites, for good. Nobody can bring them back",
       "In the first stage: 2, 6.3 KB, which count toward the storage of the site",
-      "In the second stage: 1, 2.5 KB, which do not, unless they are subsites",
+      "In the second stage: 1, 2.5 KB, which do not, except deleted subsites",
       "By kind: file: 2, folder: 1",
-      "Deleted between 2026-12-29T18:57:54Z and 2026-12-29T18:57:58Z",
+      "Deleted between 2026-12-29T19:20:49Z and 2026-12-29T19:20:52Z",
       "Among the largest: folder \"sites/spo-live-2/Shared Documents/bin\", 3.8 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/one.txt\", 2.5 KB",
       "Among the largest: file \"sites/spo-live-2/Shared Documents/bin/two.txt\", 2.5 KB",
@@ -2711,7 +2711,7 @@
      "warnings": []
     },
     "result": {
-     "bytes": 9043,
+     "bytes": 9039,
      "entries": 3,
      "gone": 3,
      "left": 0,

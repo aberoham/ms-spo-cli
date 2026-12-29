@@ -903,6 +903,139 @@ async fn a_long_wait_is_refused_and_a_short_one_is_reported() {
     let run = harness.run(&["site", "list"]).await.expect(1);
     assert!(harness.clock.sleeps().is_empty());
     assert!(run.stderr().contains("600 seconds"), "{}", run.stderr());
+
+    // Graph asks for more than a minute in the middle of a long list.
+    for (asked, waits, said) in [
+        ("19", true, false),
+        ("20", true, true),
+        ("73", true, true),
+        ("300", true, true),
+        ("301", false, false),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .first(GRAPH, "/v1.0/sites?search=*", 1, busy(asked))
+            .await;
+        harness
+            .json(GRAPH, "/v1.0/sites?search=*", json!({"value": []}))
+            .await;
+        let run = harness.run(&["site", "list"]).await;
+        let run = run.expect(if waits { 0 } else { 1 });
+        let wanted: Vec<Duration> = waits
+            .then(|| Duration::from_secs(asked.parse().unwrap()))
+            .into_iter()
+            .collect();
+        assert_eq!(harness.clock.sleeps(), wanted);
+        assert_eq!(run.stderr().contains("Waiting"), said, "{}", run.stderr());
+    }
+
+    // A command with many requests does not wait five minutes for each.
+    let harness = Harness::signed_in(Access::Read).await;
+    let page = |next: usize| format!("/v1.0/sites?search=*&$skiptoken={next}");
+    for number in 0..5 {
+        let at = match number {
+            0 => "/v1.0/sites?search=*".to_owned(),
+            number => page(number),
+        };
+        harness.first(GRAPH, &at, 1, busy("290")).await;
+        let next = format!("https://{GRAPH}{}", page(number + 1));
+        harness
+            .json(GRAPH, &at, json!({"value": [], "@odata.nextLink": next}))
+            .await;
+    }
+    let run = harness.run(&["site", "list"]).await.expect(4);
+    assert_eq!(harness.clock.sleeps(), [Duration::from_secs(290); 3]);
+    assert!(run.stderr().contains("15 minutes") || run.stderr().contains("900 seconds"));
+}
+
+/// `--own`, and the list behind a lookup column. One that cannot be read is
+/// shown by its id.
+#[tokio::test]
+async fn columns_say_where_they_come_from() {
+    let id = |last: &str| format!("00000000-0000-4000-8000-0000000000{last}");
+    let query = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+                 LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder";
+    let harness = Harness::signed_in(Access::Read).await;
+    let list = |last: &str, title: &str| json!({"Id": id(last), "Title": title});
+    let at = |segment: String| format!("{SITE}/_api/web/lists{segment}?{query}");
+    harness
+        .json(
+            TENANT,
+            &at("/getbytitle('Bills')".into()),
+            list("71", "Bills"),
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            &at(format!("(guid'{}')", id("72"))),
+            list("72", "Clients"),
+        )
+        .await;
+    harness
+        .on(
+            TENANT,
+            &at(format!("(guid'{}')", id("73"))),
+            ResponseTemplate::new(404),
+        )
+        .await;
+    let column = |name: &str, kind: &str, built_in: bool, list: &str| {
+        json!({"Id": id("80"), "InternalName": name, "Title": name, "TypeAsString": kind, "Required": false,
+               "ReadOnlyField": false, "FromBaseType": built_in, "LookupList": list})
+    };
+    let braces = |last: &str| format!("{{{}}}", id(last));
+    let columns = json!({"value": [
+        column("Author", "User", true, &braces("79")),
+        column("AppAuthor", "Lookup", true, "AppPrincipals"),
+        column("Client", "Lookup", false, &braces("72")),
+        column("Other", "LookupMulti", false, &braces("73")),
+        column("Parent", "Lookup", false, "Self"),
+        json!({"Id": id("80"), "InternalName": "Odd", "Title": "Odd", "TypeAsString": "Text",
+               "Required": false, "ReadOnlyField": false}),
+    ]});
+    let target = format!(
+        "{SITE}/_api/web/lists(guid'{}')/fields?$select=Id,InternalName,EntityPropertyName,Title,\
+         TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList\
+         &$filter=Hidden%20eq%20false",
+        id("71")
+    );
+    harness.json(TENANT, &target, columns).await;
+    let args = [
+        "list",
+        "fields",
+        SITE,
+        "Bills",
+        "--plain",
+        "--select",
+        "NAME,BUILT-IN,LOOKS IN",
+    ];
+    let run = harness.run(&args).await.expect(0);
+    let own = format!(
+        "Client\tno\tClients\nOther\tno\t{}\nParent\tno\tBills\nOdd\tunknown\t\n",
+        id("73")
+    );
+    assert_eq!(
+        run.stdout(),
+        format!("Author\tyes\t\nAppAuthor\tyes\t\n{own}")
+    );
+    let run = harness
+        .run(&[&args[..], &["--own"]].concat())
+        .await
+        .expect(0);
+    assert_eq!(run.stdout(), own);
+    let args = ["list", "fields", SITE, "Bills", "--own", "--json"];
+    let run = harness.run(&args).await.expect(0).json();
+    let found = |number: usize, key: &str| run["results"][number][key].clone();
+    assert_eq!(found(0, "looksIn"), "Clients");
+    assert_eq!(found(1, "looksIn"), Value::Null);
+    assert_eq!(found(2, "looksInId"), id("71"));
+    assert_eq!(found(3, "builtIn"), Value::Null);
+    let run = harness
+        .run(&[&args[..], &["--wrap-untrusted"]].concat())
+        .await
+        .expect(0);
+    let title = run.json()["results"][0]["looksIn"].to_string();
+    assert!(title.contains("UNTRUSTED"), "{title}");
 }
 
 /// What someone wrote in the tenant can neither pass for the tool's own
@@ -1350,7 +1483,7 @@ async fn lists_and_their_columns() {
                 &format!(
                     "{SITE}/_api/web/lists(guid'{id}')/fields?$select=Id,InternalName,\
                      EntityPropertyName,Title,\
-                     TypeAsString,Required,ReadOnlyField,Hidden,Choices\
+                     TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList\
                      &$filter=Hidden%20eq%20false"
                 ),
                 json!({"value": [{"Id": id, "InternalName": "_State",
@@ -1363,7 +1496,7 @@ async fn lists_and_their_columns() {
         let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
         assert_eq!(
             run.expect(0).stdout(),
-            "OData__State\tStatus\tChoice\tyes\tno\n"
+            "OData__State\tStatus\tChoice\tyes\tno\tunknown\t\n"
         );
         let run = harness
             .run(&[&args[..], &["--json", "--wrap-untrusted"]].concat())

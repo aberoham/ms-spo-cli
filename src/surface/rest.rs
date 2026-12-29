@@ -276,9 +276,15 @@ pub async fn columns(
     web: &Place,
     list: ListRef,
     hidden: bool,
+    origin: bool,
     log: Log<'_>,
 ) -> Result<Listing> {
-    let mut query = vec![("$select", Column::SELECT)];
+    let select = if origin {
+        Column::SELECT_WITH_ORIGIN
+    } else {
+        Column::SELECT
+    };
+    let mut query = vec![("$select", select)];
     if !hidden {
         query.push(("$filter", "Hidden eq false"));
     }

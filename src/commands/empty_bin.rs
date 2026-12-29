@@ -235,11 +235,7 @@ impl Ready {
                 ", which count toward the storage of the site",
             ),
             // A deleted subsite does count (Docs).
-            (
-                Some(2),
-                "second",
-                ", which do not, unless they are subsites",
-            ),
+            (Some(2), "second", ", which do not, except deleted subsites"),
             (None, "unknown", ""),
         ] {
             let held: Vec<&Deleted> = chosen

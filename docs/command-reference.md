@@ -444,7 +444,9 @@ Needs:
 
 ## `spo list list`
 
-Show the lists and libraries of a site
+Show the lists and libraries of a site.
+
+MODIFIED is SharePoint's own date for the list. It can be new although no row has changed for years. To see when the rows of a list were last changed, use 'spo item list SITE LIST --field Modified,Created'.
 
 | Option | |
 |---|---|
@@ -486,17 +488,21 @@ Needs:
 
 ## `spo list fields`
 
-Show the columns of a list, with the names that 'item list' takes
+Show the columns of a list, with the names that 'spo item list' takes.
+
+BUILT-IN says whether every list of that kind has the column. With --own the command leaves those out. SharePoint adds a few others by itself, which are shown, and so are columns of unknown origin. LOOKS IN is the list that a lookup column takes its values from, or its id if the title cannot be read.
 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
 | `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
 | `--include-hidden` | Show hidden columns as well |
+| `--own` | Leave out the columns that every list of that kind has |
 
 ```text
 Examples:
   spo list fields /sites/finance Invoices
+  spo list fields /sites/finance Invoices --own
   spo list fields /sites/finance Invoices --plain --select NAME,TYPE
 
 Needs:
@@ -1310,7 +1316,7 @@ Needs:
 
 ## `spo admin site create`
 
-Make a communication site, or a team site without a Microsoft 365 group. The command waits for up to two minutes until the site is there.
+Make a communication site, or a team site without a Microsoft 365 group. The command waits for about two minutes until the site is there, or longer if SharePoint asks for a wait.
 
 It stops if a site or a deleted site has the address already. Sites with a group are made by making the group, in Microsoft Teams or Microsoft Entra.
 

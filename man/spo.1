@@ -129,13 +129,15 @@ Show the lists and libraries of
 .Ar site ,
 including hidden lists with
 .Fl Fl include\-hidden .
-.It Cm list fields Ar site Ar list Oo Fl Fl include\-hidden Oc
+.It Cm list fields Ar site Ar list Oo Fl Fl include\-hidden Oc Oo Fl Fl own Oc
 Show the columns of
 .Ar list
 and the names accepted by
 .Cm item list ,
 including hidden columns with
-.Fl Fl include\-hidden .
+.Fl Fl include\-hidden ,
+or without the ones that every list of that kind has with
+.Fl Fl own .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
 .It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `list fields` shows which columns every list of that kind has, and which list a lookup column takes its values from. `--own`
+  leaves the built-in ones out.
+- A read waits up to 5 minutes for each answer when the server asks for it, and says so if the wait is 20 seconds or more. Until
+  now it gave up at more than 60 seconds, which ended long lists such as `file list --recursive` early. Once a command has
+  waited 15 minutes in all, the limit is 60 seconds again. Downloads keep that limit.
+- Clearer words: when Microsoft Graph leaves out a library that `list list` shows, when a list counts more rows than SharePoint
+  sends, and that the date of a list in `list list` can be new although no row has changed.
+
 ## v0.1.0-rc.14 - 2026-12-29
 
 - `recycle-bin empty` deletes what is in the recycle bin of a site, **for good**. The plan shows how many entries there are, how
