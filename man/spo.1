@@ -196,6 +196,11 @@ Show who has access to
 .Ar target :
 each person and group that SharePoint lists there, their roles, how the access arrives and where it is defined.
 The members of security groups and Microsoft 365 groups are not listed, and the command exits 4 when a part could not be read.
+It needs the SharePoint permission
+.Li AllSites.FullControl ,
+or for an application
+.Li Sites.FullControl.All
+or full control of the selected site, and the right to see permissions, which owners of the site have.
 .Fl Fl include\-limited
 shows Limited Access entries, which are hidden by default.
 .It Cm access mine Ar target
@@ -506,7 +511,10 @@ Microsoft Graph
 .Li Sites.Read.All ,
 .Li Files.Read.All ;
 SharePoint
-.Li AllSites.Read .
+.Li AllSites.Read
+.Cm ( access show
+asks for
+.Li AllSites.FullControl ) .
 .It Cm write
 Microsoft Graph
 .Li Sites.ReadWrite.All ,
@@ -514,8 +522,7 @@ Microsoft Graph
 SharePoint
 .Li AllSites.Write
 (changes to permissions and group members ask for
-.Li AllSites.FullControl ,
-which is an assumption).
+.Li AllSites.FullControl ) .
 .It Cm admin\-read
 As
 .Cm read ,

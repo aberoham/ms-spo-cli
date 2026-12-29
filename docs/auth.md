@@ -138,10 +138,11 @@ spo --account admin@contoso.example doctor     # for one command
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
-`group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
-(Assumption, Q23 and Q24 in `docs/api-notes.md`). If you want to use them, an
-administrator adds it in the Entra admin center, in place of `AllSites.Write`, and grants consent: the script
-does not add it for `write`. The level stays `write`.
+`access show`, `group member add` and `remove`, and the `access` commands that write also need
+`AllSites.FullControl` ([sources](api-notes.md#which-permission-is-enough)). If you want to use them, an
+administrator adds it in the Entra admin center, in place of `AllSites.Read` or `AllSites.Write`, and grants
+consent. The script adds it only for `admin-read` and `admin`. Your level stays `read` or `write`, and you
+still need the right on the site itself, which its owners have.
 
 To move to a higher level:
 
@@ -159,8 +160,8 @@ To move to a higher level:
 
 2. Sign in again: `spo auth login --access write`.
 
-Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
-needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
+Only the commands that change something need `write`, and no command needs `admin` yet. Microsoft
+names `AllSites.FullControl` for `-admin` (Docs).
 
 **The level is a safety catch, not a security boundary.** Microsoft's sign-in service gives a token
 every permission the app already has consent for, whatever was asked for (Observed by the sibling
@@ -206,7 +207,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
-| `access show` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.Read` | – | yes |
+| `access show` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
 | `access mine` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
 | `access grant` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |

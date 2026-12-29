@@ -25,8 +25,15 @@ use crate::routes::{ListRef, Securable};
 use crate::safety::Approval;
 use crate::surface::rest;
 
+/// Reading who was given what takes full control in the token, and the right
+/// on the site (Derived; `docs/api-notes.md`, "Which permission is enough").
+const SHOW: Need = Need {
+    sharepoint: SHAREPOINT_ADMIN,
+    ..super::list::need("access show")
+};
+
 pub const NEEDS: &[Need] = &[
-    super::list::need("access show"),
+    SHOW,
     super::list::need("access mine"),
     super::list::need("access broken"),
     access_write::GRANT,
@@ -61,7 +68,8 @@ it are not. A sharing link is an entry of its own, which says who can use it, \
 beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, \
 is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, and may \
+SharePoint shows this only to somebody who may see permissions, such as an \
+owner of the site, and only if spo was granted full control. It may \
 leave out administrators when it does not treat the sign-in as one. When a \
 part could not be read, the command says which and exits 4. A policy can still refuse \
 somebody who is shown here.",

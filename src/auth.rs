@@ -60,8 +60,8 @@ pub fn graph_permissions(access: Access) -> &'static [&'static str] {
 }
 
 /// The delegated permission a level uses on the SharePoint hosts, as the
-/// app registration lists it. `AllSites.FullControl` for the `-admin` host
-/// is an Assumption (`docs/SPEC.md` Q4).
+/// app registration lists it. Microsoft names `AllSites.FullControl` for the
+/// `-admin` host (Docs).
 pub fn sharepoint_permission(access: Access) -> &'static str {
     match access {
         Access::Read => "AllSites.Read",

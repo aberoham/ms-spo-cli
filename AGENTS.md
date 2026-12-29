@@ -38,6 +38,10 @@ for an organisation and for one named person have been tried on one. Live checks
 
 ## Evidence
 
+Before a live test, read: Microsoft's documentation, `docs/research/`, "Which permission is enough" in
+`docs/api-notes.md`, and the clones in `research/`, which git ignores. If they are missing, clone cli-microsoft365
+and office365-rest-python-client there. Test live what the sources leave open, contradict, or cannot prove.
+
 Label each claim about the service Observed, Docs, Community, Derived or Assumption. New behaviour is
 an Assumption until someone has seen it. When code depends on one, accept either answer and make
 `--verbose`, `--json` or `doctor` show which it was. If building shows that the specification is

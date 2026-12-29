@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `access show` says that it needs `AllSites.FullControl`, in its help, in `doctor` and when it is refused. It
+  said `AllSites.Read`, with which SharePoint refuses it.
 - The manual page describes only commands that exist, and names the planned ones in a section of their own.
 - The guides say how to use more than one account and how to move to a higher access level, and the
   request to an administrator covers every kind of change.
