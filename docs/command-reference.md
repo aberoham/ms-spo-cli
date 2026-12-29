@@ -631,7 +631,7 @@ Needs:
 
 ## `spo search`
 
-Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx, author:"Sam Rivera" or path: with an address.
+Search files, folders, rows, lists and sites through Microsoft Graph, with a query in Keyword Query Language (KQL): words, and conditions such as filetype:docx or author:"Sam Rivera". To search one site, add path: with its address, as in the example below.
 
 This is a search result and not an inventory. Search shows only what the account can open, takes a while to notice a change, and leaves out what was hidden from it. Something that is missing here may still exist.
 

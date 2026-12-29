@@ -139,6 +139,9 @@ to leave out the metadata it otherwise adds to every object (Docs).
   for the first page without them. Only if there is more does it start again in that order, unless `--limit` keeps it to
   one page. It exits 4 when Graph's highest `total` is above the number of different results, unless `--limit` cut the
   search short.
+- In a tenant that people work in, two searches of one site with thousands of results both held every result of the first
+  page by best match. Graph's `total` was about 5 percent above the number of different results, so `search` exited 4
+  (Observed). Assumption: Graph counts duplicates that it does not send.
 - A row has an address and no name in the answer (Observed).
 - `GET /sites?search=` can be empty while the content search finds the same sites: so it was on that new tenant, for `*`
   and for a word in their titles (Observed).

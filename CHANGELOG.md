@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `search --site` is still refused, and the message now says how to search one site: with `path:` in the query.
+
 ## v0.1.0-rc.9 - 2026-12-29
 
 A Global Administrator who was signed in has now tried all the `admin` commands on a tenant made for tests, and they worked.

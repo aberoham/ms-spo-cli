@@ -266,6 +266,7 @@ def reading(spo):
 
 def search(spo):
     """What Microsoft's search finds. A tenant made that day answers HTTP 500."""
+    spo("search", "Live")
     spo("search", "Live", "--limit", "3")
     spo("search", "Live", "--limit", "200")
     spo("search", "nothing-has-this-name", "--limit", "200")

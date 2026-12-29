@@ -795,7 +795,14 @@ impl Printer {
                 Some(clap::error::ContextValue::String(word)) => known_long_flag(word),
                 _ => None,
             };
-            if let Some(flag) = known {
+            // The usage is built from the command, so this is not input either.
+            if known.as_deref() == Some("--site") && usage.contains("spo search ") {
+                format!(
+                    "search takes no --site; put the address of the site in the query, as in \
+                     'budget path:\"https://contoso.sharepoint.com/sites/finance\"'{usage}\n\nFor \
+                     more information, try '--help'."
+                )
+            } else if let Some(flag) = known {
                 format!(
                     "{flag} is not accepted here; it is a flag of this tool, so check which \
                      command takes it, and that it comes before any --{usage}\n\nFor more \
