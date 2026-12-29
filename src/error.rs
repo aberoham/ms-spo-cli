@@ -249,6 +249,9 @@ pub mod hresult {
     pub const GENERAL: i64 = -2146232832;
     /// Checked out by someone, as opposed to locked by an open editor.
     pub const CHECKED_OUT: i64 = -2130575306;
+    /// The whole site is closed (Observed, as HTTP 500, on a site with the
+    /// lock `NoAccess`).
+    pub const SITE_BLOCKED: i64 = -2130575247;
     /// Nobody has that login name (Observed, as HTTP 404).
     pub const NO_SUCH_PERSON: i64 = -2130575276;
 }
@@ -286,6 +289,7 @@ impl ErrorKind {
             }
             (401, _) => Self::TokenRefused,
             (403, _) | (_, Some(hresult::ACCESS_DENIED)) => Self::AccessDenied,
+            (_, Some(hresult::SITE_BLOCKED)) => Self::SiteLocked,
             (404, Some(hresult::NO_SUCH_PERSON)) => Self::PersonNotFound,
             // The administration says this with HTTP 500 (Observed).
             (500, _) if type_name_of(code) == NO_SUCH_SITE => Self::NotFoundOrHidden,
@@ -335,7 +339,8 @@ impl ErrorKind {
                 "it is missing, or hidden from this account; SharePoint does not say which"
             }
             Self::PersonNotFound => {
-                "nobody has that sign-in address or login name, or more than one has it"
+                "nobody has that sign-in address or login name, or more than one has it. A guest is \
+                 known by a login name with #ext# in it, not by their own address"
             }
             Self::AccessDenied => "access denied",
             Self::ListViewThreshold => {
@@ -834,6 +839,11 @@ mod tests {
         assert_eq!(
             ErrorKind::classify(404, person, false),
             ErrorKind::PersonNotFound
+        );
+        let blocked = "-2130575247, Microsoft.SharePoint.SPException";
+        assert_eq!(
+            ErrorKind::classify(500, blocked, false),
+            ErrorKind::SiteLocked
         );
         let site = "-1, Microsoft.Online.SharePoint.Common.SpoNoSiteException";
         assert_eq!(

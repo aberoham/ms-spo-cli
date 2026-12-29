@@ -983,15 +983,16 @@ async fn r12_errors_are_classified_by_code_in_any_language() {
                 graph_error(404, "itemNotFound"),
             )
             .await;
-        // `access mine` shows SharePoint's own refusal.
-        harness
-            .on(
-                TENANT,
-                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
-                 %2Fsites%2Ffinance%27",
-                sharepoint_error(status, code),
-            )
-            .await;
+        // `access mine` shows SharePoint's own refusal. After an "access
+        // denied" it asks once more, at the site itself.
+        for at in ["", "/sites/finance"] {
+            let ask =
+                "_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
+                       %2Fsites%2Ffinance%27";
+            let target = format!("{at}/{ask}");
+            let refused = sharepoint_error(status, code);
+            harness.on(TENANT, &target, refused).await;
+        }
         let run = harness
             .run(&["access", "mine", "/sites/finance", "--json"])
             .await
@@ -1012,7 +1013,11 @@ async fn r12_errors_are_classified_by_code_in_any_language() {
             );
             assert!(message.contains("Likely causes"), "{message}");
         }
-        assert_eq!(harness.asked(TENANT).await.len(), 1, "no second attempt");
+        let mut asked = harness.asked(TENANT).await;
+        assert_eq!(asked.len(), 1 + usize::from(expected == "AccessDenied"));
+        asked.dedup();
+        let all = harness.asked(TENANT).await.len();
+        assert_eq!(asked.len(), all, "the same question twice");
     }
     // Conditional Access, by the header alone.
     let harness = Harness::signed_in(Access::Read).await;

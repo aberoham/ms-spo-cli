@@ -1,0 +1,4165 @@
+[
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "folder",
+   "create",
+   "/sites/spo-live/Shared Documents/columns",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "createdDateTime": "2026-12-25T03:00:33Z",
+      "folder": {
+       "childCount": 4
+      },
+      "id": "01MADEUPITEM0001",
+      "lastModifiedDateTime": "2026-12-29T07:02:46Z",
+      "name": "root",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary"
+      },
+      "root": {},
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000b",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000c",
+       "siteId": "00000000-0000-4000-8000-00000000000d",
+       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000e"
+      },
+      "size": 41,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL3Nwby1saXZlL1NoYXJlZCUyMERvY3VtZW50cw/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "message": "The resource could not be found."
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001:/columns?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
+     "etag": "\"{00000000-0000-4000-8000-00000000000A},1\"",
+     "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0002')"
+    },
+    "host": "graph.microsoft.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "@microsoft.graph.conflictBehavior": "fail",
+      "folder": {},
+      "name": "columns"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000A},1\"",
+      "commentSettings": {
+       "commentingDisabled": {
+        "isDisabled": false
+       }
+      },
+      "createdBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "createdDateTime": "2026-12-29T07:02:48Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000A},1\"",
+      "fileSystemInfo": {
+       "createdDateTime": "2026-12-29T07:02:48Z",
+       "lastModifiedDateTime": "2026-12-29T07:02:48Z"
+      },
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:48Z",
+      "name": "columns",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000c",
+        "siteId": "00000000-0000-4000-8000-00000000000d",
+        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+        "tenantId": "00000000-0000-4000-8000-000000000002",
+        "webId": "00000000-0000-4000-8000-00000000000e"
+       }
+      },
+      "shared": {
+       "scope": "unknown"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns"
+     }
+    },
+    "status": 201,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001/children"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000A},2\"",
+      "createdDateTime": "2026-12-29T07:02:48Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000A},2\"",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:48Z",
+      "name": "columns",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "name": "Shared Documents",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000c",
+        "siteId": "00000000-0000-4000-8000-00000000000d",
+        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+        "webId": "00000000-0000-4000-8000-00000000000e"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000d"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000b",
+       "listItemId": "75",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000a",
+       "siteId": "00000000-0000-4000-8000-00000000000d",
+       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000e"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001:/columns?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": {
+      "@microsoft.graph.conflictBehavior": "fail",
+      "folder": {},
+      "name": "columns"
+     },
+     "command": "folder create",
+     "digest": "52085587f4350594f518a8b7e747b3be712e98209f9147a67665a7dc05c9d576",
+     "effects": [
+      "Creates the folder \"columns\" in https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents",
+      "To undo it, delete the folder, which moves it to the recycle bin"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "POST",
+     "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001/children",
+     "preflight": [
+      "the folder that will hold it exists, in the site https://contoso.sharepoint.com/sites/spo-live",
+      "SharePoint shows nothing there with that name"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": []
+    },
+    "result": {
+     "childCount": 0,
+     "createdAt": "2026-12-29T07:02:48Z",
+     "driveId": "b!made-up-drive-01",
+     "eTag": "\"{00000000-0000-4000-8000-00000000000A},2\"",
+     "id": "01MADEUPITEM0002",
+     "lastModifiedAt": "2026-12-29T07:02:48Z",
+     "lastModifiedBy": "Alex Wilber",
+     "mimeType": null,
+     "name": "columns",
+     "quickXorHash": null,
+     "size": 0,
+     "type": "folder",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns"
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "file",
+   "upload",
+   "{tmp}/a.txt",
+   "/sites/spo-live/Shared Documents/columns/a.txt",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000A},2\"",
+      "createdDateTime": "2026-12-29T07:02:48Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000A},2\"",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:48Z",
+      "name": "columns",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "name": "Shared Documents",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000c",
+        "siteId": "00000000-0000-4000-8000-00000000000d",
+        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+        "webId": "00000000-0000-4000-8000-00000000000e"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000d"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000b",
+       "listItemId": "75",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000a",
+       "siteId": "00000000-0000-4000-8000-00000000000d",
+       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000e"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL3Nwby1saXZlL1NoYXJlZCUyMERvY3VtZW50cy9jb2x1bW5z/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "message": "The resource could not be found."
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002:/a.txt?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
+     "location": "https://graph.microsoft.com"
+    },
+    "host": "graph.microsoft.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "item": {
+       "@microsoft.graph.conflictBehavior": "fail"
+      }
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
+      "expirationDateTime": "2026-12-29T07:17:49.002Z",
+      "nextExpectedRanges": [
+       "0-"
+      ],
+      "uploadUrl": "https://contoso.sharepoint.com/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid='00000000-0000-4000-8000-00000000001c'&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002:/a.txt:/createUploadSession"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "PUT",
+    "request": {
+     "base64": "dGV4dAo="
+    },
+    "requestHeaders": {
+     "content-range": "bytes 0-4/5"
+    },
+    "response": {
+     "json": {
+      "@content.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000001b&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
+      "@content.downloadUrlNoAuth": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000001b&Translate=false&ApiVersion=2.0",
+      "@odata.context": "https://contoso.sharepoint.com/sites/spo-live/_api/v2.0/$metadata#items/$entity",
+      "cTag": "\"c:{00000000-0000-4000-8000-00000000001B},2\"",
+      "createdBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "createdDateTime": "2026-12-29T07:02:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000001B},2\"",
+      "file": {
+       "fileExtension": ".txt",
+       "hashes": {
+        "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA="
+       },
+       "irmEffectivelyEnabled": false,
+       "irmEnabled": false,
+       "mimeType": "text/plain"
+      },
+      "fileSystemInfo": {
+       "createdDateTime": "2026-12-29T07:02:49Z",
+       "lastModifiedDateTime": "2026-12-29T07:02:49Z"
+      },
+      "id": "01MADEUPITEM0003",
+      "isAuthoritative": false,
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:49Z",
+      "name": "a.txt",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0002",
+       "name": "columns",
+       "path": "/drives/b!made-up-drive-01/root:/columns",
+       "siteId": "00000000-0000-4000-8000-00000000000d"
+      },
+      "shared": {
+       "effectiveRoles": [
+        "write"
+       ],
+       "scope": "users"
+      },
+      "size": 5,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns/a.txt"
+     }
+    },
+    "status": 201,
+    "target": "/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid=%2700000000-0000-4000-8000-00000000001c%27&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000001B},2\"",
+      "createdDateTime": "2026-12-29T07:02:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000001B},2\"",
+      "file": {
+       "fileExtension": ".txt",
+       "hashes": {
+        "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA="
+       },
+       "mimeType": "text/plain"
+      },
+      "id": "01MADEUPITEM0003",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:49Z",
+      "name": "a.txt",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0002",
+       "name": "columns",
+       "path": "/drives/b!made-up-drive-01/root:/columns",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000a",
+        "siteId": "00000000-0000-4000-8000-00000000000d",
+        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+        "webId": "00000000-0000-4000-8000-00000000000e"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000d"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000b",
+       "listItemId": "76",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000001b",
+       "siteId": "00000000-0000-4000-8000-00000000000d",
+       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000e"
+      },
+      "size": 5,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns/a.txt"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002:/a.txt?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   }
+  ],
+  "exit": 0,
+  "files": {
+   "a.txt": "text\n"
+  },
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": {
+      "item": {
+       "@microsoft.graph.conflictBehavior": "fail"
+      }
+     },
+     "command": "file upload",
+     "content": {
+      "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA=",
+      "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733",
+      "size": 5
+     },
+     "digest": "323b641adcecd749670ca1d1cb7a272fb5e2d9acc376b41b53886c550ba9bc03",
+     "effects": [
+      "Uploads \"{tmp}/a.txt\", 5 bytes, as \"a.txt\" to https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns",
+      "To undo it, delete the file, which moves it to the recycle bin"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "POST",
+     "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002:/a.txt:/createUploadSession",
+     "preflight": [
+      "the folder that will hold it exists, in the site https://contoso.sharepoint.com/sites/spo-live",
+      "SharePoint shows nothing there with that name"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": []
+    },
+    "result": {
+     "childCount": null,
+     "compared": [
+      "size",
+      "quickXorHash"
+     ],
+     "createdAt": "2026-12-29T07:02:49Z",
+     "driveId": "b!made-up-drive-01",
+     "eTag": "\"{00000000-0000-4000-8000-00000000001B},2\"",
+     "id": "01MADEUPITEM0003",
+     "lastModifiedAt": "2026-12-29T07:02:49Z",
+     "lastModifiedBy": "Alex Wilber",
+     "mimeType": "text/plain",
+     "name": "a.txt",
+     "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA=",
+     "size": 5,
+     "type": "file",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns/a.txt"
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "item",
+   "get",
+   "/sites/spo-live",
+   "Documents",
+   "76",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"5\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "BaseTemplate": 101,
+      "BaseType": 1,
+      "Created": "2026-12-25T03:00:33Z",
+      "Hidden": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ItemCount": 11,
+      "LastItemModifiedDate": "2026-12-29T07:02:50Z",
+      "RootFolder": {
+       "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
+      },
+      "Title": "Documents"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists/getbytitle('Documents')?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,2\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "AuthorId": 6,
+      "CheckoutUserId": null,
+      "ComplianceAssetId": null,
+      "ContentTypeId": "0x01010000000000000000000000000000000001",
+      "Created": "2026-12-29T07:02:49Z",
+      "EditorId": 6,
+      "FileLeafRef": "a.txt",
+      "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
+      "FileSystemObjectType": 0,
+      "GUID": "00000000-0000-4000-8000-00000000001d",
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": null,
+      "LiveState": null,
+      "Modified": "2026-12-29T07:02:49Z",
+      "OData__ColorTag": null,
+      "OData__CopySource": null,
+      "OData__UIVersionString": "1.0",
+      "ServerRedirectedEmbedUri": null,
+      "ServerRedirectedEmbedUrl": "",
+      "Title": null
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=*,FileLeafRef,FileRef"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "fields": {
+     "AuthorId": 6,
+     "CheckoutUserId": null,
+     "ComplianceAssetId": null,
+     "ContentTypeId": "0x01010000000000000000000000000000000001",
+     "Created": "2026-12-29T07:02:49Z",
+     "EditorId": 6,
+     "FileLeafRef": "a.txt",
+     "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
+     "FileSystemObjectType": 0,
+     "GUID": "00000000-0000-4000-8000-00000000001d",
+     "ID": 76,
+     "Id": 76,
+     "LiveCount": null,
+     "LiveDue": null,
+     "LiveNote": null,
+     "LiveState": null,
+     "Modified": "2026-12-29T07:02:49Z",
+     "OData__ColorTag": null,
+     "OData__CopySource": null,
+     "OData__UIVersionString": "1.0",
+     "ServerRedirectedEmbedUri": null,
+     "ServerRedirectedEmbedUrl": "",
+     "Title": null
+    },
+    "id": 76
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "item",
+   "set",
+   "/sites/spo-live",
+   "Documents",
+   "76",
+   "--field",
+   "LiveNote=A note",
+   "--field",
+   "LiveCount=2.5",
+   "--field",
+   "LiveState=Old",
+   "--field",
+   "LiveDue=2026-01-31T09:00:00Z",
+   "--field",
+   "Title=A title",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"5\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "BaseTemplate": 101,
+      "BaseType": 1,
+      "Created": "2026-12-25T03:00:33Z",
+      "Hidden": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ItemCount": 11,
+      "LastItemModifiedDate": "2026-12-29T07:02:50Z",
+      "RootFolder": {
+       "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
+      },
+      "Title": "Documents"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists/getbytitle('Documents')?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "EntityPropertyName": "ContentTypeId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000001e",
+        "InternalName": "ContentTypeId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Content Type ID",
+        "TypeAsString": "ContentTypeId"
+       },
+       {
+        "EntityPropertyName": "OData__ModerationComments",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000001f",
+        "InternalName": "_ModerationComments",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Approver Comments",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "FileLeafRef",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000002a",
+        "InternalName": "FileLeafRef",
+        "ReadOnlyField": false,
+        "Required": true,
+        "Title": "Name",
+        "TypeAsString": "File"
+       },
+       {
+        "EntityPropertyName": "Modified_x0020_By",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002b",
+        "InternalName": "Modified_x0020_By",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Modified By",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "Created_x0020_By",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002c",
+        "InternalName": "Created_x0020_By",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Created By",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "File_x0020_Type",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002d",
+        "InternalName": "File_x0020_Type",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Type",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "HTML_x0020_File_x0020_Type",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002e",
+        "InternalName": "HTML_x0020_File_x0020_Type",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HTML File Type",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__SourceUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002f",
+        "InternalName": "_SourceUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Source URL",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__SharedFileIndex",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003a",
+        "InternalName": "_SharedFileIndex",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shared File Index",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__ColorHex",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003b",
+        "InternalName": "_ColorHex",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Color",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__ColorTag",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000003c",
+        "InternalName": "_ColorTag",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Color Tag",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__Emoji",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003d",
+        "InternalName": "_Emoji",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Emoji",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "MediaGeneratedMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003e",
+        "InternalName": "MediaGeneratedMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media Generated Metadata",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "MediaUserMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003f",
+        "InternalName": "MediaUserMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media User Metadata",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "ExtractedMetadataComputed",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004a",
+        "InternalName": "ExtractedMetadataComputed",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media file metadata",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "ComplianceAssetId",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000004b",
+        "InternalName": "ComplianceAssetId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Compliance Asset Id",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "Title",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000004c",
+        "InternalName": "Title",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Title",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "TemplateUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004d",
+        "InternalName": "TemplateUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Template Link",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "xd_ProgID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004e",
+        "InternalName": "xd_ProgID",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "HTML File Link",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "xd_Signature",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004f",
+        "InternalName": "xd_Signature",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Signed",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "OData__EffectiveIpLabelDisplayName",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005a",
+        "InternalName": "_EffectiveIpLabelDisplayName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Sensitivity",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005b",
+        "InternalName": "_ShortcutUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut URL",
+        "TypeAsString": "URL"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutSiteId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005c",
+        "InternalName": "_ShortcutSiteId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Site Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutWebId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005d",
+        "InternalName": "_ShortcutWebId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Web Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutUniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005e",
+        "InternalName": "_ShortcutUniqueId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Unique Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ExtendedDescription",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000005f",
+        "InternalName": "_ExtendedDescription",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Description",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "TriggerFlowInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000006a",
+        "InternalName": "TriggerFlowInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Trigger Flow Info",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__EffectiveIpLabelId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000006b",
+        "InternalName": "_EffectiveIpLabelId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Sensitivity Label Id",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LiveNote",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006c",
+        "InternalName": "LiveNote",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveNote",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "LiveCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006d",
+        "InternalName": "LiveCount",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveCount",
+        "TypeAsString": "Number"
+       },
+       {
+        "Choices": [
+         "New",
+         "Old"
+        ],
+        "EntityPropertyName": "LiveState",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006e",
+        "InternalName": "LiveState",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveState",
+        "TypeAsString": "Choice"
+       },
+       {
+        "EntityPropertyName": "LiveDue",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006f",
+        "InternalName": "LiveDue",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveDue",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "ID",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007a",
+        "InternalName": "ID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ID",
+        "TypeAsString": "Counter"
+       },
+       {
+        "EntityPropertyName": "ContentType",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007b",
+        "InternalName": "ContentType",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Content Type",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "Created",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007c",
+        "InternalName": "Created",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "Author",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007d",
+        "InternalName": "Author",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created By",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "Modified",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007e",
+        "InternalName": "Modified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "Editor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007f",
+        "InternalName": "Editor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified By",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "OData__HasCopyDestinations",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008a",
+        "InternalName": "_HasCopyDestinations",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Has Copy Destinations",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "OData__CopySource",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000008b",
+        "InternalName": "_CopySource",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Copy Source",
+        "TypeAsString": "Text"
+       },
+       {
+        "Choices": [
+         "0;#Approved",
+         "1;#Rejected",
+         "2;#Pending",
+         "3;#Draft",
+         "4;#Scheduled"
+        ],
+        "EntityPropertyName": "OData__ModerationStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008c",
+        "InternalName": "_ModerationStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Approval Status",
+        "TypeAsString": "ModStat"
+       },
+       {
+        "EntityPropertyName": "FileRef",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008d",
+        "InternalName": "FileRef",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "URL Path",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FileDirRef",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008e",
+        "InternalName": "FileDirRef",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Path",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Last_x0020_Modified",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008f",
+        "InternalName": "Last_x0020_Modified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Created_x0020_Date",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009a",
+        "InternalName": "Created_x0020_Date",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "File_x0020_Size",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009b",
+        "InternalName": "File_x0020_Size",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FSObjType",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009c",
+        "InternalName": "FSObjType",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item Type",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SortBehavior",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009d",
+        "InternalName": "SortBehavior",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sort Type",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "PermMask",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009e",
+        "InternalName": "PermMask",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Permissions Mask",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "PrincipalCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009f",
+        "InternalName": "PrincipalCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Principal Count",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "CheckedOutUserId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a0",
+        "InternalName": "CheckedOutUserId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ID of the User who has the item Checked Out",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "IsCheckedoutToLocal",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a1",
+        "InternalName": "IsCheckedoutToLocal",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Checked out to local",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "CheckoutUser",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000a2",
+        "InternalName": "CheckoutUser",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "UniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a3",
+        "InternalName": "UniqueId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Unique Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ParentUniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a4",
+        "InternalName": "ParentUniqueId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Parent Identifier",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SyncClientId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a5",
+        "InternalName": "SyncClientId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Client Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ProgId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a6",
+        "InternalName": "ProgId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ProgId",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ScopeId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a7",
+        "InternalName": "ScopeId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ScopeId",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "VirusStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a8",
+        "InternalName": "VirusStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Virus Status",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "CheckedOutTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a9",
+        "InternalName": "CheckedOutTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CheckinComment",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000aa",
+        "InternalName": "_CheckinComment",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Check In Comment",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "LinkCheckedOutTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ab",
+        "InternalName": "LinkCheckedOutTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableStart",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ac",
+        "InternalName": "_EditMenuTableStart",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table Start",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableStart2",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ad",
+        "InternalName": "_EditMenuTableStart2",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table Start",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableEnd",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ae",
+        "InternalName": "_EditMenuTableEnd",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table End",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilenameNoMenu",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000af",
+        "InternalName": "LinkFilenameNoMenu",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilename",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b0",
+        "InternalName": "LinkFilename",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilename2",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b1",
+        "InternalName": "LinkFilename2",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "DocIcon",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b2",
+        "InternalName": "DocIcon",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Type",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "ServerUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b3",
+        "InternalName": "ServerUrl",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Server Relative URL",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "EncodedAbsUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b4",
+        "InternalName": "EncodedAbsUrl",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Encoded Absolute URL",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "BaseName",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b5",
+        "InternalName": "BaseName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "FileSizeDisplay",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b6",
+        "InternalName": "FileSizeDisplay",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Size",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "MetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b7",
+        "InternalName": "MetaInfo",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Property Bag",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Level",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b8",
+        "InternalName": "_Level",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Level",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__IsCurrentVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b9",
+        "InternalName": "_IsCurrentVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Current Version",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "ItemChildCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000ba",
+        "InternalName": "ItemChildCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item Child Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FolderChildCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000bb",
+        "InternalName": "FolderChildCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Folder Child Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Restricted",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bc",
+        "InternalName": "Restricted",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Restricted",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OriginatorId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bd",
+        "InternalName": "OriginatorId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Originator Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "NoExecute",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000be",
+        "InternalName": "NoExecute",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "NoExecute",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ContentVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bf",
+        "InternalName": "ContentVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Content Version",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceFlags",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c0",
+        "InternalName": "_ComplianceFlags",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Label setting",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTag",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c1",
+        "InternalName": "_ComplianceTag",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Retention label",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTagWrittenTime",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c2",
+        "InternalName": "_ComplianceTagWrittenTime",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Retention label Applied",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTagUserId",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c3",
+        "InternalName": "_ComplianceTagUserId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Label applied by",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IsRecord",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c4",
+        "InternalName": "_IsRecord",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item is a Record",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "BSN",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c5",
+        "InternalName": "BSN",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "BLOB Sequence Number",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ListSchemaVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c6",
+        "InternalName": "_ListSchemaVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "List Schema Version",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Dirty",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c7",
+        "InternalName": "_Dirty",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Dirty",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Parsable",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c8",
+        "InternalName": "_Parsable",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Parsable",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__StubFile",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c9",
+        "InternalName": "_StubFile",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "StubFile",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__HasEncryptedContent",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ca",
+        "InternalName": "_HasEncryptedContent",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HasEncryptedContent",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__HasUserDefinedProtection",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cb",
+        "InternalName": "_HasUserDefinedProtection",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HasUserDefinedProtection",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "AccessPolicy",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cc",
+        "InternalName": "AccessPolicy",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Access Policy",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cd",
+        "InternalName": "_VirusStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusStatus",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusVendorID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ce",
+        "InternalName": "_VirusVendorID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusVendorID",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cf",
+        "InternalName": "_VirusInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusInfo",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__RansomwareAnomalyMetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d0",
+        "InternalName": "_RansomwareAnomalyMetaInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "RansomwareAnomalyMetaInfo",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CommentFlags",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d1",
+        "InternalName": "_CommentFlags",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Comment settings",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CommentCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d2",
+        "InternalName": "_CommentCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Comment count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__LikeCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d3",
+        "InternalName": "_LikeCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Like count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__RmsTemplateId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d4",
+        "InternalName": "_RmsTemplateId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Rights Management Template Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d5",
+        "InternalName": "_IpLabelId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelOwnerEmail",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d6",
+        "InternalName": "_IpLabelOwnerEmail",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Owner Email",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__DisplayName",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d7",
+        "InternalName": "_DisplayName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelAssignmentMethod",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d8",
+        "InternalName": "_IpLabelAssignmentMethod",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Assignment Method",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "A2ODMountCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d9",
+        "InternalName": "A2ODMountCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "A2OD Mount Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ExpirationDate",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000da",
+        "InternalName": "_ExpirationDate",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Expiration Date",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelHash",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000db",
+        "InternalName": "_IpLabelHash",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "IpLabelHash",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelPromotionCtagVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000dc",
+        "InternalName": "_IpLabelPromotionCtagVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "IpLabelPromotionCtagVersion",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__DraftOwnerId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000dd",
+        "InternalName": "_DraftOwnerId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Draft Owner Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelMetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000de",
+        "InternalName": "_IpLabelMetaInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Metadata",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__AdditionalStreamSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000df",
+        "InternalName": "_AdditionalStreamSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "AdditionalStreamSize",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__StreamScenarioIds",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e0",
+        "InternalName": "_StreamScenarioIds",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "StreamScenarioIds",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__FileArchiveStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e1",
+        "InternalName": "_FileArchiveStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Archive Status",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ExtractedMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e2",
+        "InternalName": "_ExtractedMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media file metadata",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__FileArchiveTimeLastModified",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e3",
+        "InternalName": "_FileArchiveTimeLastModified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Archive State Last Modified Time",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "MainLinkSettings",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e4",
+        "InternalName": "MainLinkSettings",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Main Link settings",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "AppAuthor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000e5",
+        "InternalName": "AppAuthor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "App Created By",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "AppEditor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000e6",
+        "InternalName": "AppEditor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "App Modified By",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e7",
+        "InternalName": "SMTotalSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMLastModifiedDate",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e8",
+        "InternalName": "SMLastModifiedDate",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Last Modified Date",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalFileStreamSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e9",
+        "InternalName": "SMTotalFileStreamSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total File Stream Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalFileCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ea",
+        "InternalName": "SMTotalFileCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total File Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SelectTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000eb",
+        "InternalName": "SelectTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Select",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "SelectFilename",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ec",
+        "InternalName": "SelectFilename",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Select",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "Edit",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000ed",
+        "InternalName": "Edit",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "owshiddenversion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ee",
+        "InternalName": "owshiddenversion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "owshiddenversion",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__UIVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ef",
+        "InternalName": "_UIVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "UI Version",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__UIVersionString",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f0",
+        "InternalName": "_UIVersionString",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Version",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "InstanceID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f1",
+        "InternalName": "InstanceID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Instance ID",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "Order",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f2",
+        "InternalName": "Order",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Order",
+        "TypeAsString": "Number"
+       },
+       {
+        "EntityPropertyName": "GUID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f3",
+        "InternalName": "GUID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "GUID",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "WorkflowVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f4",
+        "InternalName": "WorkflowVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Workflow Version",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "WorkflowInstanceID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f5",
+        "InternalName": "WorkflowInstanceID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Workflow Instance ID",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "ParentVersionString",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f6",
+        "InternalName": "ParentVersionString",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Source Version (Converted Document)",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ParentLeafName",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f7",
+        "InternalName": "ParentLeafName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Source Name (Converted Document)",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "DocConcurrencyNumber",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f8",
+        "InternalName": "DocConcurrencyNumber",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Concurrency Number",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "StreamHash",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f9",
+        "InternalName": "StreamHash",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Stream Hash",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Combine",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fa",
+        "InternalName": "Combine",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Merge",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "RepairDocument",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fb",
+        "InternalName": "RepairDocument",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Relink",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "PolicyDisabledUICapabilities",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fc",
+        "InternalName": "PolicyDisabledUICapabilities",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Actions Disabled by Policy",
+        "TypeAsString": "Computed"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/fields?$select=Id,InternalName,EntityPropertyName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,2\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": null,
+      "LiveState": null,
+      "Title": null
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=Id,LiveNote,LiveCount,LiveState,LiveDue,Title,FileSystemObjectType"
+   },
+   {
+    "headers": {
+     "etag": "\"00000000-0000-4000-8000-00000000001b,3\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "PATCH",
+    "request": {
+     "json": {
+      "LiveCount": 2.5,
+      "LiveDue": "2026-01-31T09:00:00Z",
+      "LiveNote": "A note",
+      "LiveState": "Old",
+      "Title": "A title"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json",
+     "if-match": "\"00000000-0000-4000-8000-00000000001b,2\""
+    },
+    "status": 204,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,3\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": 2.5,
+      "LiveDue": "2026-01-31T09:00:00Z",
+      "LiveNote": "A note",
+      "LiveState": "Old",
+      "Title": "A title"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=Id,LiveNote,LiveCount,LiveState,LiveDue,Title,FileSystemObjectType"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": {
+      "LiveCount": 2.5,
+      "LiveDue": "2026-01-31T09:00:00Z",
+      "LiveNote": "A note",
+      "LiveState": "Old",
+      "Title": "A title"
+     },
+     "command": "item set",
+     "digest": "f23fa39b5cf6a53053f93335ca296a04733863ff0f8d432dc65e113ee78f9f5e",
+     "effects": [
+      "Changes the columns of file 76 of \"Documents\" in https://contoso.sharepoint.com/sites/spo-live",
+      "LiveNote: from empty to \"A note\"",
+      "LiveCount: from empty to 2.5",
+      "LiveState: from empty to \"Old\"",
+      "LiveDue: from empty to \"2026-01-31T09:00:00Z\"",
+      "Title: from empty to \"A title\"",
+      "The old values can be brought back from the row's version history only if the list keeps one"
+     ],
+     "host": "contoso.sharepoint.com",
+     "ifMatch": "\"00000000-0000-4000-8000-00000000001b,2\"",
+     "method": "PATCH",
+     "path": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)",
+     "preflight": [
+      "the row is there"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": []
+    },
+    "result": {
+     "fields": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": 2.5,
+      "LiveDue": "2026-01-31T09:00:00Z",
+      "LiveNote": "A note",
+      "LiveState": "Old",
+      "Title": "A title"
+     },
+     "id": 76
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "item",
+   "set",
+   "/sites/spo-live",
+   "Documents",
+   "76",
+   "--field",
+   "LiveNote=",
+   "--field",
+   "LiveCount=",
+   "--field",
+   "LiveState=",
+   "--field",
+   "LiveDue=",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"5\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "BaseTemplate": 101,
+      "BaseType": 1,
+      "Created": "2026-12-25T03:00:33Z",
+      "Hidden": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ItemCount": 11,
+      "LastItemModifiedDate": "2026-12-29T07:02:51Z",
+      "RootFolder": {
+       "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
+      },
+      "Title": "Documents"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists/getbytitle('Documents')?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "EntityPropertyName": "ContentTypeId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000001e",
+        "InternalName": "ContentTypeId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Content Type ID",
+        "TypeAsString": "ContentTypeId"
+       },
+       {
+        "EntityPropertyName": "OData__ModerationComments",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000001f",
+        "InternalName": "_ModerationComments",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Approver Comments",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "FileLeafRef",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000002a",
+        "InternalName": "FileLeafRef",
+        "ReadOnlyField": false,
+        "Required": true,
+        "Title": "Name",
+        "TypeAsString": "File"
+       },
+       {
+        "EntityPropertyName": "Modified_x0020_By",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002b",
+        "InternalName": "Modified_x0020_By",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Modified By",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "Created_x0020_By",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002c",
+        "InternalName": "Created_x0020_By",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Created By",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "File_x0020_Type",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002d",
+        "InternalName": "File_x0020_Type",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Type",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "HTML_x0020_File_x0020_Type",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002e",
+        "InternalName": "HTML_x0020_File_x0020_Type",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HTML File Type",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__SourceUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000002f",
+        "InternalName": "_SourceUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Source URL",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__SharedFileIndex",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003a",
+        "InternalName": "_SharedFileIndex",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shared File Index",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__ColorHex",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003b",
+        "InternalName": "_ColorHex",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Color",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__ColorTag",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000003c",
+        "InternalName": "_ColorTag",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Color Tag",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__Emoji",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003d",
+        "InternalName": "_Emoji",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Emoji",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "MediaGeneratedMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003e",
+        "InternalName": "MediaGeneratedMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media Generated Metadata",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "MediaUserMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000003f",
+        "InternalName": "MediaUserMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media User Metadata",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "ExtractedMetadataComputed",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004a",
+        "InternalName": "ExtractedMetadataComputed",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media file metadata",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "ComplianceAssetId",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000004b",
+        "InternalName": "ComplianceAssetId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Compliance Asset Id",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "Title",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000004c",
+        "InternalName": "Title",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Title",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "TemplateUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004d",
+        "InternalName": "TemplateUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Template Link",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "xd_ProgID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004e",
+        "InternalName": "xd_ProgID",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "HTML File Link",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "xd_Signature",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000004f",
+        "InternalName": "xd_Signature",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Signed",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "OData__EffectiveIpLabelDisplayName",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005a",
+        "InternalName": "_EffectiveIpLabelDisplayName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Sensitivity",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005b",
+        "InternalName": "_ShortcutUrl",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut URL",
+        "TypeAsString": "URL"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutSiteId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005c",
+        "InternalName": "_ShortcutSiteId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Site Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutWebId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005d",
+        "InternalName": "_ShortcutWebId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Web Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ShortcutUniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000005e",
+        "InternalName": "_ShortcutUniqueId",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Shortcut Unique Id",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "OData__ExtendedDescription",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000005f",
+        "InternalName": "_ExtendedDescription",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Description",
+        "TypeAsString": "Note"
+       },
+       {
+        "EntityPropertyName": "TriggerFlowInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000006a",
+        "InternalName": "TriggerFlowInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Trigger Flow Info",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "OData__EffectiveIpLabelId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000006b",
+        "InternalName": "_EffectiveIpLabelId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Sensitivity Label Id",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LiveNote",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006c",
+        "InternalName": "LiveNote",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveNote",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "LiveCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006d",
+        "InternalName": "LiveCount",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveCount",
+        "TypeAsString": "Number"
+       },
+       {
+        "Choices": [
+         "New",
+         "Old"
+        ],
+        "EntityPropertyName": "LiveState",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006e",
+        "InternalName": "LiveState",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveState",
+        "TypeAsString": "Choice"
+       },
+       {
+        "EntityPropertyName": "LiveDue",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000006f",
+        "InternalName": "LiveDue",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "LiveDue",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "ID",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007a",
+        "InternalName": "ID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ID",
+        "TypeAsString": "Counter"
+       },
+       {
+        "EntityPropertyName": "ContentType",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007b",
+        "InternalName": "ContentType",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Content Type",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "Created",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007c",
+        "InternalName": "Created",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "Author",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007d",
+        "InternalName": "Author",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created By",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "Modified",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007e",
+        "InternalName": "Modified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified",
+        "TypeAsString": "DateTime"
+       },
+       {
+        "EntityPropertyName": "Editor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000007f",
+        "InternalName": "Editor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified By",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "OData__HasCopyDestinations",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008a",
+        "InternalName": "_HasCopyDestinations",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Has Copy Destinations",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "OData__CopySource",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000008b",
+        "InternalName": "_CopySource",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Copy Source",
+        "TypeAsString": "Text"
+       },
+       {
+        "Choices": [
+         "0;#Approved",
+         "1;#Rejected",
+         "2;#Pending",
+         "3;#Draft",
+         "4;#Scheduled"
+        ],
+        "EntityPropertyName": "OData__ModerationStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008c",
+        "InternalName": "_ModerationStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Approval Status",
+        "TypeAsString": "ModStat"
+       },
+       {
+        "EntityPropertyName": "FileRef",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008d",
+        "InternalName": "FileRef",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "URL Path",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FileDirRef",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008e",
+        "InternalName": "FileDirRef",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Path",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Last_x0020_Modified",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000008f",
+        "InternalName": "Last_x0020_Modified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Modified",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Created_x0020_Date",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009a",
+        "InternalName": "Created_x0020_Date",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Created",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "File_x0020_Size",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009b",
+        "InternalName": "File_x0020_Size",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FSObjType",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009c",
+        "InternalName": "FSObjType",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item Type",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SortBehavior",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009d",
+        "InternalName": "SortBehavior",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sort Type",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "PermMask",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009e",
+        "InternalName": "PermMask",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Effective Permissions Mask",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "PrincipalCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-00000000009f",
+        "InternalName": "PrincipalCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Principal Count",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "CheckedOutUserId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a0",
+        "InternalName": "CheckedOutUserId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ID of the User who has the item Checked Out",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "IsCheckedoutToLocal",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a1",
+        "InternalName": "IsCheckedoutToLocal",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Checked out to local",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "CheckoutUser",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000a2",
+        "InternalName": "CheckoutUser",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "User"
+       },
+       {
+        "EntityPropertyName": "UniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a3",
+        "InternalName": "UniqueId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Unique Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ParentUniqueId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a4",
+        "InternalName": "ParentUniqueId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Parent Identifier",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SyncClientId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a5",
+        "InternalName": "SyncClientId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Client Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ProgId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a6",
+        "InternalName": "ProgId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ProgId",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ScopeId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a7",
+        "InternalName": "ScopeId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "ScopeId",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "VirusStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a8",
+        "InternalName": "VirusStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Virus Status",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "CheckedOutTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000a9",
+        "InternalName": "CheckedOutTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CheckinComment",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000aa",
+        "InternalName": "_CheckinComment",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Check In Comment",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "LinkCheckedOutTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ab",
+        "InternalName": "LinkCheckedOutTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Checked Out To",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableStart",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ac",
+        "InternalName": "_EditMenuTableStart",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table Start",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableStart2",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ad",
+        "InternalName": "_EditMenuTableStart2",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table Start",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "OData__EditMenuTableEnd",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ae",
+        "InternalName": "_EditMenuTableEnd",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit Menu Table End",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilenameNoMenu",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000af",
+        "InternalName": "LinkFilenameNoMenu",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilename",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b0",
+        "InternalName": "LinkFilename",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "LinkFilename2",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b1",
+        "InternalName": "LinkFilename2",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "DocIcon",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b2",
+        "InternalName": "DocIcon",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Type",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "ServerUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b3",
+        "InternalName": "ServerUrl",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Server Relative URL",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "EncodedAbsUrl",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b4",
+        "InternalName": "EncodedAbsUrl",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Encoded Absolute URL",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "BaseName",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b5",
+        "InternalName": "BaseName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Name",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "FileSizeDisplay",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000b6",
+        "InternalName": "FileSizeDisplay",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "File Size",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "MetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b7",
+        "InternalName": "MetaInfo",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Property Bag",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Level",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b8",
+        "InternalName": "_Level",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Level",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__IsCurrentVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000b9",
+        "InternalName": "_IsCurrentVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Is Current Version",
+        "TypeAsString": "Boolean"
+       },
+       {
+        "EntityPropertyName": "ItemChildCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000ba",
+        "InternalName": "ItemChildCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item Child Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "FolderChildCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000bb",
+        "InternalName": "FolderChildCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Folder Child Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Restricted",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bc",
+        "InternalName": "Restricted",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Restricted",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OriginatorId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bd",
+        "InternalName": "OriginatorId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Originator Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "NoExecute",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000be",
+        "InternalName": "NoExecute",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "NoExecute",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ContentVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000bf",
+        "InternalName": "ContentVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Content Version",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceFlags",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c0",
+        "InternalName": "_ComplianceFlags",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Label setting",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTag",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c1",
+        "InternalName": "_ComplianceTag",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Retention label",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTagWrittenTime",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c2",
+        "InternalName": "_ComplianceTagWrittenTime",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Retention label Applied",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ComplianceTagUserId",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c3",
+        "InternalName": "_ComplianceTagUserId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Label applied by",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IsRecord",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000c4",
+        "InternalName": "_IsRecord",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Item is a Record",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "BSN",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c5",
+        "InternalName": "BSN",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "BLOB Sequence Number",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ListSchemaVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c6",
+        "InternalName": "_ListSchemaVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "List Schema Version",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Dirty",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c7",
+        "InternalName": "_Dirty",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Dirty",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__Parsable",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c8",
+        "InternalName": "_Parsable",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Parsable",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__StubFile",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000c9",
+        "InternalName": "_StubFile",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "StubFile",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__HasEncryptedContent",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ca",
+        "InternalName": "_HasEncryptedContent",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HasEncryptedContent",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__HasUserDefinedProtection",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cb",
+        "InternalName": "_HasUserDefinedProtection",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "HasUserDefinedProtection",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "AccessPolicy",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cc",
+        "InternalName": "AccessPolicy",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Access Policy",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cd",
+        "InternalName": "_VirusStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusStatus",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusVendorID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ce",
+        "InternalName": "_VirusVendorID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusVendorID",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__VirusInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000cf",
+        "InternalName": "_VirusInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "VirusInfo",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__RansomwareAnomalyMetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d0",
+        "InternalName": "_RansomwareAnomalyMetaInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "RansomwareAnomalyMetaInfo",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CommentFlags",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d1",
+        "InternalName": "_CommentFlags",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Comment settings",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__CommentCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d2",
+        "InternalName": "_CommentCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Comment count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__LikeCount",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d3",
+        "InternalName": "_LikeCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Like count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__RmsTemplateId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d4",
+        "InternalName": "_RmsTemplateId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Rights Management Template Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d5",
+        "InternalName": "_IpLabelId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelOwnerEmail",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d6",
+        "InternalName": "_IpLabelOwnerEmail",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Owner Email",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__DisplayName",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000d7",
+        "InternalName": "_DisplayName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelAssignmentMethod",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d8",
+        "InternalName": "_IpLabelAssignmentMethod",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Assignment Method",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "A2ODMountCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000d9",
+        "InternalName": "A2ODMountCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "A2OD Mount Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ExpirationDate",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000da",
+        "InternalName": "_ExpirationDate",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Expiration Date",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelHash",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000db",
+        "InternalName": "_IpLabelHash",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "IpLabelHash",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelPromotionCtagVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000dc",
+        "InternalName": "_IpLabelPromotionCtagVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "IpLabelPromotionCtagVersion",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__DraftOwnerId",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000dd",
+        "InternalName": "_DraftOwnerId",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Draft Owner Id",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__IpLabelMetaInfo",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000de",
+        "InternalName": "_IpLabelMetaInfo",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Sensitivity Label Metadata",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__AdditionalStreamSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000df",
+        "InternalName": "_AdditionalStreamSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "AdditionalStreamSize",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__StreamScenarioIds",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e0",
+        "InternalName": "_StreamScenarioIds",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "StreamScenarioIds",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__FileArchiveStatus",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e1",
+        "InternalName": "_FileArchiveStatus",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Archive Status",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__ExtractedMetadata",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e2",
+        "InternalName": "_ExtractedMetadata",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Media file metadata",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "OData__FileArchiveTimeLastModified",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e3",
+        "InternalName": "_FileArchiveTimeLastModified",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Archive State Last Modified Time",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "MainLinkSettings",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e4",
+        "InternalName": "MainLinkSettings",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Main Link settings",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "AppAuthor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000e5",
+        "InternalName": "AppAuthor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "App Created By",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "AppEditor",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000e6",
+        "InternalName": "AppEditor",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "App Modified By",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e7",
+        "InternalName": "SMTotalSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMLastModifiedDate",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e8",
+        "InternalName": "SMLastModifiedDate",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Last Modified Date",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalFileStreamSize",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000e9",
+        "InternalName": "SMTotalFileStreamSize",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total File Stream Size",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SMTotalFileCount",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ea",
+        "InternalName": "SMTotalFileCount",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Total File Count",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "SelectTitle",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000eb",
+        "InternalName": "SelectTitle",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Select",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "SelectFilename",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ec",
+        "InternalName": "SelectFilename",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Select",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "Edit",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000ed",
+        "InternalName": "Edit",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Edit",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "owshiddenversion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ee",
+        "InternalName": "owshiddenversion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "owshiddenversion",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__UIVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000ef",
+        "InternalName": "_UIVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "UI Version",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "OData__UIVersionString",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f0",
+        "InternalName": "_UIVersionString",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Version",
+        "TypeAsString": "Text"
+       },
+       {
+        "EntityPropertyName": "InstanceID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f1",
+        "InternalName": "InstanceID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Instance ID",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "Order",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f2",
+        "InternalName": "Order",
+        "ReadOnlyField": false,
+        "Required": false,
+        "Title": "Order",
+        "TypeAsString": "Number"
+       },
+       {
+        "EntityPropertyName": "GUID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f3",
+        "InternalName": "GUID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "GUID",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "WorkflowVersion",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f4",
+        "InternalName": "WorkflowVersion",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Workflow Version",
+        "TypeAsString": "Integer"
+       },
+       {
+        "EntityPropertyName": "WorkflowInstanceID",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f5",
+        "InternalName": "WorkflowInstanceID",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Workflow Instance ID",
+        "TypeAsString": "Guid"
+       },
+       {
+        "EntityPropertyName": "ParentVersionString",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f6",
+        "InternalName": "ParentVersionString",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Source Version (Converted Document)",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "ParentLeafName",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-0000000000f7",
+        "InternalName": "ParentLeafName",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Source Name (Converted Document)",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "DocConcurrencyNumber",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f8",
+        "InternalName": "DocConcurrencyNumber",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Concurrency Number",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "StreamHash",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000f9",
+        "InternalName": "StreamHash",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Document Stream Hash",
+        "TypeAsString": "Lookup"
+       },
+       {
+        "EntityPropertyName": "Combine",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fa",
+        "InternalName": "Combine",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Merge",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "RepairDocument",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fb",
+        "InternalName": "RepairDocument",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Relink",
+        "TypeAsString": "Computed"
+       },
+       {
+        "EntityPropertyName": "PolicyDisabledUICapabilities",
+        "Hidden": true,
+        "Id": "00000000-0000-4000-8000-0000000000fc",
+        "InternalName": "PolicyDisabledUICapabilities",
+        "ReadOnlyField": true,
+        "Required": false,
+        "Title": "Actions Disabled by Policy",
+        "TypeAsString": "Computed"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/fields?$select=Id,InternalName,EntityPropertyName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,3\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": 2.5,
+      "LiveDue": "2026-01-31T09:00:00Z",
+      "LiveNote": "A note",
+      "LiveState": "Old"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=Id,LiveNote,LiveCount,LiveState,LiveDue,FileSystemObjectType"
+   },
+   {
+    "headers": {
+     "etag": "\"00000000-0000-4000-8000-00000000001b,4\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "PATCH",
+    "request": {
+     "json": {
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": "",
+      "LiveState": ""
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json",
+     "if-match": "\"00000000-0000-4000-8000-00000000001b,3\""
+    },
+    "status": 204,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,4\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": null,
+      "LiveState": null
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=Id,LiveNote,LiveCount,LiveState,LiveDue,FileSystemObjectType"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": {
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": "",
+      "LiveState": ""
+     },
+     "command": "item set",
+     "digest": "b1fb655c5dae2b465c2d75e2856103d82a7b084cb24bcf19299012de7b3a1cac",
+     "effects": [
+      "Changes the columns of file 76 of \"Documents\" in https://contoso.sharepoint.com/sites/spo-live",
+      "LiveNote: from \"A note\" to empty",
+      "LiveCount: from 2.5 to empty",
+      "LiveState: from \"Old\" to empty",
+      "LiveDue: from \"2026-01-31T09:00:00Z\" to empty",
+      "The old values can be brought back from the row's version history only if the list keeps one"
+     ],
+     "host": "contoso.sharepoint.com",
+     "ifMatch": "\"00000000-0000-4000-8000-00000000001b,3\"",
+     "method": "PATCH",
+     "path": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)",
+     "preflight": [
+      "the row is there"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": []
+    },
+    "result": {
+     "fields": {
+      "FileSystemObjectType": 0,
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": null,
+      "LiveState": null
+     },
+     "id": 76
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "item",
+   "get",
+   "/sites/spo-live",
+   "Documents",
+   "76",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"5\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "BaseTemplate": 101,
+      "BaseType": 1,
+      "Created": "2026-12-25T03:00:33Z",
+      "Hidden": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ItemCount": 11,
+      "LastItemModifiedDate": "2026-12-29T07:02:52Z",
+      "RootFolder": {
+       "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
+      },
+      "Title": "Documents"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists/getbytitle('Documents')?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000001b,4\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "AuthorId": 6,
+      "CheckoutUserId": null,
+      "ComplianceAssetId": null,
+      "ContentTypeId": "0x01010000000000000000000000000000000001",
+      "Created": "2026-12-29T07:02:49Z",
+      "EditorId": 6,
+      "FileLeafRef": "a.txt",
+      "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
+      "FileSystemObjectType": 0,
+      "GUID": "00000000-0000-4000-8000-00000000001d",
+      "ID": 76,
+      "Id": 76,
+      "LiveCount": null,
+      "LiveDue": null,
+      "LiveNote": null,
+      "LiveState": null,
+      "Modified": "2026-12-29T07:02:53Z",
+      "OData__ColorTag": null,
+      "OData__CopySource": null,
+      "OData__UIVersionString": "3.0",
+      "ServerRedirectedEmbedUri": null,
+      "ServerRedirectedEmbedUrl": "",
+      "Title": "A title"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items(76)?$select=*,FileLeafRef,FileRef"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "fields": {
+     "AuthorId": 6,
+     "CheckoutUserId": null,
+     "ComplianceAssetId": null,
+     "ContentTypeId": "0x01010000000000000000000000000000000001",
+     "Created": "2026-12-29T07:02:49Z",
+     "EditorId": 6,
+     "FileLeafRef": "a.txt",
+     "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
+     "FileSystemObjectType": 0,
+     "GUID": "00000000-0000-4000-8000-00000000001d",
+     "ID": 76,
+     "Id": 76,
+     "LiveCount": null,
+     "LiveDue": null,
+     "LiveNote": null,
+     "LiveState": null,
+     "Modified": "2026-12-29T07:02:53Z",
+     "OData__ColorTag": null,
+     "OData__CopySource": null,
+     "OData__UIVersionString": "3.0",
+     "ServerRedirectedEmbedUri": null,
+     "ServerRedirectedEmbedUrl": "",
+     "Title": "A title"
+    },
+    "id": 76
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "file",
+   "get",
+   "/sites/spo-live/Shared Documents/columns/a.txt",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000001B},4\"",
+      "createdDateTime": "2026-12-29T07:02:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000001B},4\"",
+      "file": {
+       "fileExtension": ".txt",
+       "hashes": {
+        "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA="
+       },
+       "mimeType": "text/plain"
+      },
+      "id": "01MADEUPITEM0003",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "SharePoint CLI (spo)",
+        "id": "00000000-0000-4000-8000-00000000000f"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:02:53Z",
+      "name": "a.txt",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0002",
+       "name": "columns",
+       "path": "/drives/b!made-up-drive-01/root:/columns",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000a",
+        "siteId": "00000000-0000-4000-8000-00000000000d",
+        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+        "webId": "00000000-0000-4000-8000-00000000000e"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000d"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000b",
+       "listItemId": "76",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000001b",
+       "siteId": "00000000-0000-4000-8000-00000000000d",
+       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000e"
+      },
+      "size": 5,
+      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns/a.txt"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL3Nwby1saXZlL1NoYXJlZCUyMERvY3VtZW50cy9jb2x1bW5zL2EudHh0/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "childCount": null,
+    "createdAt": "2026-12-29T07:02:49Z",
+    "driveId": "b!made-up-drive-01",
+    "eTag": "\"{00000000-0000-4000-8000-00000000001B},4\"",
+    "id": "01MADEUPITEM0003",
+    "lastModifiedAt": "2026-12-29T07:02:53Z",
+    "lastModifiedBy": "Alex Wilber",
+    "listItemId": "76",
+    "mimeType": "text/plain",
+    "name": "a.txt",
+    "quickXorHash": "dCgDHuigAAAAAAAABQAAAAAAAAA=",
+    "site": "https://contoso.sharepoint.com/sites/spo-live",
+    "size": 5,
+    "type": "file",
+    "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/columns/a.txt"
+   }
+  }
+ }
+]

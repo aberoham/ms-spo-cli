@@ -11,7 +11,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
-use ms_spo_cli::token::Access;
+use ms_spo_cli::redact::Redactor;
+use ms_spo_cli::token::{Access, Credential, SecretString};
 use serde_json::Value;
 use support::*;
 use wiremock::matchers::method;
@@ -118,9 +119,10 @@ fn comparable(value: &Value) -> Value {
             .map(|(key, item)| {
                 let item = match item.as_str() {
                     Some(_) if matches!(key.as_str(), "digest" | "version") => "text".into(),
-                    Some(text) if key == "message" => {
-                        let end = text.find("; correlation id").or(text.find("; date: "));
-                        text[..end.unwrap_or(text.len())].into()
+                    Some(text) if matches!(key.as_str(), "message" | "evidence") => {
+                        let ends = ["correlation id: ", "date: "].map(|part| text.find(part));
+                        let end = ends.into_iter().flatten().min().unwrap_or(text.len());
+                        text[..end].trim_end_matches([' ', ';', '(']).into()
                     }
                     _ => comparable(item),
                 };
@@ -130,6 +132,22 @@ fn comparable(value: &Value) -> Value {
         Value::Array(items) => items.iter().map(comparable).collect(),
         other => other.clone(),
     }
+}
+
+/// Signs in as an app with a certificate, and not as Alex.
+fn as_app(harness: &Harness, account: &str) {
+    let store = harness.store.as_ref();
+    let stored = Credential::load(store, ALEX, &Redactor::new()).unwrap();
+    let mut credential = stored.unwrap();
+    credential.email = account.to_owned();
+    credential.client_id = account.trim_start_matches("app-").to_owned();
+    credential.oid = account.to_owned();
+    credential.refresh_token = SecretString::new("");
+    credential.certificate = Some(harness.file("app.pem").to_str().unwrap().to_owned());
+    for token in credential.tokens.values_mut() {
+        token.scope = "Sites.FullControl.All".to_owned();
+    }
+    harness.store_credential(&credential);
 }
 
 /// With `SPO_UPDATE_RECORDINGS=output` a recording takes on what `spo` prints
@@ -149,6 +167,12 @@ async fn play(name: &str) {
     let mut steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     for (number, step) in steps.iter_mut().enumerate() {
         let harness = Harness::signed_in(Access::Admin).await;
+        let account = step["account"].as_str().unwrap();
+        if account.starts_with("app-") {
+            as_app(&harness, account);
+        } else {
+            assert_eq!(account, ALEX, "only Alex and apps can be played back");
+        }
         let exchanges = step["exchanges"].as_array().unwrap().clone();
         let log = Log::default();
         for (number, exchange) in exchanges.iter().enumerate() {
@@ -243,4 +267,29 @@ async fn sites_and_who_may_open_them() {
 #[tokio::test]
 async fn what_an_administrator_reads() {
     play("administration").await;
+}
+
+#[tokio::test]
+async fn a_private_channel() {
+    play("channel").await;
+}
+
+#[tokio::test]
+async fn sites_that_are_locked() {
+    play("locked").await;
+}
+
+#[tokio::test]
+async fn a_guest() {
+    play("guest").await;
+}
+
+#[tokio::test]
+async fn columns_of_a_file() {
+    play("columns").await;
+}
+
+#[tokio::test]
+async fn an_app_with_a_certificate() {
+    play("app").await;
 }

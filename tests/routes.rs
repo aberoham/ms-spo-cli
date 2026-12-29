@@ -173,6 +173,7 @@ fn the_routes_are_exactly_these() {
         ReadRoute::TenantSettings,
         ReadRoute::AllSettings,
         ReadRoute::WebOf(web()),
+        ReadRoute::WebOfInSite(web()),
         ReadRoute::Web(web()),
         ReadRoute::SiteCollection(web()),
         ReadRoute::CurrentUser(place("/")),
@@ -253,6 +254,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::TenantSettings
             | ReadRoute::AllSettings
             | ReadRoute::WebOf(_)
+            | ReadRoute::WebOfInSite(_)
             | ReadRoute::Web(_)
             | ReadRoute::SiteCollection(_)
             | ReadRoute::CurrentUser(_)
@@ -302,6 +304,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/admin/sharepoint/settings",
             "contoso-admin /_api/SPO.Tenant",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
+            "contoso /sites/a/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
             "contoso /sites/a/_api/web",
             "contoso /sites/a/_api/site",
             "contoso /_api/web/currentuser",

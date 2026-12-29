@@ -223,6 +223,10 @@ pub enum ReadRoute {
     // SharePoint REST, on the host of the place.
     /// The address of the web that contains a page, file or folder.
     WebOf(Place),
+    /// The same question, asked at the site collection of the place. An
+    /// account that may not open the tenant's first site gets an answer
+    /// only there (Observed for an app with `Sites.Selected`).
+    WebOfInSite(Place),
     Web(Place),
     SiteCollection(Place),
     CurrentUser(Place),
@@ -312,6 +316,7 @@ impl ReadRoute {
             | Self::TenantSettings => Resource::Graph,
             Self::AllSettings => Resource::Admin,
             Self::WebOf(place)
+            | Self::WebOfInSite(place)
             | Self::Web(place)
             | Self::SiteCollection(place)
             | Self::CurrentUser(place)
@@ -392,6 +397,16 @@ impl ReadRoute {
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
             Self::AllSettings => "_api/SPO.Tenant".to_owned(),
+            Self::WebOfInSite(place) => api(
+                &Place {
+                    resource: place.resource,
+                    path: place
+                        .path
+                        .site_collection()
+                        .unwrap_or_else(ServerRelativePath::root),
+                },
+                "SP.Web.GetWebUrlFromPageUrl(@v)",
+            ),
             Self::WebOf(_) => "_api/SP.Web.GetWebUrlFromPageUrl(@v)".to_owned(),
             Self::Web(place) => api(place, "web"),
             Self::SiteCollection(place) => api(place, "site"),
@@ -447,7 +462,7 @@ impl ReadRoute {
                 format!("{name}={value}")
             })
             .collect();
-        if let Self::WebOf(place) = self {
+        if let Self::WebOf(place) | Self::WebOfInSite(place) = self {
             let address = place.address(hosts.ok_or_else(hosts::unknown)?);
             // In a query, unlike in a path, the quotes are encoded as well.
             let literal = ODataLiteral::new(address).encoded().replace('\'', "%27");

@@ -5,7 +5,7 @@
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::http::{Listing, Log, Transport};
 use crate::model::access::{Assignment, Role};
 use crate::model::group::{Group, Member};
@@ -36,9 +36,22 @@ fn unreadable(what: &str) -> SpoError {
 /// The web that contains `place`, asked for and never guessed from the
 /// path.
 pub async fn web_of(transport: &Transport, place: &Place, log: Log<'_>) -> Result<Place> {
-    let answer = transport
-        .get(&ReadRoute::WebOf(place.clone()), &[], log)
-        .await?;
+    let answer = match transport
+        .get(&ReadRoute::WebOf(place.clone()), &[], &mut *log)
+        .await
+    {
+        // The first site of the tenant answers this, and may be closed to
+        // somebody who can open the site that is asked about.
+        Err(error)
+            if error.kind() == Some(ErrorKind::AccessDenied)
+                && place.path.site_collection().is_some() =>
+        {
+            transport
+                .get(&ReadRoute::WebOfInSite(place.clone()), &[], log)
+                .await?
+        }
+        answer => answer?,
+    };
     let address = ["value", "GetWebUrlFromPageUrl"]
         .iter()
         .find_map(|key| text(&answer, &[key]))

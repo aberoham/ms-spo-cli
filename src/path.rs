@@ -112,6 +112,16 @@ impl ServerRelativePath {
         self.0 == "/"
     }
 
+    /// The site collection that a path below `/sites`, `/teams` or
+    /// `/personal` is in, which is always one level down.
+    pub fn site_collection(&self) -> Option<Self> {
+        let mut segments = self.segments();
+        let (kind, name) = (segments.next()?, segments.next()?);
+        let kinds = ["sites", "teams", "personal"];
+        let known = kinds.iter().any(|known| kind.eq_ignore_ascii_case(known));
+        known.then(|| Self(format!("/{kind}/{name}")))
+    }
+
     pub fn segments(&self) -> impl Iterator<Item = &str> {
         self.0.split('/').filter(|part| !part.is_empty())
     }

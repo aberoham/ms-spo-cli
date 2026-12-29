@@ -39,13 +39,13 @@ class Run:
         for name, text in (files or {}).items():
             (self.tmp / name).write_text(text)
         argv = [str(arg).replace("{tmp}", str(self.tmp)) for arg in args] + ["--json"]
-        done = subprocess.run([self.spo, *argv], env=self.env, capture_output=True, text=True, timeout=400)
+        done = subprocess.run([self.spo, *argv], env={**self.env, "SPO_ACCOUNT": self.account}, capture_output=True, text=True, timeout=400)
         try:
             shown = done.stdout.replace(str(self.tmp), "{tmp}")
             out = json.loads(shown) if shown.strip() else None
         except ValueError:
             out = {"text": done.stdout}
-        self.steps.append({"args": [str(arg) for arg in args] + ["--json"], "files": files or {},
+        self.steps.append({"args": [str(arg) for arg in args] + ["--json"], "files": files or {}, "account": self.account,
                            "exit": done.returncode, "stdout": out})
         # `None`: whatever comes is worth recording.
         good = expect is None or done.returncode == expect
@@ -57,6 +57,7 @@ class Run:
         return out
 
     failed = False
+    account = SETTINGS["account"]
 
 
 def same_tenant(spo, env):
@@ -101,6 +102,7 @@ def main():
             print(name)
             run = Run(options.spo, raw, env)
             same_tenant(options.spo, env)
+            same_tenant(options.spo, {**env, "SPO_ACCOUNT": SETTINGS["app"]})
             known[name](run)
         finally:
             proxy.terminate()

@@ -41,8 +41,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   moment after that is not documented.** SharePoint makes the folder that held it again, if that was
   deleted too.
 
-**Rows of a list.** These commands have worked on a live tenant, in one list, and `item set` also on the title of
-a file in a library.
+**Rows of a list.** These commands have worked on a live tenant, in lists, and `item set` also on the title and on
+text, number, choice and date columns of a file in a library.
 
 - `item set` sends only the columns that you name, and shows the old values in the plan. The request
   names the version in the plan, so that SharePoint can refuse it if the row has changed since. The old values can be brought back later only if the list keeps versions.
@@ -54,13 +54,14 @@ a file in a library.
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet are refused before anything is sent.
 - Columns for people, lookups, links, currency and several choices have worked too, also with more than one
-  person and with a lookup to another list. A guest has not been tried. The plan
+  person and with a lookup to another list. A guest in such a column has not been tried. The plan
   names the person that `spo` found, and shows the row that a lookup will point to. `spo` refuses somebody
   whom SharePoint does not show on the site, because making it know them is a change of its own. Values given for a column
   that holds several replace the ones that are there.
 
 **Sharing links.** Links of every kind have been made and revoked on a live tenant: for the organisation, for one
-and for several people, and for anyone. A guest has not been tried.
+and for several people, for a guest, and for anyone. For a site that allows nobody from outside, Microsoft Graph says
+of a guest that they "could not be resolved" (`invalidRequest`).
 
 - `link create` always says who may use the link: your organisation, anyone, or the people that you name. It
   never leaves that to the tenant's default. The plan warns if people outside the organisation can use it, or
@@ -81,7 +82,7 @@ and for several people, and for anyone. A guest has not been tried.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above.
 
-**SharePoint groups.** These commands have worked on a live tenant, with people of the organisation.
+**SharePoint groups.** These commands have worked on a live tenant, with people of the organisation and with a guest.
 
 - A member of a group has all the access of the group, in the whole site collection. The plan shows what the
   group may do on the site itself, and says that it did not look at every library and file.

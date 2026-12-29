@@ -13,7 +13,10 @@ You need one to record a scenario again, or to see whether Microsoft's answers h
 - `mitmdump`, which comes with mitmproxy, and `openssl`.
 - An app registration with a certificate and the application permission `Sites.FullControl.All` for Microsoft Graph
   and for SharePoint. The scripts use it for what `spo` cannot do, such as making a site or a list.
-- Two made-up users. They need no licence.
+  Sign `spo` in as this app too, with `spo auth login --access admin --certificate <file>`.
+- Two made-up users, who need no licence, and a guest. Invite an address that nobody has, such as one at
+  `contoso.example`, without a mail.
+- A team with a private channel, whose site `spo` can open.
 - The folder `~/.config/spo-test-tenant`, or another that `SPO_LIVE_DIR` names, readable only by you. `tenant.py`
   says what is in it.
 
