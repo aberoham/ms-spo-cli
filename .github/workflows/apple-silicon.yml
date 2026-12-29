@@ -18,6 +18,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+  # Enough for the file and line in a backtrace, and quicker to link.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   test:
