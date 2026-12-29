@@ -1,5 +1,6 @@
 [
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "site",
    "get",
@@ -20,7 +21,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
-      "lastModifiedDateTime": "2026-12-29T06:26:30Z",
+      "lastModifiedDateTime": "2026-12-29T07:00:53Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -77,7 +78,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341223926700000;1458421594"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244559400000;1458440785"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -196,6 +197,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "site",
    "get",
@@ -273,7 +275,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000d;639341223934130000;1458421598"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000d;639341244562700000;1458440787"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -392,6 +394,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "site",
    "get",
@@ -411,7 +414,7 @@
        "code": "itemNotFound",
        "innerError": {
         "client-request-id": "00000000-0000-4000-8000-00000000000f",
-        "date": "2026-12-29T06:26:33",
+        "date": "2026-12-29T07:00:57",
         "request-id": "00000000-0000-4000-8000-00000000000f"
        },
        "message": "Requested site could not be found"
@@ -439,12 +442,13 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Requested site could not be found; correlation id: 00000000-0000-4000-8000-00000000000f; date: Tue, 29 Dec 2026 06:34:49 GMT)",
+    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Requested site could not be found; correlation id: 00000000-0000-4000-8000-00000000000f; date: Tue, 29 Dec 2026 07:04:48 GMT)",
     "status": 404
    }
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "site",
    "admins",
@@ -516,6 +520,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "site",
    "admins",
@@ -588,6 +593,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "access",
    "mine",
@@ -704,6 +710,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "access",
    "show",
@@ -1020,6 +1027,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "access",
    "show",
@@ -1386,6 +1394,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "access",
    "show",
@@ -1555,7 +1564,7 @@
       "Configuration": 0,
       "Created": "2026-12-29T05:45:08.907",
       "CurrentChangeToken": {
-       "StringValue": "1;2;00000000-0000-4000-8000-00000000000e;639341223987800000;1458421669"
+       "StringValue": "1;2;00000000-0000-4000-8000-00000000000e;639341244622400000;1458440832"
       },
       "CustomMasterUrl": "/sites/allcompany/_catalogs/masterpage/seattle.master",
       "Description": "",
@@ -1886,6 +1895,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "list",
@@ -1965,6 +1975,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "list",
    "list",
@@ -2098,6 +2109,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "file",
    "list",
@@ -2170,6 +2182,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "recycle-bin",
    "list",

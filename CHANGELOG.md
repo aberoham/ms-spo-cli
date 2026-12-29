@@ -5,8 +5,9 @@
 Tried on a tenant made for tests, and it worked: `access show` on a team site, `access grant`, `access revoke`,
 `access break-inheritance` and `access restore-inheritance`, `group member add` and `remove`, links for anyone,
 for somebody else and for several people, signing in with a certificate, `file copy` to another site, currency
-and calculated columns, several people in a column, and lookups to another list. Not yet tried: `access show` on a
-channel, a guest, an app for `Sites.Selected`, and `item set` on other columns of a file than its title.
+and calculated columns, several people in a column, lookups to another list, `access show` on a private channel, a
+guest in a group and in a link, text, number, choice and date columns of a file, files up to 150 MiB, an app for `Sites.Selected`, and
+sites that are read-only or closed. Not yet tried: a guest in a column of a list.
 
 - The plan of `link create` warns that SharePoint can stop the whole library from following the permissions of
   its site when one item in it is shared. The guide says how to see that and how to undo it.
@@ -14,6 +15,11 @@ channel, a guest, an app for `Sites.Selected`, and `item set` on other columns o
   `NotFoundOrHidden`, which reads as if the group were missing.
 - `admin site get` and the other commands for one site say `NotFoundOrHidden` when SharePoint does not know the site. It
   answers with HTTP 500, so `spo` called it `ServerError` and asked again.
+- `access` works for an app for `Sites.Selected` on a site that it was given. SharePoint answers which site holds a path
+  only to those who may open the first site of the tenant, so `spo` now asks at the site itself as well.
+- An app for `Sites.Selected` that is refused a command for the whole tenant is told that this is why.
+- `access` says `SiteLocked` for a site that is closed. It said `ServerError`, and asked again.
+- The message for an unknown person says that a guest is known by another login name.
 - When a link is refused because the site or the organisation does not allow it, the message says so first.
 - `admin site list` as an app says that a new site can be missing from the list. With `--with-onedrive`
   the OneDrive sites are in it.

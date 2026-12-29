@@ -759,3 +759,29 @@ async fn a_library_needs_more_than_permission_for_files() {
         assert_eq!(library, told, "{evidence}");
     }
 }
+
+/// An app for `Sites.Selected` may open one site and not the first one of the
+/// tenant, which is the one that says which site holds a path (Observed).
+#[tokio::test]
+async fn a_site_is_found_without_the_right_to_open_the_first_one() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let ask = "_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+               sites%2Ffinance%27";
+    let no = json!({"odata.error": {"code": "-2147024891, System.UnauthorizedAccessException",
+        "message": {"lang": "en-US", "value": "Attempted to perform an unauthorized operation."}}});
+    let refused = json_response(403, no);
+    harness.on(TENANT, &format!("/{ask}"), refused).await;
+    let web = json!({"value": format!("https://{TENANT}/sites/finance")});
+    let target = format!("/sites/finance/{ask}");
+    harness.json(TENANT, &target, web).await;
+    let mask = json!({"EffectiveBasePermissions": {"High": "66096", "Low": "136515681"}});
+    let target = format!("{API}/EffectiveBasePermissions");
+    harness.json(TENANT, &target, mask).await;
+    let app = json!({"Id": 1_073_741_822, "Title": "SharePoint App", "Email": "", "IsSiteAdmin": false,
+                     "LoginName": "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint"});
+    let target = format!("{API}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness.json(TENANT, &target, app).await;
+    let run = harness.run(&["access", "mine", "/sites/finance", "--json"]);
+    let value = run.await.expect(0).json();
+    assert_eq!(value["results"]["permissions"]["high"], "66096");
+}

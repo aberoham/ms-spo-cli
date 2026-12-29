@@ -1,5 +1,6 @@
 [
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "list",
    "list",
@@ -22,8 +23,8 @@
         "Created": "2026-12-25T03:00:33Z",
         "Hidden": false,
         "Id": "00000000-0000-4000-8000-00000000000a",
-        "ItemCount": 7,
-        "LastItemModifiedDate": "2026-12-29T06:25:39Z",
+        "ItemCount": 11,
+        "LastItemModifiedDate": "2026-12-29T07:00:00Z",
         "RootFolder": {
          "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
         },
@@ -58,11 +59,11 @@
        {
         "BaseTemplate": 100,
         "BaseType": 0,
-        "Created": "2026-12-29T06:26:15Z",
+        "Created": "2026-12-29T07:00:38Z",
         "Hidden": false,
         "Id": "00000000-0000-4000-8000-00000000000d",
         "ItemCount": 0,
-        "LastItemModifiedDate": "2026-12-29T06:26:19Z",
+        "LastItemModifiedDate": "2026-12-29T07:00:42Z",
         "RootFolder": {
          "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
         },
@@ -71,11 +72,11 @@
        {
         "BaseTemplate": 100,
         "BaseType": 0,
-        "Created": "2026-12-29T06:26:14Z",
+        "Created": "2026-12-29T07:00:37Z",
         "Hidden": false,
         "Id": "00000000-0000-4000-8000-00000000000e",
         "ItemCount": 2,
-        "LastItemModifiedDate": "2026-12-29T06:26:14Z",
+        "LastItemModifiedDate": "2026-12-29T07:00:38Z",
         "RootFolder": {
          "ServerRelativeUrl": "/sites/spo-live/Lists/LiveOther"
         },
@@ -128,8 +129,8 @@
      "createdAt": "2026-12-25T03:00:33Z",
      "hidden": false,
      "id": "00000000-0000-4000-8000-00000000000a",
-     "itemCount": 7,
-     "lastItemModifiedAt": "2026-12-29T06:25:39Z",
+     "itemCount": 11,
+     "lastItemModifiedAt": "2026-12-29T07:00:00Z",
      "path": "/sites/spo-live/Shared Documents",
      "template": 101,
      "title": "Documents",
@@ -158,22 +159,22 @@
      "type": "library"
     },
     {
-     "createdAt": "2026-12-29T06:26:15Z",
+     "createdAt": "2026-12-29T07:00:38Z",
      "hidden": false,
      "id": "00000000-0000-4000-8000-00000000000d",
      "itemCount": 0,
-     "lastItemModifiedAt": "2026-12-29T06:26:19Z",
+     "lastItemModifiedAt": "2026-12-29T07:00:42Z",
      "path": "/sites/spo-live/Lists/Live",
      "template": 100,
      "title": "Live",
      "type": "list"
     },
     {
-     "createdAt": "2026-12-29T06:26:14Z",
+     "createdAt": "2026-12-29T07:00:37Z",
      "hidden": false,
      "id": "00000000-0000-4000-8000-00000000000e",
      "itemCount": 2,
-     "lastItemModifiedAt": "2026-12-29T06:26:14Z",
+     "lastItemModifiedAt": "2026-12-29T07:00:38Z",
      "path": "/sites/spo-live/Lists/LiveOther",
      "template": 100,
      "title": "LiveOther",
@@ -205,6 +206,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "list",
    "get",
@@ -224,11 +226,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 0,
-      "LastItemModifiedDate": "2026-12-29T06:26:19Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:42Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -249,11 +251,11 @@
     "reasons": []
    },
    "results": {
-    "createdAt": "2026-12-29T06:26:15Z",
+    "createdAt": "2026-12-29T07:00:38Z",
     "hidden": false,
     "id": "00000000-0000-4000-8000-00000000000d",
     "itemCount": 0,
-    "lastItemModifiedAt": "2026-12-29T06:26:19Z",
+    "lastItemModifiedAt": "2026-12-29T07:00:42Z",
     "path": "/sites/spo-live/Lists/Live",
     "template": 100,
     "title": "Live",
@@ -262,6 +264,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "list",
    "fields",
@@ -281,11 +284,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 0,
-      "LastItemModifiedDate": "2026-12-29T06:26:19Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:42Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -1119,6 +1122,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -1175,11 +1179,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 0,
-      "LastItemModifiedDate": "2026-12-29T06:26:19Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:42Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -3014,6 +3018,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -3070,11 +3075,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 0,
-      "LastItemModifiedDate": "2026-12-29T06:26:19Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:42Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -4883,7 +4888,7 @@
       "Code": "A-1",
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": true,
       "Due": "2026-01-31T09:00:00Z",
       "EditorId": 6,
@@ -4893,7 +4898,7 @@
       "Id": 1,
       "KeeperId": 10,
       "KeeperStringId": "10",
-      "Modified": "2026-12-29T06:26:22Z",
+      "Modified": "2026-12-29T07:00:45Z",
       "Must": "yes",
       "Notes": "Two\nlines",
       "OData__ColorTag": null,
@@ -5089,6 +5094,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "get",
@@ -5109,11 +5115,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 1,
-      "LastItemModifiedDate": "2026-12-29T06:26:22Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:45Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -5138,7 +5144,7 @@
       "Code": "A-1",
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": true,
       "Due": "2026-01-31T09:00:00Z",
       "EditorId": 6,
@@ -5148,7 +5154,7 @@
       "Id": 1,
       "KeeperId": 10,
       "KeeperStringId": "10",
-      "Modified": "2026-12-29T06:26:22Z",
+      "Modified": "2026-12-29T07:00:45Z",
       "Must": "yes",
       "Notes": "Two\nlines",
       "OData__ColorTag": null,
@@ -5203,7 +5209,7 @@
      "Code": "A-1",
      "ComplianceAssetId": null,
      "ContentTypeId": "0x010000000000000000000000000000000001",
-     "Created": "2026-12-29T06:26:22Z",
+     "Created": "2026-12-29T07:00:45Z",
      "Done": true,
      "Due": "2026-01-31T09:00:00Z",
      "EditorId": 6,
@@ -5213,7 +5219,7 @@
      "Id": 1,
      "KeeperId": 10,
      "KeeperStringId": "10",
-     "Modified": "2026-12-29T06:26:22Z",
+     "Modified": "2026-12-29T07:00:45Z",
      "Must": "yes",
      "Notes": "Two\nlines",
      "OData__ColorTag": null,
@@ -5251,6 +5257,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -5273,11 +5280,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 1,
-      "LastItemModifiedDate": "2026-12-29T06:26:22Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:45Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -6341,7 +6348,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:24Z",
+      "Created": "2026-12-29T07:00:47Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -6351,7 +6358,7 @@
       "Id": 2,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:24Z",
+      "Modified": "2026-12-29T07:00:47Z",
       "Must": null,
       "Notes": null,
       "OData__ColorTag": null,
@@ -6440,6 +6447,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -6466,11 +6474,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 2,
-      "LastItemModifiedDate": "2026-12-29T06:26:24Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:47Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -7536,7 +7544,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:25Z",
+      "Created": "2026-12-29T07:00:47Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -7546,7 +7554,7 @@
       "Id": 3,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:25Z",
+      "Modified": "2026-12-29T07:00:47Z",
       "Must": "x",
       "Notes": null,
       "OData__ColorTag": null,
@@ -7643,6 +7651,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -7667,11 +7676,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:25Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:47Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -8723,6 +8732,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -8749,11 +8759,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:25Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:47Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -10418,12 +10428,13 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "nothing was sent, because row 99 of the list that Region points to is missing or hidden, or that list is in another site: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, System.ArgumentException; the server said: Item does not exist. It may have been deleted by another user.; date: Tue, 29 Dec 2026 06:34:50 GMT)",
+    "message": "nothing was sent, because row 99 of the list that Region points to is missing or hidden, or that list is in another site: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, System.ArgumentException; the server said: Item does not exist. It may have been deleted by another user.; date: Tue, 29 Dec 2026 07:04:48 GMT)",
     "status": 404
    }
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "create",
@@ -10448,11 +10459,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:25Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:47Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -11518,6 +11529,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "set",
@@ -11545,11 +11557,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:25Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:47Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -12703,6 +12715,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "set",
@@ -12746,11 +12759,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:27Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:50Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -14591,6 +14604,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "get",
@@ -14611,11 +14625,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:28Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:51Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -14640,7 +14654,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -14650,7 +14664,7 @@
       "Id": 1,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:28Z",
+      "Modified": "2026-12-29T07:00:51Z",
       "Must": "yes",
       "Notes": null,
       "OData__ColorTag": null,
@@ -14690,7 +14704,7 @@
      "Code": null,
      "ComplianceAssetId": null,
      "ContentTypeId": "0x010000000000000000000000000000000001",
-     "Created": "2026-12-29T06:26:22Z",
+     "Created": "2026-12-29T07:00:45Z",
      "Done": false,
      "Due": null,
      "EditorId": 6,
@@ -14700,7 +14714,7 @@
      "Id": 1,
      "KeeperId": null,
      "KeeperStringId": null,
-     "Modified": "2026-12-29T06:26:28Z",
+     "Modified": "2026-12-29T07:00:51Z",
      "Must": "yes",
      "Notes": null,
      "OData__ColorTag": null,
@@ -14723,6 +14737,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "list",
@@ -14742,11 +14757,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:28Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:51Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -14772,7 +14787,7 @@
         "Code": null,
         "ComplianceAssetId": null,
         "ContentTypeId": "0x010000000000000000000000000000000001",
-        "Created": "2026-12-29T06:26:22Z",
+        "Created": "2026-12-29T07:00:45Z",
         "Done": false,
         "Due": null,
         "EditorId": 6,
@@ -14782,7 +14797,7 @@
         "Id": 1,
         "KeeperId": null,
         "KeeperStringId": null,
-        "Modified": "2026-12-29T06:26:28Z",
+        "Modified": "2026-12-29T07:00:51Z",
         "Must": "yes",
         "Notes": null,
         "OData__ColorTag": null,
@@ -14807,7 +14822,7 @@
         "Code": null,
         "ComplianceAssetId": null,
         "ContentTypeId": "0x010000000000000000000000000000000001",
-        "Created": "2026-12-29T06:26:24Z",
+        "Created": "2026-12-29T07:00:47Z",
         "Done": false,
         "Due": null,
         "EditorId": 6,
@@ -14817,7 +14832,7 @@
         "Id": 2,
         "KeeperId": null,
         "KeeperStringId": null,
-        "Modified": "2026-12-29T06:26:24Z",
+        "Modified": "2026-12-29T07:00:47Z",
         "Must": null,
         "Notes": null,
         "OData__ColorTag": null,
@@ -14842,7 +14857,7 @@
         "Code": null,
         "ComplianceAssetId": null,
         "ContentTypeId": "0x010000000000000000000000000000000001",
-        "Created": "2026-12-29T06:26:25Z",
+        "Created": "2026-12-29T07:00:47Z",
         "Done": false,
         "Due": null,
         "EditorId": 6,
@@ -14852,7 +14867,7 @@
         "Id": 3,
         "KeeperId": null,
         "KeeperStringId": null,
-        "Modified": "2026-12-29T06:26:25Z",
+        "Modified": "2026-12-29T07:00:47Z",
         "Must": "x",
         "Notes": null,
         "OData__ColorTag": null,
@@ -14895,7 +14910,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -14905,7 +14920,7 @@
       "Id": 1,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:28Z",
+      "Modified": "2026-12-29T07:00:51Z",
       "Must": "yes",
       "Notes": null,
       "OData__ColorTag": null,
@@ -14933,7 +14948,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:24Z",
+      "Created": "2026-12-29T07:00:47Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -14943,7 +14958,7 @@
       "Id": 2,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:24Z",
+      "Modified": "2026-12-29T07:00:47Z",
       "Must": null,
       "Notes": null,
       "OData__ColorTag": null,
@@ -14971,7 +14986,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:25Z",
+      "Created": "2026-12-29T07:00:47Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -14981,7 +14996,7 @@
       "Id": 3,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:25Z",
+      "Modified": "2026-12-29T07:00:47Z",
       "Must": "x",
       "Notes": null,
       "OData__ColorTag": null,
@@ -15005,6 +15020,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "delete",
@@ -15026,11 +15042,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 3,
-      "LastItemModifiedDate": "2026-12-29T06:26:28Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:51Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -15055,7 +15071,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -15065,7 +15081,7 @@
       "Id": 1,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:28Z",
+      "Modified": "2026-12-29T07:00:51Z",
       "Must": "yes",
       "Notes": null,
       "OData__ColorTag": null,
@@ -15102,7 +15118,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -15112,7 +15128,7 @@
       "Id": 1,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:28Z",
+      "Modified": "2026-12-29T07:00:51Z",
       "Must": "yes",
       "Notes": null,
       "OData__ColorTag": null,
@@ -15194,7 +15210,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000d')/items(1)/recycle()",
      "preflight": [
-      "the row is there, last changed at 2026-12-29T06:26:28Z"
+      "the row is there, last changed at 2026-12-29T07:00:51Z"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"00000000-0000-4000-8000-0000000000d2,3\"",
@@ -15210,7 +15226,7 @@
       "Code": null,
       "ComplianceAssetId": null,
       "ContentTypeId": "0x010000000000000000000000000000000001",
-      "Created": "2026-12-29T06:26:22Z",
+      "Created": "2026-12-29T07:00:45Z",
       "Done": false,
       "Due": null,
       "EditorId": 6,
@@ -15220,7 +15236,7 @@
       "Id": 1,
       "KeeperId": null,
       "KeeperStringId": null,
-      "Modified": "2026-12-29T06:26:28Z",
+      "Modified": "2026-12-29T07:00:51Z",
       "Must": "yes",
       "Notes": null,
       "OData__ColorTag": null,
@@ -15244,6 +15260,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "item",
    "get",
@@ -15264,11 +15281,11 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T06:26:15Z",
+      "Created": "2026-12-29T07:00:38Z",
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000d",
       "ItemCount": 2,
-      "LastItemModifiedDate": "2026-12-29T06:26:30Z",
+      "LastItemModifiedDate": "2026-12-29T07:00:53Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
       },
@@ -15304,7 +15321,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, System.ArgumentException; the server said: Item does not exist. It may have been deleted by another user.; date: Tue, 29 Dec 2026 06:34:50 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, System.ArgumentException; the server said: Item does not exist. It may have been deleted by another user.; date: Tue, 29 Dec 2026 07:04:49 GMT)",
     "status": 404
    }
   }

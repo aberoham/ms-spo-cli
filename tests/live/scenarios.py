@@ -5,6 +5,7 @@ with `call`, which is not recorded.
 """
 
 import time
+from urllib.parse import quote
 
 from tenant import HOST, SETTINGS, call
 
@@ -282,7 +283,159 @@ def administration(spo):
     spo("admin", "deleted-site", "list")
 
 
+def channel(spo):
+    """A team, and a private channel of it, which has a site of its own with its own members."""
+    quiet = SETTINGS["channel"]
+    spo("site", "get", quiet)
+    spo("site", "admins", quiet)
+    spo("access", "mine", quiet)
+    spo("access", "show", quiet)
+    spo("access", "show", f"{quiet}/Shared Documents")
+    spo("group", "list", quiet)
+    spo("file", "list", f"{quiet}/Shared Documents")
+    spo("folder", "create", f"{quiet}/Shared Documents/live", "--yes")
+    spo("folder", "delete", f"{quiet}/Shared Documents/live", "--yes")
+    spo("admin", "site", "get", quiet)
+    spo("doctor", "--site", quiet)
+
+
+def lock(web, state):
+    """Locks or unlocks a site, and waits until it counts."""
+    admin = f"https://{SETTINGS['name']}-admin.sharepoint.com/_api/SPO.Tenant"
+    url = {"url": f"https://{HOST}{web}", "includeDetail": False}
+    known = ok(call("POST", f"{admin}/GetSitePropertiesByUrl", url))
+    ok(call("PATCH", f"{admin}/sites('{known['SiteId']}')", {"LockState": state}))
+    for _ in range(60):
+        now = ok(call("POST", f"{admin}/GetSitePropertiesByUrl", url))
+        if now["LockState"] == state and now["Status"] == "Active":
+            return time.sleep(5)
+        time.sleep(2)
+    raise SystemExit("the lock did not change")
+
+
+def locked(spo):
+    """What a site that is read-only, and one that is closed, answer."""
+    sites()
+    here = f"{OTHER_DOCS}/locked"
+    lock(OTHER, "Unlock")
+    gone(here, OTHER)
+    try:
+        spo("folder", "create", here, "--yes")
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/a.txt", "--yes", files={"a.txt": "text\n"})
+        lock(OTHER, "ReadOnly")
+        spo("admin", "site", "get", OTHER)
+        spo("site", "get", OTHER)
+        spo("access", "mine", OTHER)
+        spo("file", "get", f"{here}/a.txt")
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/b.txt", "--yes", files={"a.txt": "text\n"}, expect=1)
+        spo("folder", "create", f"{here}/sub", "--yes", expect=1)
+        spo("file", "delete", f"{here}/a.txt", "--yes", expect=1)
+        spo("link", "create", f"{here}/a.txt", "--scope", "organization", "--yes", expect=1)
+        spo("access", "break-inheritance", here, "--yes", expect=1)
+        spo("doctor", "--site", OTHER, expect=None)
+        lock(OTHER, "NoAccess")
+        spo("admin", "site", "get", OTHER)
+        spo("site", "get", OTHER, expect=1)
+        spo("access", "mine", OTHER, expect=1)
+        spo("file", "get", f"{here}/a.txt", expect=1)
+        spo("list", "list", OTHER, expect=1)
+        spo("folder", "create", f"{here}/sub", "--yes", expect=1)
+        spo("doctor", "--site", OTHER, expect=None)
+    finally:
+        lock(OTHER, "Unlock")
+
+
+def guest(spo):
+    """Somebody from outside, who was invited to the organisation and has not answered yet."""
+    sites()
+    here, pat = f"{DOCS}/guest", SETTINGS["guest"]
+    login = f"i:0#.f|membership|{pat.replace('@', '_')}#ext#@{SETTINGS['domain']}"
+    gone(here)
+    follow()
+    group = ok(call("GET", f"{SITE}/_api/web/AssociatedVisitorGroup?$select=Id"))["Id"]
+    call("POST", f"{SITE}/_api/web/sitegroups({group})/users/removeByLoginName(@u)?@u='{quote(login)}'")
+    spo("folder", "create", here, "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{here}/a.txt", "--yes", files={"a.txt": "text\n"})
+    spo("group", "member", "add", SITE, "Live Visitors", pat, "--yes", expect=None)
+    spo("group", "member", "add", SITE, "Live Visitors", login, "--yes", expect=None)
+    spo("group", "members", SITE, "Live Visitors")
+    spo("group", "member", "remove", SITE, "Live Visitors", pat, "--yes", expect=None)
+    spo("group", "member", "remove", SITE, "Live Visitors", login, "--yes", expect=None)
+    spo("link", "create", f"{here}/a.txt", "--scope", "people", "--to", pat, "--yes", expect=None)
+    # That site allows nobody from outside. The first site of the tenant does.
+    open_ = "/Shared Documents/spo-live-guest"
+    gone(open_, "")
+    spo("folder", "create", open_, "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{open_}/a.txt", "--yes", files={"a.txt": "text\n"})
+    spo("link", "create", f"{open_}/a.txt", "--scope", "people", "--to", pat, "--yes")
+    spo("link", "list", f"{open_}/a.txt")
+    spo("folder", "delete", open_, "--yes")
+
+
+def columns(spo):
+    """Columns that a library has beside the ones that every file has."""
+    sites()
+    here = f"{DOCS}/columns"
+    gone(here)
+    follow()
+    for name, xml in {
+            "LiveNote": '<Field Type="Text" DisplayName="LiveNote" Name="LiveNote"/>',
+            "LiveCount": '<Field Type="Number" DisplayName="LiveCount" Name="LiveCount"/>',
+            "LiveState": '<Field Type="Choice" DisplayName="LiveState" Name="LiveState"><CHOICES><CHOICE>New</CHOICE>'
+                         '<CHOICE>Old</CHOICE></CHOICES></Field>',
+            "LiveDue": '<Field Type="DateTime" DisplayName="LiveDue" Name="LiveDue" Format="DateTime"/>'}.items():
+        fields = f"{SITE}/_api/web/lists/getbytitle('Documents')/fields"
+        if call("GET", f"{fields}/getbyinternalnameortitle('{name}')?$select=Id")[0] != 200:
+            ok(call("POST", f"{fields}/createfieldasxml", {"parameters": {"SchemaXml": xml, "Options": 8}}))
+    spo("folder", "create", here, "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{here}/a.txt", "--yes", files={"a.txt": "text\n"})
+    path = quote(f"{here}/a.txt")
+    row = str(ok(call("GET", f"{SITE}/_api/web/GetFileByServerRelativePath(decodedUrl='{path}')/ListItemAllFields"
+                             "?$select=Id"))["Id"])
+    spo("item", "get", SITE, "Documents", row)
+    spo("item", "set", SITE, "Documents", row, "--field", "LiveNote=A note", "--field", "LiveCount=2.5",
+        "--field", "LiveState=Old", "--field", "LiveDue=2026-01-31T09:00:00Z", "--field", "Title=A title", "--yes")
+    spo("item", "set", SITE, "Documents", row, "--field", "LiveNote=", "--field", "LiveCount=", "--field",
+        "LiveState=", "--field", "LiveDue=", "--yes")
+    spo("item", "get", SITE, "Documents", row)
+    spo("file", "get", f"{here}/a.txt")
+
+
+def app(spo):
+    """The same program signed in as an app with a certificate, that may do everything."""
+    sites()
+    spo.account = SETTINGS["app"]
+    here = f"{DOCS}/app"
+    gone(here)
+    follow()
+    spo("site", "get", SITE)
+    spo("access", "mine", SITE)
+    spo("access", "show", SITE)
+    spo("group", "list", SITE)
+    spo("folder", "create", here, "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{here}/a.txt", "--yes", files={"a.txt": "text\n"})
+    spo("file", "list", here)
+    spo("link", "create", f"{here}/a.txt", "--scope", "organization", "--yes")
+    spo("link", "list", f"{here}/a.txt")
+    spo("access", "break-inheritance", here, "--yes")
+    spo("access", "restore-inheritance", here, "--yes")
+    spo("group", "member", "add", SITE, "Live Members", SAM, "--yes")
+    spo("group", "member", "remove", SITE, "Live Members", SAM, "--yes")
+    spo("folder", "delete", here, "--yes")
+    spo("recycle-bin", "list", OTHER)
+    spo("admin", "site", "list", expect=None)
+    spo("admin", "site", "list", "--with-onedrive", expect=None)
+    spo("admin", "site", "get", SITE)
+    spo("admin", "site", "admins", SITE)
+    spo("admin", "deleted-site", "list")
+    spo("admin", "settings", "get", expect=1)
+    spo("admin", "settings", "get", "--all")
+    spo("site", "list", expect=None)
+    spo("doctor", "--site", SITE)
+
+
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
-       "administration": administration}
+       "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
+       "app": app}
 # Has to be named to be run, until the test tenant's search works.
 NAMED = {"search": search}

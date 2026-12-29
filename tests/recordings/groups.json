@@ -1,5 +1,6 @@
 [
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "list",
@@ -67,31 +68,66 @@
        },
        {
         "Description": "This is a sharing link group.",
-        "Id": 20,
+        "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
         "Title": "SharingLinks.00000000-0000-4000-8000-00000000000f.Flexible.00000000-0000-4000-8000-00000000001a"
        },
        {
         "Description": "This is a sharing link group.",
-        "Id": 19,
+        "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
         "Title": "SharingLinks.00000000-0000-4000-8000-00000000000f.OrganizationEdit.00000000-0000-4000-8000-00000000001b"
        },
        {
         "Description": "This is a sharing link group.",
-        "Id": 24,
+        "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
         "Title": "SharingLinks.00000000-0000-4000-8000-00000000001c.Flexible.00000000-0000-4000-8000-00000000001d"
        },
        {
         "Description": "This is a sharing link group.",
-        "Id": 23,
+        "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
         "Title": "SharingLinks.00000000-0000-4000-8000-00000000001c.OrganizationEdit.00000000-0000-4000-8000-00000000001e"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 24,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001f.Flexible.00000000-0000-4000-8000-00000000002a"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 23,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001f.OrganizationEdit.00000000-0000-4000-8000-00000000002b"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 32,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002c.Flexible.00000000-0000-4000-8000-00000000002d"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 31,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002c.OrganizationEdit.00000000-0000-4000-8000-00000000002e"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 35,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002f.OrganizationView.00000000-0000-4000-8000-00000000003a"
        }
       ]
      }
@@ -103,7 +139,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 11,
+   "count": 16,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -161,36 +197,72 @@
     },
     {
      "description": "This is a sharing link group.",
-     "id": 20,
+     "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
      "title": "SharingLinks.00000000-0000-4000-8000-00000000000f.Flexible.00000000-0000-4000-8000-00000000001a"
     },
     {
      "description": "This is a sharing link group.",
-     "id": 19,
+     "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
      "title": "SharingLinks.00000000-0000-4000-8000-00000000000f.OrganizationEdit.00000000-0000-4000-8000-00000000001b"
     },
     {
      "description": "This is a sharing link group.",
-     "id": 24,
+     "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
      "title": "SharingLinks.00000000-0000-4000-8000-00000000001c.Flexible.00000000-0000-4000-8000-00000000001d"
     },
     {
      "description": "This is a sharing link group.",
-     "id": 23,
+     "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
      "title": "SharingLinks.00000000-0000-4000-8000-00000000001c.OrganizationEdit.00000000-0000-4000-8000-00000000001e"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 24,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001f.Flexible.00000000-0000-4000-8000-00000000002a"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 23,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001f.OrganizationEdit.00000000-0000-4000-8000-00000000002b"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 32,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002c.Flexible.00000000-0000-4000-8000-00000000002d"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 31,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002c.OrganizationEdit.00000000-0000-4000-8000-00000000002e"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 35,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002f.OrganizationView.00000000-0000-4000-8000-00000000003a"
     }
    ]
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -365,6 +437,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -747,6 +820,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -811,6 +885,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -1128,12 +1203,13 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "contoso.sharepoint.com answered HTTP 404: nobody has that sign-in address or login name, or more than one has it (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 06:34:49 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 404: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 07:04:48 GMT)",
     "status": 404
    }
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -1171,12 +1247,13 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2146232832, Microsoft.SharePoint.SPException; the server said: Group cannot be found.; date: Tue, 29 Dec 2026 06:34:49 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2146232832, Microsoft.SharePoint.SPException; the server said: Group cannot be found.; date: Tue, 29 Dec 2026 07:04:48 GMT)",
     "status": 404
    }
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "members",
@@ -1249,6 +1326,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -1615,6 +1693,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "member",
@@ -1670,6 +1749,7 @@
   }
  },
  {
+  "account": "alex.wilber@contoso.example",
   "args": [
    "group",
    "members",

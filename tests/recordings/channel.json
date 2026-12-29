@@ -1,0 +1,2580 @@
+[
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "site",
+   "get",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
+      "createdDateTime": "2026-12-29T06:50:53.983Z",
+      "description": "",
+      "displayName": "Live team-Quiet",
+      "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
+      "lastModifiedDateTime": "2026-12-29T06:53:38Z",
+      "name": "Liveteam-Quiet2",
+      "root": {},
+      "siteCollection": {
+       "hostname": "contoso.sharepoint.com"
+      },
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/sites/contoso.sharepoint.com:/sites/Liveteam-Quiet2"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Configuration": 1,
+      "EffectiveBasePermissions": {
+       "High": "2147483647",
+       "Low": "4294705151"
+      },
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ServerRelativeUrl": "/sites/Liveteam-Quiet2",
+      "Title": "Live team-Quiet",
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "WebTemplate": "TEAMCHANNEL"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "AllowCreateDeclarativeWorkflow": false,
+      "AllowDesigner": true,
+      "AllowMasterPageEditing": false,
+      "AllowRevertFromTemplate": false,
+      "AllowSaveDeclarativeWorkflowAsTemplate": false,
+      "AllowSavePublishDeclarativeWorkflow": false,
+      "AllowSelfServiceUpgrade": true,
+      "AllowSelfServiceUpgradeEvaluation": true,
+      "AuditLogTrimmingRetention": 90,
+      "ChannelCapabilities": {
+       "HasOwningTeamAccess": false,
+       "IndirectB2BCollabMode": 0,
+       "IsB2BCollabEnabled": false,
+       "IsB2BDirectConnectEnabled": false,
+       "IsNextGenerationChannel": false,
+       "SiteMembershipIndicator": 0
+      },
+      "ChannelGroupId": "00000000-0000-4000-8000-00000000000c",
+      "Classification": "",
+      "CompatibilityLevel": 15,
+      "CurrentChangeToken": {
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244762830000;1458440887"
+      },
+      "DisableAppViews": false,
+      "DisableCompanyWideSharingLinks": false,
+      "DisableFlows": false,
+      "ExternalSharingTipsEnabled": false,
+      "GeoLocation": "NAM",
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "Id": "00000000-0000-4000-8000-00000000000a",
+      "IsHubSite": false,
+      "IsRestrictedAccessControlPolicyEnforcedOnSite": false,
+      "IsScheduledForRemoval": false,
+      "LockIssue": null,
+      "MaxItemsPerThrottledOperation": 5000,
+      "MediaTranscriptionDisabled": false,
+      "NeedsB2BUpgrade": false,
+      "PrimaryUri": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "ReadOnly": false,
+      "RequiredDesignerVersion": "15.0.0.0",
+      "ResourcePath": {
+       "DecodedUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+      },
+      "SandboxedCodeActivationCapability": 2,
+      "ScheduledDateForRemoval": "",
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabelId": null,
+      "ServerRelativeUrl": "/sites/Liveteam-Quiet2",
+      "ShareByEmailEnabled": true,
+      "ShareByLinkEnabled": false,
+      "ShowUrlStructure": false,
+      "TrimAuditLog": true,
+      "UIVersionConfigurationEnabled": false,
+      "UnifiedDomainUrl": null,
+      "UpgradeReminderDate": "1899-12-30T00:00:00",
+      "UpgradeScheduled": false,
+      "UpgradeScheduledDate": "1753-01-01T00:00:00",
+      "Upgrading": false,
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "WriteLocked": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/site"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "channelSite": true,
+    "createdAt": "2026-12-29T06:50:53.983Z",
+    "description": null,
+    "groupConnected": false,
+    "groupId": null,
+    "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
+    "lockIssue": null,
+    "permissions": {
+     "everyKnownPermission": false,
+     "high": "2147483647",
+     "low": "4294705151",
+     "names": [
+      "ViewListItems",
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "OpenItems",
+      "ViewVersions",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "ViewFormPages",
+      "AnonymousSearchAccessList",
+      "Open",
+      "ViewPages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "ViewUsageData",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "BrowseDirectories",
+      "BrowseUserInfo",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "UseClientIntegration",
+      "UseRemoteAPIs",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo",
+      "EnumeratePermissions"
+     ],
+     "summary": "manage permissions and the site"
+    },
+    "personal": null,
+    "readOnly": false,
+    "sensitivityLabel": null,
+    "siteCollectionId": "00000000-0000-4000-8000-00000000000a",
+    "siteCollectionUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+    "template": "TEAMCHANNEL#1",
+    "title": "Live team-Quiet",
+    "webId": "00000000-0000-4000-8000-00000000000b",
+    "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+    "writeLocked": false
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "site",
+   "admins",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 6,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": [
+    {
+     "email": "alex.wilber@contoso.example",
+     "id": 6,
+     "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+     "siteAdmin": true,
+     "title": "Alex Wilber",
+     "type": "user"
+    }
+   ]
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "access",
+   "mine",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2FLiveteam-Quiet2%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 6,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+    "path": "/sites/Liveteam-Quiet2",
+    "permissions": {
+     "everyKnownPermission": false,
+     "high": "2147483647",
+     "low": "4294705151",
+     "names": [
+      "ViewListItems",
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "OpenItems",
+      "ViewVersions",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "ViewFormPages",
+      "AnonymousSearchAccessList",
+      "Open",
+      "ViewPages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "ViewUsageData",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "BrowseDirectories",
+      "BrowseUserInfo",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "UseClientIntegration",
+      "UseRemoteAPIs",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo",
+      "EnumeratePermissions"
+     ],
+     "summary": "manage permissions and the site"
+    },
+    "site": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+    "siteAdmin": true,
+    "type": "site"
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "access",
+   "show",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2FLiveteam-Quiet2%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live team-Quiet Owners",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live team-Quiet Visitors",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live team-Quiet Members",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web?$select=HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(3)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(4)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(5)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 6,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "reasons": []
+   },
+   "results": {
+    "definedAt": null,
+    "groups": [
+     {
+      "id": 3,
+      "memberCount": 1,
+      "roles": [
+       "Full Control"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Owners"
+     },
+     {
+      "id": 4,
+      "memberCount": 0,
+      "roles": [
+       "Read"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Visitors"
+     },
+     {
+      "id": 5,
+      "memberCount": 0,
+      "roles": [
+       "Edit"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Members"
+     }
+    ],
+    "limitedAccessNotShown": 0,
+    "ownPermissions": true,
+    "path": "/sites/Liveteam-Quiet2",
+    "principals": [
+     {
+      "email": "alex.wilber@contoso.example",
+      "id": 6,
+      "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "roles": [
+       "Full Control"
+      ],
+      "title": "Alex Wilber",
+      "type": "user",
+      "ways": [
+       {
+        "group": "Live team-Quiet Owners",
+        "roles": [
+         "Full Control"
+        ],
+        "via": "group"
+       },
+       {
+        "group": null,
+        "roles": [
+         "Full Control"
+        ],
+        "via": "site admin"
+       }
+      ]
+     }
+    ],
+    "site": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+    "type": "site"
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "access",
+   "show",
+   "/sites/Liveteam-Quiet2/Shared Documents",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2FLiveteam-Quiet2%2FShared%2520Documents%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/Liveteam-Quiet2/Shared Documents does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "Cannot find resource for the request SP.RequestContext.current/web/GetFolderByServerRelativePath(decodedUrl='/sites/Liveteam-Quiet2/Shared Documents')/ListItemAllFields/."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetList('%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live team-Quiet Owners",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live team-Quiet Visitors",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live team-Quiet Members",
+         "PrincipalType": 8,
+         "Title": "Live team-Quiet Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetList('%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"2\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetList('%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')?$select=HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "AllowRssFeeds": true,
+      "AlternateCssUrl": "",
+      "AppInstanceId": "00000000-0000-0000-0000-000000000000",
+      "ClassicWelcomePage": null,
+      "Configuration": 1,
+      "Created": "2026-12-29T06:50:53.983",
+      "CurrentChangeToken": {
+       "StringValue": "1;2;00000000-0000-4000-8000-00000000000b;639341244799530000;1458440897"
+      },
+      "CustomMasterUrl": "/sites/Liveteam-Quiet2/_catalogs/masterpage/seattle.master",
+      "Description": "",
+      "DesignPackageId": "00000000-0000-0000-0000-000000000000",
+      "DocumentLibraryCalloutOfficeWebAppPreviewersDisabled": false,
+      "EnableMinimalDownload": false,
+      "FontOptionForSiteFooterNav": null,
+      "FontOptionForSiteFooterTitle": null,
+      "FontOptionForSiteNav": null,
+      "FontOptionForSiteTitle": null,
+      "FooterAlignment": 0,
+      "FooterBackgroundFocalPoint": null,
+      "FooterBlur": 0,
+      "FooterColorIndexInDarkMode": -1,
+      "FooterColorIndexInLightMode": -1,
+      "FooterEmphasis": 0,
+      "FooterEnabled": false,
+      "FooterLayout": 0,
+      "FooterOverlayColor": -1,
+      "FooterOverlayGradientDirection": 0,
+      "FooterOverlayOpacity": 0,
+      "HasFooterBackgroundImage": false,
+      "HasHeaderBackgroundImage": false,
+      "HeaderColorIndexInDarkMode": -1,
+      "HeaderColorIndexInLightMode": -1,
+      "HeaderEmphasis": 0,
+      "HeaderLayout": 2,
+      "HeaderOverlayColor": -1,
+      "HeaderOverlayGradientDirection": 0,
+      "HeaderOverlayOpacity": 0,
+      "HideTitleInHeader": false,
+      "HorizontalQuickLaunch": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "IsEduClass": false,
+      "IsEduClassProvisionChecked": false,
+      "IsEduClassProvisionPending": false,
+      "IsHomepageModernized": false,
+      "IsMultilingual": true,
+      "IsRevertHomepageLinkHidden": false,
+      "Language": 1033,
+      "LastItemModifiedDate": "2026-12-29T06:53:38Z",
+      "LastItemUserModifiedDate": "2026-12-29T06:52:30Z",
+      "LogoAlignment": 0,
+      "MasterUrl": "/sites/Liveteam-Quiet2/_catalogs/masterpage/seattle.master",
+      "MegaMenuEnabled": false,
+      "NavAudienceTargetingEnabled": false,
+      "NoCrawl": false,
+      "ObjectCacheEnabled": false,
+      "OverwriteTranslationsOnChange": false,
+      "QuickLaunchEnabled": true,
+      "RecycleBinEnabled": true,
+      "ResourcePath": {
+       "DecodedUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+      },
+      "SearchScope": 0,
+      "ServerRelativeUrl": "/sites/Liveteam-Quiet2",
+      "ShouldExtendHeaderBgImageToNav": "",
+      "SiteLogoUrl": null,
+      "SyndicationEnabled": true,
+      "TenantAdminMembersCanShare": 0,
+      "Title": "Live team-Quiet",
+      "TreeViewEnabled": false,
+      "UIVersion": 15,
+      "UIVersionConfigurationEnabled": false,
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "WebTemplate": "TEAMCHANNEL",
+      "WelcomePage": "SitePages/Home.aspx"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/GetList('%2Fsites%2FLiveteam-Quiet2%2FShared%20Documents')/FirstUniqueAncestorSecurableObject"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(3)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(4)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups(5)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 6,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "reasons": []
+   },
+   "results": {
+    "definedAt": {
+     "id": "00000000-0000-4000-8000-00000000000b",
+     "path": "/sites/Liveteam-Quiet2",
+     "title": "Live team-Quiet",
+     "type": "site"
+    },
+    "groups": [
+     {
+      "id": 3,
+      "memberCount": 1,
+      "roles": [
+       "Full Control"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Owners"
+     },
+     {
+      "id": 4,
+      "memberCount": 0,
+      "roles": [
+       "Read"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Visitors"
+     },
+     {
+      "id": 5,
+      "memberCount": 0,
+      "roles": [
+       "Edit"
+      ],
+      "sharingLink": false,
+      "title": "Live team-Quiet Members"
+     }
+    ],
+    "limitedAccessNotShown": 0,
+    "ownPermissions": false,
+    "path": "/sites/Liveteam-Quiet2/Shared Documents",
+    "principals": [
+     {
+      "email": "alex.wilber@contoso.example",
+      "id": 6,
+      "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "roles": [
+       "Full Control"
+      ],
+      "title": "Alex Wilber",
+      "type": "user",
+      "ways": [
+       {
+        "group": "Live team-Quiet Owners",
+        "roles": [
+         "Full Control"
+        ],
+        "via": "group"
+       },
+       {
+        "group": null,
+        "roles": [
+         "Full Control"
+        ],
+        "via": "site admin"
+       }
+      ]
+     }
+    ],
+    "site": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+    "type": "list"
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "group",
+   "list",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Description": null,
+        "Id": 5,
+        "OnlyAllowMembersViewMembership": false,
+        "OwnerTitle": "Live team-Quiet Owners",
+        "Title": "Live team-Quiet Members"
+       },
+       {
+        "Description": null,
+        "Id": 3,
+        "OnlyAllowMembersViewMembership": false,
+        "OwnerTitle": "Live team-Quiet Owners",
+        "Title": "Live team-Quiet Owners"
+       },
+       {
+        "Description": null,
+        "Id": 4,
+        "OnlyAllowMembersViewMembership": false,
+        "OwnerTitle": "Live team-Quiet Owners",
+        "Title": "Live team-Quiet Visitors"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/sitegroups?$select=Id,Title,Description,OwnerTitle,OnlyAllowMembersViewMembership"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 3,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": [
+    {
+     "description": null,
+     "id": 5,
+     "onlyMembersSeeMembers": false,
+     "owner": "Live team-Quiet Owners",
+     "title": "Live team-Quiet Members"
+    },
+    {
+     "description": null,
+     "id": 3,
+     "onlyMembersSeeMembers": false,
+     "owner": "Live team-Quiet Owners",
+     "title": "Live team-Quiet Owners"
+    },
+    {
+     "description": null,
+     "id": 4,
+     "onlyMembersSeeMembers": false,
+     "owner": "Live team-Quiet Owners",
+     "title": "Live team-Quiet Visitors"
+    }
+   ]
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "file",
+   "list",
+   "/sites/Liveteam-Quiet2/Shared Documents",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "createdDateTime": "2026-12-25T03:16:05Z",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0001",
+      "lastModifiedDateTime": "2026-12-29T06:52:30Z",
+      "name": "root",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary"
+      },
+      "root": {},
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000d",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000e",
+       "siteId": "00000000-0000-4000-8000-00000000000a",
+       "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000b"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL0xpdmV0ZWFtLVF1aWV0Mi9TaGFyZWQlMjBEb2N1bWVudHM/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001/children?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds&$top=200"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 0,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": []
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "folder",
+   "create",
+   "/sites/Liveteam-Quiet2/Shared Documents/live",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "createdDateTime": "2026-12-25T03:16:05Z",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0001",
+      "lastModifiedDateTime": "2026-12-29T06:52:30Z",
+      "name": "root",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary"
+      },
+      "root": {},
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000d",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000e",
+       "siteId": "00000000-0000-4000-8000-00000000000a",
+       "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000b"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL0xpdmV0ZWFtLVF1aWV0Mi9TaGFyZWQlMjBEb2N1bWVudHM/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "message": "The resource could not be found."
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001:/live?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
+     "etag": "\"{00000000-0000-4000-8000-00000000000F},1\"",
+     "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0002')"
+    },
+    "host": "graph.microsoft.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "@microsoft.graph.conflictBehavior": "fail",
+      "folder": {},
+      "name": "live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000F},1\"",
+      "commentSettings": {
+       "commentingDisabled": {
+        "isDisabled": false
+       }
+      },
+      "createdBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001b"
+       }
+      },
+      "createdDateTime": "2026-12-29T07:01:22Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000F},1\"",
+      "fileSystemInfo": {
+       "createdDateTime": "2026-12-29T07:01:22Z",
+       "lastModifiedDateTime": "2026-12-29T07:01:22Z"
+      },
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001b"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:01:22Z",
+      "name": "live",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000d",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000e",
+        "siteId": "00000000-0000-4000-8000-00000000000a",
+        "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+        "tenantId": "00000000-0000-4000-8000-000000000002",
+        "webId": "00000000-0000-4000-8000-00000000000b"
+       }
+      },
+      "shared": {
+       "scope": "unknown"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live"
+     }
+    },
+    "status": 201,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001/children"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+      "createdDateTime": "2026-12-29T07:01:22Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example",
+        "id": "00000000-0000-4000-8000-00000000001b"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:01:22Z",
+      "name": "live",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "name": "Shared Documents",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000d",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000e",
+        "siteId": "00000000-0000-4000-8000-00000000000a",
+        "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+        "webId": "00000000-0000-4000-8000-00000000000b"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000a"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000d",
+       "listItemId": "2",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000f",
+       "siteId": "00000000-0000-4000-8000-00000000000a",
+       "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000b"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001:/live?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": {
+      "@microsoft.graph.conflictBehavior": "fail",
+      "folder": {},
+      "name": "live"
+     },
+     "command": "folder create",
+     "digest": "5236a07080001fe2ab3bde241412853461612877222aa9c000ae3d411903070e",
+     "effects": [
+      "Creates the folder \"live\" in https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents",
+      "To undo it, delete the folder, which moves it to the recycle bin"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "POST",
+     "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0001/children",
+     "preflight": [
+      "the folder that will hold it exists, in the site https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "SharePoint shows nothing there with that name"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": []
+    },
+    "result": {
+     "childCount": 0,
+     "createdAt": "2026-12-29T07:01:22Z",
+     "driveId": "b!made-up-drive-01",
+     "eTag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+     "id": "01MADEUPITEM0002",
+     "lastModifiedAt": "2026-12-29T07:01:22Z",
+     "lastModifiedBy": "Alex Wilber",
+     "mimeType": null,
+     "name": "live",
+     "quickXorHash": null,
+     "size": 0,
+     "type": "folder",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live"
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "folder",
+   "delete",
+   "/sites/Liveteam-Quiet2/Shared Documents/live",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+      "createdDateTime": "2026-12-29T07:01:22Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+      "folder": {
+       "childCount": 0
+      },
+      "id": "01MADEUPITEM0002",
+      "lastModifiedBy": {
+       "application": {
+        "displayName": "Microsoft Graph",
+        "id": "00000000-0000-4000-8000-00000000001a"
+       },
+       "user": {
+        "displayName": "Alex Wilber",
+        "email": "alex.wilber@contoso.example"
+       }
+      },
+      "lastModifiedDateTime": "2026-12-29T07:01:22Z",
+      "name": "live",
+      "parentReference": {
+       "driveId": "b!made-up-drive-01",
+       "driveType": "documentLibrary",
+       "id": "01MADEUPITEM0001",
+       "name": "Shared Documents",
+       "path": "/drives/b!made-up-drive-01/root:",
+       "sharepointIds": {
+        "listId": "00000000-0000-4000-8000-00000000000d",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000000e",
+        "siteId": "00000000-0000-4000-8000-00000000000a",
+        "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+        "webId": "00000000-0000-4000-8000-00000000000b"
+       },
+       "siteId": "00000000-0000-4000-8000-00000000000a"
+      },
+      "sharepointIds": {
+       "listId": "00000000-0000-4000-8000-00000000000d",
+       "listItemId": "2",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000000f",
+       "siteId": "00000000-0000-4000-8000-00000000000a",
+       "siteUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+       "tenantId": "00000000-0000-4000-8000-000000000002",
+       "webId": "00000000-0000-4000-8000-00000000000b"
+      },
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/shares/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL0xpdmV0ZWFtLVF1aWV0Mi9TaGFyZWQlMjBEb2N1bWVudHMvbGl2ZQ/driveItem?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   },
+   {
+    "host": "graph.microsoft.com",
+    "method": "DELETE",
+    "requestHeaders": {
+     "if-match": "\"{00000000-0000-4000-8000-00000000000F},2\""
+    },
+    "status": 204,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; odata.metadata=minimal; odata.streaming=true; IEEE754Compatible=false; charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "message": "The resource could not be found."
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002?$select=id,name,size,file,folder,package,root,parentReference,webUrl,eTag,createdDateTime,lastModifiedDateTime,lastModifiedBy,sharepointIds"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "alex.wilber@contoso.example",
+     "body": null,
+     "command": "folder delete",
+     "digest": "b9892d4a417eca151d23bcf26e37d308b78ac3d73989d21339e7c88047a7ed86",
+     "effects": [
+      "Deletes the folder \"live\", https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live",
+      "It is empty",
+      "It goes to the recycle bin of the site. It can be restored from there for 93 days, unless somebody empties the bin first"
+     ],
+     "host": "graph.microsoft.com",
+     "ifMatch": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+     "method": "DELETE",
+     "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002",
+     "preflight": [
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/Liveteam-Quiet2. It has 0 bytes and was last changed at 2026-12-29T07:01:22Z by Alex Wilber"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "warnings": [
+      "what is added to the folder before the request arrives may be deleted with it"
+     ]
+    },
+    "result": {
+     "childCount": 0,
+     "createdAt": "2026-12-29T07:01:22Z",
+     "driveId": "b!made-up-drive-01",
+     "eTag": "\"{00000000-0000-4000-8000-00000000000F},2\"",
+     "id": "01MADEUPITEM0002",
+     "lastModifiedAt": "2026-12-29T07:01:22Z",
+     "lastModifiedBy": "Alex Wilber",
+     "mimeType": null,
+     "name": "live",
+     "quickXorHash": null,
+     "size": 0,
+     "type": "folder",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2/Shared%20Documents/live"
+    }
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "admin",
+   "site",
+   "get",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T06:50:53.983Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": true,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T07:01:23.443Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-4000-8000-00000000001c",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 1,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 1,
+      "SiteId": "00000000-0000-4000-8000-00000000000a",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "0",
+      "StorageWarningLevel": "0",
+      "TeamsChannelType": 1,
+      "Template": "TEAMCHANNEL#1",
+      "TimeZoneId": 13,
+      "Title": "Live team-Quiet",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "0",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "0",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "archiveStatus": "NotArchived",
+    "groupId": null,
+    "hiddenFromOrganizationSearch": false,
+    "hubSiteId": null,
+    "id": "00000000-0000-4000-8000-00000000000a",
+    "isHubSite": false,
+    "lastContentModified": "2026-12-29T07:01:23.443Z",
+    "lockIssue": null,
+    "lockState": "Unlock",
+    "owner": "Alex Wilber",
+    "ownerEmail": "alex.wilber@contoso.example",
+    "ownerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+    "restrictedAccessControl": false,
+    "sensitivityLabel": null,
+    "sharing": "new and existing guests",
+    "status": "Active",
+    "storageLimitMegabytes": 26214400,
+    "storageUsedMegabytes": 0,
+    "storageWarningMegabytes": 0,
+    "teamsChannelConnected": true,
+    "teamsConnected": false,
+    "template": "TEAMCHANNEL#1",
+    "title": "Live team-Quiet",
+    "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+   }
+  }
+ },
+ {
+  "account": "alex.wilber@contoso.example",
+  "args": [
+   "doctor",
+   "--site",
+   "/sites/Liveteam-Quiet2",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites(id,webUrl,siteCollection)/$entity",
+      "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000001d,00000000-0000-4000-8000-00000000001e",
+      "siteCollection": {
+       "hostname": "contoso.sharepoint.com"
+      },
+      "webUrl": "https://contoso.sharepoint.com"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/sites/root?$select=id,webUrl,siteCollection"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 11,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-my.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 11,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 15,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
+      "createdDateTime": "2026-12-29T06:50:53.983Z",
+      "description": "",
+      "displayName": "Live team-Quiet",
+      "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
+      "lastModifiedDateTime": "2026-12-29T07:01:23Z",
+      "name": "Liveteam-Quiet2",
+      "root": {},
+      "siteCollection": {
+       "hostname": "contoso.sharepoint.com"
+      },
+      "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/sites/contoso.sharepoint.com:/sites/Liveteam-Quiet2"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Configuration": 1,
+      "EffectiveBasePermissions": {
+       "High": "2147483647",
+       "Low": "4294705151"
+      },
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ServerRelativeUrl": "/sites/Liveteam-Quiet2",
+      "Title": "Live team-Quiet",
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "WebTemplate": "TEAMCHANNEL"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "AllowCreateDeclarativeWorkflow": false,
+      "AllowDesigner": true,
+      "AllowMasterPageEditing": false,
+      "AllowRevertFromTemplate": false,
+      "AllowSaveDeclarativeWorkflowAsTemplate": false,
+      "AllowSavePublishDeclarativeWorkflow": false,
+      "AllowSelfServiceUpgrade": true,
+      "AllowSelfServiceUpgradeEvaluation": true,
+      "AuditLogTrimmingRetention": 90,
+      "ChannelCapabilities": {
+       "HasOwningTeamAccess": false,
+       "IndirectB2BCollabMode": 0,
+       "IsB2BCollabEnabled": false,
+       "IsB2BDirectConnectEnabled": false,
+       "IsNextGenerationChannel": false,
+       "SiteMembershipIndicator": 0
+      },
+      "ChannelGroupId": "00000000-0000-4000-8000-00000000000c",
+      "Classification": "",
+      "CompatibilityLevel": 15,
+      "CurrentChangeToken": {
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244859800000;1458440954"
+      },
+      "DisableAppViews": false,
+      "DisableCompanyWideSharingLinks": false,
+      "DisableFlows": false,
+      "ExternalSharingTipsEnabled": false,
+      "GeoLocation": "NAM",
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "Id": "00000000-0000-4000-8000-00000000000a",
+      "IsHubSite": false,
+      "IsRestrictedAccessControlPolicyEnforcedOnSite": false,
+      "IsScheduledForRemoval": false,
+      "LockIssue": null,
+      "MaxItemsPerThrottledOperation": 5000,
+      "MediaTranscriptionDisabled": false,
+      "NeedsB2BUpgrade": false,
+      "PrimaryUri": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "ReadOnly": false,
+      "RequiredDesignerVersion": "15.0.0.0",
+      "ResourcePath": {
+       "DecodedUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+      },
+      "SandboxedCodeActivationCapability": 2,
+      "ScheduledDateForRemoval": "",
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabelId": null,
+      "ServerRelativeUrl": "/sites/Liveteam-Quiet2",
+      "ShareByEmailEnabled": true,
+      "ShareByLinkEnabled": false,
+      "ShowUrlStructure": false,
+      "TrimAuditLog": true,
+      "UIVersionConfigurationEnabled": false,
+      "UnifiedDomainUrl": null,
+      "UpgradeReminderDate": "1899-12-30T00:00:00",
+      "UpgradeScheduled": false,
+      "UpgradeScheduledDate": "1753-01-01T00:00:00",
+      "Upgrading": false,
+      "Url": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "WriteLocked": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/site"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "alex.wilber@contoso.example",
+      "Id": 6,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "Title": "Alex Wilber"
+     }
+    },
+    "status": 200,
+    "target": "/sites/Liveteam-Quiet2/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 59,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "access": "admin",
+    "account": "alex.wilber@contoso.example",
+    "checks": [
+     {
+      "check": "graph",
+      "evidence": "token, 60 min",
+      "section": "Hosts",
+      "status": "have"
+     },
+     {
+      "check": "tenant",
+      "evidence": "token, 60 min",
+      "section": "Hosts",
+      "status": "have"
+     },
+     {
+      "check": "my",
+      "evidence": "token, 60 min",
+      "section": "Hosts",
+      "status": "have"
+     },
+     {
+      "check": "admin",
+      "evidence": "token, 60 min",
+      "section": "Hosts",
+      "status": "have"
+     },
+     {
+      "check": "read settings",
+      "evidence": "Microsoft Graph showed them",
+      "section": "Tenant",
+      "status": "have"
+     },
+     {
+      "check": "through Graph",
+      "evidence": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "through SharePoint",
+      "evidence": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "site admin",
+      "evidence": "from SharePoint's record of you on the site",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "your permissions",
+      "evidence": "manage permissions and the site",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "read-only",
+      "evidence": "no",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "write locked",
+      "evidence": "no",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "Microsoft 365 group",
+      "evidence": "no",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "Teams channel site",
+      "evidence": "yes",
+      "section": "Site",
+      "status": "have"
+     },
+     {
+      "check": "sensitivity label",
+      "evidence": "SharePoint did not say",
+      "section": "Site",
+      "status": "unknown"
+     },
+     {
+      "check": "site list",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "site get",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "site admins",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "file list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "file get",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "file versions",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "file download",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "file upload",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "file rename",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "file move",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "file copy",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "file delete",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "folder create",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "folder delete",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "list list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "list get",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "list fields",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "item list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "item get",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "item create",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "item set",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "item delete",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "search",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "recycle-bin list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "recycle-bin restore",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "group list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "group members",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "group member add",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "group member remove",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "link create",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link revoke",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "access show",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access mine",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access broken",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access grant",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "access revoke",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "access break-inheritance",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "access restore-inheritance",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin settings get",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin settings get --all",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site get",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site admins",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site list",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin deleted-site list",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     }
+    ],
+    "scopes": {
+     "admin": "AllSites.FullControl",
+     "graph": "Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.ReadWrite.All",
+     "my": "AllSites.FullControl",
+     "tenant": "AllSites.FullControl"
+    },
+    "signIn": "delegated",
+    "siteFacts": {
+     "channelSite": true,
+     "groupConnected": false,
+     "groupId": null,
+     "lockIssue": null,
+     "permissions": {
+      "everyKnownPermission": false,
+      "high": "2147483647",
+      "low": "4294705151",
+      "names": [
+       "ViewListItems",
+       "AddListItems",
+       "EditListItems",
+       "DeleteListItems",
+       "ApproveItems",
+       "OpenItems",
+       "ViewVersions",
+       "DeleteVersions",
+       "CancelCheckout",
+       "ManagePersonalViews",
+       "ManageLists",
+       "ViewFormPages",
+       "AnonymousSearchAccessList",
+       "Open",
+       "ViewPages",
+       "ApplyThemeAndBorder",
+       "ApplyStyleSheets",
+       "ViewUsageData",
+       "CreateSSCSite",
+       "ManageSubwebs",
+       "CreateGroups",
+       "ManagePermissions",
+       "BrowseDirectories",
+       "BrowseUserInfo",
+       "AddDelPrivateWebParts",
+       "UpdatePersonalWebParts",
+       "ManageWeb",
+       "AnonymousSearchAccessWebLists",
+       "UseClientIntegration",
+       "UseRemoteAPIs",
+       "ManageAlerts",
+       "CreateAlerts",
+       "EditMyUserInfo",
+       "EnumeratePermissions"
+      ],
+      "summary": "manage permissions and the site"
+     },
+     "readOnly": false,
+     "sensitivityLabel": null,
+     "siteCollectionId": "00000000-0000-4000-8000-00000000000a",
+     "siteCollectionUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2",
+     "template": "TEAMCHANNEL#1",
+     "webId": "00000000-0000-4000-8000-00000000000b",
+     "writeLocked": false
+    },
+    "tenantHost": "contoso.sharepoint.com"
+   }
+  }
+ }
+]

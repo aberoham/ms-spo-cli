@@ -93,6 +93,10 @@ class Cleaner:
                            (re.sub(r"\W", "_", person), re.sub(r"\W", "_", f"{new}@contoso.example"))]
             self.words += [(name, full if index == 0 else full.split()[min(index - 1, 1)])
                            for index, name in enumerate(people.get(person, []))]
+        outside = SETTINGS["guest"]
+        self.words += [(outside, "pat.guest@contoso.example"),
+                       (outside.replace("@", "_"), "pat.guest_contoso.example"),
+                       (re.sub(r"\W", "_", outside), "pat_guest_contoso_example")]
         organisation = SETTINGS.get("organisation", NAME)
         self.words += [(organisation, "Contoso"), (re.sub(r"\W", "", organisation), "Contoso"),
                        (DOMAIN, "contoso.example"), (NAME, "contoso")]
@@ -162,6 +166,9 @@ def write(recorded, out, scenarios=()):
                *(re.sub(r"\W", "_", person) for person in [SETTINGS["owner"], *SETTINGS["people"]]),
                *(name for names in SETTINGS.get("names", {}).values() for name in names if len(name) > 4),
                *SETTINGS.get("private", [])]
+    outside = SETTINGS["guest"]
+    if outside != "pat.guest@contoso.example":
+        private += [outside, outside.replace("@", "_"), re.sub(r"\W", "_", outside)]
     needles = {spelling for word in private for spelling in spellings(word)}
     for raw in sorted(recorded.iterdir()):
         if not (raw / "steps.json").exists() or scenarios and raw.name not in scenarios:

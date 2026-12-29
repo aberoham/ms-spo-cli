@@ -371,6 +371,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     if let Some(role) = need.role.filter(|_| !credential.is_app()) {
         causes.push(format!("the account does not have the role {role}"));
     }
+    // The tenant's settings have a permission of their own, which no site does.
+    if !need.per_site
+        && sufficient.iter().any(|one| one.starts_with("Sites."))
+        && scope.to_ascii_lowercase().contains(".selected")
+        && need.is_held(scope, sufficient) != Some(true)
+    {
+        causes.push("the app may use only selected sites, and this needs all of them".to_owned());
+    }
     if need.per_site {
         causes.push(
             if sufficient == SHAREPOINT_ADMIN {
