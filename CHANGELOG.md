@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `admin settings get --all`: the tenant settings that the SharePoint admin center's own interface sends, with
+  their names and values as they come. Without `--all` the command shows Graph's settings, as before.
+
 ## v0.1.0-rc.5 - 2026-12-28
 
 Not yet tried on a live tenant: `access grant`, `access revoke`, `access break-inheritance`,

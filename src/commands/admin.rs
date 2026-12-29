@@ -19,7 +19,11 @@ use crate::path::{Place, Typed};
 use crate::surface::{admin, graph};
 use crate::token::Access;
 
-/// What reading one site through the administration needs.
+/// With `--all` the settings come from another host, so it has a need of its
+/// own.
+const ALL_SETTINGS: &str = "admin settings get --all";
+
+/// What reading through the administration needs.
 const fn need(command: &'static str) -> Need {
     Need {
         command,
@@ -53,6 +57,7 @@ pub const NEEDS: &[Need] = &[
         role: Some("SharePoint Administrator or Global Reader"),
         per_site: false,
     },
+    need(ALL_SETTINGS),
     need("admin site get"),
     need("admin site admins"),
     need("admin site list"),
@@ -183,7 +188,7 @@ Examples:
 
 /// A command whose arguments have been read, before any sign-in.
 pub enum Ready {
-    Settings,
+    Settings(SettingsArgs),
     Site(Typed),
     Admins(Typed),
     Sites(AdminSites),
@@ -193,23 +198,46 @@ pub enum Ready {
 #[derive(Debug, Clone, Subcommand)]
 pub enum SettingsCommand {
     #[command(
-        about = "Show the tenant settings that Microsoft Graph offers",
+        about = "Show the tenant's SharePoint and OneDrive settings",
         long_about = "\
 Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph \
-offers: sharing, site creation, storage limits, sync and retention. The \
-SharePoint admin center has more.",
+offers: sharing, site creation, storage limits, sync and retention.
+
+With --all, show the settings that the SharePoint admin center's own interface \
+sends instead, which are many more. SharePoint does not say whether they are all. \
+Microsoft does not document that interface. Names and values are \
+shown as SharePoint sends them, and they differ from Graph's: many choices are \
+numbers there.",
         after_help = "\
 Examples:
   spo admin settings get
-  spo admin settings get --json --results-only"
+  spo admin settings get --json --results-only
+  spo admin settings get --all"
     )]
-    Get,
+    Get(SettingsArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct SettingsArgs {
+    #[arg(
+        long,
+        help = "Show the settings that the SharePoint admin center's own interface sends, and not Graph's few"
+    )]
+    all: bool,
 }
 
 impl AdminCommand {
     pub fn name(&self) -> &'static str {
         match self {
-            Self::Settings { .. } => "admin settings get",
+            Self::Settings {
+                command: SettingsCommand::Get(which),
+            } => {
+                if which.all {
+                    ALL_SETTINGS
+                } else {
+                    "admin settings get"
+                }
+            }
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(_) => "admin site get",
                 AdminSiteCommand::Admins(_) => "admin site admins",
@@ -222,7 +250,9 @@ impl AdminCommand {
     pub fn check(self) -> Result<Ready> {
         let site = |one: AdminSite| Typed::parse("SITE", &one.site)?.site("SITE");
         Ok(match self {
-            Self::Settings { .. } => Ready::Settings,
+            Self::Settings {
+                command: SettingsCommand::Get(which),
+            } => Ready::Settings(which),
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
                 AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
@@ -249,7 +279,7 @@ impl Ready {
         session: &Session,
     ) -> Result<Outcome> {
         match self {
-            Self::Settings => settings_get(env, options, session).await,
+            Self::Settings(which) => settings_get(env, options, session, &which).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,
             Self::Admins(typed) => site_admins(env, options, session, &typed).await,
             Self::Sites(which) => site_list(env, options, session, &which).await,
@@ -721,15 +751,29 @@ async fn site_admins(
     )
 }
 
+const NOT_ALL_KNOWN: &str =
+    "SharePoint does not say whether the tenant has settings that it did not send";
+
 async fn settings_get(
     env: &mut Env,
     options: &OutputOptions,
     session: &Session,
+    which: &SettingsArgs,
 ) -> Result<Outcome> {
-    let mut settings = graph::tenant_settings(&session.transport, &mut env.stderr).await?;
+    let mut completeness = Completeness::default();
+    let mut settings = if which.all {
+        completeness.unknown = Some(NOT_ALL_KNOWN);
+        let (settings, reason) = admin::settings(&session.transport, &mut env.stderr).await?;
+        if let Some(reason) = reason {
+            completeness.reasons.push(reason);
+        }
+        settings
+    } else {
+        graph::tenant_settings(&session.transport, &mut env.stderr).await?
+    };
     let mut rows = Vec::new();
     if let Some(object) = settings.as_object_mut() {
-        object.retain(|key, _| !key.starts_with("@odata"));
+        object.retain(|key, _| !key.starts_with("odata.") && !key.contains("@odata."));
         for (name, value) in object.iter() {
             let value = match value {
                 Value::Null => String::new(),
@@ -752,7 +796,7 @@ async fn settings_get(
         options,
         settings,
         1,
-        &Completeness::default(),
+        &completeness,
         Human::Table {
             about: Vec::new(),
             headers: &["SETTING", "VALUE"],

@@ -1057,18 +1057,31 @@ Needs:
 
 ## `spo admin settings get`
 
-Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention. The SharePoint admin center has more.
+Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention.
+
+With --all, show the settings that the SharePoint admin center's own interface sends instead, which are many more. SharePoint does not say whether they are all. Microsoft does not document that interface. Names and values are shown as SharePoint sends them, and they differ from Graph's: many choices are numbers there.
+
+| Option | |
+|---|---|
+| `--all` | Show the settings that the SharePoint admin center's own interface sends, and not Graph's few |
 
 ```text
 Examples:
   spo admin settings get
   spo admin settings get --json --results-only
+  spo admin settings get --all
 
 Needs:
   access level   admin-read
   Graph          SharePointTenantSettings.Read.All
   role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin settings get"' checks these for your sign-in.
+
+With --all it needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin settings get --all"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
 ## `spo admin site get`

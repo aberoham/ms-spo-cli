@@ -41,7 +41,7 @@ impl OutputOptions {
 
     /// The success document for results that hold free text tenant users
     /// control. With `--wrap-untrusted`, each string under a key in
-    /// `UNTRUSTED_KEYS`, at any depth, is wrapped in markers with one random
+    /// `UNTRUSTED_KEYS`, or with a name of SharePoint's own, at any depth, is wrapped in markers with one random
     /// id for the whole document, and the envelope gains `untrustedNotice`
     /// explaining them. `--results-only` prints the wrapped results alone.
     ///
@@ -140,13 +140,20 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "warnings",
 ];
 
-/// Wraps every non-empty string under a key in `UNTRUSTED_KEYS`, at any
+/// Whether text under this key may be somebody's. This tool's own names begin
+/// with a small letter. One that does not is SharePoint's, as in the tenant's
+/// settings, and nobody has looked at what it holds.
+fn is_untrusted(key: &str) -> bool {
+    UNTRUSTED_KEYS.contains(&key) || key.starts_with(|first: char| first.is_ascii_uppercase())
+}
+
+/// Wraps every non-empty string under a key that `is_untrusted`, at any
 /// depth, as `[UNTRUSTED:<id>]…[/UNTRUSTED:<id>]`.
 pub fn wrap_untrusted(value: &mut Value, id: &str) {
     match value {
         Value::Object(object) => {
             for (key, member) in object.iter_mut() {
-                if UNTRUSTED_KEYS.contains(&key.as_str()) {
+                if is_untrusted(key) {
                     wrap_every_string(member, id);
                 } else {
                     wrap_untrusted(member, id);

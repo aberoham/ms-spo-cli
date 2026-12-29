@@ -1,6 +1,7 @@
 //! The tenant's `-admin` host. Microsoft does not document this API, so
-//! what is asked here comes from the clients that use it (Community), and an
-//! answer in another form is an error that says so.
+//! what is asked here comes from the clients that use it (Community) or from
+//! what a tenant answered (Observed), and an answer in another form is an
+//! error that says so.
 
 use serde_json::Value;
 use uuid::Uuid;
@@ -8,7 +9,7 @@ use uuid::Uuid;
 use crate::error::{Result, SpoError};
 use crate::http::{Log, Transport};
 use crate::model::wire::text;
-use crate::routes::ReadPost;
+use crate::routes::{ReadPost, ReadRoute};
 
 fn changed(what: &str, correlation: &str) -> SpoError {
     let id = if correlation.is_empty() {
@@ -35,6 +36,42 @@ pub async fn site(transport: &Transport, address: &str, log: Log<'_>) -> Result<
         Some(id) if text(&site, &["Url"]).is_some() => Ok((id, site)),
         _ => Err(changed("the site's id and address", &correlation)),
     }
+}
+
+/// The settings of the tenant that the administration sends, in one object,
+/// and why they are not all.
+pub async fn settings(transport: &Transport, log: Log<'_>) -> Result<(Value, Option<String>)> {
+    let (settings, correlation) = transport
+        .get_with_id(&ReadRoute::AllSettings, &[], log)
+        .await?;
+    // A site has the first too, but not the second (Assumption).
+    let known = ["SharingCapability", "StorageQuota"].iter().all(|key| {
+        matches!(
+            settings.get(*key),
+            Some(Value::Number(_) | Value::String(_))
+        )
+    });
+    if !known {
+        return Err(changed("the tenant's settings", &correlation));
+    }
+    let reason = names_more(&settings).then(|| {
+        "SharePoint has more settings than it sent, and this tool does not know how to ask for the \
+         rest"
+            .to_owned()
+    });
+    Ok((settings, reason))
+}
+
+/// Whether an answer names a next page.
+fn names_more(answer: &Value) -> bool {
+    answer.as_object().is_some_and(|answer| {
+        answer.iter().any(|(key, value)| {
+            let key = key.to_ascii_lowercase();
+            (key.contains("nextstartindex") || key.ends_with("nextlink"))
+                && !value.is_null()
+                && value != ""
+        })
+    })
 }
 
 /// The service's own count, if it sends one.
@@ -75,15 +112,8 @@ async fn all_sites(
     let Some(Value::Array(all)) = answer.get("value") else {
         return Err(changed("the sites", &correlation));
     };
-    let more = answer.as_object().is_some_and(|answer| {
-        answer.iter().any(|(key, value)| {
-            let key = key.to_ascii_lowercase();
-            (key.contains("nextstartindex") || key.ends_with("nextlink"))
-                && !value.is_null()
-                && value != ""
-        })
-    });
-    let more = more || counted(&answer).is_some_and(|count| count > all.len() as u64);
+    let more =
+        names_more(&answer) || counted(&answer).is_some_and(|count| count > all.len() as u64);
     let reason = if more {
         Some(format!(
             "SharePoint has more than the {} sites it sent, and this tool does not know how to ask \
