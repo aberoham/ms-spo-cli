@@ -268,11 +268,15 @@ async fn free(env: &mut Env, session: &Session, old: &Place) -> Result<()> {
 /// a 404, or 400 with this code, which was seen for an entry that had just been
 /// restored. That it always means this is an Assumption.
 fn not_in_bin(error: &SpoError) -> bool {
+    error.is_absent() || names_no_entry(error)
+}
+
+/// The same, without a 404, which can also be about the site.
+pub(super) fn names_no_entry(error: &SpoError) -> bool {
     const NO_SUCH_ENTRY: &str = "-2147024809, System.ArgumentException";
-    error.is_absent()
-        || error
-            .api()
-            .is_some_and(|refusal| refusal.status == 400 && refusal.code == NO_SUCH_ENTRY)
+    error
+        .api()
+        .is_some_and(|refusal| refusal.status == 400 && refusal.code == NO_SUCH_ENTRY)
 }
 
 /// Whether the entry has left the recycle bin, once something is in its old

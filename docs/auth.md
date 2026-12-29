@@ -202,6 +202,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `search` | `read` | `Sites.Read.All` | – | – | – |
 | `recycle-bin list` | `read` | – | `AllSites.Read` | – | yes |
 | `recycle-bin restore` | `write` | `Sites.Read.All` | `AllSites.Write` | – | yes |
+| `recycle-bin empty` | `write` | – | `AllSites.Write` | – | yes |
 | `group list` | `read` | – | `AllSites.Read` | – | yes |
 | `group members` | `read` | – | `AllSites.Read` | – | yes |
 | `group member add` | `write` | – | `AllSites.FullControl` | – | yes |

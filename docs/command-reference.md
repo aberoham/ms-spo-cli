@@ -661,7 +661,7 @@ Needs:
 
 List what is in the recycle bin of a site: files, folders, rows and lists, with who deleted each and when. The bin belongs to the whole site collection, so a subsite shows the same one. If SharePoint refuses that, the command shows the first stage of the bin of the site you named, says so, and exits 4. That bin has no second stage, so with --stage 2 a refusal is an error.
 
-What is deleted goes to the first stage. What is deleted from there goes to the second.
+What is deleted goes to the first stage. What somebody deletes from there in the browser goes to the second. After 93 days SharePoint deletes it for good.
 
 SharePoint may leave out what other people deleted unless it treats the sign-in as an administrator of the site, and does not say so. The command then prints what it got, says so, and exits 4.
 
@@ -704,6 +704,35 @@ Needs:
   SharePoint     AllSites.Write
   and permission on the site or file itself
 'spo doctor --for "recycle-bin restore"' checks these for your sign-in.
+```
+
+## `spo recycle-bin empty`
+
+Delete what is in the recycle bin of a site, for good. Nobody can bring it back. The bin belongs to the site with all its subsites, so the command takes the address of the site and not of a subsite. You have to be an administrator of the site. What is in the first stage counts toward the storage of the site. What is in the second does not, except deleted subsites.
+
+The plan shows how many entries there are, how much space they take and what the largest are. Only the entries that the plan counts are deleted: what somebody deletes after that stays in the bin. If one of them has left the bin by then, SharePoint refuses the request that names it.
+
+Afterwards the command reads the bin again and says whether the entries are gone. More than 1,000 are deleted in several requests. If SharePoint refuses the first, nothing was deleted. If a later one fails, the rest is not sent, and the command says how many are left and exits 4.
+
+It needs the digest of the plan, or a person who types the address of the site.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--stage <1|2>` | Empty only this stage of the recycle bin (default: both) |
+| `--older-than-days <N>` | Leave what was deleted in the last N days |
+
+```text
+Examples:
+  spo recycle-bin empty /sites/finance --dry-run
+  spo recycle-bin empty /sites/finance --older-than-days 30
+  spo recycle-bin empty /sites/finance --stage 2 --yes --expect-digest DIGEST
+
+Needs:
+  access level   write
+  SharePoint     AllSites.Write
+  and permission on the site or file itself
+'spo doctor --for "recycle-bin empty"' checks these for your sign-in.
 ```
 
 ## `spo group list`

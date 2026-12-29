@@ -32,7 +32,7 @@ So `spo`:
 - **checks what it downloads** against the size and hash that SharePoint gives;
 - **changes nothing without your yes.** The commands that change anything show their plan and
   ask, unless you approve it with `--yes`. They make the change once and read the result back, or say that they could not. What
-  they delete goes to the recycle bin, or to the deleted sites. What a whole site or the tenant can feel needs
+  they delete goes to the recycle bin, or to the deleted sites, except for two commands that delete for good and say so. What a whole site or the tenant can feel needs
   more than `--yes`. A test holds the full list of requests that `spo` can send.
 
 ```console

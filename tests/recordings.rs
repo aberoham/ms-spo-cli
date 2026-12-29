@@ -320,6 +320,11 @@ async fn a_list_of_old_versions() {
 }
 
 #[tokio::test]
+async fn a_recycle_bin_emptied() {
+    play("empty_bin").await;
+}
+
+#[tokio::test]
 async fn an_administrator_whose_account_is_gone() {
     play("gone_admin").await;
 }

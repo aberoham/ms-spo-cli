@@ -45,7 +45,7 @@ pub struct PlanInput {
 }
 
 /// One write as it will be sent.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct WritePlan {
     command: &'static str,
     account: String,
@@ -53,8 +53,14 @@ pub struct WritePlan {
     host: String,
     path: String,
     route: WriteRoute,
-    /// Serialised once: these bytes are shown, digested and sent.
-    body: Vec<u8>,
+    /// Serialised once: these bytes are shown, digested and sent. More than one
+    /// if the work is too much for one request; each is sent once.
+    bodies: Vec<Vec<u8>>,
+    /// Which of them is next.
+    at: usize,
+    /// Whether a person sees only the beginning of the bodies, because the
+    /// effects say what they mean.
+    brief: bool,
     if_match: Option<String>,
     version: Option<String>,
     content: Option<Content>,
@@ -119,7 +125,9 @@ impl WritePlan {
             host,
             path,
             route: input.route,
-            body,
+            bodies: vec![body],
+            at: 0,
+            brief: false,
             if_match: input.if_match,
             version: input.version,
             content: input.content,
@@ -139,12 +147,58 @@ impl WritePlan {
         self
     }
 
-    /// The body as it can be shown: XML is text.
-    fn shown_body(&self) -> Value {
-        if self.route.sends_xml() {
-            return String::from_utf8_lossy(&self.body).into_owned().into();
+    /// For work that is too much for one request: the same request again with
+    /// each of these bodies, under one approval. No two may ask for the same,
+    /// because nothing is ever sent twice. A person is shown the beginning of a
+    /// long body, and `--json` has all of it.
+    pub fn and_then(mut self, more: &[Value]) -> Result<Self> {
+        self.brief = true;
+        for body in more {
+            self.bodies.push(serde_json::to_vec(body)?);
         }
-        serde_json::from_slice(&self.body).unwrap_or_default()
+        if !more.is_empty() {
+            let mut fields = vec![self.digest.as_bytes()];
+            fields.extend(self.bodies.iter().map(Vec::as_slice));
+            self.digest = digest(&fields);
+        }
+        Ok(self)
+    }
+
+    /// The body as it can be shown: XML is text. All of them, if there are more.
+    fn shown_body(&self) -> Value {
+        let shown = |body: &[u8]| {
+            if self.route.sends_xml() {
+                return String::from_utf8_lossy(body).into_owned().into();
+            }
+            serde_json::from_slice(body).unwrap_or_default()
+        };
+        match self.bodies.as_slice() {
+            [body] => shown(body),
+            all => all.iter().map(|body| shown(body)).collect(),
+        }
+    }
+
+    /// The bodies for a person, who cannot read a thousand ids.
+    fn body_text(&self) -> Option<String> {
+        const ENOUGH: usize = 4000;
+        let first = String::from_utf8_lossy(self.bodies.first()?).into_owned();
+        if first.is_empty() {
+            return None;
+        }
+        let long = first.chars().count() > ENOUGH;
+        if !self.brief || (!long && self.bodies.len() == 1) {
+            return Some(first);
+        }
+        let begin: String = first
+            .chars()
+            .take(if long { 200 } else { ENOUGH })
+            .collect();
+        Some(format!(
+            "{begin}{} [{} requests, {} bytes together; --json shows all of it]",
+            if long { "…" } else { "" },
+            self.bodies.len(),
+            self.bodies.iter().map(Vec::len).sum::<usize>()
+        ))
     }
 
     pub fn route(&self) -> &WriteRoute {
@@ -152,7 +206,7 @@ impl WritePlan {
     }
 
     pub fn body(&self) -> &[u8] {
-        &self.body
+        &self.bodies[self.at]
     }
 
     pub fn if_match(&self) -> Option<&str> {
@@ -211,10 +265,7 @@ impl WritePlan {
                     self.path
                 )),
             ),
-            (
-                "body",
-                (!self.body.is_empty()).then(|| String::from_utf8_lossy(&self.body).into_owned()),
-            ),
+            ("body", self.body_text()),
             ("version", self.if_match.clone().or(self.version.clone())),
             (
                 "content",
@@ -461,16 +512,41 @@ pub async fn begin_after(
     // From here on, whatever stops the command must say that the change may
     // have been made.
     env.sent_write = true;
-    match session.transport.send(*write, &mut env.stderr).await {
-        Ok((plan, answer, monitor)) => Ok(Progress::Sent(Box::new(Sent {
+    let mut write = *write;
+    loop {
+        // A refusal does not give the plan back.
+        let asked = write.0.clone();
+        let (mut plan, answer, monitor) = match session.transport.send(write, &mut env.stderr).await
+        {
+            Ok(sent) => sent,
+            Err(error) if asked.at == 0 => {
+                env.sent_write = false;
+                return Err(error);
+            }
+            // The requests before it were carried out.
+            Err(error) => {
+                let reason = error.to_string();
+                (asked, WriteAnswer::Unclear(reason), None)
+            }
+        };
+        let number = plan.at + 1;
+        let all = plan.bodies.len();
+        let answer = match answer {
+            WriteAnswer::Accepted(_) if number < all => {
+                plan.at = number;
+                write = ApprovedWrite(plan);
+                continue;
+            }
+            WriteAnswer::Unclear(reason) if all > 1 => {
+                WriteAnswer::Unclear(format!("it stopped at request {number} of {all}: {reason}"))
+            }
+            answer => answer,
+        };
+        return Ok(Progress::Sent(Box::new(Sent {
             plan,
             answer,
             monitor,
-        }))),
-        Err(error) => {
-            env.sent_write = false;
-            Err(error)
-        }
+        })));
     }
 }
 
@@ -710,7 +786,9 @@ mod tests {
                 drive: "D".into(),
                 folder: "I".into(),
             },
-            body: b"{}".to_vec(),
+            bodies: vec![b"{}".to_vec()],
+            at: 0,
+            brief: false,
             if_match: None,
             version: None,
             content: None,
