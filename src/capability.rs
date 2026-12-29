@@ -312,7 +312,8 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     if need.per_site {
         causes.push(
             if sufficient == SHAREPOINT_ADMIN {
-                "the account may not see or change who has access there"
+                "the account has no permission on this site or file, or may not see or change who \
+                 has access there"
             } else {
                 "the account has no permission on this site or file"
             }

@@ -721,9 +721,12 @@ fn with_a_plain_target(
     } else if need.command == "access show" && site.web == Status::Have {
         match site.sees_access {
             Some(true) => (Status::Have, "on this site".to_owned()),
+            // What is in it can have permissions of its own.
             Some(false) => (
-                Status::Missing,
-                "SharePoint does not let this sign-in see who has access to this site".to_owned(),
+                Status::Unknown,
+                "SharePoint does not let this sign-in see who has access to the site itself; a \
+                 library or file with permissions of its own may differ"
+                    .to_owned(),
             ),
             None => (
                 Status::Unknown,
