@@ -233,8 +233,48 @@ fn missing_from(page: &str) -> Vec<String> {
     missing
 }
 
-/// Every command, option and variable that exists is in the manual page, which
-/// also describes commands that are still to come.
+/// Every command that has an entry or an example in the manual page exists.
+/// The section on what is planned has no entries.
+#[test]
+fn the_manual_page_describes_no_command_that_does_not_exist() {
+    let page = read("man/spo.1").replace("\\-", "-");
+    let start = page.find(".Sh COMMANDS").expect("the commands");
+    let end = page.find(".Sh GLOBAL OPTIONS").expect("the options");
+    let reference = read("docs/command-reference.md");
+    let mut seen = 0;
+    for entry in page[start..end]
+        .lines()
+        .filter_map(|line| line.strip_prefix(".It Cm "))
+    {
+        let command: Vec<&str> = entry
+            .split(' ')
+            .take_while(|word| !["Ar", "Oo", "Fl"].contains(word))
+            .collect();
+        let heading = format!("# `spo {}`\n", command.join(" "));
+        assert!(reference.contains(&heading), "{}", command.join(" "));
+        seen += 1;
+    }
+    assert!(seen > 40, "{seen}");
+    let planned = page.find(".Ss Not built yet").expect("what is planned");
+    assert!(!page[planned..end].contains(".It "));
+
+    let commands: Vec<&str> = reference
+        .lines()
+        .filter_map(|line| line.trim_start_matches('#').strip_prefix(" `spo "))
+        .map(|command| command.trim_end_matches('`'))
+        .collect();
+    let mut examples = 0;
+    for example in page.lines().filter_map(|line| line.strip_prefix("spo ")) {
+        let known = commands
+            .iter()
+            .any(|command| format!("{example} ").starts_with(&format!("{command} ")));
+        assert!(known, "{example}");
+        examples += 1;
+    }
+    assert!(examples > 5, "{examples}");
+}
+
+/// Every command, option and variable that exists is in the manual page.
 #[test]
 fn the_manual_page_names_every_command_and_option() {
     // Hyphens that a reader types are `\-`, or groff may print another

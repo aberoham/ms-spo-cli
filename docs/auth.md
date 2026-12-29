@@ -16,9 +16,11 @@ do.
 ### With the script
 
 You need the Azure CLI, and Cloud Application Administrator, Application Administrator or a higher
-role.
+role. The script is in the repository, not in the Homebrew package or the release archives.
 
 ```bash
+git clone https://github.com/aberoham/ms-spo-cli
+cd ms-spo-cli
 az login --tenant <tenant-id>
 export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
 ./contrib/create-spo-app.sh            # prints the plan, changes nothing
@@ -32,8 +34,10 @@ export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
 | `CLIENT_ID` | Update this registration instead of creating one |
 | `CONSENT=tenant` | One consent for everyone, in place of one for each assigned person. Assignment still decides who may sign in |
 
-The comments at the top of the script describe the rest. The script has been tested against a
-stand-in for `az`, not yet against a real tenant, so read its plan before you add `--apply`.
+The comments at the top of the script describe the rest. The script has made a
+registration for `read`, and extended it for `admin-read`, in one real tenant (Observed).
+`write`, `admin` and `CONSENT=tenant` are tested only against a stand-in for `az`. Read the plan
+before you add `--apply`.
 
 ### In the Entra admin center
 
@@ -71,7 +75,7 @@ spo doctor --site /sites/finance
 spo doctor --for "file download"
 ```
 
-`auth status` checks one token. `doctor` tries everything.
+`auth status` checks one token. `doctor` tries each host that the sign-in uses, and says what it could not check.
 
 ## As an app, with a certificate
 
@@ -112,6 +116,17 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 - `search` does not work for an app. The table below names the permissions for a person. For an app, the
   SharePoint ones are `Sites.Read.All`, `Sites.ReadWrite.All` and `Sites.FullControl.All`.
 
+## More than one account
+
+Sign in once for each, for example an everyday account and an administrator's. The registration must
+have both assigned.
+
+```bash
+spo auth list                                  # * marks the default
+spo auth default alex@contoso.example
+spo --account admin@contoso.example doctor     # for one command
+```
+
 ## Access levels
 
 `--access` says what a sign-in may be used for. The default is `read`.
@@ -124,7 +139,25 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
 `group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
-(Assumption, Q23 and Q24 in `docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
+(Assumption, Q23 and Q24 in `docs/api-notes.md`). If you want to use them, an
+administrator adds it in the Entra admin center, in place of `AllSites.Write`, and grants consent: the script
+does not add it for `write`. The level stays `write`.
+
+To move to a higher level:
+
+1. The app registration needs the permissions of that level, with consent. An administrator can add
+   them with the script. This prints the plan; the same command with `--apply` at the end carries it out:
+
+   ```bash
+   TENANT_ID=<tenant-id> CLIENT_ID=<application-client-id> ASSIGN_USERS="alex@contoso.example" \
+     ACCESS=write ./contrib/create-spo-app.sh
+   ```
+
+   Name everybody who needs the new level. If the app was set up with `CONSENT`, `GROUP_OBJECT_ID` or
+   `ALLOW_ALL_TENANT_USERS`, give the same ones again, or the script plans for the named people only. For
+   an app that is also used with `admin-read`, use `ACCESS=admin`: the script replaces the list of permissions.
+
+2. Sign in again: `spo auth login --access write`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).

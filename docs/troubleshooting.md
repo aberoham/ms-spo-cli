@@ -7,8 +7,8 @@ each request without secrets. With `--json`, an error is
 
 ## Signing in
 
-The numbers are in the message. The JSON `code` is `ConsentRequired` for the first row, and otherwise
-Microsoft's own word for the error, such as `invalid_grant`.
+The numbers are in the message. The JSON `code` is `ConsentRequired` for `AADSTS65001`, and otherwise
+Microsoft's own word for the error, such as `invalid_grant`, or `CommandFailed` for any refusal that the browser brought back.
 
 | In the message | Meaning | What to do |
 |---|---|---|
@@ -39,18 +39,18 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `AccessDenied` | Refused. The message lists the causes that fit | `spo doctor --site <site>` |
 | `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
 | `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |
-| `LinkNeedsRedeeming` | A sharing link that has to be accepted first | Open it in a browser once, or use the file's own address |
+| `LinkNeedsRedeeming` | The sharing link has to be accepted first, or it is gone | Use the file's own address. Opening the link in a browser accepts it, which can give you lasting access |
 | `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault. Ask for a smaller folder |
 | `FileLocked`, `CheckedOut` | Someone has the file open or checked out. `FileLocked` can also mean that the whole site is locked | Wait, or ask them. Look at the site with `spo doctor --site <site>` |
 | `SiteLocked` | The site itself is locked, and may be archived | A SharePoint administrator can look with `spo admin site get <site>` |
 | `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |
-| `TokenRefused` | A new token was refused too | `spo auth login`, then `spo doctor` |
+| `TokenRefused` | The token was refused, and so was a new one if `spo` could get one. A change is not tried again | `spo auth login`, then `spo doctor` |
 | `ForeignOrigin` | An answer pointed to a host outside the tenant. It was not followed | Please report it, without the address |
 | `UnexpectedBody` | A web page came back in place of data | Usually a proxy or sign-in page. See below |
-| `DownloadMismatch` | The bytes do not match the size or hash that Graph gave. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
+| `DownloadMismatch` | The bytes do not match the size, hash or length that SharePoint gave, or it gave none of them. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
 | `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
 | `TargetExists` | The local file exists | `--force` replaces it |
-| `AlreadyExists` | Something in SharePoint has that name. Nothing was changed | Choose another name. `file upload --replace` adds a version to a file |
+| `AlreadyExists` | Something in SharePoint has that name, or the person already has that membership or role. Nothing was changed | For a name, choose another. `file upload --replace` adds a version to a file |
 | `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was changed | Answer `y`, or add `--yes` |
 | `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was changed | Compare it with the plan that was approved |
 | `WriteRefused` | `--no-write` or `SPO_NO_WRITE` is set | Leave it out if you want the change |

@@ -15,7 +15,8 @@ command changes anything in a tenant.
 - **It needs your approval**: `y` at the prompt, or `--yes`, which skips the prompt. Without either,
   nothing is changed and the exit code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself.
-- **It reads the result back**, unless SharePoint plainly refused. Anything but `verified`, or
+- **It reads the result back**, unless SharePoint plainly refused. A new row whose id SharePoint did not
+  give cannot be read back: `spo` says so and exits 4. Look with `item list` before you repeat it. Anything but `verified`, or
   `rewritten-by-service` for an Office file, exits 4 and
   says what was found. So does a change whose outcome could not be printed. `rewritten-by-service` exits 0,
   but **the content was not verified**: SharePoint adds to Office files when they arrive, and `spo` cannot
@@ -137,11 +138,12 @@ one of the tenant's own hosts, and gets no token.
 
 Every request that `spo` can send to Graph or SharePoint is listed in `src/routes.rs`, apart from the
 three to an upload address (send a part, ask, cancel) and the one to the status address of a copy, which are in `src/http.rs`. Reads are `GET`s
-and have a type of their own, so a command that reads cannot send a change. Three reads have to be
-`POST`s: Microsoft Graph's search, and the properties and the administrators of a site on the `-admin`
-host. They have a type of their own as well, which makes their body, so nothing else can be sent that
-way. Microsoft does not document the two on the `-admin` host. That they change nothing is what their
-names, the service's own description and two other clients say. `tests/routes.rs` holds the
+and have a type of their own, so a command that reads cannot send a change. Five reads have to be
+`POST`s: Microsoft Graph's search, and on the `-admin` host the list of sites, the list of deleted sites, and
+the properties and the administrators of a site. They have a type of their own as well, which makes their body, so nothing else can be sent that
+way. Microsoft does not document the four on the `-admin` host. That they change nothing is what their
+names and the service's own description say, and for a site's properties and administrators two other
+clients as well. `tests/routes.rs` holds the
 same lists and fails if they differ. Only `src/http.rs` sends HTTP, and a test searches the source for
 anything else that does.
 

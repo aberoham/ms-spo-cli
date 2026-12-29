@@ -17,7 +17,7 @@ registration, and can then do no more than you can. For scripts, it can also sig
 ## Why another SharePoint client?
 
 SharePoint answers "no" in many ways and rarely says why. A 404 may mean "hidden from you". A
-SharePoint administrator has no access to a site's files. Graph cannot list every site, even for an
+SharePoint administrator has no automatic access to a site's files. Graph cannot list every site, even for an
 administrator. Before writing `spo` we read 583 bug reports against the two best-known open-source
 clients, and turned what they had in common into [rules, each with a named
 test](docs/SPEC.md#92-rules-each-with-a-named-test).
@@ -29,9 +29,9 @@ So `spo`:
 - **never passes off part of a list as all of it.** A list that could not be read to its end says
   so and exits with code 4;
 - **explains a refusal** with the causes that fit the evidence, the host and the correlation id;
-- **checks what it downloads** against SharePoint's own size and hash;
+- **checks what it downloads** against the size and hash that SharePoint gives;
 - **changes nothing without your yes.** The commands that change anything show their plan and
-  ask, unless you approve it with `--yes`. They make the change once and read the result back. What
+  ask, unless you approve it with `--yes`. They make the change once and read the result back, or say that they could not. What
   they delete goes to the recycle bin. A test holds the full list of requests that `spo` can send.
 
 ```console
@@ -91,9 +91,9 @@ of your own, and stops if you have none; the first lines of `contrib/resign.sh` 
 Your organisation needs an app registration for `spo`, and in most tenants an administrator has to
 agree to it. This is the slow part, so start here.
 
-- **You are an administrator:** run [`contrib/create-spo-app.sh`](contrib/create-spo-app.sh). It
-  shows its plan and changes nothing until you add `--apply`. [docs/auth.md](docs/auth.md) has the
-  same steps for the portal.
+- **You are an administrator:** run [`contrib/create-spo-app.sh`](contrib/create-spo-app.sh) from a
+  checkout of this repository. It needs the Azure CLI, shows its plan, and changes nothing until you
+  add `--apply`. [docs/auth.md](docs/auth.md) has the same steps for the portal.
 - **You are not:** send your administrator [this request](docs/admin-request.md).
 
 Then:
@@ -102,6 +102,9 @@ Then:
 spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
 spo doctor
 ```
+
+This sign-in can only read. [Access levels](docs/auth.md#access-levels) says how to get one that can
+change something, and what the app registration needs for it.
 
 ## Use
 
@@ -138,7 +141,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Creating and deleting sites, and changing tenant settings. Every change is shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+Creating and deleting sites, and changing tenant settings. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 
 ## Documentation

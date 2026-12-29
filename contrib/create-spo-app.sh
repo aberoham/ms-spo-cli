@@ -64,8 +64,8 @@ set -f
 #   admin            all of these, and SharePointTenantSettings.ReadWrite.All
 #                    SharePoint AllSites.FullControl
 # Every level adds offline_access, openid and profile. Existing words of a
-# grant are kept. The released commands only read: ask for read, or for
-# admin-read if you hold a SharePoint administration role.
+# grant are kept. Ask for read unless somebody will change things with spo,
+# or holds a SharePoint administration role.
 #   CONSENT          principal (default): one grant per assigned user.
 #                    tenant: one grant for all users; assignment still decides
 #                    who may sign in.

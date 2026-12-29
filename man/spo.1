@@ -20,7 +20,10 @@ is a command-line client for SharePoint Online and OneDrive through Microsoft 36
 It answers four questions in order: what the signed-in identity can do, what is in the tenant, who can reach it, and how to change it one planned and approved write at a time.
 .Pp
 .Nm
-is being built in stages, so some commands and options described here are not in every version.
+is being built in stages.
+The section
+.Sx Not built yet
+names what is planned.
 Run
 .Nm
 .Fl Fl help
@@ -115,7 +118,8 @@ List the version history of a file.
 .It Cm file download Ar target Fl Fl out Ar path Oo Fl Fl force Oc
 Stream one file to a temporary file beside
 .Ar path ,
-check its size and quickXorHash against Microsoft Graph when provided, and rename it into place.
+check its size and quickXorHash against what Microsoft Graph gives, and its length against what the server announced, and rename it into place.
+If there is nothing to check it against, it is not kept.
 .Ar path
 may be a file or an existing directory;
 .Fl Fl force
@@ -137,7 +141,7 @@ including hidden columns with
 .Fl Fl include\-hidden .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
-.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
+.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc
 Read rows of
 .Ar list
 to the end through SharePoint Representational State Transfer (REST), exiting 4 if incomplete or if fewer rows arrive than the list reports when
@@ -152,13 +156,11 @@ reports (repeated or comma-separated, using
 .Li Author/Title
 for person or lookup columns),
 .Fl Fl filter
-applies an Open Data Protocol (OData) filter,
+applies an Open Data Protocol (OData) filter, and
 .Fl Fl limit
 stops after
 .Ar n
-rows, and
-.Fl Fl jsonl
-streams JSON Lines.
+rows.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list
@@ -190,9 +192,10 @@ Unless SharePoint treats the sign-in as an administrator of the site, the comman
 .Ss Who has access
 .Bl -tag -width Ds -compact
 .It Cm access show Ar target Oo Fl Fl include\-limited Oc
-Show each principal who can reach
-.Ar target ,
-their rights, every path by which access arrives (direct, group, link, site administrator or Microsoft 365 group) and where the assignment is defined.
+Show who has access to
+.Ar target :
+each person and group that SharePoint lists there, their roles, how the access arrives and where it is defined.
+The members of security groups and Microsoft 365 groups are not listed, and the command exits 4 when a part could not be read.
 .Fl Fl include\-limited
 shows Limited Access entries, which are hidden by default.
 .It Cm access mine Ar target
@@ -229,7 +232,9 @@ Microsoft Graph shows an account that does not own the item only the links that 
 .Ss Tenant administration
 Commands under
 .Cm admin
-require a tenant administration role and use Microsoft Graph or the tenant's
+require a tenant administration role, except
+.Cm admin site list
+for an application, and use Microsoft Graph or the tenant's
 .Li \-admin
 host; no other command falls back to an
 .Cm admin
@@ -240,10 +245,10 @@ Show tenant-wide SharePoint and OneDrive settings from Microsoft Graph (sharing,
 .Li \-admin
 host with
 .Fl Fl all .
-.It Cm admin site list Oo Fl Fl template Oc Oo Fl Fl with\-onedrive Oc
+.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc
 List sites across the tenant through the
 .Li \-admin
-host (or Microsoft Graph when signed in as an application), filtering by template with
+host (or Microsoft Graph when signed in as an application, which takes no template), filtering by template with
 .Fl Fl template
 or including OneDrive sites with
 .Fl Fl with\-onedrive .
@@ -259,10 +264,6 @@ through the
 host.
 .It Cm admin deleted\-site list
 List deleted sites retained in the tenant recycle bin.
-.It Cm admin app\-grant list
-List
-.Li Sites.Selected
-application grants through Microsoft Graph.
 .El
 .Ss Changing things
 Every command in this section modifies the tenant through the plan, approval, single-send and read-back steps in
@@ -286,23 +287,23 @@ An existing file fails by default;
 .Fl Fl replace
 adds a version to the one pinned in the plan.
 That version is checked when the upload starts and just before the last part; a change in the moment after that may be overwritten.
-.It Cm file rename
+.It Cm file rename Ar path name
 Rename a file through Microsoft Graph.
 It stays in its folder, and a new name that is seen to be taken is an error.
 What SharePoint does if the name is taken in the moment before the request arrives is not documented.
-.It Cm file move
+.It Cm file move Ar path new\-path
 Move a file to another folder of the same library through Microsoft Graph.
 The whole new path is given, and a name that is seen to be taken is an error, as for a rename.
 Who can open the file can change with its folder.
-.It Cm file copy
+.It Cm file copy Ar path new\-path
 Copy a file through Microsoft Graph, leaving the source intact and polling copy status with reads until completion or for up to five minutes.
 The copy can go to another library or site and holds only the latest version.
-.It Cm file delete
+.It Cm file delete Ar target
 Move a file to the site recycle bin through Microsoft Graph.
-.It Cm folder delete
+.It Cm folder delete Ar target
 Move a folder to the site recycle bin through Microsoft Graph.
-.It Cm recycle\-bin restore
-Restore an item from a site recycle bin through SharePoint REST.
+.It Cm recycle\-bin restore Ar site id
+Restore a file or folder from a site recycle bin through SharePoint REST; rows and other kinds are refused.
 .It Cm item create Ar site Ar list Fl Fl field Ar name=value
 Create a row in a list through SharePoint REST.
 Repeat
@@ -360,39 +361,21 @@ Add a person or group to a SharePoint group through SharePoint REST.
 The person is named by the address that they sign in with, or by a login name.
 .It Cm group member remove Ar site Ar group Ar person
 Remove a person or group from a SharePoint group through SharePoint REST; they keep the access that they have in any other way.
-.It Cm admin site admin add Ar site Oo Fl Fl me Oc
-Add a site administrator on
-.Ar site
-through the
-.Li \-admin
-host;
-.Fl Fl me
-adds the signed-in account and prints the exact command to undo it.
-.It Cm admin site admin remove
-Remove a site administrator through the
-.Li \-admin
-host.
-.It Cm admin site set
-Change site sharing, quota or lock settings through the
-.Li \-admin
-host, recording earlier values in the plan.
-.It Cm admin site create
-Create a site collection.
-.It Cm admin site delete
-Move a site to deleted sites, where SharePoint keeps it for 93 days; for a Microsoft 365 group-connected site, both the site and the group are inspected and reported.
-.It Cm admin deleted\-site restore
-Restore a deleted site, inspecting and reporting both the site and any connected Microsoft 365 group.
-.It Cm admin settings set
-Change tenant-wide SharePoint settings through Microsoft Graph, recording earlier values in the plan.
-.It Cm admin app\-grant add
-Grant a
-.Li Sites.Selected
-permission to an application through Microsoft Graph.
-.It Cm admin app\-grant remove
-Remove a
-.Li Sites.Selected
-permission from an application through Microsoft Graph.
 .El
+.Ss Not built yet
+These commands are planned, and no version has them:
+.Cm admin site admin add
+and
+.Cm remove ,
+.Cm admin site set , create
+and
+.Cm delete ,
+.Cm admin deleted\-site restore ,
+.Cm admin settings set ,
+and
+.Cm admin app\-grant list , add
+and
+.Cm remove .
 .Sh GLOBAL OPTIONS
 An explicit option overrides its environment variable, and passing an empty value to an option is an error rather than falling back to the variable or default.
 Give
@@ -454,8 +437,7 @@ Refuse any write command before anything is sent, a dry run included
 .It Fl Fl dry\-run
 Run read-only preflight for a write, print the plan and exit 0 without sending the write.
 .It Fl Fl yes
-Confirm a write without prompting interactively; high-risk writes also require
-.Fl Fl expect\-digest .
+Confirm a write without a prompt.
 .It Fl Fl expect\-digest Ar digest
 Send a write only if the plan's SHA-256 digest equals
 .Ar digest .
@@ -492,7 +474,7 @@ A pasted URL is decoded once on entry, whereas a typed path is left undecoded so
 .Pa a%20b.txt
 work.
 .Nm
-asks SharePoint which web contains a path rather than guessing, and human-readable output opens by naming the resolved site and web.
+asks SharePoint which web contains a path rather than guessing.
 .Sh SIGNING IN
 .Nm
 ships no client identifier.
@@ -531,8 +513,9 @@ Microsoft Graph
 .Li Files.ReadWrite.All ;
 SharePoint
 .Li AllSites.Write
-(permission writes need
-.Li AllSites.FullControl ) .
+(changes to permissions and group members ask for
+.Li AllSites.FullControl ,
+which is an assumption).
 .It Cm admin\-read
 As
 .Cm read ,
@@ -594,6 +577,9 @@ result exits 4.
 If a write times out, returns HTTP 408, 429 or 5xx, or succeeds with an unreadable body,
 .Nm
 reports an unknown outcome and reads back to see what happened.
+A new row whose id SharePoint did not give cannot be read back; look with
+.Cm item list
+before repeating the command.
 .Pp
 Writes pin the entity tag (ETag) observed during preflight and never send
 .Li If\-Match: * .
@@ -602,28 +588,19 @@ Where the service offers no ETag,
 reads the object again just before sending.
 Files are never overwritten without
 .Fl Fl replace ,
-only HTTP 404 means an object is absent, deletes move items to the recycle bin, and no write breaks inheritance, creates folders, redeems links or checks out files as a side effect.
-Deleted sites are kept 93 days while a connected Microsoft 365 group's other resources are kept 30 days, so site delete and restore inspect and report both.
+an error other than "not found" never counts as absent, deletes move items to the recycle bin, and no write redeems a link or checks out a file as a side effect.
+Side effects that SharePoint can add are named in the plan: a sharing link can give an item permissions of its own, a restore can make the folder that held the item again, and a move can change who can open a file.
 After an upload or a copy, Office files rewritten by SharePoint report
 .Li rewritten\-by\-service
 rather than corruption or retry, and exit 0.
 .Pp
-Approval matches risk: reversible writes accept
+Every change accepts
 .Ql y
-or
-.Fl Fl yes ;
-replacements, deletes and revocations state the loss and accept
-.Ql y
-or
-.Fl Fl yes ;
-access changes list who gains or loses access and accept
-.Ql y
-or
-.Fl Fl yes ;
-and tenant-wide or site-wide changes (site delete, lock, tenant settings) require typing the site URL or setting name, or passing both
-.Fl Fl yes
-and
-.Fl Fl expect\-digest .
+at the prompt or
+.Fl Fl yes .
+The plan of a replacement, delete or revocation states what is lost, and the plan of a change to permissions states what changes for whom, as far as
+.Nm
+can tell.
 .Sh OUTPUT
 By default
 .Nm
@@ -783,8 +760,6 @@ Finished, but incomplete or unverified;
 .Li outcome.reasons
 explains what is missing.
 Also used when a write was sent and its result could not be printed.
-.It Sy 5
-Wait deadline reached; output includes how to resume.
 .It Sy 130
 Interrupted.
 .El
@@ -810,11 +785,11 @@ spo item list /sites/finance Invoices \-\-field Title,Status,Author/Title \e
   \-\-filter "Status eq \(aqOpen\(aq" \-\-json
 .Ed
 .Pp
-Check effective permissions, inspect tenant settings and preview a write:
+Check effective permissions, inspect tenant settings and preview a change:
 .Bd -literal -offset indent
 spo access mine \(aq/sites/finance/Shared Documents/Q1 report.xlsx\(aq
 spo admin settings get \-\-json \-\-results\-only
-spo admin site admin add /sites/finance \-\-me \-\-dry\-run
+spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-dry\-run
 .Ed
 .Sh DIAGNOSTICS
 Start troubleshooting with
@@ -830,9 +805,9 @@ SharePoint returns 404 both when an object does not exist and when the signed-in
 .Nm
 never probes a site before reading a file inside it.
 .It Li AccessDenied No (HTTP 403)
-Lists the identity, host, correlation identifier and only the causes matching the evidence: access level too low, missing consent on that host, no permission on the site, a
+Lists the identity, host, correlation identifier and only the causes matching the evidence: missing consent on that host, no permission on the site, a
 .Li Sites.Selected
-app without a grant for the site, a locked or archived site, Restricted Access Control, Conditional Access or an unmanaged device, or custom scripts disabled.
+app without a grant for the site, a locked or archived site, Restricted Access Control, or Conditional Access.
 .It Cm site list No omits a site
 .Cm site list
 queries Microsoft Graph search, not a tenant inventory.
@@ -842,9 +817,7 @@ with the site's address.
 .It Administrator denied access to content
 SharePoint Administrator and Global Administrator roles manage site settings and have no automatic access to site content.
 .Nm
-never adds an administrator to a site automatically; elevate explicitly with
-.Cm admin site admin add Ar site Fl Fl me
-(which prints the undo command) or in the SharePoint admin center.
+never adds an administrator to a site, and has no command for it yet; use the SharePoint admin center if policy allows it.
 .It Li ListViewThreshold
 The list exceeds 5,000 items and the request cannot use an indexed column or ID filter; the error arrives as HTTP 500 and is never retried.
 .It Li ConsentRequired , Li ClaimsChallenge , Li AcsNotSupported

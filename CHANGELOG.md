@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The manual page describes only commands that exist, and names the planned ones in a section of their own.
+- The guides say how to use more than one account and how to move to a higher access level, and the
+  request to an administrator covers every kind of change.
+
 ## v0.1.0-rc.6 - 2026-12-28
 
 Not yet tried on a live tenant: `access grant`, `access revoke`, `access break-inheritance`,
