@@ -7,8 +7,8 @@
 - `access grant` and `access revoke`: one role for one person or SharePoint group. `access break-inheritance` and
   `access restore-inheritance`. Not yet tried on a live tenant.
 - `group member add` and `group member remove`: who is in a SharePoint group. Not yet tried on a live tenant.
-- `link create`, for your organisation or for anyone, and `link revoke`. Links for an organisation have worked on a
-  live tenant.
+- `link create`, for your organisation, for anyone or for the people named with `--to`, and `link revoke`.
+  Links for an organisation have worked on a live tenant.
 - `item create`, `item set` and `item delete`: write text, choice, number, yes/no and date columns of a
   list's rows. `item set` changes only the version in the plan. Not yet tried on a live tenant.
 - `--wrap-untrusted` also marks the message of an error under `--json`.

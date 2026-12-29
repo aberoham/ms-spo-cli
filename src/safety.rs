@@ -218,7 +218,7 @@ impl WritePlan {
 
 /// Whether an `If-Match` with this value names one version: one tag in
 /// quotes, never `*`, and nothing that a header cannot hold.
-fn is_one_version(e_tag: &str) -> bool {
+pub fn is_one_version(e_tag: &str) -> bool {
     e_tag
         .strip_prefix("W/")
         .unwrap_or(e_tag)

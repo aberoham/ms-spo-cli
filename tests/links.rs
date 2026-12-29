@@ -231,6 +231,212 @@ async fn a_link_that_may_have_been_made_is_looked_for_and_not_made_again() {
     }
 }
 
+#[tokio::test]
+async fn a_link_for_named_people_says_whom_graph_names() {
+    let body = json!({"type": "view", "scope": "users", "retainInheritedPermissions": true,
+                      "recipients": [{"email": "sam@contoso.example"},
+                                     {"email": "kim@partner.contoso.example"}]});
+    let sam = json!({"user": {"email": "Sam@contoso.example"}});
+    let kim = json!({"siteUser": {"displayName": "Kim",
+                     "loginName": "i:0#.f|membership|kim@partner.contoso.example"}});
+    let alias = json!({"user": {"email": "k.lee@partner.contoso.example"}});
+    let nameless = json!({"user": {}});
+    for (people, scope, exit, check, says) in [
+        (json!([sam, kim]), "users", 0, "verified", ""),
+        (json!([sam, kim, sam]), "users", 0, "verified", ""),
+        (
+            json!([sam]),
+            "users",
+            4,
+            "unverified",
+            "does not show that it is for kim@partner.contoso.example",
+        ),
+        // The people were not heeded.
+        (json!([]), "users", 4, "unverified", "sam@contoso.example"),
+        (Value::Null, "users", 4, "unverified", "sam@contoso.example"),
+        (
+            json!([sam, alias]),
+            "users",
+            4,
+            "unverified",
+            "another address of the same person",
+        ),
+        // An equal link had somebody already.
+        (
+            json!([sam, kim, alias]),
+            "users",
+            4,
+            "different",
+            "also for k.lee@partner.contoso.example",
+        ),
+        (
+            json!([sam, kim, nameless]),
+            "users",
+            4,
+            "unverified",
+            "without saying who",
+        ),
+        // Whoever is in a group could use it.
+        (
+            json!([sam, {"group": {"email": "kim@partner.contoso.example"}}]),
+            "users",
+            4,
+            "different",
+            "a group or an app",
+        ),
+        (
+            json!([sam, {"siteUser": {"email": "kim@partner.contoso.example",
+                                      "loginName": "c:0t.c|tenant|1"}}]),
+            "users",
+            4,
+            "different",
+            "a group or an app",
+        ),
+        // One person for two addresses, and two for one.
+        (
+            json!([{"user": {"email": "sam@contoso.example"},
+                    "siteUser": {"loginName": "i:0#.f|membership|kim@partner.contoso.example"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([kim, {"user": {"email": "sam@contoso.example", "id": "1"}},
+                   {"user": {"email": "sam@contoso.example", "id": "2"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([kim, {"siteUser": {"email": "sam@contoso.example", "loginName": "i:1"}},
+                   {"siteUser": {"email": "sam@contoso.example", "loginName": "i:2"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([{"user": {"email": "sam@contoso.example", "id": "1"}},
+                   {"user": {"email": "kim@partner.contoso.example", "id": "1"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([{"user": {"email": "sam@contoso.example", "id": "1"}, "siteUser": {"id": "7"}},
+                   {"user": {"email": "kim@partner.contoso.example", "id": "2"},
+                    "siteUser": {"id": "7"}}]),
+            "users",
+            4,
+            "unverified",
+            "one person for each address",
+        ),
+        (
+            json!([sam, kim]),
+            "organization",
+            4,
+            "different",
+            "who can use it",
+        ),
+    ] {
+        let harness = ready(false).await;
+        let mut old = link("L0", "view", "users");
+        old["grantedToIdentitiesV2"] = json!([{"user": {"email": "lee@contoso.example"}}]);
+        has(&harness, &[old]).await;
+        let mut made = link("L1", "view", scope);
+        made["grantedToIdentitiesV2"] = people;
+        let target = format!("{ITEM}/createLink");
+        let answer = json_response(201, made.clone());
+        harness.on_write(GRAPH, &target, &body, answer).await;
+        harness.json(GRAPH, &one("L1"), made).await;
+        let args = create(&[
+            "--scope",
+            "people",
+            "--to",
+            "Sam@contoso.example",
+            "--to",
+            "kim@partner.contoso.example",
+            "--to",
+            "sam@contoso.example",
+        ]);
+        let value = harness.run(&args).await.expect(exit).json();
+        assert_eq!(value["results"]["check"], check);
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(says), "{reasons}");
+        let plan = &value["results"]["plan"];
+        let effects = plan["effects"].to_string();
+        assert!(effects.contains("only sam@contoso.example, kim@partner.contoso.example"));
+        assert!(effects.contains("does not ask for a mail"), "{effects}");
+        let warnings = plan["warnings"].to_string();
+        assert!(warnings.contains("outside your organisation: kim@partner.contoso.example"));
+        assert!(warnings.contains("already for lee@contoso.example"));
+        assert!(warnings.contains("cannot tell whether"), "{warnings}");
+        if check == "verified" {
+            let people = &value["results"]["result"]["people"];
+            assert!(people[1]["loginName"]
+                .as_str()
+                .unwrap()
+                .contains("kim@partner.contoso.example"));
+        }
+        assert!(warnings.contains("for named people exists"), "{warnings}");
+        assert_eq!(harness.written(GRAPH).await, 1);
+    }
+}
+
+#[tokio::test]
+async fn an_approval_for_named_people_covers_the_links_that_exist() {
+    let args = create(&["--scope", "people", "--to", "sam#ext#@contoso.example"]);
+    let old = |who: Value| {
+        let mut old = link("L0", "view", "users");
+        old["grantedToIdentitiesV2"] = json!([who]);
+        old
+    };
+    // The address stays, but whom it stands for does not.
+    let lee = json!({"user": {"email": "lee@contoso.example", "id": "1"}});
+    let changed = [
+        json!({"user": {"email": "lee@contoso.example", "id": "2"}}),
+        json!({"group": {"email": "lee@contoso.example", "id": "1"}}),
+        json!({"group": {"email": "lee@contoso.example", "id": "2"}}),
+        json!({"application": {"email": "lee@contoso.example", "id": "1"}}),
+        json!({"user": {"email": "kim@contoso.example", "id": "1"}}),
+    ];
+    let mut digests = Vec::new();
+    for who in [&lee].into_iter().chain(&changed) {
+        let harness = ready(false).await;
+        has(&harness, &[old(who.clone())]).await;
+        let run = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+        let plan = run.expect(0).json()["results"]["plan"].clone();
+        let warnings = plan["warnings"].to_string();
+        assert!(warnings.contains("outside your organisation: sam#ext#"));
+        digests.push(plan["digest"].clone());
+    }
+    let different: std::collections::HashSet<String> =
+        digests.iter().map(ToString::to_string).collect();
+    assert_eq!(different.len(), digests.len());
+    // No write is mounted: sending one would fail the test.
+    for who in changed {
+        let harness = ready(false).await;
+        let target = format!("{ITEM}/permissions");
+        let first = json_response(200, json!({"value": [old(lee.clone())]}));
+        harness.first(GRAPH, &target, 1, first).await;
+        has(&harness, &[old(who)]).await;
+        let error = harness.run(&args).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("have changed since"), "{message}");
+    }
+    let harness = Harness::signed_in(Access::Write).await;
+    let mut item = new_folder("F1", "a.pdf");
+    item["eTag"] = "*".into();
+    harness.json(GRAPH, &there(), item).await;
+    has(&harness, &[]).await;
+    let error = harness.run(&args).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("does not name one version"), "{message}");
+}
+
 /// No write is mounted: sending one would fail the test.
 #[tokio::test]
 async fn no_link_is_made_on_what_changed_or_was_not_read_whole() {
@@ -444,6 +650,24 @@ async fn the_safety_options_hold_for_links() {
         (
             create(&["--scope", "anyone", "--expires", "tomorrow"]),
             "in UTC",
+        ),
+        (create(&["--scope", "people"]), "need each other"),
+        (
+            create(&["--scope", "anyone", "--to", "sam@contoso.example"]),
+            "need each other",
+        ),
+        (
+            create(&[
+                "--scope",
+                "people",
+                "--to",
+                "a@contoso.example,b@contoso.example",
+            ]),
+            "one address",
+        ),
+        (
+            create(&["--scope", "people", "--to", "a\u{200b}b@contoso.example"]),
+            "one address",
         ),
         (
             vec!["link", "revoke", FILE, "--id", LINK, "--json"],

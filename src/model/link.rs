@@ -5,10 +5,39 @@ use serde_json::{json, Value};
 use super::wire::text;
 
 /// Somebody whom a link was made for.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Person {
     pub name: Option<String>,
     pub email: Option<String>,
+    /// How SharePoint names them, with the address that they sign in with.
+    pub login: Option<String>,
+    /// Their id in the directory, and the one in the site.
+    pub ids: [Option<String>; 2],
+    /// All that Graph said of them.
+    pub whole: Value,
+    /// Whether Graph calls it a group or an app, which is never one person.
+    pub is_many: bool,
+}
+
+impl Person {
+    /// Whether this address is that of this one person, as far as Graph says.
+    pub fn is(&self, address: &str) -> bool {
+        let same = |known: &str| known.to_lowercase() == address.to_lowercase();
+        let login = self.login.as_ref().map(|login| login.to_lowercase());
+        !self.is_many
+            && (self.email.as_deref().is_some_and(same)
+                || login
+                    .as_deref()
+                    .and_then(|login| login.strip_prefix("i:0#.f|membership|"))
+                    .is_some_and(same))
+    }
+
+    pub fn shown(&self) -> Option<String> {
+        self.email
+            .clone()
+            .or(self.name.clone())
+            .or(self.login.clone())
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -53,9 +82,25 @@ impl Link {
                     .iter()
                     .find_map(|kind| text(identity, &[kind, name]))
             };
+            let login = text(identity, &["siteUser", "loginName"]);
             Person {
                 name: find("displayName"),
                 email: find("email"),
+                // The login name of a group has another claim than "i:".
+                is_many: ["group", "siteGroup", "application"]
+                    .iter()
+                    .any(|kind| identity.get(kind).is_some_and(|value| !value.is_null()))
+                    || login
+                        .as_ref()
+                        .is_some_and(|login| !login.to_lowercase().starts_with("i:")),
+                ids: ["user", "siteUser"].map(|kind| {
+                    let id = identity.get(kind)?.get("id")?;
+                    id.as_str()
+                        .map(str::to_owned)
+                        .or(id.as_i64().map(|id| id.to_string()))
+                }),
+                whole: identity.clone(),
+                login,
             }
         };
         Some(Self {
@@ -91,6 +136,14 @@ impl Link {
         }
     }
 
+    /// The people that it is for, as far as Graph names them.
+    pub fn named(&self) -> Vec<String> {
+        self.people
+            .iter()
+            .map(|person| person.shown().unwrap_or_else(|| "unknown".to_owned()))
+            .collect()
+    }
+
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -102,7 +155,11 @@ impl Link {
             "hasPassword": self.password,
             "preventsDownload": self.prevents_download,
             "people": self.people.iter()
-                .map(|person| json!({"displayName": person.name, "email": person.email}))
+                .map(|person| json!({
+                    "displayName": person.name,
+                    "email": person.email,
+                    "loginName": person.login,
+                }))
                 .collect::<Vec<_>>(),
         })
     }

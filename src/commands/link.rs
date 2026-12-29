@@ -56,17 +56,18 @@ Examples:
     #[command(
         about = "Create a sharing link",
         long_about = "\
-Create a link that opens a file or folder, for anyone in your organisation or \
-for anyone at all. You always say which: spo never uses the organisation's \
+Create a link that opens a file or folder, for the people that you name, for \
+anyone in your organisation, or for anyone at all. You always say which: spo never uses the organisation's \
 default. If an equal link exists already, Microsoft Graph may give that one \
-instead of a new one.
+instead of a new one. spo does not ask for a mail to the people named.
 
 A link can be all that somebody needs to open the item. Take care where you \
 put the output.",
         after_help = "\
 Examples:
   spo link create '/sites/finance/Shared Documents/Q1 report.xlsx' --scope organization --dry-run
-  spo link create /sites/finance/Docs/a.pdf --scope organization --type edit --expires 2027-01-31T09:00:00Z"
+  spo link create /sites/finance/Docs/a.pdf --scope organization --type edit --expires 2027-01-31T09:00:00Z
+  spo link create /sites/finance/Docs/a.pdf --scope people --to sam@contoso.example --to kim@contoso.example"
     )]
     Create(LinkCreate),
     #[command(
@@ -188,18 +189,10 @@ async fn list(
     let rows = links
         .iter()
         .map(|link| {
-            let people: Vec<String> = link
-                .people
-                .iter()
-                .map(|person| {
-                    let known = person.email.as_ref().or(person.name.as_ref());
-                    known.map_or_else(|| "unknown".to_owned(), Clone::clone)
-                })
-                .collect();
             vec![
                 cell(&link.kind),
                 link.who(),
-                people.join(", "),
+                link.named().join(", "),
                 cell(&link.expires),
                 yes_no(link.password),
                 cell(&link.address),
