@@ -577,6 +577,53 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
     assert!(name.as_str().unwrap().contains("UNTRUSTED"), "{name}");
 }
 
+/// The access that is easiest to forget: rows and folders with their own.
+#[tokio::test]
+async fn taking_access_away_says_what_keeps_it() {
+    let harness = Harness::signed_in(Access::Write).await;
+    above(&harness).await;
+    let held = [owners(), sam(&[READ])];
+    states(&harness, &library(), (true, &held), (true, &held)).await;
+    let args = [
+        "access",
+        "revoke",
+        LIBRARY,
+        "--person",
+        SAM,
+        "--dry-run",
+        "--json",
+    ];
+    let value = harness.run(&args).await.expect(0).json();
+    let warnings = value["results"]["plan"]["warnings"].to_string();
+    assert!(
+        warnings.contains("spo access broken https://"),
+        "{warnings}"
+    );
+    // A file has nothing below it.
+    let harness = ready().await;
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    let args = [&args[..2], &[FILE], &args[3..]].concat();
+    let value = harness.run(&args).await.expect(0).json();
+    let warnings = value["results"]["plan"]["warnings"].to_string();
+    assert!(!warnings.contains("access broken"), "{warnings}");
+}
+
+/// The path names the list. Nothing is sent about all of it.
+#[tokio::test]
+async fn the_address_of_one_row_changes_nothing() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let row = format!("https://{TENANT}/sites/finance/Lists/Tasks/DispForm.aspx?ID=91");
+    for more in [
+        &["show", &row][..],
+        &["revoke", &row, "--person", SAM, "--yes"],
+    ] {
+        let said = harness.run(&[&["access"], more].concat()).await;
+        let said = said.expect(1).stderr();
+        assert!(said.contains("91_.000"), "{said}");
+    }
+    assert_eq!(harness.written(TENANT).await, 0);
+}
+
 /// A list that stops early decides nothing.
 #[tokio::test]
 async fn a_part_of_the_permissions_or_roles_is_not_taken_as_whole() {

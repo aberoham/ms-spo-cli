@@ -59,7 +59,7 @@ labels are those of [the specification](SPEC.md).
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
 | The roles of a site | REST `GET …/web/roledefinitions` | Community |
 | Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
-| Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder or file | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder, file or row | Docs for a list, Community for the rest. Observed: 200, on two lists and on rows, for a Microsoft 365 group and a SharePoint group. A row is a file with a path such as `/sites/a/Lists/b/91_.000` |
 | Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
 | Take away an administrator whose account is gone | `PATCH {site}/_api/web/siteusers/getbyid({id})` with `{"IsSiteAdmin":false}`, no `If-Match` | Observed: 204 without a body, for an app and a deleted security group. A read of the same address then gave `IsSiteAdmin: false`. For a person who was deleted, from a browser: the same (Observed) |
 | Make somebody a site's administrator, or no longer one | CSOM `Tenant.SetSiteAdmin`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200. `ErrorInfo` in the answer is null, or has a code |

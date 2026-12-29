@@ -1,0 +1,3544 @@
+[
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "show",
+   "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/DispForm.aspx?ID=1",
+   "--json"
+  ],
+  "exchanges": [],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "CommandFailed",
+    "message": "TARGET: that address shows one row or file by its number, and its path names only the list. For the values of a row use 'spo item get SITE LIST NUMBER'. For its permissions give its path, such as /sites/finance/Lists/Tasks/91_.000, which 'spo access broken' and the field FileRef show",
+    "status": 0
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "break-inheritance",
+   "/sites/spo-live/Lists/LiveRowAccess",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/spo-live/Lists/LiveRowAccess does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "Cannot find resource for the request SP.RequestContext.current/web/GetFolderByServerRelativePath(decodedUrl='/sites/spo-live/Lists/LiveRowAccess')/ListItemAllFields/."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": false,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741825,
+          "Name": "Limited Access",
+          "RoleTypeKind": 1
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 13,
+         "LoginName": "Limited Access System Group For Web 00000000-0000-4000-8000-00000000000c",
+         "PrincipalType": 8,
+         "Title": "Limited Access System Group For Web 00000000-0000-4000-8000-00000000000c"
+        },
+        "PrincipalId": 13,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741833,
+          "Name": "Web-Only Limited Access",
+          "RoleTypeKind": 9
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": false,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741825,
+          "Name": "Limited Access",
+          "RoleTypeKind": 1
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 13,
+         "LoginName": "Limited Access System Group For Web 00000000-0000-4000-8000-00000000000c",
+         "PrincipalType": 8,
+         "Title": "Limited Access System Group For Web 00000000-0000-4000-8000-00000000000c"
+        },
+        "PrincipalId": 13,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741833,
+          "Name": "Web-Only Limited Access",
+          "RoleTypeKind": 9
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access break-inheritance",
+     "digest": "ea5fc322bb91731ab09a717c4d054a00ce9047b60523813e7a5dfd8178633ead",
+     "effects": [
+      "Gives the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess permissions of its own, a copy of those it follows now",
+      "Nobody gains or loses access now",
+      "Later changes to the permissions above no longer reach it",
+      "To undo it, use 'spo access restore-inheritance'"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)",
+     "preflight": [
+      "the target follows the permissions of what holds it",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"b72621d69e92223821b09bd0f69bd42e2495784a45e90ee4e8154fac548e9573\"",
+     "warnings": []
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      }
+     ],
+     "ownPermissions": true,
+     "type": "list",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "grant",
+   "/sites/spo-live/Lists/LiveRowAccess",
+   "--person",
+   "kim.akers@contoso.example",
+   "--role",
+   "Read",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/spo-live/Lists/LiveRowAccess does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "Cannot find resource for the request SP.RequestContext.current/web/GetFolderByServerRelativePath(decodedUrl='/sites/spo-live/Lists/LiveRowAccess')/ListItemAllFields/."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "BasePermissions": {
+         "High": "2147483647",
+         "Low": "4294967295"
+        },
+        "Id": 1073741829,
+        "Name": "Full Control",
+        "RoleTypeKind": 5
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1012866047"
+        },
+        "Id": 1073741828,
+        "Name": "Design",
+        "RoleTypeKind": 4
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011030767"
+        },
+        "Id": 1073741830,
+        "Name": "Edit",
+        "RoleTypeKind": 6
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011028719"
+        },
+        "Id": 1073741827,
+        "Name": "Contribute",
+        "RoleTypeKind": 3
+       },
+       {
+        "BasePermissions": {
+         "High": "176",
+         "Low": "138612833"
+        },
+        "Id": 1073741826,
+        "Name": "Read",
+        "RoleTypeKind": 2
+       },
+       {
+        "BasePermissions": {
+         "High": "48",
+         "Low": "134287360"
+        },
+        "Id": 1073741825,
+        "Name": "Limited Access",
+        "RoleTypeKind": 1
+       },
+       {
+        "BasePermissions": {
+         "High": "560",
+         "Low": "134221824"
+        },
+        "Id": 1073741833,
+        "Name": "Web-Only Limited Access",
+        "RoleTypeKind": 9
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/roledefinitions?$select=Id,Name,RoleTypeKind,BasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "",
+        "Id": 10,
+        "IsSiteAdmin": false,
+        "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Kim Akers"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "BasePermissions": {
+         "High": "2147483647",
+         "Low": "4294967295"
+        },
+        "Id": 1073741829,
+        "Name": "Full Control",
+        "RoleTypeKind": 5
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1012866047"
+        },
+        "Id": 1073741828,
+        "Name": "Design",
+        "RoleTypeKind": 4
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011030767"
+        },
+        "Id": 1073741830,
+        "Name": "Edit",
+        "RoleTypeKind": 6
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011028719"
+        },
+        "Id": 1073741827,
+        "Name": "Contribute",
+        "RoleTypeKind": 3
+       },
+       {
+        "BasePermissions": {
+         "High": "176",
+         "Low": "138612833"
+        },
+        "Id": 1073741826,
+        "Name": "Read",
+        "RoleTypeKind": 2
+       },
+       {
+        "BasePermissions": {
+         "High": "48",
+         "Low": "134287360"
+        },
+        "Id": 1073741825,
+        "Name": "Limited Access",
+        "RoleTypeKind": 1
+       },
+       {
+        "BasePermissions": {
+         "High": "560",
+         "Low": "134221824"
+        },
+        "Id": 1073741833,
+        "Name": "Web-Only Limited Access",
+        "RoleTypeKind": 9
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/roledefinitions?$select=Id,Name,RoleTypeKind,BasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "",
+        "Id": 10,
+        "IsSiteAdmin": false,
+        "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Kim Akers"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/roleassignments/addroleassignment(principalid=10,roledefid=1073741826)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access grant",
+     "digest": "03fe1cf9d0c5a530484f356dc6265197db1fef4a405794a3059d56eef640b12a",
+     "effects": [
+      "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess",
+      "It counts for everything below that follows the permissions of the target",
+      "To undo it, use 'spo access revoke'"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/roleassignments/addroleassignment(principalid=10,roledefid=1073741826)",
+     "preflight": [
+      "the target has permissions of its own",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"1f7fa52236946f814bccae8d549605813f0e4cf29777dc342b370f055e89b833\"",
+     "warnings": []
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 10,
+       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Kim Akers",
+       "type": "user"
+      }
+     ],
+     "ownPermissions": true,
+     "type": "list",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "break-inheritance",
+   "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access break-inheritance",
+     "digest": "2a136d5ee88777d7cd295c1df4f77195eb4d8725228089c2e745f8766f4352c4",
+     "effects": [
+      "Gives the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 permissions of its own, a copy of those it follows now",
+      "Nobody gains or loses access now",
+      "Later changes to the permissions above no longer reach it",
+      "To undo it, use 'spo access restore-inheritance'"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)",
+     "preflight": [
+      "the target follows the permissions of what holds it",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit",
+      "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"1174635c081898571cbbe18c844f7b1210702f1e03a7e954f86a9540b1ad181a\"",
+     "warnings": []
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 10,
+       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Kim Akers",
+       "type": "user"
+      }
+     ],
+     "ownPermissions": true,
+     "type": "row",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "broken",
+   "/sites/spo-live",
+   "--list",
+   "LiveRowAccess",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "BaseTemplate": 100,
+      "BaseType": 0,
+      "Created": "2026-12-29T19:58:03Z",
+      "HasUniqueRoleAssignments": true,
+      "Hidden": false,
+      "Id": "00000000-0000-4000-8000-00000000000b",
+      "ItemCount": 1,
+      "LastItemModifiedDate": "2026-12-29T19:58:03Z",
+      "RootFolder": {
+       "ServerRelativeUrl": "/sites/spo-live/Lists/LiveRowAccess"
+      },
+      "Title": "LiveRowAccess"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists/getbytitle('LiveRowAccess')?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl,HasUniqueRoleAssignments&$expand=RootFolder"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "FileRef": "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+        "FileSystemObjectType": 0,
+        "HasUniqueRoleAssignments": true,
+        "ID": 1,
+        "Id": 1
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists(guid'00000000-0000-4000-8000-00000000000b')/items?$top=500&$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 2,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "only this list was read",
+    "reasons": []
+   },
+   "results": [
+    {
+     "id": null,
+     "list": "LiveRowAccess",
+     "path": "/sites/spo-live/Lists/LiveRowAccess",
+     "type": "list"
+    },
+    {
+     "id": 1,
+     "list": "LiveRowAccess",
+     "path": "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+     "type": "row"
+    }
+   ]
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "revoke",
+   "/sites/spo-live/Lists/LiveRowAccess",
+   "--person",
+   "kim.akers@contoso.example",
+   "--role",
+   "Read",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/spo-live/Lists/LiveRowAccess does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "Cannot find resource for the request SP.RequestContext.current/web/GetFolderByServerRelativePath(decodedUrl='/sites/spo-live/Lists/LiveRowAccess')/ListItemAllFields/."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/roleassignments/removeroleassignment(principalid=10,roledefid=1073741826)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access revoke",
+     "digest": "49263ca9cc3184fb199bbce7e0dd98b0fdf54709100bfd6778aa505813059482",
+     "effects": [
+      "Takes the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
+      "It counts for everything below that follows the permissions of the target",
+      "To undo it, use 'spo access grant'"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/roleassignments/removeroleassignment(principalid=10,roledefid=1073741826)",
+     "preflight": [
+      "the target has permissions of its own",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit",
+      "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"49c048ef08a7ce950f0c95e1017cd9f439ee7879aab93bebdf2c8560f1a2ee2e\"",
+     "warnings": [
+      "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
+     ]
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      }
+     ],
+     "ownPermissions": true,
+     "type": "list",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "show",
+   "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294967295"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/sitegroups(3)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/sitegroups(4)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/sitegroups(5)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "",
+      "Id": 1073741822,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint",
+      "Title": "SharePoint App"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 2,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "reasons": []
+   },
+   "results": {
+    "definedAt": null,
+    "groups": [
+     {
+      "id": 3,
+      "memberCount": 1,
+      "roles": [
+       "Full Control"
+      ],
+      "sharingLink": false,
+      "title": "Live Owners"
+     },
+     {
+      "id": 4,
+      "memberCount": 0,
+      "roles": [
+       "Read"
+      ],
+      "sharingLink": false,
+      "title": "Live Visitors"
+     },
+     {
+      "id": 5,
+      "memberCount": 0,
+      "roles": [
+       "Edit"
+      ],
+      "sharingLink": false,
+      "title": "Live Members"
+     }
+    ],
+    "limitedAccessNotShown": 0,
+    "ownPermissions": true,
+    "path": "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+    "principals": [
+     {
+      "email": "alex.wilber@contoso.example",
+      "id": 6,
+      "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "roles": [
+       "Full Control"
+      ],
+      "title": "Alex Wilber",
+      "type": "user",
+      "ways": [
+       {
+        "group": "Live Owners",
+        "roles": [
+         "Full Control"
+        ],
+        "via": "group"
+       },
+       {
+        "group": null,
+        "roles": [
+         "Full Control"
+        ],
+        "via": "site admin"
+       }
+      ]
+     },
+     {
+      "email": null,
+      "id": 10,
+      "loginName": "i:0#.f|membership|kim.akers@contoso.example",
+      "roles": [
+       "Read"
+      ],
+      "title": "Kim Akers",
+      "type": "user",
+      "ways": [
+       {
+        "group": null,
+        "roles": [
+         "Read"
+        ],
+        "via": "direct"
+       }
+      ]
+     }
+    ],
+    "site": "https://contoso.sharepoint.com/sites/spo-live",
+    "type": "row"
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "mine",
+   "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294967295"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "",
+      "Id": 1073741822,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint",
+      "Title": "SharePoint App"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "loginName": "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint",
+    "path": "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+    "permissions": {
+     "everyKnownPermission": true,
+     "high": "2147483647",
+     "low": "4294967295",
+     "names": [
+      "ViewListItems",
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "OpenItems",
+      "ViewVersions",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "ViewFormPages",
+      "AnonymousSearchAccessList",
+      "Open",
+      "ViewPages",
+      "AddAndCustomizePages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "ViewUsageData",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "BrowseDirectories",
+      "BrowseUserInfo",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "UseClientIntegration",
+      "UseRemoteAPIs",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo",
+      "EnumeratePermissions"
+     ],
+     "summary": "manage permissions and the site"
+    },
+    "site": "https://contoso.sharepoint.com/sites/spo-live",
+    "siteAdmin": true,
+    "type": "row"
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "revoke",
+   "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+   "--person",
+   "kim.akers@contoso.example",
+   "--role",
+   "Read",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294967295"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/roleassignments/removeroleassignment(principalid=10,roledefid=1073741826)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access revoke",
+     "digest": "f9e515520b1419abc671091b29689e8566c24c6300b2437b9fd2e45b50abb6c4",
+     "effects": [
+      "Takes the role Read on the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
+      "It counts for everything below that follows the permissions of the target",
+      "To undo it, use 'spo access grant'"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/roleassignments/removeroleassignment(principalid=10,roledefid=1073741826)",
+     "preflight": [
+      "the target has permissions of its own",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit",
+      "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"7499e07619e59e296ff91dca367cbb111243386a6ab9bb943e90e715a2d76d4b\"",
+     "warnings": []
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      }
+     ],
+     "ownPermissions": true,
+     "type": "row",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "restore-inheritance",
+   "/sites/spo-live/Lists/LiveRowAccess/1_.000",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294967295"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/spo-live/Lists/LiveRowAccess does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "Cannot find resource for the request SP.RequestContext.current/web/GetFolderByServerRelativePath(decodedUrl='/sites/spo-live/Lists/LiveRowAccess')/ListItemAllFields/."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294705151"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "HasUniqueRoleAssignments": true,
+      "Id": "00000000-0000-4000-8000-00000000000b"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')?$select=Id,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "response": {
+     "json": {
+      "odata.null": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/resetroleinheritance()"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000d,1\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000000e",
+      "HasUniqueRoleAssignments": false
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": null,
+     "command": "access restore-inheritance",
+     "digest": "169ec6ab84a3b0340050260f5e4f9e20ee0b0d391111fe8def2e2274ab5ea690",
+     "effects": [
+      "Makes the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess. Its own are lost",
+      "It counts for everything below that follows the permissions of the target",
+      "Nobody loses a role there",
+      "Nobody gains a role there",
+      "No command puts the old permissions back. Keep this plan, which lists them"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "POST",
+     "path": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/resetroleinheritance()",
+     "preflight": [
+      "the target has permissions of its own",
+      "before: \"Live Owners\" (Live Owners) has Full Control",
+      "before: \"Live Visitors\" (Live Visitors) has Read",
+      "before: \"Live Members\" (Live Members) has Edit"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"51d5b244364ef0aa0735059161118beb23671ae4f116f5b18a7375299299fd4c\"",
+     "warnings": []
+    },
+    "result": {
+     "given": [
+      {
+       "email": null,
+       "id": 3,
+       "loginName": "Live Owners",
+       "roles": [
+        "Full Control"
+       ],
+       "siteAdmin": null,
+       "title": "Live Owners",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 4,
+       "loginName": "Live Visitors",
+       "roles": [
+        "Read"
+       ],
+       "siteAdmin": null,
+       "title": "Live Visitors",
+       "type": "SharePoint group"
+      },
+      {
+       "email": null,
+       "id": 5,
+       "loginName": "Live Members",
+       "roles": [
+        "Edit"
+       ],
+       "siteAdmin": null,
+       "title": "Live Members",
+       "type": "SharePoint group"
+      }
+     ],
+     "ownPermissions": false,
+     "type": "row",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000"
+    }
+   }
+  }
+ }
+]

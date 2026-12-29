@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.15 - 2026-12-29
 
+- The address of one row, such as `…/DispForm.aspx?ID=91`, is refused. Until now it was taken for the whole list, so `access
+  revoke` would have changed the access to all of it. So are pages of SharePoint
+  under `_layouts`, unless they are about the site itself or name a folder.
+- `access revoke` warns that rows, files and folders below with permissions of their own do not change. `access show` calls
+  a row a row, and the help says how to name one.
 - `admin version-limit show` tells how many old versions a library keeps, and `admin version-limit set` changes it: a number, a
   number and an age, or Microsoft's automatic limits. A lower limit has SharePoint delete versions **for good** when files are
   next saved, so it needs the digest of its plan, or a person who types the address.

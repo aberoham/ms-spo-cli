@@ -7,7 +7,7 @@ use clap::Args;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::access::{kind_name, permissions};
+use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
 use super::group_write::{named, own_ending, refuse, stand_in, Who};
@@ -54,13 +54,18 @@ The target must have permissions of its own. If it follows those of what \
 holds it, nothing is sent: give the access there, or use \
 'spo access break-inheritance' first. This command never does that for you.
 
+A row of a list is a target too, by its path, such as \
+/sites/finance/Lists/Tasks/91_.000; 'spo access broken' shows such paths.
+
 The person must be known to the site already. If they are not, add them to a \
 SharePoint group with 'spo group member add'.";
 
 pub const REVOKE_ABOUT: &str = "\
 Take one role on a site, library, folder, file or list away from one person or \
 SharePoint group. Only what was given to them directly there can be taken away. \
-They keep the access that they have in any other way, such as through a group.
+They keep the access that they have in any other way, such as through a group. \
+Rows, files and folders below with permissions of their own are not changed: \
+find them with 'spo access broken'.
 
 The target must have permissions of its own. Use 'spo link revoke' for a \
 sharing link.";
@@ -344,7 +349,7 @@ impl Found {
     fn to_json(&self, address: &str) -> Value {
         json!({
             "webUrl": address,
-            "type": kind_name(self.on),
+            "type": kind_at(self.on, &self.place),
             "ownPermissions": self.own,
             "given": self
                 .given
@@ -681,6 +686,14 @@ impl Ready {
                 if own_login(&one.member) {
                     warnings.push("this is the account that you are signed in with".to_owned());
                 }
+                if found.on != Securable::File {
+                    warnings.push(format!(
+                        "what is below and has permissions of its own does not change: whoever was \
+                         given access there keeps it. That was not looked at. 'spo access broken \
+                         {}' finds such folders, files and rows, but not in hidden lists or subsites",
+                        found.web.address(session.hosts()?)
+                    ));
+                }
                 Draft {
                     command: REVOKE.command,
                     change: SecurityChange::Revoke {
@@ -813,7 +826,7 @@ impl Ready {
             error.context("nothing was sent, because what holds the target could not be read")
         })?;
         let address = found.place.address(session.hosts()?);
-        let what = format!("the {} {address}", kind_name(found.on));
+        let what = format!("the {} {address}", kind_at(found.on, &found.place));
         let draft = self
             .draft(env, session, &found, above.as_ref(), &what)
             .await?;
