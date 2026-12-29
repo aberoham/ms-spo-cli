@@ -122,9 +122,7 @@ impl Link {
             password: value.get("hasPassword").and_then(Value::as_bool),
             prevents_download: link.get("preventsDownload").and_then(Value::as_bool),
             people: list("grantedToIdentitiesV2").map(person).collect(),
-            from_above: value
-                .get("inheritedFrom")
-                .is_some_and(|from| !from.is_null()),
+            from_above: value.get("inheritedFrom").is_some_and(Value::is_object),
         })
     }
 

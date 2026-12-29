@@ -882,7 +882,11 @@ async fn current(
     if link.id.as_deref() != Some(id) {
         return refuse("Microsoft Graph's answer is not about the id that was asked for");
     }
-    if link.from_above {
+    // More than `Link::from_above` accepts: whatever stands there, stop.
+    if value
+        .get("inheritedFrom")
+        .is_some_and(|from| !from.is_null())
+    {
         return refuse("the link belongs to a folder above. Name that folder to revoke it");
     }
     Ok(link)

@@ -40,7 +40,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   moment after that is not documented.** SharePoint makes the folder that held it again, if that was
   deleted too.
 
-**Rows of a list.** These commands have worked on a live tenant, in one list.
+**Rows of a list.** These commands have worked on a live tenant, in one list, and `item set` also on the title of
+a file in a library.
 
 - `item set` sends only the columns that you name, and shows the old values in the plan. The request
   names the version in the plan, so that SharePoint can refuse it if the row has changed since. The old values can be brought back later only if the list keeps versions.
@@ -58,7 +59,7 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   that holds several replace the ones that are there.
 
 **Sharing links.** Links for an organisation, and one for a named person, have been made and revoked on a live
-tenant, each on one file. The rest is tested only against simulated servers.
+tenant, each on one file, and one for an organisation on a folder. The rest is tested only against simulated servers.
 
 - `link create` always says who may use the link: your organisation, anyone, or the people that you name. It
   never leaves that to the tenant's default. The plan warns if people outside the organisation can use it, or

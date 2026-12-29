@@ -567,6 +567,8 @@ async fn a_link_is_revoked_once_and_only_a_404_says_that_it_is_gone() {
 async fn what_is_not_this_items_link_is_not_revoked() {
     let mut inherited = link("L1", "view", "users");
     inherited["inheritedFrom"] = json!({});
+    let mut odd = inherited.clone();
+    odd["inheritedFrom"] = json!(false);
     for (found, says) in [
         (
             json_response(200, json!({"id": "L1", "roles": ["owner"]})),
@@ -581,6 +583,7 @@ async fn what_is_not_this_items_link_is_not_revoked() {
             "not about the id",
         ),
         (json_response(200, inherited), "folder above"),
+        (json_response(200, odd), "folder above"),
         (graph_error(404, "itemNotFound"), "no link with that id"),
         (graph_error(403, "accessDenied"), "could not be read"),
     ] {
@@ -590,7 +593,7 @@ async fn what_is_not_this_items_link_is_not_revoked() {
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains(says), "{message}");
     }
-    // Graph does not say for SharePoint that a link comes from above.
+    // Graph may leave out that a link comes from above.
     for (own, says) in [
         (json!(false), "a folder above"),
         (Value::Null, "did not say whether"),
