@@ -888,7 +888,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 - **6.1** `item` writes (R-24). Built, and worked on a live tenant. They send JSON to `items`, not `ValidateUpdateListItem`: that request
   can name the version (7.2, rule 1; Observed), and SharePoint does not read numbers and dates by the site's language. Columns for
-  people, lookups, links and several choices are built from the documentation and other clients, and not yet tried. **6.2** `link create`, for the
+  people, lookups, links and several choices have worked in one list on a live tenant. **6.2** `link create`, for the
   organisation, anyone or named people, and `link revoke`. Built.
   **6.3** `group member add` and
   `remove`. Built. `access` writes (R-28). Built. **6.4 live.**
