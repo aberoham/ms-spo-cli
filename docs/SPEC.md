@@ -977,9 +977,9 @@ Settled by the maintainer on 27 December 2026.
 | Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator | 1.9 |
 | Q6 | What are the exact `High` and `Low` values of full control? | 1.6 |
 | Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Answered: REST cannot for the two lists, because it does not name the next page, and CSOM needs no digest (Observed) | 3.0 |
-| Q8 | What does search return for a `Sites.Selected` app? | 4.4 |
-| Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? | 5.5 |
-| Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree | 7.3 |
+| Q8 | What does search return for a `Sites.Selected` app? Answered: 403, also with a grant on a site (Observed). `search` refuses to run for an app | 4.4 |
+| Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? Answered in part: in one library of 5,150 files neither was refused (Observed) | 5.5 |
+| Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree. Answered in part: `Sites.FullControl.All` is enough (Observed). So is `Sites.Selected` with full control or ownership of the site (Docs) | 7.3 |
 | Q11 | Which hosts serve pre-authenticated download and upload URLs? | 1.7, 1.9 |
 | Q12 | Does an unmanaged-device policy block API downloads? | 1.9 |
 | Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? | 1.9 |
