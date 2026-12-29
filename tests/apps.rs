@@ -344,7 +344,7 @@ async fn an_app_lists_the_sites_through_graph() {
     assert_eq!(value["count"], 4);
     assert_eq!(value["results"][3]["personal"], true);
     let note = value["outcome"]["note"].as_str().unwrap();
-    assert!(note.contains("OneDrive"), "{note}");
+    assert!(note.contains("made a short while ago"), "{note}");
 
     // Refused, and not answered with nothing.
     let asked = harness.asked(GRAPH).await.len();

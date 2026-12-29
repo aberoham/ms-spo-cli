@@ -43,6 +43,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use base64::Engine;
+
 const SCANNED_DIRECTORIES: &[&str] = &[
     "tests/",
     "docs/",
@@ -352,8 +354,32 @@ fn parse_denylist(contents: &str) -> Vec<DenyTerm> {
         .collect()
 }
 
+/// The text that is written in base64 anywhere in a line. Microsoft Graph
+/// gives people and groups ids that are their encoded names. A path can hold
+/// one between two slashes, which are base64 characters too.
+fn base64_texts(line: &str) -> Vec<String> {
+    let in_base64 = |c: char| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '-' | '_');
+    let mut found = Vec::new();
+    for run in line.split(|c: char| !in_base64(c)) {
+        let parts = run.split('/').filter(|part| *part != run);
+        for token in std::iter::once(run).chain(parts) {
+            if token.len() < 12 {
+                continue;
+            }
+            let plain = token.replace('-', "+").replace('_', "/");
+            let bytes = base64::engine::general_purpose::STANDARD_NO_PAD.decode(plain);
+            let text = bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok());
+            let readable = |c: char| !c.is_control() || c.is_whitespace();
+            if let Some(text) = text.filter(|text| text.chars().all(readable)) {
+                found.extend(variants(&text).into_iter().map(|(_, form)| form));
+            }
+        }
+    }
+    found
+}
+
 /// The forms of a line the lint scans: as written, with JSON's `\/`
-/// undone, and percent-decoded.
+/// undone, percent-decoded, and what it holds in base64.
 fn variants(line: &str) -> Vec<(&'static str, String)> {
     let mut forms = vec![("", line.to_owned())];
     if line.contains("\\/") {
@@ -371,6 +397,11 @@ fn variants(line: &str) -> Vec<(&'static str, String)> {
             }
         }
     }
+    let encoded: Vec<_> = forms
+        .iter()
+        .flat_map(|(_, form)| base64_texts(form))
+        .collect();
+    forms.extend(encoded.into_iter().map(|text| (" (in base64)", text)));
     forms
 }
 
@@ -727,7 +758,10 @@ fn sharepoint_hosts(line: &str) -> Vec<(usize, String)> {
             let start = if escaped { start + 2 } else { start };
             let host = &lower[start..at + SHAREPOINT_SUFFIX.len()];
             // `-admin.sharepoint.com` alone is a suffix.
-            (start < at && !host.starts_with('-')).then(|| (start, host.to_owned()))
+            // A type name such as `….SharePoint.Common.…` is not one either.
+            let ends = !lower[at + SHAREPOINT_SUFFIX.len()..]
+                .starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-');
+            (ends && start < at && !host.starts_with('-')).then(|| (start, host.to_owned()))
         })
         .collect()
 }
@@ -1038,6 +1072,24 @@ fn urls_pass_only_on_allowed_host_and_path_pairs() {
 }
 
 #[test]
+fn an_encoded_name_or_id_is_found() {
+    let engine = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let rules = |text: &str| -> Vec<&'static str> {
+        let once = engine.encode(text);
+        let twice = engine.encode(format!("u!{once}"));
+        let lines = format!("\"id\": \"{once}\"\n/shares/{once}/root\n\"{twice}\"");
+        let findings = scan_text("a.json", &lines, &[]);
+        findings.iter().map(|finding| finding.rule).collect()
+    };
+    let person = join(&["i:0#.f|membership|someone@fabrikam", ".com"]);
+    assert_eq!(rules(&person), [RULE_EMAIL; 3]);
+    let group = join(&["12345678-1111-4617", "-b048-1234567890ab_3"]);
+    assert_eq!(rules(&group), [RULE_GUID; 3]);
+    assert!(rules("i:0#.f|membership|alex.wilber@contoso.example").is_empty());
+    assert!(rules("00000000-0000-4000-8000-000000000001_3").is_empty());
+}
+
+#[test]
 fn only_the_synthetic_tenants_sharepoint_hosts_pass() {
     let refused = |text: &str| -> Vec<String> {
         sharepoint_hosts(text)
@@ -1052,6 +1104,7 @@ fn only_the_synthetic_tenants_sharepoint_hosts_pass() {
     assert_eq!(refused(&other), [join(&["fabrikam", ".sharepoint.com"])]);
     let nested = join(&["a.contoso", ".sharepoint.com"]);
     assert_eq!(refused(&nested), [nested]);
+    assert!(refused("Microsoft.Online.SharePoint.Common.SpoNoSiteException").is_empty());
 }
 
 #[test]
