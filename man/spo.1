@@ -245,7 +245,7 @@ Show tenant-wide SharePoint and OneDrive settings from Microsoft Graph (sharing,
 .Li \-admin
 host with
 .Fl Fl all .
-.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc Oo Fl Fl sort Cm storage Oc
+.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc Oo Fl Fl sort Cm storage | versions Oc
 List sites across the tenant through the
 .Li \-admin
 host (or Microsoft Graph when signed in as an application, which takes no template), filtering by template with
@@ -254,7 +254,12 @@ or including OneDrive sites with
 .Fl Fl with\-onedrive .
 With
 .Fl Fl sort Cm storage
-the sites that use the most come first.
+the sites that use the most come first, and with
+.Fl Fl sort Cm versions
+those with the most in old versions of files.
+.It Cm admin storage
+Show how much of its storage the tenant uses, how much of that is old versions of files,
+and what is kept only for a retention policy or a hold.
 .It Cm admin site get Ar site
 Show administrative properties of
 .Ar site ,

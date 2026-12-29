@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-rc.11 - 2026-12-29
+
+- `admin storage` shows how much of its storage the tenant uses, how much of that is old versions of files, and what is kept
+  only for a retention policy or a hold.
+- `admin site list` shows for each site how much the old versions of its files take, and `--sort versions` puts the sites with
+  the most first. `admin site get` shows it too, with the version limits of the site.
+
 ## v0.1.0-rc.10 - 2026-12-29
 
 - **`admin site list` could leave out sites without a word.** In a large tenant SharePoint sends the list in pages, and the

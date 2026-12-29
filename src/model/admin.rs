@@ -78,6 +78,14 @@ pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
         "storageUsedMegabytes": read.number("StorageUsage"),
         "storageLimitMegabytes": read.number("StorageMaximumLevel"),
         "storageWarningMegabytes": read.number("StorageWarningLevel"),
+        "versionsBytes": read.number("VersionSize"),
+        "versionCount": read.number("VersionCount"),
+        "versionLimits": {
+            "fromTenant": read.flag("InheritVersionPolicyFromTenant"),
+            "automatic": read.flag("EnableAutoExpirationVersionTrim"),
+            "majorVersions": read.number("MajorVersionLimit"),
+            "expireAfterDays": read.number("ExpireVersionsAfterDays"),
+        },
         "sharing": read.sharing(),
         "lockState": read.text("LockState"),
         "lockIssue": read.text("LockIssue"),
@@ -111,6 +119,8 @@ pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
         "owner": read.text("OwnerName").or_else(|| read.text("Owner")),
         "storageUsedMegabytes": read.number("StorageUsage"),
         "storageLimitMegabytes": read.number("StorageMaximumLevel"),
+        "versionsBytes": read.number("VersionSize"),
+        "versionCount": read.number("VersionCount"),
         "sharing": read.sharing(),
         "lockState": read.text("LockState"),
         "archiveStatus": read.text("ArchiveStatus"),
@@ -121,6 +131,27 @@ pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
         "lastContentModified": read.text("LastContentModifiedDate"),
     });
     Some((shown, read.odd))
+}
+
+/// What a tenant uses in one region, and the properties that could not be
+/// read. The names are those that the admin center's own answer has
+/// (Observed), and what each stands for is read from them (Derived).
+pub fn storage(region: &Value) -> (Value, Vec<&'static str>) {
+    let mut read = Reader {
+        from: region,
+        odd: Vec::new(),
+    };
+    let shown = json!({
+        "region": read.text("GeoLocation"),
+        "tenantLimitMegabytes": read.number("TenantStorageMB"),
+        "usedMegabytes": read.number("GeoUsedStorageMB"),
+        "versionsMegabytes": read.number("GeoUsedVersionSizeStorageMB"),
+        "preservationHoldMegabytes": read.number("GeoUsedPreservationHoldTotalSizeStorageMB"),
+        "preservationHoldVersionsMegabytes": read.number("GeoUsedPreservationHoldVersionSizeStorageMB"),
+        "onedrivePreservationHoldMegabytes": read.number("GeoUsedOneDrivePreservationHoldTotalSizeStorageMB"),
+        "archivedMegabytes": read.number("GeoUsedArchiveStorageMB"),
+    });
+    (shown, read.odd)
 }
 
 /// A deleted site. The list has no title and no owner (Observed).

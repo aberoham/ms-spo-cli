@@ -174,6 +174,7 @@ fn the_routes_are_exactly_these() {
         },
         ReadRoute::TenantSettings,
         ReadRoute::AllSettings,
+        ReadRoute::StorageQuotas,
         ReadRoute::WebOf(web()),
         ReadRoute::WebOfInSite(web()),
         ReadRoute::Web(web()),
@@ -256,6 +257,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Content { .. }
             | ReadRoute::TenantSettings
             | ReadRoute::AllSettings
+            | ReadRoute::StorageQuotas
             | ReadRoute::WebOf(_)
             | ReadRoute::WebOfInSite(_)
             | ReadRoute::Web(_)
@@ -307,6 +309,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I/content",
             "graph /v1.0/admin/sharepoint/settings",
             "contoso-admin /_api/SPO.Tenant",
+            "contoso-admin /_api/StorageQuotas()",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
             "contoso /sites/a/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
             "contoso /sites/a/_api/web",

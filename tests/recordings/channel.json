@@ -1867,6 +1867,14 @@
     "teamsConnected": false,
     "template": "TEAMCHANNEL#1",
     "title": "Live team-Quiet",
+    "versionCount": 0,
+    "versionLimits": {
+     "automatic": false,
+     "expireAfterDays": 0,
+     "fromTenant": true,
+     "majorVersions": 0
+    },
+    "versionsBytes": 0,
     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
    }
   }
@@ -2146,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 69,
+   "count": 70,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2482,6 +2490,12 @@
      },
      {
       "check": "admin settings get --all",
+      "evidence": "",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin storage",
       "evidence": "",
       "section": "Commands",
       "status": "have"

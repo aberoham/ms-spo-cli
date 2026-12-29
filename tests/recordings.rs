@@ -290,7 +290,6 @@ async fn sites_and_who_may_open_them() {
 }
 
 #[tokio::test]
-#[ignore = "a person's sign-in has to record it again: the lists of sites have a new request"]
 async fn what_an_administrator_reads() {
     play("administration").await;
 }
@@ -337,7 +336,6 @@ async fn an_app_with_a_certificate() {
 
 /// The same, and a site that opens only once `--me` has been used.
 #[tokio::test]
-#[ignore = "a person's sign-in has to record it again: the lists of sites have a new request"]
 async fn an_administrator_who_is_signed_in() {
     play("person").await;
 }

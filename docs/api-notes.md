@@ -36,6 +36,7 @@ labels are those of [the specification](SPEC.md).
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The sites, and the deleted sites, for a tenant administrator | CSOM `POST {admin}/_vti_bin/client.svc/ProcessQuery`, for `GetSitePropertiesFromSharePointByFilters` and `GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
+| The storage of the tenant | REST `GET {admin}/_api/StorageQuotas()?api-version=1.3.2` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl`, and after a 403 the same below the site collection | Community; the second Observed for an app with `Sites.Selected`, which gets 403 at the tenant's first site |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
@@ -82,11 +83,21 @@ to leave out the metadata it otherwise adds to every object (Docs).
   they come. An answer without `SharingCapability` and `StorageQuota` is an error, because a tenant is
   expected to have both (Assumption).
 - Assumption: `includeDetail` true fills in more of the properties.
+- `GET {admin}/_api/StorageQuotas()?api-version=1.3.2` has the storage of the tenant in megabytes, with one entry in `value` for
+  the one region that was seen. Without `api-version` it is a 404 (Observed). The admin center asks for that version. That a
+  tenant with several regions has an entry for each, with the same `TenantStorageMB`, is an Assumption, and so is that the parts
+  for holds lie inside `GeoUsedStorageMB`.
+- A site has `VersionSize` and `VersionCount`, in the list too, even when `IncludeDetail` is false. `VersionSize` is in bytes: for
+  a file with one old version of 150 MiB it was 157,286,411, and the tenant's `GeoUsedVersionSizeStorageMB` was 150 (Observed).
+  Whether a Global Reader is sent them is not known.
+- In a large tenant the list had every site of the admin center's own list, and a few dozen of system templates besides,
+  such as `RedirectSite#0` and `POINTPUBLISHINGHUB#0`. It came whole in more than one page (Observed, for a SharePoint
+  Administrator).
 - **The lists of sites are read over the older client protocol, CSOM.** REST has the same two functions, and answered with
   `value` alone and nothing about another page. In a large tenant that list ended at the same site every time, and hundreds of
   sites were missing without a sign (Observed). `spo` used REST up to `0.1.0-rc.9`.
-- The CSOM answer has `NextStartIndexFromSharePoint`. It is `null` when there is no more (Observed, in a small tenant), and
-  otherwise the text to send as `StartIndex` for the next page (Community). The first page starts at `0`. Any other text that
+- The CSOM answer has `NextStartIndexFromSharePoint`. It is `null` when there is no more, and
+  otherwise the text to send as `StartIndex` for the next page (Observed, in a large tenant). The first page starts at `0`. Any other text that
   the service did not give is refused: over REST with HTTP 500, over CSOM with HTTP 200 and `ErrorCode` `-2147024809` (Observed).
 - The service walks a stretch of the sites and then leaves out what the filter does not want, so a page can be short or empty
   with more behind it (Derived: over REST a filter gave exactly the matching sites of the page without one). So only `null`

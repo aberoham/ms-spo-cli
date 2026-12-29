@@ -580,6 +580,14 @@
      "teamsConnected": false,
      "template": "SITEPAGEPUBLISHING#0",
      "title": "Made & kept",
+     "versionCount": 0,
+     "versionLimits": {
+      "automatic": false,
+      "expireAfterDays": 0,
+      "fromTenant": true,
+      "majorVersions": 0
+     },
+     "versionsBytes": 0,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
     }
    }
@@ -983,6 +991,14 @@
     "teamsConnected": false,
     "template": "SITEPAGEPUBLISHING#0",
     "title": "Made & kept",
+    "versionCount": 0,
+    "versionLimits": {
+     "automatic": false,
+     "expireAfterDays": 0,
+     "fromTenant": true,
+     "majorVersions": 0
+    },
+    "versionsBytes": 0,
     "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
    }
   }
@@ -2171,7 +2187,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 15:54:15 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 16:26:32 GMT)",
     "status": 200
    }
   }
@@ -4647,6 +4663,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "before": {
@@ -4673,6 +4697,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      }
     }
@@ -5475,6 +5507,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "before": {
@@ -5501,6 +5541,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      }
     }
@@ -6469,6 +6517,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "before": {
@@ -6495,6 +6551,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      }
     }
@@ -7997,6 +8061,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "before": {
@@ -8023,6 +8095,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      }
     }
@@ -9437,6 +9517,14 @@
       "teamsConnected": false,
       "template": "SITEPAGEPUBLISHING#0",
       "title": "Made & kept",
+      "versionCount": 0,
+      "versionLimits": {
+       "automatic": false,
+       "expireAfterDays": 0,
+       "fromTenant": true,
+       "majorVersions": 0
+      },
+      "versionsBytes": 0,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      }
     }
