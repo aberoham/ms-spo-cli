@@ -191,7 +191,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 
 The permission named is the least that is enough. A target given by `--library`, by a sharing link or
 by a path that Graph does not take directly is looked up through both APIs, so sign in with all the
-read permissions above. Your own access counts as well: a permission lets
+read permissions above. That is the only way a sharing link has been seen to work: that
+`Files.Read.All` alone is enough for one is an assumption. Your own access counts as well: a permission lets
 the app act for you, and never gives you a site you could not open.
 
 ## Four hosts, four tokens

@@ -517,13 +517,17 @@ fn command(
         return (status, evidence);
     }
     let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    let mut library_is_named = false;
     for (target, sufficient) in targets {
         if need.is_held(scope, sufficient) == Some(false) {
+            library_is_named |= *target == "--library";
             let least = sufficient[0];
             add(target, &format!("the graph token does not hold {least}"));
         }
     }
     match site.map(|site| site.graph) {
+        // One reason is enough, and the missing permission explains the rest.
+        _ if library_is_named => {}
         Some(Status::Missing) => add("--library", "Graph does not show this site"),
         Some(Status::Unknown) => add("--library", "whether Graph shows this site is not known"),
         _ => {}
