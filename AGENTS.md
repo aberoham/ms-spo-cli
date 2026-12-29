@@ -7,7 +7,7 @@ settings. So are the first commands of phase 2, which read lists, and the first 
 `folder delete` and `recycle-bin restore` (step 5.4), and `item create`, `item set` and `item delete`
 (step 6.1), `link create` and `link revoke` (step 6.2), and `group member add` and `remove` and the `access`
 commands that write (step 6.3). Phase 7 is built too: the `admin` commands that change sites, their administrators and apps, and
-the tenant's settings. All of them have worked on a live tenant, those of phase 7 for an app and for a Global Administrator. Live checks have begun:
+the tenant's settings. All of them have worked on a live tenant, those of phase 7 for an app, a SharePoint Administrator and a Global Administrator. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere

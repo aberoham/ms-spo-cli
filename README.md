@@ -143,7 +143,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 ## What is next
 
 All commands of [the specification](docs/SPEC.md#11-implementation-plan) are built. What is left before 1.0 is to see
-more of them work on real tenants. The `admin` commands that change something have been tried by a Global Administrator and by an app, on a tenant made for tests.
+more of them work on real tenants. The `admin` commands that change something have been tried by a SharePoint Administrator, a Global Administrator and an app, on a tenant made for tests.
 
 ## Documentation
 

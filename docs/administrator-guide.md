@@ -1,6 +1,6 @@
 # Look after sites with spo
 
-Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for a signed-in Global Administrator and for an app with a certificate. The role SharePoint Administrator alone has not been tried.
+Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for an app with a certificate and for people who were signed in: a Global Administrator, and somebody with only the role SharePoint Administrator.
 
 ## Sign in and check what you can do
 
