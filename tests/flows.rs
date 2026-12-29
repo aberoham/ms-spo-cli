@@ -2063,6 +2063,10 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         assert!(run.stdout().contains("FROM ABOVE"));
         assert!(run.stdout().contains("2025-12-01T00:00:00Z (expired)"));
         assert_eq!(run.stdout().matches("(expired)").count(), 1);
+        let args = ["link", "list", &target, "--plain", "--select", "EXPIRES"];
+        let run = harness.run(&args).await.expect(exit);
+        assert!(run.stdout().contains("2025-12-01T00:00:00Z"));
+        assert!(!run.stdout().contains("(expired)"), "{}", run.stdout());
     }
 }
 
@@ -2772,10 +2776,11 @@ async fn a_role_that_could_not_be_checked_is_unknown() {
 /// and settings that Graph shows say nothing about the other host's token.
 #[tokio::test]
 async fn a_failure_is_not_a_missing_role() {
-    for (code, error) in [
-        (401, "InvalidAuthenticationToken"),
-        (404, "itemNotFound"),
-        (503, "serviceNotAvailable"),
+    for (code, error, settings, exit) in [
+        (401, "InvalidAuthenticationToken", "missing", 0),
+        (403, "insufficient_claims", "missing", 0),
+        (404, "itemNotFound", "missing", 0),
+        (503, "serviceNotAvailable", "unknown", 4),
     ] {
         let harness = Harness::signed_in(Access::AdminRead).await;
         mount_hosts(&harness).await;
@@ -2785,13 +2790,28 @@ async fn a_failure_is_not_a_missing_role() {
         if code == 401 {
             // The renewal that a 401 leads to is refused as well.
             let body = json!({"error": "invalid_grant", "error_codes": [50076]});
-            let scope = format!("{} offline_access", support::graph_scope(Access::AdminRead));
+            let scope = ms_spo_cli::auth::graph_scope(Access::AdminRead);
             harness.redeem(&scope, json_response(400, body)).await;
         }
-        let value = harness.run(&["doctor", "--json"]).await.json();
+        let value = harness.run(&["doctor", "--json"]).await.expect(exit).json();
+        let (status, evidence) = check(&value, "Tenant", "read settings");
+        assert_eq!(status, settings, "{code}: {evidence}");
         let (status, evidence) = check(&value, "Commands", "admin site get");
         assert_eq!(status, "unknown", "{code}: {evidence}");
     }
+
+    // A token that does not say what it holds.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness.store_sign_in(Access::AdminRead, "https://graph.microsoft.com/.default");
+    mount_hosts(&harness).await;
+    harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+    let refused = graph_error(403, "accessDenied");
+    harness.on(GRAPH, SETTINGS, refused).await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    let (_, evidence) = check(&value, "Tenant", "read settings");
+    assert!(evidence.contains("so the role is not known"), "{evidence}");
+    let (status, evidence) = check(&value, "Commands", "admin site get");
+    assert_eq!(status, "unknown", "{evidence}");
 
     let harness = Harness::signed_in(Access::AdminRead).await;
     let mut credential = harness.stored(ALEX).unwrap();

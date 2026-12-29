@@ -13,7 +13,7 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::link::Link;
 use crate::model::wire::Item;
-use crate::output::OutputOptions;
+use crate::output::{OutputFormat, OutputOptions};
 use crate::path::{Named, Place, Typed};
 use crate::safety::Approval;
 use crate::surface::graph;
@@ -210,7 +210,11 @@ async fn list(
                 cell(&link.kind),
                 link.who(),
                 link.named().join(", "),
-                expiry(&link.expires, env.clock.now()),
+                match options.format {
+                    OutputFormat::Table => expiry(&link.expires, env.clock.now()),
+                    // A script reads a date here.
+                    _ => cell(&link.expires),
+                },
                 yes_no(link.password),
                 if link.from_above { "yes" } else { "-" }.to_owned(),
                 cell(&link.address),
