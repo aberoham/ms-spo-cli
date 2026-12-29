@@ -218,7 +218,7 @@ impl Need {
         let mut only = |resource: Resource, title: &str| {
             for need in some.iter().filter(|need| need.resource == resource) {
                 lines.push(format!(
-                    "  {title:<15}{}, only for {}",
+                    "  {title:<15}{}, for {}",
                     need.sufficient[0], need.target
                 ));
             }
@@ -335,17 +335,27 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     let for_a_target = some
         .iter()
         .find(|some| (some.resource == Resource::Graph) == (resource == Resource::Graph));
+    // Which target it was, and which request was refused, is not known here.
+    let sufficient = match for_a_target {
+        Some(some) if sufficient.is_empty() => some.sufficient,
+        _ => sufficient,
+    };
     let lacks = |sufficient: &[&str]| need.is_held(scope, sufficient) == Some(false);
-    if let Some(least) = sufficient.first().filter(|_| lacks(sufficient)) {
+    let always = match resource {
+        Resource::Graph => need.graph,
+        _ => need.sharepoint,
+    };
+    if let Some(least) = always.first().filter(|_| lacks(always)) {
         causes.push(format!(
             "the token for this host does not hold {}, so an administrator has to consent \
              to it",
             named_for(least, credential.is_app())
         ));
-    } else if let Some(some) = for_a_target.filter(|some| lacks(some.sufficient)) {
+    }
+    if let Some(some) = for_a_target.filter(|some| lacks(some.sufficient)) {
         causes.push(format!(
-            "the token for this host does not hold {}, which is needed for {}; an administrator \
-             has to consent to it",
+            "the token for this host does not hold {}, which matters if the target was given by \
+             {}; an administrator can then consent to it",
             named_for(some.sufficient[0], credential.is_app()),
             some.target
         ));

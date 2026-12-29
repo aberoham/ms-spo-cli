@@ -332,7 +332,7 @@ fn the_table_of_needs_matches_the_declarations() {
             }
             for one in some.iter().filter(|one| one.resource == resource) {
                 let target = one.target.replace("--library", "`--library`");
-                all.push(format!("{}, only for {target}", least(one.sufficient)));
+                all.push(format!("{}, for {target}", least(one.sufficient)));
             }
             if all.is_empty() {
                 "–".to_owned()

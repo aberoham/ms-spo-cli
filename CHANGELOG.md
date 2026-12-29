@@ -4,6 +4,8 @@
 
 - `--help`, `doctor` and refusals now say that the `file`, `folder` and `link` commands need `Sites.Read.All` when
   the target is named with `--library`. For the address of an open document they name `AllSites.Read`.
+- `recycle-bin restore` sends nothing when it could not look into the library that held the item. Before, a
+  "not found" for the address alone could count as a free name.
 - `recycle-bin restore` says that it needs `Sites.Read.All` on Microsoft Graph, which it only reads. It said
   `Files.ReadWrite.All`.
 - `access show` says that it needs `AllSites.FullControl`, in its help, in `doctor` and when it is refused. It

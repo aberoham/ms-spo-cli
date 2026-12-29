@@ -4,7 +4,7 @@ use clap::Args;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::file::{locate, Target};
+use super::file::{in_library, locate, Target, Within};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_SITES, SHAREPOINT_WRITE};
 use crate::cli::Outcome;
@@ -18,15 +18,14 @@ use crate::output::{hidden_characters, OutputOptions};
 use crate::path::{Place, ServerRelativePath, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
-use crate::surface::rest;
+use crate::surface::{graph, rest};
 use crate::token::Access;
 
 pub const NEED: Need = Need {
     command: "recycle-bin restore",
     access: Access::Write,
     resources: &[Resource::Tenant, Resource::Graph],
-    // Graph is only read. Nothing is in the old place yet, so `locate` finds the
-    // site by its path.
+    // Graph is only read, and the site is found by its path.
     graph: GRAPH_SITES,
     sharepoint: SHAREPOINT_WRITE,
     role: None,
@@ -134,10 +133,8 @@ impl Ready {
             ))?,
         };
         let address = place.address(session.hosts()?);
-        // An address looked up by itself gets 403 when nothing is there
-        // (Observed). `locate` then asks by path, which answers 404.
         let old = Target::Typed(Typed::at(&place, session.hosts()?));
-        free(env, session, &old).await?;
+        free(env, session, &place).await?;
         let what = kind.as_str();
         let mut warnings = vec![
             "if somebody uses the name again in the moment before the request arrives, what \
@@ -204,7 +201,7 @@ impl Ready {
             if same(&again) != same(&deleted) {
                 return Err(SpoError::message("nothing was sent, because the entry in the recycle bin is no longer the one in the plan"));
             }
-            free(env, session, &old).await
+            free(env, session, &place).await
         };
         let progress = safety::begin_after(env, options, session, approval, plan, look).await?;
         let sent = match progress {
@@ -240,15 +237,30 @@ impl Ready {
 }
 
 /// Whether the old place is free. What a restore does to something with the
-/// same name is not documented. Only a 404 means that the name is free.
-async fn free(env: &mut Env, session: &Session, old: &Target) -> Result<()> {
-    match locate(env, session, old).await {
+/// same name is not documented. Only a 404 for the path in its library means
+/// that the name is free: an address by itself can get one for other reasons.
+async fn free(env: &mut Env, session: &Session, old: &Place) -> Result<()> {
+    let checking = |error: SpoError| error.context("checking whether the name it had is free");
+    let (drive, parts) =
+        match in_library(env, session, old).await.map_err(checking)? {
+            Within::Library(drive, parts) => (drive, parts),
+            Within::Site(_) => {
+                return Err(SpoError::AlreadyExists(
+                    "nothing was sent, because a site is in its old place now".to_owned(),
+                ))
+            }
+            Within::Nothing => return Err(SpoError::message(
+                "nothing was sent, because Microsoft Graph shows no library that holds its old \
+                 place, so whether the name it had is free could not be checked",
+            )),
+        };
+    match graph::item_by_path(&session.transport, &drive, parts, &mut env.stderr).await {
         Ok(there) => Err(SpoError::AlreadyExists(format!(
             "nothing was sent, because a {} with that name is there again. Rename or move it first",
             there.kind.as_str()
         ))),
         Err(error) if error.is_absent() => Ok(()),
-        Err(error) => Err(error.context("checking whether the name it had is free")),
+        Err(error) => Err(checking(error)),
     }
 }
 

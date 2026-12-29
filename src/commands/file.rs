@@ -555,20 +555,37 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
     }
     // Whatever stops the second way, the first refusal is the answer about
     // the target itself, unless the second way learnt something better.
-    let web = match rest::web_of(transport, &place, &mut env.stderr).await {
-        Ok(web) => web,
-        Err(error) => return Err(clearer(first, error)),
-    };
+    match in_library(env, session, &place).await {
+        Ok(Within::Library(drive, parts)) => {
+            graph::item_by_path(transport, &drive, parts, &mut env.stderr).await
+        }
+        Ok(Within::Site(web)) => Err(name_a_library(env, session, &web).await),
+        Ok(Within::Nothing) => Err(first),
+        Err(error) => Err(clearer(first, error)),
+    }
+}
+
+/// Where a path leads, once its site and the libraries there are known.
+pub enum Within {
+    /// The id of a library, and the parts below it.
+    Library(String, Vec<String>),
+    /// It is a site itself.
+    Site(Place),
+    /// None of the libraries that Graph shows holds it.
+    Nothing,
+}
+
+/// Finds the library that holds `place`, whether or not anything is there.
+pub async fn in_library(env: &mut Env, session: &Session, place: &Place) -> Result<Within> {
+    let hosts = session.hosts()?;
+    let web = rest::web_of(&session.transport, place, &mut env.stderr).await?;
     let Some(below) = place.path.below(&web.path) else {
-        return Err(first);
+        return Ok(Within::Nothing);
     };
     if below.is_empty() {
-        return Err(name_a_library(env, session, &web).await);
+        return Ok(Within::Site(web));
     }
-    let drives = match libraries(env, session, &web).await {
-        Ok(drives) => drives,
-        Err(error) => return Err(clearer(first, error)),
-    };
+    let drives = libraries(env, session, &web).await?;
     let found = drives
         .iter()
         .filter_map(|drive| {
@@ -577,11 +594,13 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
             Some((drive.id.as_deref()?, place.path.below(&root.path)?))
         })
         .min_by_key(|(_, rest)| rest.len());
-    let Some((drive, rest)) = found else {
-        return Err(first);
-    };
-    let parts = rest.into_iter().map(str::to_owned).collect();
-    graph::item_by_path(transport, drive, parts, &mut env.stderr).await
+    Ok(match found {
+        Some((drive, rest)) => Within::Library(
+            drive.to_owned(),
+            rest.into_iter().map(str::to_owned).collect(),
+        ),
+        None => Within::Nothing,
+    })
 }
 
 /// The first refusal, unless the second says that the whole site is locked.

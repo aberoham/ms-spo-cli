@@ -643,7 +643,7 @@ async fn a_role_that_is_not_clear_is_not_given() {
 /// its permission can still use every other target, and is told which not.
 #[tokio::test]
 async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
-    let words = "Sites.Read.All, only for --library";
+    let words = "Sites.Read.All, for --library";
     let harness = Harness::new().await;
     for command in [
         "show",
@@ -736,7 +736,8 @@ async fn a_library_needs_more_than_permission_for_files() {
             .on(GRAPH, &site, graph_error(403, "accessDenied"))
             .await;
         let error = harness.run(&args).await.expect(1);
-        let words = "does not hold Sites.Read.All, which is needed for --library";
+        let words =
+            "does not hold Sites.Read.All, which matters if the target was given by --library";
         assert_eq!(error.stderr().contains(words), told, "{}", error.stderr());
 
         let root = json!({"siteCollection": {"hostname": TENANT}});

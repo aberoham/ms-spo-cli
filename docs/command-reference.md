@@ -184,7 +184,7 @@ Examples:
 Needs:
   access level   read
   Graph          Files.Read.All
-  Graph          Sites.Read.All, only for --library
+  Graph          Sites.Read.All, for --library
   and permission on the site or file itself
 'spo doctor --for "file list"' checks these for your sign-in.
 ```
@@ -208,8 +208,8 @@ Examples:
 Needs:
   access level   read
   Graph          Files.Read.All
-  Graph          Sites.Read.All, only for --library
-  SharePoint     AllSites.Read, only for the address of an open document
+  Graph          Sites.Read.All, for --library
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file get"' checks these for your sign-in.
 ```
@@ -232,8 +232,8 @@ Examples:
 Needs:
   access level   read
   Graph          Files.Read.All
-  Graph          Sites.Read.All, only for --library
-  SharePoint     AllSites.Read, only for the address of an open document
+  Graph          Sites.Read.All, for --library
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file versions"' checks these for your sign-in.
 ```
@@ -259,8 +259,8 @@ Examples:
 Needs:
   access level   read
   Graph          Files.Read.All
-  Graph          Sites.Read.All, only for --library
-  SharePoint     AllSites.Read, only for the address of an open document
+  Graph          Sites.Read.All, for --library
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file download"' checks these for your sign-in.
 ```
@@ -311,7 +311,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  SharePoint     AllSites.Read, only for the address of an open document
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file rename"' checks these for your sign-in.
 ```
@@ -335,7 +335,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  SharePoint     AllSites.Read, only for the address of an open document
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file move"' checks these for your sign-in.
 ```
@@ -361,7 +361,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  SharePoint     AllSites.Read, only for the address of an open document
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file copy"' checks these for your sign-in.
 ```
@@ -387,8 +387,8 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  Graph          Sites.Read.All, only for --library
-  SharePoint     AllSites.Read, only for the address of an open document
+  Graph          Sites.Read.All, for --library
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "file delete"' checks these for your sign-in.
 ```
@@ -437,7 +437,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  Graph          Sites.Read.All, only for --library
+  Graph          Sites.Read.All, for --library
   and permission on the site or file itself
 'spo doctor --for "folder delete"' checks these for your sign-in.
 ```
@@ -822,7 +822,7 @@ Examples:
 Needs:
   access level   read
   Graph          Files.Read.All
-  Graph          Sites.Read.All, only for --library
+  Graph          Sites.Read.All, for --library
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "link list"' checks these for your sign-in.
@@ -854,8 +854,8 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  Graph          Sites.Read.All, only for --library
-  SharePoint     AllSites.Read, only for the address of an open document
+  Graph          Sites.Read.All, for --library
+  SharePoint     AllSites.Read, for the address of an open document
   and permission on the site or file itself
 'spo doctor --for "link create"' checks these for your sign-in.
 ```
@@ -880,7 +880,7 @@ Examples:
 Needs:
   access level   write
   Graph          Files.ReadWrite.All
-  Graph          Sites.Read.All, only for --library
+  Graph          Sites.Read.All, for --library
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "link revoke"' checks these for your sign-in.
@@ -909,8 +909,8 @@ Examples:
 
 Needs:
   access level   read
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access show"' checks these for your sign-in.
@@ -937,8 +937,8 @@ Examples:
 
 Needs:
   access level   read
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "access mine"' checks these for your sign-in.
@@ -995,8 +995,8 @@ Examples:
 
 Needs:
   access level   write
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access grant"' checks these for your sign-in.
@@ -1025,8 +1025,8 @@ Examples:
 
 Needs:
   access level   write
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access revoke"' checks these for your sign-in.
@@ -1051,8 +1051,8 @@ Examples:
 
 Needs:
   access level   write
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access break-inheritance"' checks these for your sign-in.
@@ -1077,8 +1077,8 @@ Examples:
 
 Needs:
   access level   write
-  Graph          Sites.Read.All, only for --library
-  Graph          Files.Read.All, only for a sharing link
+  Graph          Sites.Read.All, for --library
+  Graph          Files.Read.All, for a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access restore-inheritance"' checks these for your sign-in.

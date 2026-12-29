@@ -193,6 +193,8 @@ pub async fn run(
         site_facts = facts;
     }
 
+    // The requests may have renewed a token.
+    let credential = session.provider.credential().await;
     for need in capability::needs() {
         if doctor.need.is_none_or(|wanted| wanted == need) {
             let (status, evidence) =
@@ -819,7 +821,14 @@ fn with_a_plain_target(
         // A file can be shared with someone who may not open its site.
         (
             Status::Unknown,
-            "this site is closed to the account; single files in it may be shared".to_owned(),
+            format!(
+                "{}; single files in it may be shared",
+                match (site.graph, site.web) {
+                    (Status::Missing, Status::Missing) => "this site is closed to the account",
+                    (Status::Missing, _) => "Graph does not show this site",
+                    _ => "SharePoint does not show this site",
+                }
+            ),
         )
     }
 }
