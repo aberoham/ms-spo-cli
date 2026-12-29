@@ -207,9 +207,14 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     assert_eq!(access[0]["group"], "Finance Visitors");
     assert_eq!(access[2]["linkId"], LINK);
     // One link is on nothing that was met.
-    let lost = &answer["results"]["linksToNothingFound"];
+    let lost = &answer["results"]["linksNotSeenInUse"];
     assert_eq!(lost.as_array().unwrap().len(), 1, "{lost}");
     assert_eq!(lost[0]["itemId"], ITEM);
+    // Each guest once, however many ways in they have.
+    let guests = &answer["results"]["guests"];
+    assert_eq!(guests.as_array().unwrap().len(), 1, "{guests}");
+    assert_eq!(guests[0]["email"], "pat@fabrikam.example");
+    assert_eq!(guests[0]["places"], 3);
     // Nobody can tell whether a guest is in the team.
     let groups = &answer["results"]["groupsNotLookedInto"];
     assert_eq!(groups.as_array().unwrap().len(), 1, "{groups}");
@@ -228,8 +233,9 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
         .expect(0);
     let shown = run.stdout();
     assert!(shown.contains("Finance team"), "{shown}");
+    assert!(shown.contains("pat@fabrikam.example, 3 places"), "{shown}");
     assert!(
-        shown.contains("1, probably to something deleted"),
+        shown.contains("1, expired, to something deleted"),
         "{shown}"
     );
 }
@@ -343,4 +349,68 @@ async fn a_late_failure_keeps_what_was_found() {
     assert_eq!(found(&answer).len(), 2, "{answer:#}");
     let reasons = answer["outcome"]["reasons"].to_string();
     assert!(reasons.contains("the rest was not looked at"), "{reasons}");
+}
+
+/// Many links are read together. What does not come so is asked for alone, and
+/// nobody is lost.
+#[tokio::test]
+async fn groups_are_read_together_and_none_is_lost() {
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    let row = |id: u32| {
+        let title = link("Flexible");
+        json!({"Id": id, "RoleAssignments": [given(id + 20, &title, &title, 8, READ)]})
+    };
+    let mut last = row(4);
+    for group in 25..=28 {
+        let more = given(group, &link("Flexible"), &link("Flexible"), 8, READ);
+        last["RoleAssignments"].as_array_mut().unwrap().push(more);
+    }
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&[row(2), row(3), last]))
+        .await;
+    let select: Vec<String> = Member::SELECT
+        .split(',')
+        .map(|name| format!("Users%2F{name}"))
+        .collect();
+    let target = format!(
+        "{API}/sitegroups?$select=Id,{}&$expand=Users\
+         &$filter=Id%20eq%2022%20or%20Id%20eq%2023%20or%20Id%20eq%2024%20or%20Id%20eq%2025%20or%20Id%20eq%2026%20or%20Id%20eq%2027%20or%20Id%20eq%2028",
+        select.join(",")
+    );
+    let person = |id: u32, title: &str, login: &str| json!({"Id": id, "Title": title, "LoginName": login, "PrincipalType": 1});
+    // The first is there, the second is so large that it may be cut short, the
+    // third is missing, and of the last there is more.
+    let crowd: Vec<Value> = (100..200)
+        .map(|id| person(id, "Somebody", "i:0#.f|membership|somebody@contoso.example"))
+        .collect();
+    // One came twice, and one has a member whom nobody can name.
+    let empty = json!({"Id": 26, "Users": []});
+    let cut = json!({"Id": 28, "Users": [{"Title": "Pat", "LoginName": PAT}]});
+    let bare = json!({"Id": 28, "Users": []});
+    let nameless = json!({"Id": 27, "Users": [{"Title": "Pat", "LoginName": PAT}]});
+    let mut rest = json!({"Id": 25, "Users": []});
+    rest[format!("Users@{}", "odata.nextLink")] = json!("sitegroups(25)/users?$skiptoken=1");
+    let groups = [
+        json!({"Id": 22, "Users": [person(34, "Pat", PAT)]}),
+        json!({"Id": 23, "Users": crowd}),
+        rest,
+        json!({"Id": 26, "Users": [person(34, "Pat", PAT)]}),
+        empty,
+        bare,
+        cut,
+        nameless,
+    ];
+    harness.json(TENANT, &target, values(&groups)).await;
+    members(&harness, 23, &[(34, "Pat", PAT)]).await;
+    members(&harness, 24, &[(34, "Pat", PAT)]).await;
+    for group in 25..=28 {
+        members(&harness, group, &[(34, "Pat", PAT)]).await;
+    }
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let docs = "/sites/finance/Docs";
+    let wanted = [2, 3, 4, 4, 4, 4, 4].map(|id| format!("guest | link | {docs}/{id}.txt"));
+    assert_eq!(found(&answer)[1..], wanted);
+    assert_eq!(answer["results"]["guests"][0]["places"], 3);
 }

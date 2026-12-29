@@ -376,6 +376,11 @@ async fn what_people_outside_can_open() {
 }
 
 #[tokio::test]
+async fn links_for_guests_that_are_read_together() {
+    play("outside_people").await;
+}
+
+#[tokio::test]
 async fn an_app_signs_in() {
     play("sign_in").await;
 }

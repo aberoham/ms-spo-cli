@@ -504,6 +504,27 @@ pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<
         .await
 }
 
+/// These groups and who is in each, in one request.
+pub async fn groups_with_members(
+    transport: &Transport,
+    web: &Place,
+    ids: &[u32],
+    log: Log<'_>,
+) -> Result<Listing> {
+    let filter: Vec<String> = ids.iter().map(|id| format!("Id eq {id}")).collect();
+    let select: Vec<String> = Member::SELECT
+        .split(',')
+        .map(|name| format!("Users/{name}"))
+        .collect();
+    let query = [
+        ("$select", &*format!("Id,{}", select.join(","))),
+        ("$expand", "Users"),
+        ("$filter", &*filter.join(" or ")),
+    ];
+    let route = ReadRoute::Groups(web.clone());
+    transport.list(&route, &query, None, log).await
+}
+
 pub async fn group(
     transport: &Transport,
     web: &Place,

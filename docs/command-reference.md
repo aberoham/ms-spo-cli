@@ -1012,7 +1012,7 @@ Show what of a site is open to people outside the organisation, and how: the sit
 
 With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
 
-SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
+SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 

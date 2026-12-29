@@ -235,7 +235,9 @@ spo access outside /sites/finance --include-organization --json
 
 The table shows each guest, each link that opens for anyone, and each role given to everyone, with the file, folder, library or site that it opens. A guest in a group of the site shows once, at what the group may open. With `--include-organization` you also see links for the whole organisation, and roles given to everyone except guests.
 
-Two things need a second look. **Groups not looked into** are security groups and Microsoft 365 groups that have access; a team's guests are in such a group, and SharePoint does not show who is. **Links to nothing found** are links whose file was not met. Usually it was deleted, and a link for anyone works again if the file is restored. It can also be in a hidden list, in a subsite, or in a part that could not be read.
+Two things need a second look. **Groups not looked into** are security groups and Microsoft 365 groups that have access; a team's guests are in such a group, and SharePoint does not show who is. **Links not seen in use** are links that the site still has on record, but that gave no access to anything the command read. The link may have expired. Its file may have been deleted, and a link for anyone works again if the file is restored. It can also be in a hidden list, in a subsite, or in a part that could not be read.
+
+Above the table is one line for each guest, with the number of places listed for them. A folder counts once, whatever is in it. A large site takes many minutes. While the command reads who has access to files, folders and rows, it says every half minute or so how far it is. Run it on one site at a time: SharePoint makes two at once wait.
 
 To close a link, take its `linkId` from `--json` and use `spo link revoke <file> --id <linkId>`.
 
