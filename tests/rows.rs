@@ -661,6 +661,26 @@ async fn an_unclear_answer_about_people_and_lookups_stops_the_write() {
             json!({"OwnerId": {"results": [5]}}),
             "Owner=",
         ),
+        (
+            owner.clone(),
+            json!({"OwnerId": null, "Owner": {"Title": "Alex"}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": "Alex"}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": {"results": [{"Id": 5}]}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": [{"Id": 5, "Title": "Sam"}]}),
+            "Owner=",
+        ),
         (owner, json!({"OwnerId": ""}), "Owner="),
         (
             plain("Site"),

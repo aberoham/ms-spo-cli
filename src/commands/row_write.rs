@@ -946,24 +946,32 @@ fn said(value: &Value) -> String {
 }
 
 /// The ids that a row holds, with what they stand for if the row says it.
-/// None if the row contradicts itself.
+/// None if the row contradicts itself or says it in an unknown form.
 fn said_reference(ids: &Value, row: &Value, part: &ODataField) -> Option<String> {
     let listed = |value: &Value| match value {
         Value::Null => Vec::new(),
         Value::Array(all) => all.clone(),
         one => vec![one.clone()],
     };
-    let ids = listed(ids);
     let (column, name) = part.as_str().split_once('/')?;
-    let shown: Vec<(u64, Option<Value>)> = listed(row.get(column).unwrap_or(&Value::Null))
-        .iter()
-        .filter_map(|one| Some((one.get("Id")?.as_u64()?, one.get(name).cloned())))
-        .collect();
-    if shown
-        .iter()
-        .any(|(id, _)| !ids.iter().any(|known| known.as_u64() == Some(*id)))
-    {
+    let expanded = row.get(column).unwrap_or(&Value::Null);
+    if expanded.is_array() && !ids.is_array() && !ids.is_null() {
         return None;
+    }
+    let ids = listed(ids);
+    let mut shown: Vec<(u64, Option<Value>)> = Vec::new();
+    for one in listed(expanded) {
+        let one = one.as_object()?;
+        // Nobody, or somebody of whom nothing is shown.
+        if one.values().all(Value::is_null) {
+            continue;
+        }
+        let id = one.get("Id")?.as_u64()?;
+        let held = ids.iter().any(|known| known.as_u64() == Some(id));
+        if !held || shown.iter().any(|(other, _)| *other == id) {
+            return None;
+        }
+        shown.push((id, one.get(name).cloned()));
     }
     if ids.is_empty() {
         return Some("empty".to_owned());
@@ -1027,10 +1035,16 @@ fn link(text: &str) -> Option<Value> {
     let (address, shown) = text.split_once(' ').unwrap_or((text, ""));
     let url = url::Url::parse(address).ok()?;
     let web = matches!(url.scheme(), "https" | "http") && url.has_host();
+    // The parser would also mend `https:/` and turn a backslash.
+    let whole = address.split_once("://").is_some_and(|(scheme, rest)| {
+        scheme.eq_ignore_ascii_case(url.scheme()) && !rest.starts_with('/')
+    });
     // The parser would pass over a line end or a tab inside it.
-    let plain = !address.chars().any(|c| c.is_whitespace() || c.is_control());
+    let plain = !address
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '\\');
     let shown = if shown.is_empty() { address } else { shown };
-    (web && plain).then(|| json!({"Url": address, "Description": shown}))
+    (web && whole && plain).then(|| json!({"Url": address, "Description": shown}))
 }
 
 /// A number that SharePoint, which keeps 15 digits (Docs), can hold as typed.
@@ -1215,6 +1229,9 @@ mod tests {
         assert_eq!(value("URL", ""), Ok(Value::Null));
         for bad in [
             "contoso.example",
+            "https:contoso.example/a",
+            "https:/contoso.example/a",
+            "https:\\\\contoso.example/a",
             "javascript:alert(1)",
             "/sites/a",
             "https://",
