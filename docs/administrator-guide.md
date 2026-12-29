@@ -226,6 +226,19 @@ spo admin settings set --setting isLoopEnabled=false
 
 A list value replaces the existing list; separate items with commas. The plan prints old values, new values, and the undo command. If Microsoft did not send an old value, the plan warns you and has no undo command. You cannot set `idleSessionSignOut` with `spo`.
 
+## See what is open to people outside
+
+```sh
+spo access outside /sites/finance
+spo access outside /sites/finance --include-organization --json
+```
+
+The table shows each guest, each link that opens for anyone, and each role given to everyone, with the file, folder, library or site that it opens. A guest in a group of the site shows once, at what the group may open. With `--include-organization` you also see links for the whole organisation, and roles given to everyone except guests.
+
+Two things need a second look. **Groups not looked into** are security groups and Microsoft 365 groups that have access; a team's guests are in such a group, and SharePoint does not show who is. **Links to nothing found** are links whose file was not met. Usually it was deleted, and a link for anyone works again if the file is restored. It can also be in a hidden list, in a subsite, or in a part that could not be read.
+
+To close a link, take its `linkId` from `--json` and use `spo link revoke <file> --id <linkId>`.
+
 ## Repair a library cut off by a sharing link
 
 Observed behaviour: after the first sharing link on a file or folder, the whole library gained permissions of its own that nobody asked for. Roles granted on the site later did not reach that library, and revoking the link did not undo the break.

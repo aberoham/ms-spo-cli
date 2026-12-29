@@ -202,6 +202,13 @@ or full control of the selected site, and the right to see permissions, which ow
 shows Limited Access entries, which are hidden by default.
 .It Cm access mine Ar target
 Show the signed-in account's effective permissions on a site, library, folder, file or list; tenant policies can still refuse what a permission allows.
+.It Cm access outside Ar site Oo Fl Fl include\-organization Oc
+Show what of
+.Ar site
+is open to people outside the organisation: guests, links that open for anyone, and roles given to everyone.
+.Fl Fl include\-organization
+also shows what is open to the whole organisation.
+Groups of the directory that have access are named, because a guest can be in one.
 .It Cm access broken Ar site Oo Fl Fl list Ar list Oc Oo Fl Fl include\-hidden Oc
 List objects on
 .Ar site

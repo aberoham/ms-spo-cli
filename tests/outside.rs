@@ -1,0 +1,346 @@
+//! `access outside`, whole, against mock hosts.
+
+mod support;
+
+use ms_spo_cli::model::access::Assignment;
+use ms_spo_cli::model::group::{Group, Member};
+use ms_spo_cli::token::Access;
+use serde_json::{json, Value};
+use support::*;
+
+const API: &str = "/sites/finance/_api/web";
+const LIST: &str = "00000000-0000-4000-8000-000000000071";
+const PAT: &str = "i:0#.f|membership|pat_fabrikam.example#ext#@contoso.onmicrosoft.com";
+const LINK: &str = "00000000-0000-4000-8000-000000000061";
+const ITEM: &str = "00000000-0000-4000-8000-000000000062";
+
+fn given(id: u32, title: &str, login: &str, kind: u32, role: (&str, u32)) -> Value {
+    json!({"PrincipalId": id,
+           "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+           "RoleDefinitionBindings": [{"Id": role.1, "Name": role.0, "RoleTypeKind": role.1}]})
+}
+
+const READ: (&str, u32) = ("Read", 2);
+const LIMITED: (&str, u32) = ("Limited Access", 1);
+
+fn link(kind: &str) -> String {
+    format!("SharingLinks.{ITEM}.{kind}.{LINK}")
+}
+
+fn values(values: &[Value]) -> Value {
+    json!({ "value": values })
+}
+
+/// The rows of the library that were asked about, with what was given on each.
+fn batch(ids: &[u32]) -> String {
+    let select: Vec<String> = Assignment::SELECT
+        .split(',')
+        .map(|name| format!("RoleAssignments%2F{}", name.replace('/', "%2F")))
+        .collect();
+    let filter: Vec<String> = ids.iter().map(|id| format!("Id%20eq%20{id}")).collect();
+    format!(
+        "{API}/lists(guid'{LIST}')/items?$top={}&$select=Id,{}\
+         &$expand=RoleAssignments%2FMember,RoleAssignments%2FRoleDefinitionBindings&$filter={}",
+        ids.len(),
+        select.join(","),
+        filter.join("%20or%20")
+    )
+}
+
+/// A site with one library of four files, three with permissions of their own.
+async fn site(harness: &Harness, on_the_site: &[Value], administers: bool) {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let given = |at: &str| {
+        format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
+    };
+    harness.json(TENANT, &given(API), values(on_the_site)).await;
+    let docs = format!("{API}/GetList('%2Fsites%2Ffinance%2FDocs')");
+    let everyone = given_to_everyone();
+    harness
+        .json(TENANT, &given(&docs), values(&[everyone]))
+        .await;
+    let groups = [
+        json!({"Id": 5, "Title": "Finance Visitors"}),
+        json!({"Id": 21, "Title": link("AnonymousView")}),
+        json!({"Id": 22, "Title": link("Flexible")}),
+        json!({"Id": 23, "Title": link("OrganizationEdit")}),
+        json!({"Id": 24, "Title": link("AnonymousEdit")}),
+    ];
+    let target = format!("{API}/sitegroups?$select={}", Group::SELECT);
+    harness.json(TENANT, &target, values(&groups)).await;
+    let users = [
+        json!({"Id": 1, "Title": "Alex Wilber", "Email": ALEX, "PrincipalType": 1,
+               "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": true}),
+        json!({"Id": 34, "Title": "Pat", "Email": "pat@fabrikam.example", "LoginName": PAT,
+               "PrincipalType": 1, "IsSiteAdmin": false}),
+    ];
+    let target = format!("{API}/siteusers?$select={}", Member::SELECT);
+    harness.json(TENANT, &target, values(&users)).await;
+    let target = format!("{API}?$select=HasUniqueRoleAssignments");
+    let own = json!({"HasUniqueRoleAssignments": true});
+    harness.json(TENANT, &target, own).await;
+    let target = format!(
+        "{API}/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+         LastItemModifiedDate,RootFolder%2FServerRelativeUrl,HasUniqueRoleAssignments\
+         &$expand=RootFolder&$filter=Hidden%20eq%20false"
+    );
+    let list = json!({"Id": LIST, "Title": "Docs", "BaseType": 1, "ItemCount": 4,
+                      "Hidden": false, "HasUniqueRoleAssignments": true,
+                      "RootFolder": {"ServerRelativeUrl": "/sites/finance/Docs"}});
+    harness.json(TENANT, &target, values(&[list])).await;
+    let target = format!("{API}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    let me = json!({"Id": 1, "IsSiteAdmin": administers});
+    harness.json(TENANT, &target, me).await;
+    let rows: Vec<Value> = (1..=4)
+        .map(|id| {
+            json!({"Id": id, "FileRef": format!("/sites/finance/Docs/{id}.txt"),
+                   "FileSystemObjectType": 0, "HasUniqueRoleAssignments": id > 1})
+        })
+        .collect();
+    let target = format!(
+        "{API}/lists(guid'{LIST}')/items?$top=500\
+         &$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments"
+    );
+    harness.json(TENANT, &target, values(&rows)).await;
+}
+
+fn given_to_everyone() -> Value {
+    given(7, "Everyone", "c:0(.s|true", 4, READ)
+}
+
+fn files() -> Vec<Value> {
+    let row = |id: u32, given: &[Value]| json!({"Id": id, "RoleAssignments": given});
+    vec![
+        row(
+            2,
+            &[
+                given(21, &link("AnonymousView"), &link("AnonymousView"), 8, READ),
+                // What stands for the same link, and says nothing new.
+                given(
+                    40,
+                    "SLinkClaim.a.b",
+                    &format!("c:0u.c|tenant|a.{}", LINK.replace('-', "")),
+                    4,
+                    READ,
+                ),
+                given(5, "Finance Visitors", "Finance Visitors", 8, LIMITED),
+            ],
+        ),
+        row(
+            3,
+            &[given(22, &link("Flexible"), &link("Flexible"), 8, READ)],
+        ),
+        row(
+            4,
+            &[
+                given(34, "Pat", PAT, 1, READ),
+                given(
+                    23,
+                    &link("OrganizationEdit"),
+                    &link("OrganizationEdit"),
+                    8,
+                    READ,
+                ),
+            ],
+        ),
+    ]
+}
+
+async fn members(harness: &Harness, group: u32, people: &[(u32, &str, &str)]) {
+    let people: Vec<Value> = people
+        .iter()
+        .map(|(id, title, login)| {
+            json!({"Id": id, "Title": title, "LoginName": login, "PrincipalType": 1})
+        })
+        .collect();
+    let target = format!("{API}/sitegroups({group})/users?$select={}", Member::SELECT);
+    harness.json(TENANT, &target, values(&people)).await;
+}
+
+/// Audience, way and place of each entry.
+fn found(answer: &Value) -> Vec<String> {
+    answer["results"]["access"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            format!(
+                "{} | {} | {}",
+                one["audience"].as_str().unwrap(),
+                one["via"].as_str().unwrap(),
+                one["path"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let team = "c:0o.c|federateddirectoryclaimprovider|00000000-0000-4000-8000-000000000003";
+    let on_the_site = [
+        given(5, "Finance Visitors", "Finance Visitors", 8, READ),
+        given(8, "Finance team", team, 4, READ),
+    ];
+    site(&harness, &on_the_site, true).await;
+    let alex = format!("i:0#.f|membership|{ALEX}");
+    members(&harness, 5, &[(1, "Alex Wilber", &alex), (34, "Pat", PAT)]).await;
+    members(&harness, 22, &[(1, "Alex Wilber", &alex), (34, "Pat", PAT)]).await;
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&files()))
+        .await;
+
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let docs = "/sites/finance/Docs";
+    let outside = [
+        "guest | group | /sites/finance".to_owned(),
+        format!("everyone, guests included | direct | {docs}"),
+        format!("anyone with the link | link | {docs}/2.txt"),
+        format!("guest | link | {docs}/3.txt"),
+        format!("guest | direct | {docs}/4.txt"),
+    ];
+    assert_eq!(found(&answer), outside);
+    let access = &answer["results"]["access"];
+    // A role comes without the address, and the users of the site have it.
+    assert_eq!(access[4]["email"], "pat@fabrikam.example");
+    assert_eq!(access[0]["group"], "Finance Visitors");
+    assert_eq!(access[2]["linkId"], LINK);
+    // One link is on nothing that was met.
+    let lost = &answer["results"]["linksToNothingFound"];
+    assert_eq!(lost.as_array().unwrap().len(), 1, "{lost}");
+    assert_eq!(lost[0]["itemId"], ITEM);
+    // Nobody can tell whether a guest is in the team.
+    let groups = &answer["results"]["groupsNotLookedInto"];
+    assert_eq!(groups.as_array().unwrap().len(), 1, "{groups}");
+    assert_eq!(groups[0]["title"], "Finance team");
+    assert_eq!(answer["outcome"]["complete"], Value::Null);
+
+    let args = [&args[..], &["--include-organization"]].concat();
+    let answer = harness.run(&args).await.expect(0).json();
+    let with_link = format!("the organization, with the link | link | {docs}/4.txt");
+    assert_eq!(found(&answer).len(), 6);
+    assert!(found(&answer).contains(&with_link), "{answer:#}");
+
+    let run = harness
+        .run(&["access", "outside", "/sites/finance"])
+        .await
+        .expect(0);
+    let shown = run.stdout();
+    assert!(shown.contains("Finance team"), "{shown}");
+    assert!(
+        shown.contains("1, probably to something deleted"),
+        "{shown}"
+    );
+}
+
+#[tokio::test]
+async fn a_site_without_guests_says_so_only_when_all_was_seen() {
+    // A file that does not come back in the answer was not looked at.
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    members(&harness, 22, &[]).await;
+    let mut rows = files();
+    rows.pop();
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(4).json();
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("for 1 entries"), "{reasons}");
+
+    // Neither were lists that SharePoint leaves out.
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], false).await;
+    members(&harness, 22, &[]).await;
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&files()))
+        .await;
+    let answer = harness.run(&args).await.expect(4).json();
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("left out whole lists"), "{reasons}");
+
+    // A list that is refused is named, and the rest is told.
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    let refused = sharepoint_error(
+        500,
+        "-2147024860, Microsoft.SharePoint.SPQueryThrottledException",
+    );
+    harness.on(TENANT, &batch(&[2, 3, 4]), refused).await;
+    let answer = harness.run(&args).await.expect(4).json();
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("3 files, folders or rows"), "{reasons}");
+    assert_eq!(found(&answer).len(), 1);
+}
+
+/// What cannot be placed is told, and never passed over.
+#[tokio::test]
+async fn what_it_cannot_place_is_not_an_all_clear() {
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let one = |row: Value| {
+        let mut rows = files();
+        for other in &mut rows {
+            other["RoleAssignments"] = json!([]);
+        }
+        rows[0]["RoleAssignments"] = json!([row]);
+        values(&rows)
+    };
+    let mut nameless = given(34, "Pat", PAT, 1, READ);
+    nameless["Member"]["LoginName"] = Value::Null;
+    let mut stranger = nameless.clone();
+    stranger["Member"]["Id"] = json!(99);
+    let new_kind = given(25, &link("FlexibleNew"), &link("FlexibleNew"), 8, READ);
+    let claim = given(40, "SLinkClaim.a.b", "c:0u.c|tenant|a.0000", 4, READ);
+    let file = "/sites/finance/Docs/2.txt";
+    for (row, code, wanted) in [
+        // The users of the site say who it is.
+        (nameless, 0, format!("guest | direct | {file}")),
+        (stranger, 4, String::new()),
+        (
+            new_kind,
+            0,
+            format!("a link, for whom is not known | link | {file}"),
+        ),
+        // Without the link's own group, this is all that shows it.
+        (claim, 0, format!("anyone with the link | link | {file}")),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        site(&harness, &[], true).await;
+        harness.json(TENANT, &batch(&[2, 3, 4]), one(row)).await;
+        let answer = harness.run(&args).await.expect(code).json();
+        let found = found(&answer);
+        assert_eq!(found.get(1).cloned().unwrap_or_default(), wanted);
+    }
+
+    // With a table too, the reader learns which groups were not looked into.
+    let harness = Harness::signed_in(Access::Read).await;
+    let auditors = "c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
+    let on_the_site = [given(8, "Auditors", auditors, 4, READ)];
+    site(&harness, &on_the_site, true).await;
+    let rows: Vec<Value> = (2..=4)
+        .map(|id| json!({"Id": id, "RoleAssignments": []}))
+        .collect();
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let run = harness.run(&["access", "outside", "/sites/finance", "--plain"]);
+    let told = run.await.expect(0).stderr();
+    assert!(told.contains("a guest can be in one"), "{told}");
+}
+
+/// Minutes of reading are not thrown away for what fails at the end.
+#[tokio::test]
+async fn a_late_failure_keeps_what_was_found() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let on_the_site = [given(34, "Pat", PAT, 1, READ)];
+    site(&harness, &on_the_site, true).await;
+    let gone = sharepoint_error(410, "-1, System.Exception");
+    harness.on(TENANT, &batch(&[2, 3, 4]), gone).await;
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(4).json();
+    assert_eq!(found(&answer).len(), 2, "{answer:#}");
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("the rest was not looked at"), "{reasons}");
+}

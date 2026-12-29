@@ -140,7 +140,7 @@ spo --account admin@contoso.example doctor     # for one command
 | `admin-read` | as `read`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 | `admin` | as `write`, and `SharePointTenantSettings.Read.All` | `AllSites.FullControl` |
 
-`access show`, `group member add` and `remove`, and the `access` commands that write also need
+`access show`, `access outside`, `group member add` and `remove`, and the `access` commands that write also need
 `AllSites.FullControl` ([sources](api-notes.md#which-permission-is-enough)). If you want to use them, an
 administrator adds it in the Entra admin center, in place of `AllSites.Read` or `AllSites.Write`, and grants
 consent. The script adds it only for `admin-read` and `admin`. Your level stays `read` or `write`, and you
@@ -217,6 +217,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access show` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access mine` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
+| `access outside` | `read` | – | `AllSites.FullControl` | – | yes |
 | `access grant` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access revoke` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access break-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
