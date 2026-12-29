@@ -78,7 +78,8 @@ class Recorder:
 
     def response(self, flow):
         host = flow.request.pretty_host
-        identity = host == "login.microsoftonline.com" and flow.request.path.endswith("/oauth2/v2.0/token")
+        # A renewal comes in any scenario, whenever a token is old. Only this one is about it.
+        identity = OUT.name == "sign_in" and host == "login.microsoftonline.com" and flow.request.path.endswith("/oauth2/v2.0/token")
         if not identity and host != "graph.microsoft.com" and not host.endswith(".sharepoint.com"):
             return
         if identity:

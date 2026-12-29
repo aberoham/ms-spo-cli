@@ -20,7 +20,7 @@ from pathlib import Path
 
 import clean
 
-IDS = re.compile(r"b(?:!|%21)made-up-drive-\d+|01MADEUPITEM\d+|00000000-0000-[0-9a-f-]+|u![\w-]+|\(\d+\)|made-up-[\w-]*\d+",
+IDS = re.compile(r"b(?:!|%21)made-up-drive-\d+|01MADEUPITEM\d+|00000000-0000-[0-9a-f-]+|u![\w-]+|\(\d+\)|made-up-[\w-]*\d+|aTowaS50[\w-]+",
                  re.I)
 KINDS = {dict: "object", list: "list", str: "text", bool: "yes/no", int: "number", float: "number", type(None): "null"}
 
@@ -30,6 +30,11 @@ def route(exchange):
     path = re.sub(r"'[^']*'", "'…'", path.replace("%27", "'"))
     path = re.sub(r":/.*?(:/|$)", r":/…\1", path)
     query = IDS.sub("ID", urllib.parse.unquote(exchange["target"].partition("?")[2]))
+    # Which rows, and so how many, is not the same twice. `$top` has to fit them.
+    rows = len(re.findall(r"Id eq \d+", query))
+    if rows:
+        query = query.replace(f"$top={rows}&", "$top=N&", 1)
+        query = re.sub(r"Id eq \d+(?: or Id eq \d+)*", "Id eq N", query)
     query = "&".join(part for part in query.split("&") if not part.startswith("tempauth="))
     return f"{exchange['method']} {exchange['host']}{path}{'?' if query else ''}{query}"
 

@@ -298,9 +298,10 @@ def reading(spo):
 
 def search(spo):
     """What Microsoft's search finds. A tenant made that day answers HTTP 500."""
-    spo("search", "Live")
+    # The index can count more than it sends, and `spo` then exits 4.
+    spo("search", "Live", expect=(0, 4))
     spo("search", "Live", "--limit", "3")
-    spo("search", "Live", "--limit", "200")
+    spo("search", "Live", "--limit", "200", expect=(0, 4))
     spo("search", "nothing-has-this-name", "--limit", "200")
 
 
