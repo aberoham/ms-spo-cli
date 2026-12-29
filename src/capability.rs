@@ -310,7 +310,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         causes.push(format!("the account does not have the role {role}"));
     }
     if need.per_site {
-        causes.push("the account has no permission on this site or file".to_owned());
+        causes.push(
+            if sufficient == SHAREPOINT_ADMIN {
+                "the account may not see or change who has access there"
+            } else {
+                "the account has no permission on this site or file"
+            }
+            .to_owned(),
+        );
         if scope.to_ascii_lowercase().contains(".selected")
             && need.is_held(scope, sufficient) != Some(true)
         {

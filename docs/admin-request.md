@@ -24,7 +24,7 @@ already reach. These permissions do not give me access to any site.
 | Microsoft Graph | `Sites.Read.All` | find sites and read their properties |
 | Microsoft Graph | `Files.Read.All` | list and download files I can open |
 | Microsoft Graph | `offline_access`, `openid`, `profile` | stay signed in, and know which account it is |
-| SharePoint | `AllSites.Read` | read lists, and who has access to a site, as far as I may see it |
+| SharePoint | `AllSites.Read` | read lists, and my own permissions on a site |
 
 **What it does not ask for.** No application permissions, no client secret or certificate, and no
 write permission. The tool's commands that change anything refuse to run with this sign-in.
@@ -60,7 +60,7 @@ write with this sign-in.
 | API | Delegated permission | Why |
 |---|---|---|
 | Microsoft Graph | `SharePointTenantSettings.Read.All` | read tenant-wide settings |
-| SharePoint | `AllSites.FullControl`, in place of `AllSites.Read` | sign in to the `-admin` host (an Assumption: `docs/SPEC.md` Q4) |
+| SharePoint | `AllSites.FullControl`, in place of `AllSites.Read` | use the `-admin` host (Docs) |
 
 `AllSites.FullControl` is a broad permission to agree to, although it still gives you nothing beyond
 your own rights, and the tool refuses to change anything with this sign-in. Ask for it only if you need it.
@@ -81,9 +81,9 @@ Keep the Graph read permissions. Without them an ordinary sign-in, which only re
 If you also hold a SharePoint administration role, ask for `ACCESS=admin`, which covers both sections.
 The script replaces the list of permissions in the registration with those of the level that it is given.
 
-To change permissions or the members of SharePoint groups as well, `spo` asks for the SharePoint
-delegated permission `AllSites.FullControl` in place of `AllSites.Write` (an Assumption: Q23 and Q24 in
-`docs/api-notes.md`). `ACCESS=write` does not add it. An administrator adds it in the Entra admin center
+To see who has access to a site, or to change permissions or the members of SharePoint groups, `spo` asks
+for the SharePoint delegated permission `AllSites.FullControl` in place of `AllSites.Read` or
+`AllSites.Write` ([sources](api-notes.md#which-permission-is-enough)). `ACCESS=write` does not add it. An administrator adds it in the Entra admin center
 and grants consent. If the script is run again with `ACCESS=write` later, add it again.
 
 ## If the app exists already

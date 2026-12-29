@@ -203,6 +203,32 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 
+## Which permission is enough
+
+Microsoft publishes no list of permissions for each address of SharePoint's REST interface. Most of the answer
+follows from three things that it does publish, with the links in
+[the research notes](research/sharepoint-platform.md#which-permission-each-sharepoint-call-needs):
+
+- Of the usual levels, only Full Control has *Enumerate Permissions* and *Manage Permissions* (Docs, for
+  SharePoint Server). On publishing sites, Manage Hierarchy has them too.
+- The rights of an app, Read, Write, Manage and Full Control, match the levels Read, Contribute, Design and
+  Full Control (Docs, for SharePoint add-ins).
+- A request works only if the person and the app both have the right (Docs, for add-ins).
+
+That the same holds for the `AllSites.*` permissions of Entra is Derived. Other projects and the one 403 below
+fit it. For an app, `Sites.FullControl.All` goes with `AllSites.FullControl`, and so on. Look here and in the
+sources before you plan a live test.
+
+| What is asked | Permission of the app | Evidence |
+|---|---|---|
+| Who was given what (`RoleAssignments`) | `AllSites.FullControl` | Derived; cli-microsoft365 for a file and a row (Community). Observed: 403 with `AllSites.Read`, on a site where the same account has full control in a browser. That full control is enough has not been seen |
+| `HasUniqueRoleAssignments`, one's own `EffectiveBasePermissions` | `AllSites.Read` | Observed |
+| Groups and their members, read | `AllSites.Read` | cli-microsoft365 (Community). The groups: Observed |
+| Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
+| Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
+| The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host |
+| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community) |
+
 ## Where the code accepts more than one answer
 
 | Matter | What the code does | How to see which it was |
@@ -249,10 +275,10 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 
 | Question | How to find out | Answer |
 |---|---|---|
-| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | In part. `/_api/web/currentuser` on `-admin` answered 200 to an account with Global Reader and without SharePoint Administrator. No tenant data was asked for there |
+| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | In part. `/_api/web/currentuser` on `-admin` answered 200 to an account with Global Reader and without SharePoint Administrator. No tenant data was asked for there. Microsoft's page on roles gives Global Reader the "Read APIs" of SharePoint (Docs) |
 | Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Archived, on two sites: 423 from Graph, `notAllowed` with the inner code `resourceLocked`, and 403 without a body from SharePoint. Read-only, on one: 200 from both. Locked against everybody: not seen |
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
-| Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | |
+| Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | Microsoft names `AllSites.FullControl` (Docs) |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | |
 | Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | `High` 2147483647 and `Low` 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks the bit 262144, `AddAndCustomizePages` |
 | Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it. OneDrive: not seen |
@@ -267,8 +293,8 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q20 Does an app sign in with its certificate, and what do `/_api/web/currentuser` and the `-admin` host answer it? | `spo auth login --certificate`, then `spo doctor`, with an app for `Sites.Selected` | |
 | Q21 Do the row writes work as written above? Is the version in the `ETag` header? Is a missing row a 404? Does a date come back in the form in which it was sent? | In a list made for tests: `spo item create`, `item set`, `item delete`, each with `--verbose --json` |  Yes, for text, choice, number, yes/no and date columns of one list (Observed): 201 for a new row, 204 for a change, 200 for a delete, and then 404 `-2130575338`. A date comes back as it was sent, and an emptied column as null. Of four changes at the same time one was stored and three got 412. In a library, the title of a file was written and emptied, and each time the file got a new version in its ETag (Observed). Not seen: the other columns of a file, currency, a list with its own formulas |
 | Q22 Do links work as written above? Is the end that was asked for the one that is shown? Does the item always get permissions of its own, which `link revoke` relies on? | On a made-up file: `spo access mine`, `spo link create`, `spo link list --json`, `spo link revoke`, `spo access broken` |  On a file, by an account that may not manage permissions: links for the organisation were made, one with an end, which was then shown, and revoked. The file had permissions of its own by then (Observed). On a folder, a link for the organisation was made, given again when asked for a second time, and revoked. Graph shows it on a file in the folder too, with an empty `inheritedFrom`, although its documentation says that SharePoint does not send that; `link revoke` on that file sent nothing and said to name the folder (Observed). Not seen: links for anyone, whether the end is kept exactly |
-| Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | |
-| Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? Does what is below and has permissions of its own keep them? Does a row give its `GUID` when asked by path? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` |  Reading a file's `GUID` by its path works (Observed). An account without `ManagePermissions` got a 403 when it read who was given what, and nothing was sent (Observed). The least permission is still not known |
+| Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | From other projects: `AllSites.FullControl`; see "Which permission is enough". The rest is open |
+| Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? Does what is below and has permissions of its own keep them? Does a row give its `GUID` when asked by path? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` |  Reading a file's `GUID` by its path works (Observed). An account without `ManagePermissions` got a 403 when it read who was given what, and nothing was sent (Observed). From other projects: `AllSites.FullControl`; see "Which permission is enough" |
 | Q25 Does a link for named people work with one request? Under which address does Graph name them, is whoever made it among them, and does an equal link take on new people? | On a made-up file: `spo link create --scope people --to` your own address, with `--verbose --json` |  Yes, for one person, the maker of the link, on one file (Observed): 201, and the link names exactly them. Graph gives the address that was asked for as the login name, and `email` can be another one. An equal link gives the first one again, with a 200. Revoking it: 204, then 404. Not seen: several people, a guest, an equal link for other people, whether the maker is named too when it is for somebody else |
 | Q26 Does `getAllSites` send OneDrive sites and subsites, how does it name the next page, and what does an app for `Sites.Selected` get? | Signed in as an app: `spo admin site list --with-onedrive --json --verbose` | |
 | Q27 Are people, lookups, links and several choices written, read back and emptied as described above? | In a list made for tests, with such columns: `spo item create` and `item set`, with `--verbose --json` | Yes, in one list (Observed). More than one person and a lookup to another list were not tried |

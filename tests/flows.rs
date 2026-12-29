@@ -2283,7 +2283,18 @@ async fn permissions_that_are_refused_are_an_error() {
         .mount(&harness.tenant)
         .await;
     let run = harness.run(&["access", "show", SITE, "--json"]).await;
-    assert_eq!(run.expect(1).json()["error"]["code"], "AccessDenied");
+    let error = run.expect(1).json()["error"].clone();
+    assert_eq!(error["code"], "AccessDenied");
+    // To read this takes more than the rest of what `read` can do.
+    let message = error["message"].to_string();
+    assert!(
+        message.contains("does not hold AllSites.FullControl"),
+        "{message}"
+    );
+    assert!(
+        message.contains("may not see or change who has access"),
+        "{message}"
+    );
 }
 
 fn search_body(query: &str, from: usize, size: usize, newest_first: bool) -> Value {

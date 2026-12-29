@@ -34,7 +34,7 @@ const fn need(command: &'static str) -> Need {
         access: Access::Write,
         resources: &[Resource::Tenant],
         graph: &[],
-        // To manage who has access (Assumption, Q4).
+        // To manage who has access (Derived, Q24).
         sharepoint: SHAREPOINT_ADMIN,
         role: None,
         per_site: true,

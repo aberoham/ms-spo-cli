@@ -119,6 +119,18 @@ RAC/RCD need SharePoint Advanced Management licensing (a Copilot licence in the 
 - **Deleted sites** kept 93 days; other group resources only 30. Docs: L/sharepoint/delete-site-collection.
 - **Intersection rule**: delegated access = app permission ∩ user permission; app-only = app permission alone. Docs: permissions-selected-overview.
 
+### Which permission each SharePoint call needs
+Read on 2026-12-28.
+
+- Permission levels: of those on a team site, only Full Control has Enumerate Permissions and Manage Permissions; Manage Hierarchy, on publishing sites, has them too. Docs, for SharePoint Server 2013 to Subscription Edition: https://learn.microsoft.com/en-us/sharepoint/sites/user-permissions-and-permission-levels
+- App rights Read, Write, Manage, FullControl "correspond to the default user permission levels of SharePoint: Reader, Contributor, Designer, and Full Control". Docs, for add-ins, which ended in SharePoint Online on 2026-04-02: https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/add-in-permissions-in-sharepoint
+- User and app must both have the permission. Docs, for add-ins: https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/add-in-authorization-policy-types-in-sharepoint
+- Admin APIs on behalf of a user: `AllSites.FullControl`; without one: `Sites.FullControl.All`. Docs: https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization
+- Role assignments: `AllSites.Read` and `AllSites.Manage` got 403, `AllSites.FullControl` with an owner worked, and with a member got 403. Community: https://robwindsor.hashnode.dev/sharepoint-rest-api-working-with-permissions
+- Role assignments: 403 with anything but FullControl. Community: https://docs.glean.com/connectors/native/sharepoint/security/faq
+- cli-microsoft365 at e824287b names `AllSites.FullControl` for `file roleassignment list`, `listitem get --withPermissions`, `group member add` and `remove`, and every command that changes roles or inheritance. `file get`, `folder get` and `list get` name `AllSites.Read` and do not mention their `--withPermissions`. Community.
+- office365-rest-python-client at 371c3d6f declares read for `get_role_assignments` and manage for changing them, without a test that shows it. Community.
+
 ### Persona x operation
 D = documented; I = inferred from the rules above, not tested. 403 v 404 for unauthorised objects is not documented for SharePoint; Graph's error page only gives generic meanings.
 
@@ -130,7 +142,7 @@ D = documented; I = inferred from the rules above, not tested. 403 v 404 for una
 | Discover sites by search | Trimmed results (D) | Trimmed (D) | Trimmed, not tenant-wide (I) | Trimmed (I) | Read.All sees all content (D) | Unknown |
 | Read tenant settings, Graph | No (D) | No (D) | Yes (D) | Yes (D) | SharePointTenantSettings.Read.All (D) | No (D) |
 | Write tenant settings | No (D) | No (D) | Yes (D) | No (D) | ReadWrite.All (D) | No (D) |
-| SharePoint groups, role assignments (REST) | Limited read (I) | Yes (D) | After adding self as site admin (D) | No (I) | Cert + FullControl (I) | Cert + fullcontrol grant (I) |
+| SharePoint groups, role assignments (REST). For role assignments the app needs `AllSites.FullControl` (Community) | Limited read (I) | Yes (D) | After adding self as site admin (D) | No (I) | Cert + FullControl (I) | Cert + fullcontrol grant (I) |
 | Quota, lock, site sharing, deleted sites (-admin) | No (D) | No (D) | Yes (D) | Read only (I) | Cert + FullControl (Community) | No (I) |
 | Grant app to site | No (D) | No unless also admin (D) | Yes, and must be a site member (D) | No (I) | FullControl.All (D) | No at site level (D); yes for lists/items if owner/fullcontrol (D) |
 | SharePoint REST using a client secret | n/a | n/a | n/a | n/a | Rejected (D) | Rejected (D) |

@@ -875,7 +875,7 @@ Show who can reach a site, library, folder, file or list: their rights, every wa
 
 A security group or Microsoft 365 group is shown as one entry; the people in it are not. A sharing link is an entry of its own, which says who can use it, beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, and may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+SharePoint shows this only to somebody who may see permissions, such as an owner of the site, and only if spo was granted full control. It may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
 
 | Option | |
 |---|---|
@@ -894,7 +894,7 @@ Needs:
   access level   read
   Graph          Sites.Read.All, only for --library
   Graph          Files.Read.All, only for a sharing link
-  SharePoint     AllSites.Read
+  SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access show"' checks these for your sign-in.
 ```
