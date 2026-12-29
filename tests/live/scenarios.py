@@ -632,6 +632,7 @@ def version_limit(spo):
     for number in range(6):
         save(f"version {number}")
     spo(*show)
+    spo("admin", "version-limit", "show", SITE, "--all")
     spo("admin", "version-limit", "show", SITE, "--library", "No such library", expect=1)
     spo(*change, "--keep", "2", "--yes", expect=3)
     approved("--keep", "2")

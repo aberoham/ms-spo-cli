@@ -136,7 +136,7 @@ A signed-in Global Administrator did the same, and so did somebody with only the
 - `admin site admin remove --gone` is for an administrator whose account was deleted or disabled. SharePoint's administration does not
   find such an account and refuses. This changes the entry that the site itself keeps, by its number, so whoever runs it has
   to be an administrator of the site. `spo` did it as an app and
-  for a signed-in Global Administrator, for a group that was deleted (Observed). It cannot be undone while the account is deleted or disabled.
+  for a signed-in Global Administrator, for a group that was deleted (Observed). It cannot be undone while SharePoint does not find the account.
 - `admin site set` sends only what you name. The plan has the command that gives the old values back. SharePoint accepts
   a storage limit and takes no notice of it while the tenant manages storage by itself; `spo` then exits 4.
 - `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is
@@ -157,7 +157,7 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   the file stops the work on it (Docs).
 - **`admin version-trim start` deletes for good.** Old versions go to no recycle bin, and nobody can bring them back. It takes a
   rule that you must name, works in one site or one library, and never on the whole tenant. The current version of a file always
-  stays. `spo` does not know before how many versions go: `admin version-report` shows it, and the count in the plan can be old.
+  stays. `spo` does not know before how many versions go: `admin version-report` can estimate it, and the count in the plan can be old.
   The approval is for the library with the address in the plan, and ends if the site gets or loses a lock or a hold. SharePoint works in the background, and `cancel` stops only what is not deleted yet.
 - **`admin version-limit set` can make SharePoint delete for good later.** With a lower limit, each save of a file deletes about 20
   of its old versions beyond the limit, and they go to no recycle bin (Observed). The limit can be put back, with the command in

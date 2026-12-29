@@ -45,7 +45,7 @@ The plan prints the undo command (`spo admin site admin remove …`).
 Watch out for these rules:
 
 - `spo` never removes the only administrator of a site.
-- For an administrator whose account was deleted or disabled, `remove` fails with `PersonNotFound`. Add `--gone`. You must be an administrator of the site yourself, so run `add --me` first if you are not. A deleted account cannot be added again, and a disabled one only after somebody enables it.
+- For an administrator whose account was deleted or disabled, `remove` fails with `PersonNotFound`. Add `--gone`. You must be an administrator of the site yourself, so run `add --me` first if you are not. A deleted account cannot be added again. SharePoint does not find a disabled one either, so expect the same until somebody enables it.
 - `--me` works for a signed-in person, not an app.
 - A guest or a security group requires its login name, which `spo admin site admins /sites/finance` shows. SharePoint identifies a guest by a login name containing `#ext#`, not by their own email address.
 
@@ -123,7 +123,7 @@ spo admin version-report start '/sites/finance/Shared Documents/versions.csv'
 spo admin version-report status '/sites/finance/Shared Documents/versions.csv'
 ```
 
-SharePoint works in the background, for minutes on a small site and for hours or days on a large one. `status` exits 4 until the report is finished. The report has the names of all files and of the people who changed them. In our tests only the administrators of the site could open it, but Microsoft advises to choose a folder that few people can open. Then download it and compare what different rules would delete:
+SharePoint works in the background, for minutes on a small site and for hours or days on a large one. `status` exits 4 until the report is finished. The report has the names of all files and of the people who changed them. In our tests only the administrators of the site could open it, but Microsoft advises to choose a folder that few people can open. Then download it and compare what different rules would delete. That is an estimate: SharePoint can delete slightly more or less.
 
 ```sh
 spo file download '/sites/finance/Shared Documents/versions.csv' --out versions.csv
@@ -160,7 +160,7 @@ spo admin version-trim start /sites/finance --library Documents --keep 50
 ```
 
 - `--keep 50` keeps the newest 50 old versions of each file. In a library with drafts it counts published versions, and keeps the drafts made since the last deleted one.
-- `--older-than-days 365` deletes versions that a newer one replaced more than 365 days ago, and always every old version from before 2023. The least is 30 days.
+- `--older-than-days 365` deletes older versions, it seems counted from when a newer one replaced them, and always every old version from before 2023. The least is 30 days.
 - `--automatic` deletes what Microsoft's automatic limits have let expire.
 
 You approve it by typing the address of the site. A script passes `--yes` with `--expect-digest` and the digest that `--dry-run` showed. Follow the work, or stop it:
@@ -170,14 +170,17 @@ spo admin version-trim status /sites/finance --library Documents
 spo admin version-trim cancel /sites/finance --library Documents
 ```
 
-`status` exits 4 until everything is done. A large site takes hours: SharePoint can call it `New` for a quarter of an hour, and its numbers then rise in steps, with pauses of minutes. `spo admin site get` shows sooner how much storage the site uses. The number for the whole tenant in `spo admin storage` follows later. A deletion for the whole site and one for a library are separate: ask with the same `--library` that you started with. Stopping keeps what is left, and brings nothing back.
+`status` exits 4 until everything is done, and also when it ended with a failure: the state tells. A large site can take hours. The state is `New` at first, then `InProgress`, and the numbers rise in steps, with pauses of minutes. `spo admin site get` can show sooner how much storage the site uses. The number for the whole tenant in `spo admin storage` can be behind. A deletion for the whole site and one for a library are separate: ask with the same `--library` that you started with. Stopping keeps what is left, and brings nothing back.
 
 ## Change how many old versions a library keeps
 
 ```sh
+spo admin version-limit show /sites/finance --all
 spo admin version-limit show /sites/finance --library Documents
 spo admin version-limit set /sites/finance --library Documents --keep 100 --dry-run
 ```
+
+Limits of the tenant or the site, which `spo admin settings get --all` and `spo admin site get` show, are for libraries that are made later. An existing library keeps its own.
 
 - `--keep 100` keeps the newest 100 old versions of each file.
 - `--keep 100 --expire-after-days 365` also gives each new version an end after 365 days. The least is 30 days.

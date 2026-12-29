@@ -790,9 +790,31 @@ impl Scan {
     }
 }
 
+/// Why the lists of a site may not be all: a whole one can be hidden, and no
+/// count gives it away.
+pub(super) async fn lists_left_out(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+) -> Option<String> {
+    let user = rest::current_user(&session.transport, place, &mut env.stderr).await;
+    match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
+        Ok(Some(true)) => None,
+        Ok(Some(false)) => Some(
+            "SharePoint does not treat this sign-in as an administrator of the site, so it may \
+             have left out whole lists",
+        ),
+        _ => Some(
+            "whether this account is an administrator of the site is not known; if it is not, \
+             SharePoint may have left out whole lists",
+        ),
+    }
+    .map(str::to_owned)
+}
+
 /// Whether an error says something about one list, and not about the sign-in,
 /// the connection or a busy server.
-fn about_one_list(error: &SpoError) -> bool {
+pub(super) fn about_one_list(error: &SpoError) -> bool {
     error.api().is_some_and(|refusal| {
         matches!(
             refusal.kind,
@@ -843,21 +865,8 @@ async fn broken(
         let listing =
             rest::lists_with_inheritance(transport, &place, hidden, &mut env.stderr).await?;
         scan.reasons.extend(listing.stopped);
-        // A whole list can be hidden, and no count gives it away.
-        let user = rest::current_user(transport, &place, &mut env.stderr).await;
-        let admin = user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool));
-        if !matches!(admin, Ok(Some(true))) {
-            scan.reasons.push(
-                if matches!(admin, Ok(Some(false))) {
-                    "SharePoint does not treat this sign-in as an administrator of the site, so \
-                     it may have left out whole lists"
-                } else {
-                    "whether this account is an administrator of the site is not known; if it is \
-                     not, SharePoint may have left out whole lists"
-                }
-                .to_owned(),
-            );
-        }
+        scan.reasons
+            .extend(lists_left_out(env, session, &place).await);
         listing.items
     };
     let lists: Vec<(&Value, List)> = values

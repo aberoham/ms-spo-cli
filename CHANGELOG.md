@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- `admin version-limit show --all` tells the limits of every library of a site. `admin site get` says that the limits of the
+  site or the tenant are only for new libraries.
 - `admin version-trim` shows sizes as MB, GB or TB beside the bytes. Its help says how a large deletion goes on, and that
-  `--older-than-days` counts from when a newer version replaced one.
+  `--older-than-days` seems to count from when a newer version replaced one.
 - `admin site admin remove --gone` is for disabled accounts too, and the messages say so.
 
 ## v0.1.0-rc.15 - 2026-12-29

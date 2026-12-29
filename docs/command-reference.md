@@ -1259,7 +1259,7 @@ Needs:
 
 Take one person or group away from the administrators of a site. The others stay as they are. They keep the access that they have in any other way. The last administrator of a site is never taken away.
 
-SharePoint does not do it for an account that was deleted or disabled, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account was deleted cannot be added again, and a disabled one only after somebody enables it.
+SharePoint does not do it for an account that was deleted or disabled, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account was deleted cannot be added again. SharePoint does not find a disabled one either, so expect the same until somebody enables it.
 
 | Option | |
 |---|---|
@@ -1601,7 +1601,7 @@ Needs:
 
 Have SharePoint delete old versions of the files in one site, or with --library in one library of it. THIS CANNOT BE UNDONE: the versions go to no recycle bin. The current version of a file always stays.
 
-Choose one rule. --keep N keeps the newest N old versions of each file; in a library with drafts it counts published versions, and keeps the drafts that were made since the last deleted one. --older-than-days N deletes versions that a newer one replaced more than N days ago, and always every version from before 2023 as well; SharePoint takes no less than 30 days. --automatic applies Microsoft's automatic limits: it deletes what they have let expire, and sets a date for the rest.
+Choose one rule. --keep N keeps the newest N old versions of each file; in a library with drafts it counts published versions, and keeps the drafts that were made since the last deleted one. --older-than-days N deletes versions older than that, and always every version from before 2023 as well. SharePoint seems to count from when a newer version replaced one; SharePoint takes no less than 30 days. --automatic applies Microsoft's automatic limits: it deletes what they have let expire, and sets a date for the rest.
 
 Look first: 'spo admin version-report' shows what each rule would delete. SharePoint does the work in the background, which can take days on a large site. 'spo admin version-trim status' follows it, and 'cancel' stops it.
 
@@ -1610,7 +1610,7 @@ Look first: 'spo admin version-report' shows what each rule would delete. ShareP
 | `<SITE>` | Address or path of a site; not of a subsite |
 | `--library <TITLE>` | One library of the site, by its title, instead of all of them |
 | `--keep <N>` | Delete all but the newest N old versions of each file |
-| `--older-than-days <N>` | Delete versions replaced more than N days ago, and all from before 2023 |
+| `--older-than-days <N>` | Delete versions older than N days, and all from before 2023 |
 | `--automatic` | Delete what Microsoft's automatic limits have let expire |
 
 ```text
@@ -1627,9 +1627,9 @@ Needs:
 
 ## `spo admin version-trim status`
 
-Show the last deletion of old versions that was asked for in a site, or with --library in one library: its rule, how many versions it has deleted, and how much storage that gave back. It exits 4 until everything is done.
+Show the last deletion of old versions that was asked for in a site, or with --library in one library: its rule, how many versions it has deleted, and how much storage that gave back. It exits 4 until everything is done, and also when it ended with a failure: the state tells.
 
-A large site takes hours. SharePoint can call it New for a quarter of an hour, then InProgress. The numbers rise in steps, and can stand still for ten minutes. 'spo admin site get' shows sooner how much storage the site uses now. The number for the whole tenant in 'spo admin storage' follows later.
+A large site can take hours. SharePoint calls it New at first, then InProgress. The numbers rise in steps, and can stand still for minutes. 'spo admin site get' can show sooner how much storage the site uses now. The number for the whole tenant in 'spo admin storage' can be behind.
 
 | Option | |
 |---|---|
@@ -1669,22 +1669,33 @@ Needs:
 
 ## `spo admin version-limit show`
 
-Show how many old versions a library keeps
+Show how many old versions of its files a library keeps, or with --all each library of the site. Limits of the tenant or the site are for libraries that are made later, so a library can have others than 'spo admin site get' shows.
+
+--all needs a sign-in that can open the site, and exits 4 unless SharePoint treats it as an administrator of the site, because libraries could be missing. It leaves out hidden libraries and those of subsites.
 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site; not of a subsite |
-| `--library <TITLE>` | The library, by its title |
+| `--library <TITLE>` | One library, by its title |
+| `--all` | Every library of the site that is not hidden |
 
 ```text
 Examples:
   spo admin version-limit show /sites/finance --library Documents
+  spo admin version-limit show /sites/finance --all
 
 Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
 'spo doctor --for "admin version-limit show"' checks these for your sign-in. Whether less would do is not known.
+
+With --all it needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+  and permission on the site or file itself
+'spo doctor --for "admin version-limit show --all"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin version-limit set`

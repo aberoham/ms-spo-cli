@@ -150,7 +150,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
     made again with the same title and address is not noticed. A request without `MajorWithMinorVersionsLimit` sets it to 0,
     and so does a change to the automatic limits. The number goes from 1 to 50000, else HTTP 500; less than 30 days gives 400.
     So do a library without versioning, a title that no library has, and a list that is not a library. Both 0 for the number means
-    no limit (Assumption; seen in Site Pages). That an end in days is only for new versions is from Microsoft's documentation (Docs).
+    no limit (Assumption; seen in Site Pages). That a limit of the tenant or the site is only for libraries
+    made later is Docs too, and Observed: with other limits in the tenant, no existing library followed them. That an end in days is only for new versions is from Microsoft's documentation (Docs).
     `PATCH SPO.Tenant/sites('{id}')` with `MajorVersionLimit` and the like gave 204 and changed nothing, so `spo` has no command for
     the limits of a site.
   - **Deleting old versions** (Observed, for an app, on made-up files). `BatchDeleteMode` is 0 for age, 1 for a number and 2 for
@@ -163,11 +164,11 @@ to leave out the metadata it otherwise adds to every object (Docs).
     `CompleteSuccess`; a small library took from half a minute to two and a half. A deletion that was cancelled before it began
     deleted nothing, and the state is `NoRequestFound` again. For a site the state is JSON inside a text, with all numbers as
     texts and dates as `12/29/2026 17:34:39`. Not seen: a state for failure, and what a hold does.
-  - **A large deletion by age** (Observed, once, in another tenant). It took an hour and a half: `New` for about a quarter of an hour,
+  - **A large deletion by age** (Observed, once, in another tenant). It took more than an hour: `New` for some minutes,
     then `InProgress`, then `CompleteSuccess`. The numbers rose in steps of thousands, with pauses of up to ten minutes, and the
     number of versions was final some minutes before the state was. The site's own storage fell sooner than the numbers rose. The
     storage of the whole tenant had not changed five minutes after the end. The age counts from when a version was replaced, not
-    from when it was saved (Derived): a count of the report by `SnapshotDate` was within 0.2 percent of what was deleted, and one
+    from when it was saved (Derived): a count of the report by `SnapshotDate` was very close to what was deleted, and one
     by `LastModifiedDate` was further off. So a forecast from the report is close, but not exact.
   - Deleting by age also deletes every version from before 2023, whatever the number of days (Docs).
   - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a

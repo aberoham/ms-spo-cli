@@ -256,7 +256,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state | 6 |
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
-| `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while the account is gone | 7 |
+| `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while SharePoint does not find the account | 7 |
 | `admin site set` (sharing, quota, lock) | A | plan records the earlier values | 7 |
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |

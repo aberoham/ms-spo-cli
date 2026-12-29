@@ -102,8 +102,8 @@ SharePoint does not do it for an account that was deleted or disabled, and says 
 that it does not know the person. For that there is --gone, which changes the entry \
 that the site itself keeps. For that you have to be an administrator of the \
 site: add yourself first with 'spo admin site admin add SITE --me'. Somebody \
-whose account was deleted cannot be added again, and a disabled one only after \
-somebody enables it.",
+whose account was deleted cannot be added again. SharePoint does not find a \
+disabled one either, so expect the same until somebody enables it.",
         after_help = "\
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
@@ -809,8 +809,8 @@ impl Run<'_> {
                 before.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
             if gone {
-                "This cannot be undone while the account is deleted or disabled: SharePoint adds nobody whom it does \
-                 not find"
+                "This cannot be undone while SharePoint does not find the account: it adds nobody \
+                 whom it does not find"
                     .to_owned()
             } else {
                 format!("To undo it: spo admin site admin {back} {address} '{shell}'")

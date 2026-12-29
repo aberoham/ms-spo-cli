@@ -185,7 +185,7 @@
   "stdout": {
    "error": {
     "code": "ServerError",
-    "message": "contoso-admin.sharepoint.com answered HTTP 400 (code: -1, System.InvalidOperationException; the server said: The document library No such library is not found.; date: Tue, 29 Dec 2026 20:17:20 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 400 (code: -1, System.InvalidOperationException; the server said: The document library No such library is not found.; date: Tue, 29 Dec 2026 20:28:32 GMT)",
     "status": 400
    }
   }
@@ -441,8 +441,8 @@
      "effects": [
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
-      "Versions that a newer one replaced more than 400 days ago, and every old version from before 2023. The current version of a file stays",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "Versions older than 400 days, it seems counted from when a newer one replaced them, and every old version from before 2023. The current version of a file stays",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],
@@ -720,7 +720,7 @@
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
       "Of each file, all but the current version and the newest 2 old ones. Where a library has drafts, that counts published versions, and the drafts made since the last deleted one stay",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],
@@ -993,7 +993,7 @@
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
       "Of each file, all but the current version and the newest 2 old ones. Where a library has drafts, that counts published versions, and the drafts made since the last deleted one stay",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],
@@ -1560,7 +1560,7 @@
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
       "Of each file, all but the current version and the newest 2 old ones. Where a library has drafts, that counts published versions, and the drafts made since the last deleted one stay",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],
@@ -2600,7 +2600,7 @@
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
       "Of each file, all but the current version and the newest 2 old ones. Where a library has drafts, that counts published versions, and the drafts made since the last deleted one stay",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],
@@ -3167,7 +3167,7 @@
       "DELETES old versions for good in the library \"LiveTrim\" in https://contoso.sharepoint.com/sites/spo-live",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveTrim",
       "Of each file, all but the current version and the newest 2 old ones. Where a library has drafts, that counts published versions, and the drafts made since the last deleted one stay",
-      "How many go is not known before: 'spo admin version-report' can show it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
+      "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last counted 2 old versions in the whole site, 10 bytes together. That count can be old, and more can go",
       "SharePoint works on it in the background, for minutes or for days",
       "To stop it before it is finished: spo admin version-trim cancel https://contoso.sharepoint.com/sites/spo-live --library 'LiveTrim'"
      ],

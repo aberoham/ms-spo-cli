@@ -243,6 +243,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin version-trim status` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin version-trim cancel` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin version-limit show` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin version-limit show --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | yes |
 | `admin version-limit set` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 <!-- needs:end -->
 

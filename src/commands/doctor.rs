@@ -811,15 +811,22 @@ fn with_a_plain_target(
     }
     // An app has no role. Its permission stands for one.
     let settings = [GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE].contains(&need.graph);
+    let role = need.role.filter(|_| !credential.is_app());
     if credential.is_app() && need.role.is_some() {
-        return match untold {
-            _ if settings => (tenant.settings, "from the tenant's settings".to_owned()),
-            Some(untold) => (Status::Unknown, untold),
-            None => (Status::Have, "the app holds the permission".to_owned()),
-        };
+        match &untold {
+            _ if settings => {
+                return (tenant.settings, "from the tenant's settings".to_owned());
+            }
+            Some(untold) => return (Status::Unknown, untold.clone()),
+            None if !need.per_site || site.is_none_or(|site| site.web == Status::Have) => {
+                return (Status::Have, "the app holds the permission".to_owned());
+            }
+            // The site did not answer, so the permission is not all.
+            None => {}
+        }
     }
     let administers = need.resources.contains(&Resource::Admin);
-    if let Some(name) = need.role {
+    if let Some(name) = role {
         match (tenant.role, tenant.settings) {
             (Status::Missing, _) => return (Status::Missing, format!("needs the role {name}")),
             (_, status) if settings && status != Status::Have => {
