@@ -262,6 +262,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin version-report start`, `status`, `show` (old versions of a site) | A; `show` reads a local file | start only makes a file | 7 |
 | `admin version-trim start`, `status`, `cancel` (deletes old versions for good) | A | never: no recycle bin. Digest or typed site needed; `cancel` keeps what is left | 7 |
+| `admin version-limit show`, `set` (how many old versions a library keeps) | A | the limit can be put back; versions that a later save deleted cannot. Digest or typed site needed | 7 |
 | `admin app-grant add`, `list`, `remove` (`Sites.Selected`) | G | reverse command | 7 |
 
 `folder create` takes the whole path of the new folder. Settled by the maintainer on 28 December 2026:
@@ -671,7 +672,8 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
    exist?" as "it does not", then uploads with overwrite on (`file-add.ts`). Only a 404 means
    absent, for an entry of a recycle bin also the 400 that SharePoint gives instead, and for a site in the administration the 500 with `SpoNoSiteException` (Observed). Anything else stops the command.
 4. **Deletes go to the recycle bin.** The plan says how long it can be undone. Only `recycle-bin empty` and
-   `admin version-trim start` delete for good, and both need the digest or the typed address.
+   `admin version-trim start` delete for good, and both need the digest or the typed address. So does
+   `admin version-limit set`, because a lower limit has SharePoint delete versions for good when files are next saved.
 5. **No hidden side effects.** Never break inheritance, create folders, redeem links, check out
    files or change a group on the way to something else (m365#6555).
 6. **Values are strings until the field's type is known.** `007`, `1.0` and `true` arrive as typed

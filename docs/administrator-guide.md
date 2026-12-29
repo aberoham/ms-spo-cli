@@ -172,6 +172,20 @@ spo admin version-trim cancel /sites/finance --library Documents
 
 `status` exits 4 until everything is done. A deletion for the whole site and one for a library are separate: ask with the same `--library` that you started with. Stopping keeps what is left, and brings nothing back.
 
+## Change how many old versions a library keeps
+
+```sh
+spo admin version-limit show /sites/finance --library Documents
+spo admin version-limit set /sites/finance --library Documents --keep 100 --dry-run
+```
+
+- `--keep 100` keeps the newest 100 old versions of each file.
+- `--keep 100 --expire-after-days 365` also gives each new version an end after 365 days. The least is 30 days.
+- `--drafts-of 10` keeps drafts of the newest 10 published versions only, in a library that has drafts. Without it, that limit stays as it is.
+- `--automatic` leaves it to Microsoft, which thins out versions as they get older.
+
+**A lower limit deletes for good, when files are next saved.** Each time somebody saves a file, SharePoint deletes about 20 of its old versions beyond the limit, and they go to no recycle bin. Files that nobody saves keep theirs. To delete those too, use `admin version-trim`.
+
 ## Grant an app access to one site
 
 An app registered with `Sites.Selected` in Microsoft Entra has access to no sites until granted. Add a grant for one site:

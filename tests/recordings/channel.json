@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 78,
+   "count": 80,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2628,6 +2628,18 @@
      },
      {
       "check": "admin version-trim cancel",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin version-limit show",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin version-limit set",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"

@@ -26,6 +26,7 @@ pub mod row_write;
 pub mod search;
 pub mod site;
 pub mod upload;
+pub mod version_limit;
 pub mod version_report;
 pub mod version_trim;
 pub mod version_what_if;

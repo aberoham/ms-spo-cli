@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `admin version-limit show` tells how many old versions a library keeps, and `admin version-limit set` changes it: a number, a
+  number and an age, or Microsoft's automatic limits. A lower limit has SharePoint delete versions **for good** when files are
+  next saved, so it needs the digest of its plan, or a person who types the address.
 - `list fields` shows which columns every list of that kind has, and which list a lookup column takes its values from. `--own`
   leaves the built-in ones out.
 - A read waits up to 5 minutes for each answer when the server asks for it, and says so if the wait is 20 seconds or more. Until

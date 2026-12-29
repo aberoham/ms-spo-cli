@@ -75,7 +75,8 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 - `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
   one without editing that table.
 - `tests/rows.rs` has the commands that write rows, `tests/links.rs` those that write links, and
-  `tests/groups.rs` those that change groups, and `tests/tenant_writes.rs` the `admin` commands that write, with R-30. `tests/access.rs` has the `access` commands that write, with R-28.
+  `tests/groups.rs` those that change groups, and `tests/tenant_writes.rs` the `admin` commands that write, with R-30; `tests/version_trims.rs` and
+  `tests/version_limits.rs` have those for old versions. `tests/access.rs` has the `access` commands that write, with R-28.
 - `tests/uploads.rs` has `file upload`, with R-22: a failure at every step.
 - `tests/relocations.rs` has `file rename`, `file move` and `file copy`, with R-23.
 - `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test

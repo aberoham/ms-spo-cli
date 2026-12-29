@@ -12628,7 +12628,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 78,
+   "count": 80,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13102,6 +13102,18 @@
      },
      {
       "check": "admin version-trim cancel",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin version-limit show",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin version-limit set",
       "evidence": "the app holds the permission",
       "section": "Commands",
       "status": "have"

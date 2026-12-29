@@ -335,6 +335,11 @@ async fn old_versions_deleted_for_good() {
 }
 
 #[tokio::test]
+async fn how_many_old_versions_a_library_keeps() {
+    play("version_limit").await;
+}
+
+#[tokio::test]
 async fn what_an_administrator_changes() {
     play("tenant").await;
 }

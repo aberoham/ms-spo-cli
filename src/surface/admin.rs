@@ -265,6 +265,185 @@ pub async fn trim(
     Ok(TrimState { folder, last })
 }
 
+/// Which old versions a library keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VersionLimits {
+    /// The library keeps none.
+    Off,
+    /// Microsoft decides, by the age of a version.
+    Automatic,
+    /// The newest `keep`, or all if it is `None`, and those only for so many
+    /// days if there is a number.
+    Count {
+        keep: Option<u16>,
+        days: Option<u16>,
+        /// Of how many published versions the drafts stay too; 0 is all.
+        drafts: u16,
+    },
+}
+
+/// A limit that a library has for some types of files, whatever its own is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeLimit {
+    pub extensions: Vec<String>,
+    automatic: bool,
+    keep: Option<u64>,
+    /// As SharePoint writes it, such as `P60D`.
+    expire_after: Option<String>,
+}
+
+impl TypeLimit {
+    fn read(entry: &Value) -> Option<Self> {
+        let extensions = entry["Extensions"].as_array()?.iter();
+        Some(Self {
+            extensions: extensions
+                .map(|one| one.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?,
+            automatic: entry["EnableAutoExpirationVersionTrim"].as_bool()?,
+            keep: Some(entry["MajorVersionLimit"].as_u64()?).filter(|keep| *keep > 0),
+            expire_after: Some(entry["ExpireVersionsAfter"].as_str()?)
+                .filter(|after| *after != "PT0S")
+                .map(str::to_owned),
+        })
+    }
+
+    fn to_json(&self) -> Value {
+        json!({
+            "extensions": self.extensions,
+            "automatic": self.automatic,
+            "keep": self.keep.filter(|_| !self.automatic),
+            "expireAfter": self.expire_after,
+        })
+    }
+
+    pub fn in_words(&self) -> String {
+        let limit = match self.keep {
+            _ if self.automatic => "Microsoft's automatic limits".to_owned(),
+            Some(keep) => format!("the newest {keep}"),
+            None => "all of them".to_owned(),
+        };
+        let after = self.expire_after.as_ref();
+        let after = after.map_or(String::new(), |after| format!(", each new one for {after}"));
+        format!("{}: {limit}{after}", self.extensions.join(", "))
+    }
+}
+
+/// What SharePoint says about a library's old versions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryLimits {
+    pub limits: VersionLimits,
+    /// Whether the library has drafts at all.
+    pub has_drafts: bool,
+    pub types: Vec<TypeLimit>,
+}
+
+impl LibraryLimits {
+    fn read(answer: &Value) -> Option<Self> {
+        let types = match &answer["VersionPolicyFileTypeOverride"] {
+            Value::Null => Vec::new(),
+            types => types
+                .as_array()?
+                .iter()
+                .map(TypeLimit::read)
+                .collect::<Option<_>>()?,
+        };
+        Some(Self {
+            limits: VersionLimits::read(answer)?,
+            has_drafts: answer["MinorVersionsEnabled"].as_bool()?,
+            types,
+        })
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut limits = self.limits.to_json();
+        limits["hasDrafts"] = self.has_drafts.into();
+        limits["fileTypes"] = self.types.iter().map(TypeLimit::to_json).collect();
+        limits
+    }
+}
+
+impl VersionLimits {
+    fn read(answer: &Value) -> Option<Self> {
+        let number = |key: &str| answer[key].as_u64().and_then(|n| u16::try_from(n).ok());
+        let some = |key: &str| number(key).map(|number| (number > 0).then_some(number));
+        if !answer["VersioningEnabled"].as_bool()? {
+            return Some(Self::Off);
+        }
+        if answer["EnableAutoExpirationVersionTrim"].as_bool()? {
+            return Some(Self::Automatic);
+        }
+        Some(Self::Count {
+            keep: some("MajorVersionLimit")?,
+            days: some("ExpireVersionsAfterDays")?,
+            drafts: number("MajorWithMinorVersionsLimit")?,
+        })
+    }
+
+    /// The limit for drafts is always sent: SharePoint takes a request without
+    /// it as 0 (Observed).
+    pub fn request(self, site: &str, library: &str) -> Value {
+        let mut request = trim_scope(site, Some(library));
+        request["versionPolicyParams"] = match self {
+            Self::Off | Self::Automatic => json!({"EnableAutoExpirationVersionTrim": true}),
+            Self::Count { keep, days, drafts } => json!({
+                "EnableAutoExpirationVersionTrim": false,
+                "MajorVersionLimit": keep.unwrap_or(0),
+                "ExpireVersionsAfterDays": days.unwrap_or(0),
+                "MajorWithMinorVersionsLimit": drafts,
+            }),
+        };
+        request
+    }
+
+    pub fn to_json(self) -> Value {
+        let (keep, days, drafts) = match self {
+            Self::Count { keep, days, drafts } => (keep, days, (drafts > 0).then_some(drafts)),
+            _ => (None, None, None),
+        };
+        json!({
+            "versioning": self != Self::Off,
+            "automatic": self == Self::Automatic,
+            "keep": keep,
+            "expireAfterDays": days,
+            "draftsOfVersions": drafts,
+        })
+    }
+
+    pub fn in_words(self) -> String {
+        match self {
+            Self::Off => "none: versioning is off".to_owned(),
+            Self::Automatic => "Microsoft's automatic limits".to_owned(),
+            Self::Count { keep, days, drafts } => {
+                let mut text = match keep {
+                    Some(keep) => format!("the newest {keep}"),
+                    None => "all of them".to_owned(),
+                };
+                if let Some(days) = days {
+                    text.push_str(&format!(", each new one for {days} days"));
+                }
+                if drafts > 0 {
+                    text.push_str(&format!(", drafts of {drafts} published versions"));
+                }
+                text
+            }
+        }
+    }
+}
+
+pub async fn version_limits(
+    transport: &Transport,
+    site: &str,
+    library: &str,
+    log: Log<'_>,
+) -> Result<LibraryLimits> {
+    let route = ReadPost::VersionLimits {
+        site: site.to_owned(),
+        library: library.to_owned(),
+    };
+    let (answer, correlation) = transport.ask(&route, log).await?;
+    LibraryLimits::read(&answer).ok_or_else(|| changed("the version limits", &correlation))
+}
+
 /// How far SharePoint is with a list of old versions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReportState {

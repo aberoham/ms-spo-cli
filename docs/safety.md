@@ -11,7 +11,8 @@ create, change and delete the rows of a list, `link create` and `link revoke` ma
 of the tenant, `admin site create`, `set`, `delete` and `admin deleted-site restore` do that to a whole site,
 `admin site admin add` and `remove` change who administers one, `admin app-grant add` and `remove` say which apps may
 use it, `admin settings set` changes the settings of the tenant, `admin version-report start` has SharePoint write a file, and
-`admin version-trim start` and `cancel` have it delete old versions, or stop. No other command changes anything in a tenant.
+`admin version-trim start` and `cancel` have it delete old versions, or stop, and
+`admin version-limit set` changes how many a library keeps. No other command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   For `recycle-bin empty`, which can name thousands of entries, a person sees the beginning of the ids, and `--json` shows all.
@@ -158,6 +159,10 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   rule that you must name, works in one site or one library, and never on the whole tenant. The current version of a file always
   stays. `spo` does not know before how many versions go: `admin version-report` shows it, and the count in the plan can be old.
   The approval is for the library with the address in the plan, and ends if the site gets or loses a lock or a hold. SharePoint works in the background, and `cancel` stops only what is not deleted yet.
+- **`admin version-limit set` can make SharePoint delete for good later.** With a lower limit, each save of a file deletes about 20
+  of its old versions beyond the limit, and they go to no recycle bin (Observed). The limit can be put back, with the command in
+  the plan, unless the library had none; the versions cannot. It changes one library. Its limit for drafts stays, except with
+  `--automatic`, and so do its limits for some types of files. The approval is for the library with the address in the plan.
 - None of these requests can name a version, so `spo` reads what the plan was made from again just before it sends one, and
   stops if it has changed. **A change in the moment after that is not noticed.**
 

@@ -574,6 +574,54 @@ def version_trim(spo):
     clear()
 
 
+def version_limit(spo):
+    """How many old versions a made-up library keeps, and what a lower limit does to a file at its next save."""
+    spo.account = SETTINGS["app"]
+    web, title = f"{SITE}/_api/web", "LiveLimit"
+    show = ["admin", "version-limit", "show", SITE, "--library", title]
+    change = ["admin", "version-limit", "set", SITE, "--library", title]
+    file = f"{SITE}/{title}/a.txt"
+    mark = "Made by tests/live, and removed by it"
+
+    def clear():
+        status, found = call("GET", f"{web}/lists/getbytitle('{title}')?$select=Description")
+        if status != 200:
+            return
+        if found["Description"] != mark:
+            raise SystemExit(f"the library {title} is not from an earlier run, so it was left alone")
+        ok(call("POST", f"{web}/lists/getbytitle('{title}')", X_HTTP_Method="DELETE", If_Match="*"))
+
+    def save(text):
+        ok(call("POST", f"{web}/GetFolderByServerRelativePath(decodedUrl='{SITE}/{title}')/Files/"
+                        "AddUsingPath(decodedUrl='a.txt',overwrite=true)", {"text": text}))
+
+    def approved(*options):
+        spo(*change, *options, "--dry-run")
+        spo(*change, *options, "--yes", "--expect-digest", "{digest}")
+
+    clear()
+    ok(call("POST", f"{web}/lists", {"Title": title, "BaseTemplate": 101, "Description": mark}))
+    for number in range(6):
+        save(f"version {number}")
+    spo(*show)
+    spo("admin", "version-limit", "show", SITE, "--library", "No such library", expect=1)
+    spo(*change, "--keep", "2", "--yes", expect=3)
+    approved("--keep", "2")
+    spo(*change, "--keep", "2", "--dry-run", expect=1)
+    spo("file", "versions", file)
+    save("one more")
+    spo("file", "versions", file)
+    approved("--keep", "100", "--expire-after-days", "60")
+    approved("--automatic")
+    spo(*show)
+    approved("--keep", "500")
+    ok(call("POST", f"{web}/lists/getbytitle('{title}')", {"EnableMinorVersions": True}, X_HTTP_Method="MERGE", If_Match="*"))
+    approved("--keep", "100", "--drafts-of", "3")
+    approved("--keep", "90")
+    approved("--automatic")
+    clear()
+
+
 def version_report(spo):
     """A list of the old versions of a site, asked for, refused a second time, and followed to its end."""
     spo.account = SETTINGS["app"]
@@ -827,7 +875,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "version_report": version_report, "version_trim": version_trim, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "app": app, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
 NAMED = {"role": role, "gone_admin": gone_admin}
