@@ -176,8 +176,11 @@ pub async fn run(
     }
     let credential = session.provider.credential().await;
 
-    let settings = settings(env, session, &credential, &hosts, &mut completeness).await;
-    let role = settings.status;
+    let (settings, role) = settings(env, session, &credential, &hosts, &mut completeness).await;
+    let tenant = Tenant {
+        settings: settings.status,
+        role,
+    };
     checks.push(settings);
 
     let mut site_status = None;
@@ -192,7 +195,8 @@ pub async fn run(
 
     for need in capability::needs() {
         if doctor.need.is_none_or(|wanted| wanted == need) {
-            let (status, evidence) = command(need, &credential, &hosts, role, site_status.as_ref());
+            let (status, evidence) =
+                command(need, &credential, &hosts, tenant, site_status.as_ref());
             checks.push(Check::new("Commands", need.command, status, evidence));
         }
     }
@@ -299,16 +303,30 @@ async fn host(env: &mut Env, session: &Session, resource: Resource) -> (Status, 
     }
 }
 
-/// Whether the tenant's settings can be read, which tells an administrator
-/// or Global Reader from everybody else.
+/// What Graph's answer about the tenant's settings showed.
+#[derive(Clone, Copy)]
+struct Tenant {
+    /// Whether they can be read.
+    settings: Status,
+    /// Whether the account is an administrator or Global Reader. Missing only
+    /// when a token that holds the permission was refused them.
+    role: Status,
+}
+
+/// Whether the tenant's settings can be read, and whether the account has one
+/// of the roles that they open for.
 async fn settings(
     env: &mut Env,
     session: &Session,
     credential: &Credential,
     hosts: &[(Resource, Status)],
     completeness: &mut Completeness,
-) -> Check {
-    let check = |status, evidence: String| Check::new("Tenant", "read settings", status, evidence);
+) -> (Check, Status) {
+    let judged = |status, role, evidence: String| {
+        let check = Check::new("Tenant", "read settings", status, evidence);
+        (check, role)
+    };
+    let check = |status, evidence: String| judged(status, Status::Unknown, evidence);
     if !credential.access.allows(Access::AdminRead) {
         return check(
             Status::Unknown,
@@ -327,10 +345,17 @@ async fn settings(
         );
     }
     match graph::tenant_settings(&session.transport, &mut env.stderr).await {
-        Ok(_) => check(Status::Have, "Microsoft Graph showed them".into()),
+        Ok(_) => judged(
+            Status::Have,
+            Status::Have,
+            "Microsoft Graph showed them".into(),
+        ),
         Err(error) if error.kind() == Some(ErrorKind::AccessDenied) => {
+            // The request may have renewed the token.
+            let credential = &session.provider.credential().await;
             let scope = credential.scope(Resource::Graph).unwrap_or_default();
-            if scope_holds(scope, GRAPH_SETTINGS) == Some(false) {
+            let holds = scope_holds(scope, GRAPH_SETTINGS);
+            if holds == Some(false) {
                 check(
                     Status::Missing,
                     format!(
@@ -344,21 +369,25 @@ async fn settings(
                     ),
                 )
             } else {
-                check(
-                    Status::Missing,
-                    if credential.is_app() {
-                        format!(
-                            "HTTP 403, and the token {}",
-                            match scope_holds(scope, GRAPH_SETTINGS) {
-                                Some(_) => "does hold a permission that is enough".to_owned(),
-                                None =>
-                                    format!("does not show whether it holds {}", GRAPH_SETTINGS[0]),
-                            },
-                        )
-                    } else {
-                        "HTTP 403: needs SharePoint Administrator or Global Reader".into()
-                    },
-                )
+                let untold = format!("does not show whether it holds {}", GRAPH_SETTINGS[0]);
+                match (credential.is_app(), holds) {
+                    (true, Some(_)) => check(
+                        Status::Missing,
+                        "HTTP 403, and the token does hold a permission that is enough".into(),
+                    ),
+                    (true, None) => {
+                        check(Status::Missing, format!("HTTP 403, and the token {untold}"))
+                    }
+                    (false, Some(_)) => judged(
+                        Status::Missing,
+                        Status::Missing,
+                        "HTTP 403: needs SharePoint Administrator or Global Reader".into(),
+                    ),
+                    (false, None) => check(
+                        Status::Missing,
+                        format!("HTTP 403, and the token {untold}, so the role is not known"),
+                    ),
+                }
             }
         }
         Err(error) => {
@@ -529,10 +558,10 @@ fn command(
     need: &Need,
     credential: &Credential,
     hosts: &[(Resource, Status)],
-    role: Status,
+    tenant: Tenant,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
-    let (status, mut evidence) = with_a_plain_target(need, credential, hosts, role, site);
+    let (status, mut evidence) = with_a_plain_target(need, credential, hosts, tenant, site);
     let targets = need.graph_for_some_targets();
     if targets.is_empty() || status == Status::Missing {
         return (status, evidence);
@@ -577,7 +606,7 @@ fn with_a_plain_target(
     need: &Need,
     credential: &Credential,
     hosts: &[(Resource, Status)],
-    role: Status,
+    tenant: Tenant,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
     let need = &need.for_sign_in(credential);
@@ -671,29 +700,31 @@ fn with_a_plain_target(
                 }),
             )
         } else {
-            (role, "from the tenant's settings".to_owned())
+            (tenant.settings, "from the tenant's settings".to_owned())
         };
     }
+    let administers = need.resources.contains(&Resource::Admin);
     if let Some(name) = need.role {
-        // The settings are read through Graph. Without the permission for
-        // them, a refusal says nothing about the role.
-        let graph = credential.scope(Resource::Graph).unwrap_or_default();
-        if need.resources.contains(&Resource::Admin)
-            && role == Status::Missing
-            && scope_holds(graph, GRAPH_SETTINGS) != Some(true)
-        {
-            return (
-                Status::Unknown,
-                format!("needs the role {name}, which could not be checked"),
-            );
-        }
-        if role != Status::Have {
-            return (role, format!("needs the role {name}"));
+        let status = if administers {
+            tenant.role
+        } else {
+            tenant.settings
+        };
+        match status {
+            Status::Have => {}
+            Status::Unknown if administers => {
+                return (
+                    status,
+                    format!("needs the role {name}, which could not be checked"),
+                )
+            }
+            _ => return (status, format!("needs the role {name}")),
         }
     }
     if !need.per_site {
-        // The settings were read, which proves more than the token's words.
-        let proven = need.role.is_some() && role == Status::Have;
+        // Graph showed the settings, which proves more than its token's words.
+        // It proves nothing about the token for the administration.
+        let proven = need.role.is_some() && !administers;
         if let Some(untold) = untold.filter(|_| !proven) {
             return (Status::Unknown, untold);
         }

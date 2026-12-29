@@ -39,7 +39,7 @@ labels are those of [the specification](SPEC.md).
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl` | Community |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
-| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Observed: 200 with full control, on a OneDrive, its library and files; 403 to an ordinary member, on a site, a library and a file |
+| Who was given what on a site, file, folder or list | REST `GET …/RoleAssignments?$expand=Member,RoleDefinitionBindings` | Observed: 200 with full control, on a OneDrive, its library and files, where `access show` named the same people with the same roles as the page for permissions in a browser, and for links the same people as Graph; 403 to an ordinary member, on a site, a library and a file |
 | Where permissions are defined | REST `GET …/FirstUniqueAncestorSecurableObject` | Community |
 | Lists of a web | REST `GET {web}/_api/web/lists` | Observed |
 | One list | REST `GET …/lists/getbytitle('…')`, `…/lists(guid'…')` | Observed |
@@ -262,7 +262,7 @@ sources before you plan a live test.
 | No way to upload an empty file is documented | Refuses one | |
 | Graph goes on listing a link after it has expired, and SharePoint no longer names it among who was given what (Observed, for one link for the organisation) | `link list` marks it as expired | `expiresAt` in `--json` |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
-| The `-admin` host needs a role besides `AllSites.FullControl` (Observed: 403 without one) | Reports what it said | `spo doctor --json` |
+| The `-admin` host needs a role besides `AllSites.FullControl` (Derived: without one, 403 for a site and its administrators) | Reports what it said | `spo doctor --json` |
 | A sign-in that SharePoint does not treat as an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
@@ -276,7 +276,7 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 
 | Question | How to find out | Answer |
 |---|---|---|
-| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo doctor` | Yes, for reading. An account with Global Reader, and without SharePoint Administrator or Global Administrator, read the sites, the deleted sites, one site, its administrators and all settings (Observed). It has other roles too, so that Global Reader is the one that counts is Derived; Microsoft's page on roles gives it the "Read APIs" of SharePoint (Docs). An account without any role got 403 for one site and its administrators, with the same permission in the token (Observed) |
+| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo admin site list`, `site get`, `site admins`, `deleted-site list` and `settings get --all` | Yes, for reading. An account with Global Reader, and without SharePoint Administrator or Global Administrator, read the sites, the deleted sites, one site, its administrators and what `admin settings get --all` shows (Observed). It has other roles too, so that Global Reader is the one that counts is Derived; Microsoft's page on roles gives it the "Read APIs" of SharePoint (Docs). An account without any role got 403 for one site and its administrators, with the same permission in the token (Observed) |
 | Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Archived, on two sites: 423 from Graph, `notAllowed` with the inner code `resourceLocked`, and 403 without a body from SharePoint. Read-only, on one: 200 from both. Locked against everybody: not seen |
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | Microsoft names `AllSites.FullControl` (Docs) |

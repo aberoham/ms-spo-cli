@@ -857,8 +857,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
   **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built.
   **2.5** `search`. Built. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
-  portal on sites with broken inheritance, links and a channel. Done for eight files of a OneDrive, with
-  people and links: the same people and roles. Not done: a team site, a channel.
+  portal on sites with broken inheritance, links and a channel. Done for files of a OneDrive, with people
+  and links: the same people and roles. Not done: a team site, a channel.
 
 ### Phase 3: tenant administration (read-only)
 
@@ -928,7 +928,7 @@ worth starting **before** the code is ready.
 |---|---|
 | Ordinary user or site owner | Phases 2 and 5. Phase 3 can be built but not checked |
 | SharePoint Administrator | Phases 2 and 3 |
-| Global Reader | Phase 2, and Q1, which is answered |
+| Global Reader | Phase 2, and Q1 |
 | No delegated consent, but an app with a certificate | Bring phase 4 forward |
 
 ---
@@ -951,7 +951,7 @@ Settled by the maintainer on 27 December 2026.
 
 | | Question | PR |
 |---|---|---|
-| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered: yes, for reading (`docs/api-notes.md`) | 1.9 |
+| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered for reading: probably yes (Derived; `docs/api-notes.md`) | 1.9 |
 | Q2 | Which status does each surface give for: no access, missing, locked, archived, Restricted Access Control, Conditional Access? | 1.9 |
 | Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? | 1.9 |
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |

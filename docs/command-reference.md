@@ -1093,7 +1093,7 @@ With --all it needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin settings get --all"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+'spo doctor --for "admin settings get --all"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site get`
@@ -1115,7 +1115,7 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin site get"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+'spo doctor --for "admin site get"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site admins`
@@ -1137,7 +1137,7 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin site admins"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+'spo doctor --for "admin site admins"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site list`
@@ -1166,7 +1166,7 @@ Needs:
 An app that signs in as itself needs:
   access level   read
   Graph          Sites.Read.All
-'spo doctor --for "admin site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+'spo doctor --for "admin site list"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin deleted-site list`
@@ -1184,7 +1184,7 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin deleted-site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
+'spo doctor --for "admin deleted-site list"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## Options for every command

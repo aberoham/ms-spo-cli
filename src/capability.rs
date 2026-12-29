@@ -208,10 +208,9 @@ impl Need {
                 own.graph.first().unwrap_or(&"-")
             ));
         }
-        // Neither the permission nor the role is known to be the least, and
-        // `doctor` cannot check the role.
+        // That the permission is the least is not known.
         let checks = if self.resources.contains(&Resource::Admin) {
-            "checks these for your sign-in, apart from the role. Whether less would do is not known."
+            "checks these for your sign-in. Whether less would do is not known."
         } else {
             "checks these for your sign-in."
         };

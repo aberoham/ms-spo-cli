@@ -2768,6 +2768,51 @@ async fn a_role_that_could_not_be_checked_is_unknown() {
     assert!(evidence.contains("could not be checked"), "{evidence}");
 }
 
+/// Only a refusal of the settings themselves says that the role is missing,
+/// and settings that Graph shows say nothing about the other host's token.
+#[tokio::test]
+async fn a_failure_is_not_a_missing_role() {
+    for (code, error) in [
+        (401, "InvalidAuthenticationToken"),
+        (404, "itemNotFound"),
+        (503, "serviceNotAvailable"),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        mount_hosts(&harness).await;
+        harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+        let refused = graph_error(code, error);
+        harness.on(GRAPH, SETTINGS, refused).await;
+        if code == 401 {
+            // The renewal that a 401 leads to is refused as well.
+            let body = json!({"error": "invalid_grant", "error_codes": [50076]});
+            let scope = format!("{} offline_access", support::graph_scope(Access::AdminRead));
+            harness.redeem(&scope, json_response(400, body)).await;
+        }
+        let value = harness.run(&["doctor", "--json"]).await.json();
+        let (status, evidence) = check(&value, "Commands", "admin site get");
+        assert_eq!(status, "unknown", "{code}: {evidence}");
+    }
+
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let mut credential = harness.stored(ALEX).unwrap();
+    credential["tokens"]["admin"]["scope"] = format!("https://{ADMIN}/.default").into();
+    ms_spo_cli::secrets::store_value(
+        harness.store.as_ref(),
+        &format!("spo:token:{ALEX}"),
+        &credential.to_string(),
+    )
+    .unwrap();
+    mount_hosts(&harness).await;
+    harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+    harness
+        .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+        .await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    let (status, evidence) = check(&value, "Commands", "admin site get");
+    assert_eq!(status, "unknown", "{evidence}");
+    assert!(evidence.contains("does not show whether"), "{evidence}");
+}
+
 #[tokio::test]
 async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let site = |number: usize, template: &str| {
