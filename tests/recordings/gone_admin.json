@@ -1,0 +1,2259 @@
+[
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admin",
+   "add",
+   "/sites/spo-live",
+   "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:29:34.81Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:29:34.81Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE9iamVjdFBhdGggSWQ9IjIiIE9iamVjdFBhdGhJZD0iMSIgLz48T2JqZWN0UGF0aCBJZD0iNCIgT2JqZWN0UGF0aElkPSIzIiAvPjwvQWN0aW9ucz48T2JqZWN0UGF0aHM+PENvbnN0cnVjdG9yIElkPSIxIiBUeXBlSWQ9InsyNjgwMDRhZS1lZjZiLTRlOWItODQyNS0xMjcyMjBkODQ3MTl9IiAvPjxNZXRob2QgSWQ9IjMiIFBhcmVudElkPSIxIiBOYW1lPSJTZXRTaXRlQWRtaW4iPjxQYXJhbWV0ZXJzPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmU8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IlN0cmluZyI+YzowdC5jfHRlbmFudHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMGE8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IkJvb2xlYW4iPnRydWU8L1BhcmFtZXRlcj48L1BhcmFtZXRlcnM+PC9NZXRob2Q+PC9PYmplY3RQYXRocz48L1JlcXVlc3Q+"
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000d"
+      },
+      2,
+      {
+       "IsNull": false
+      },
+      4,
+      {
+       "IsNull": false
+      }
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000b",
+     "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live</Parameter><Parameter Type=\"String\">c:0t.c|tenant|00000000-0000-4000-8000-00000000000a</Parameter><Parameter Type=\"Boolean\">true</Parameter></Parameters></Method></ObjectPaths></Request>",
+     "command": "admin site admin add",
+     "digest": "b90be5229a3e0ebad7f60222fa753f16a21086eb0e74fe551ce44ee0001b4f9a",
+     "effects": [
+      "Makes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a an administrator of https://contoso.sharepoint.com/sites/spo-live",
+      "They get full control of everything in the site",
+      "Administrators now: i:0#.f|membership|alex.wilber@contoso.example",
+      "To undo it: spo admin site admin remove https://contoso.sharepoint.com/sites/spo-live 'c:0t.c|tenant|00000000-0000-4000-8000-00000000000a'"
+     ],
+     "host": "contoso-admin.sharepoint.com",
+     "method": "POST",
+     "path": "/_vti_bin/client.svc/ProcessQuery",
+     "preflight": [
+      "the site has 1 administrators"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"8a680aa1302970b10cab279bda8ed626ca1fb5e8ad10fb208d22b0d2e612d607\"",
+     "warnings": [
+      "this login name does not look like one person's. It counts for everybody it stands for"
+     ]
+    },
+    "result": {
+     "administrators": [
+      "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+      "i:0#.f|membership|alex.wilber@contoso.example"
+     ],
+     "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+     "signedInAccount": false,
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admin",
+   "remove",
+   "/sites/spo-live",
+   "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE9iamVjdFBhdGggSWQ9IjIiIE9iamVjdFBhdGhJZD0iMSIgLz48T2JqZWN0UGF0aCBJZD0iNCIgT2JqZWN0UGF0aElkPSIzIiAvPjwvQWN0aW9ucz48T2JqZWN0UGF0aHM+PENvbnN0cnVjdG9yIElkPSIxIiBUeXBlSWQ9InsyNjgwMDRhZS1lZjZiLTRlOWItODQyNS0xMjcyMjBkODQ3MTl9IiAvPjxNZXRob2QgSWQ9IjMiIFBhcmVudElkPSIxIiBOYW1lPSJTZXRTaXRlQWRtaW4iPjxQYXJhbWV0ZXJzPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmU8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IlN0cmluZyI+YzowdC5jfHRlbmFudHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMGE8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IkJvb2xlYW4iPmZhbHNlPC9QYXJhbWV0ZXI+PC9QYXJhbWV0ZXJzPjwvTWV0aG9kPjwvT2JqZWN0UGF0aHM+PC9SZXF1ZXN0Pg=="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": {
+        "ErrorCode": -2130575276,
+        "ErrorMessage": "The user does not exist or is not unique.",
+        "ErrorTypeName": "Microsoft.SharePoint.SPException",
+        "ErrorValue": null,
+        "TraceCorrelationId": "00000000-0000-4000-8000-00000000000e"
+       },
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000e"
+      }
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "PersonNotFound",
+    "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 18:47:08 GMT)",
+    "status": 200
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admin",
+   "remove",
+   "/sites/spo-live",
+   "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+   "--gone",
+   "--dry-run",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       },
+       {
+        "Email": "",
+        "Id": 51,
+        "IsSiteAdmin": true,
+        "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "PrincipalType": 4,
+        "Title": "spo-test-gone"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "results": {
+    "applied": false,
+    "check": null,
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000b",
+     "body": {
+      "IsSiteAdmin": false
+     },
+     "command": "admin site admin remove --gone",
+     "digest": "141e7eff6b77ededaee40393dfba1a97d97b8d4b0660fade0ad19a427f2e5aba",
+     "effects": [
+      "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
+      "They keep the access that they have in any other way",
+      "Administrators now: c:0t.c|tenant|00000000-0000-4000-8000-00000000000a, i:0#.f|membership|alex.wilber@contoso.example",
+      "This cannot be undone if the account is gone: SharePoint adds nobody whom it does not find"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "PATCH",
+     "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
+     "preflight": [
+      "the site has 2 administrators"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
+     "warnings": [
+      "this login name does not look like one person's. It counts for everybody it stands for"
+     ]
+    },
+    "result": null
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admin",
+   "remove",
+   "/sites/spo-live",
+   "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+   "--gone",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       },
+       {
+        "Email": "",
+        "Id": 51,
+        "IsSiteAdmin": true,
+        "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "PrincipalType": 4,
+        "Title": "spo-test-gone"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       },
+       {
+        "email": "",
+        "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "name": "spo-test-gone",
+        "userPrincipalName": null
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "alex.wilber@contoso.example",
+        "Id": 6,
+        "IsSiteAdmin": true,
+        "LoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Alex Wilber"
+       },
+       {
+        "Email": "",
+        "Id": 51,
+        "IsSiteAdmin": true,
+        "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+        "PrincipalType": 4,
+        "Title": "spo-test-gone"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
+   },
+   {
+    "host": "contoso.sharepoint.com",
+    "method": "PATCH",
+    "request": {
+     "json": {
+      "IsSiteAdmin": false
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "status": 204,
+    "target": "/sites/spo-live/_api/web/siteusers/getbyid(51)"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000b",
+     "body": {
+      "IsSiteAdmin": false
+     },
+     "command": "admin site admin remove --gone",
+     "digest": "141e7eff6b77ededaee40393dfba1a97d97b8d4b0660fade0ad19a427f2e5aba",
+     "effects": [
+      "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
+      "They keep the access that they have in any other way",
+      "Administrators now: c:0t.c|tenant|00000000-0000-4000-8000-00000000000a, i:0#.f|membership|alex.wilber@contoso.example",
+      "This cannot be undone if the account is gone: SharePoint adds nobody whom it does not find"
+     ],
+     "host": "contoso.sharepoint.com",
+     "method": "PATCH",
+     "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
+     "preflight": [
+      "the site has 2 administrators"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
+     "warnings": [
+      "this login name does not look like one person's. It counts for everybody it stands for"
+     ]
+    },
+    "result": {
+     "administrators": [
+      "i:0#.f|membership|alex.wilber@contoso.example"
+     ],
+     "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+     "signedInAccount": false,
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admins",
+   "/sites/spo-live",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:32:06.1Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "an administrator can be a group; the people in it are not shown",
+    "reasons": []
+   },
+   "results": [
+    {
+     "email": "alex.wilber@contoso.example",
+     "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+     "siteOwner": true,
+     "title": "Alex Wilber"
+    }
+   ]
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000b",
+  "args": [
+   "admin",
+   "site",
+   "admin",
+   "remove",
+   "/sites/spo-live",
+   "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+   "--gone",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "includeDetail": true,
+      "url": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "AllowDownloadingNonWebViewableFiles": false,
+      "AllowEditing": true,
+      "AllowFileArchive": true,
+      "AllowSelfServiceUpgrade": true,
+      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
+      "AnonymousLinkExpirationInDays": 0,
+      "AnyoneLinkRecommendedExpirationInDays": 0,
+      "ApplyToExistingDocumentLibraries": false,
+      "ApplyToNewDocumentLibraries": false,
+      "ArchiveStatus": "NotArchived",
+      "ArchivedBy": "",
+      "ArchivedFileDiskUsed": "0",
+      "ArchivedTime": "0001-01-01T00:00:00",
+      "AuthContextStrength": null,
+      "AuthenticationContextLimitedAccess": false,
+      "AuthenticationContextName": null,
+      "AverageResourceUsage": 0.0,
+      "BlockDownloadLinksFileType": 1,
+      "BlockDownloadMicrosoft365GroupIds": null,
+      "BlockDownloadPolicy": false,
+      "BlockGuestsAsSiteAdmin": 0,
+      "BonusDiskQuota": "0",
+      "ClearGroupId": false,
+      "ClearRestrictedAccessControl": false,
+      "CommentsOnSitePagesDisabled": false,
+      "CompatibilityLevel": 15,
+      "ConditionalAccessPolicy": 0,
+      "CreatedTime": "2026-12-29T05:58:28.683Z",
+      "CurrentResourceUsage": 0.0,
+      "DefaultLinkPermission": 0,
+      "DefaultLinkToExistingAccess": false,
+      "DefaultLinkToExistingAccessReset": false,
+      "DefaultMainLinkScope": 1,
+      "DefaultShareLinkRole": 0,
+      "DefaultShareLinkScope": -1,
+      "DefaultSharingLinkType": 0,
+      "DenyAddAndCustomizePages": 2,
+      "Description": "",
+      "DisableAppViews": 2,
+      "DisableClassicPageBaselineSecurityMode": false,
+      "DisableCompanyWideSharingLinks": 2,
+      "DisableFlows": 2,
+      "DisableSiteBranding": false,
+      "EffectiveHideAddShortcutsToOneDrive": false,
+      "EffectiveHideSyncButtonOnTeamSite": false,
+      "EnableAutoExpirationVersionTrim": false,
+      "ExcludeBlockDownloadPolicySiteOwners": false,
+      "ExcludeBlockDownloadSharePointGroups": [],
+      "ExcludedBlockDownloadGroupIds": [],
+      "ExpireVersionsAfterDays": 0,
+      "ExternalUserExpirationInDays": 0,
+      "FileAnonymousLinkType": 0,
+      "FileTypesForVersionExpiration": null,
+      "FolderAnonymousLinkType": 0,
+      "GroupId": "00000000-0000-0000-0000-000000000000",
+      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
+      "HasHolds": false,
+      "HideAddShortcutsToOneDrive": false,
+      "HidePeoplePreviewingFiles": false,
+      "HidePeopleWhoHaveListsOpen": false,
+      "HideSyncButtonOnTeamSite": false,
+      "HubSiteId": "00000000-0000-0000-0000-000000000000",
+      "IBMode": "",
+      "IBSegments": [],
+      "IBSegmentsToAdd": null,
+      "IBSegmentsToRemove": null,
+      "InheritVersionPolicyFromTenant": true,
+      "IsAuthoritative": false,
+      "IsGroupOwnerSiteAdmin": false,
+      "IsHubSite": false,
+      "IsTeamsChannelConnected": false,
+      "IsTeamsConnected": false,
+      "LastContentModifiedDate": "2026-12-29T18:32:06.1Z",
+      "Lcid": "1033",
+      "LimitedAccessFileType": 1,
+      "ListsShowHeaderAndNavigation": false,
+      "LockIssue": null,
+      "LockReason": 0,
+      "LockState": "Unlock",
+      "LoopDefaultSharingLinkRole": 0,
+      "LoopDefaultSharingLinkScope": -1,
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MediaTranscription": 0,
+      "OrganizationLinkMaxExpirationInDays": 0,
+      "OrganizationLinkRecommendedExpirationInDays": 0,
+      "OverrideBlockUserInfoVisibility": 0,
+      "OverrideSharingCapability": false,
+      "OverrideTenantAnonymousLinkExpirationPolicy": false,
+      "OverrideTenantExternalUserExpirationPolicy": false,
+      "OverrideTenantOrganizationLinkExpirationPolicy": false,
+      "Owner": "alex.wilber@contoso.example",
+      "OwnerEmail": "alex.wilber@contoso.example",
+      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
+      "OwnerName": "Alex Wilber",
+      "PWAEnabled": 1,
+      "ReadOnlyAccessPolicy": false,
+      "ReadOnlyForBlockDownloadPolicy": false,
+      "ReadOnlyForUnmanagedDevices": false,
+      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
+      "RemoveVersionExpirationFileTypeOverride": null,
+      "RequestFilesLinkEnabled": false,
+      "RequestFilesLinkExpirationInDays": -1,
+      "RestrictAccessControlForAgenticUser": false,
+      "RestrictContentOrgWideSearch": false,
+      "RestrictedAccessControl": false,
+      "RestrictedAccessControlGroups": [],
+      "RestrictedAccessControlGroupsToAdd": null,
+      "RestrictedAccessControlGroupsToRemove": null,
+      "RestrictedContentDiscoveryforCopilotAndAgents": false,
+      "RestrictedToRegion": 3,
+      "SandboxedCodeActivationCapability": 2,
+      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
+      "SensitivityLabel2": null,
+      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
+      "SharingAllowedDomainList": "",
+      "SharingBlockedDomainList": "",
+      "SharingCapability": 0,
+      "SharingDomainRestrictionMode": 0,
+      "SharingLockDownCanBeCleared": true,
+      "SharingLockDownEnabled": false,
+      "ShowPeoplePickerSuggestionsForGuestUsers": false,
+      "SiteDefinedSharingCapability": 0,
+      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SocialBarOnSitePagesDisabled": false,
+      "Status": "Active",
+      "StorageMaximumLevel": "26214400",
+      "StorageQuotaType": null,
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
+      "TeamsChannelType": 0,
+      "Template": "SITEPAGEPUBLISHING#0",
+      "TimeZoneId": 13,
+      "Title": "Live",
+      "TitleTranslations": null,
+      "Url": "https://contoso.sharepoint.com/sites/spo-live",
+      "UserCodeMaximumLevel": 300.0,
+      "UserCodeWarningLevel": 100.0,
+      "VersionCount": "2",
+      "VersionPolicyFileTypeOverride": [],
+      "VersionSize": "10",
+      "WebsCount": 1
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "siteId": "00000000-0000-4000-8000-00000000000c"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": [
+       {
+        "email": "alex.wilber@contoso.example",
+        "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+        "name": "Alex Wilber",
+        "userPrincipalName": "alex.wilber@contoso.example"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "CommandFailed",
+    "message": "nothing was sent, because that person or group is not among the administrators of the site. 'spo admin site admins' shows their login names",
+    "status": 0
+   }
+  }
+ }
+]

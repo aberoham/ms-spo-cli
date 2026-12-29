@@ -77,6 +77,7 @@ pub const NEEDS: &[Need] = &[
     need("admin deleted-site list"),
     admin_write::ADMIN_ADD,
     admin_write::ADMIN_REMOVE,
+    admin_write::ADMIN_REMOVE_GONE,
     admin_write::SITE_SET,
     admin_write::SITE_CREATE,
     admin_write::SITE_DELETE,

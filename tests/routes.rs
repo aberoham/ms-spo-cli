@@ -623,6 +623,10 @@ fn the_writes_are_exactly_these() {
             id: 7,
         },
         WriteRoute::SetSiteAdmin,
+        WriteRoute::ChangeUser {
+            web: web(),
+            user: 11,
+        },
         WriteRoute::StartVersionReport,
         WriteRoute::StartTrim { library: false },
         WriteRoute::StartTrim { library: true },
@@ -659,6 +663,7 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
             | WriteRoute::SetSiteAdmin
+            | WriteRoute::ChangeUser { .. }
             | WriteRoute::StartVersionReport
             | WriteRoute::StartTrim { .. }
             | WriteRoute::CancelTrim { .. }
@@ -697,6 +702,7 @@ fn the_writes_are_exactly_these() {
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
+            "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/siteusers/getbyid(11)",
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/NewFileVersionBatchDeleteJob",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/NewFileVersionBatchDeleteJobForLibrary",

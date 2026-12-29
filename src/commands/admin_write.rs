@@ -20,12 +20,13 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::admin::{deleted_site, site_json, Administrator};
+use crate::model::group::Member;
 use crate::model::wire::text;
 use crate::output::{sanitize, OutputOptions};
-use crate::path::Typed;
+use crate::path::{Place, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
-use crate::surface::{admin, graph};
+use crate::surface::{admin, graph, rest};
 use crate::token::Access;
 
 const fn need(command: &'static str, resources: &'static [Resource]) -> Need {
@@ -42,6 +43,14 @@ const fn need(command: &'static str, resources: &'static [Resource]) -> Need {
 
 pub const ADMIN_ADD: Need = need("admin site admin add", &[Resource::Admin]);
 pub const ADMIN_REMOVE: Need = need("admin site admin remove", &[Resource::Admin]);
+/// Somebody whose account is gone, for which the site itself is asked.
+pub const ADMIN_REMOVE_GONE: Need = Need {
+    per_site: true,
+    ..need(
+        "admin site admin remove --gone",
+        &[Resource::Admin, Resource::Tenant],
+    )
+};
 pub const SITE_SET: Need = need("admin site set", &[Resource::Admin]);
 pub const SITE_CREATE: Need = need("admin site create", &[Resource::Admin, Resource::Tenant]);
 pub const SITE_DELETE: Need = need("admin site delete", &[Resource::Admin]);
@@ -87,13 +96,33 @@ Examples:
         long_about = "\
 Take one person or group away from the administrators of a site. The others \
 stay as they are. They keep the access that they have in any other way. The \
-last administrator of a site is never taken away.",
+last administrator of a site is never taken away.
+
+SharePoint does not do it for an account that was deleted, and says that it \
+does not know the person. For that there is --gone, which changes the entry \
+that the site itself keeps. For that you have to be an administrator of the \
+site: add yourself first with 'spo admin site admin add SITE --me'. Somebody \
+whose account is gone cannot be added again.",
         after_help = "\
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
-  spo admin site admin remove /sites/finance --me --yes"
+  spo admin site admin remove /sites/finance --me --yes
+  spo admin site admin remove /sites/finance sam@contoso.example --gone --dry-run"
     )]
-    Remove(SiteAdminArgs),
+    Remove(RemoveAdminArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct RemoveAdminArgs {
+    #[command(flatten)]
+    who: SiteAdminArgs,
+    #[arg(
+        long,
+        conflicts_with = "me",
+        help = "Their account no longer exists. Changes the site's own entry, and needs you to be \
+                an administrator of the site"
+    )]
+    gone: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -265,12 +294,20 @@ pub struct SettingsSetArgs {
 }
 
 /// A command whose arguments have been read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdminChange {
+    Add,
+    Remove,
+    /// The same by the site's own entry, for an account that is gone.
+    RemoveGone,
+}
+
 pub enum Ready {
     SiteAdmin {
         site: Typed,
         /// Nobody means whoever is signed in.
         who: Option<Who>,
-        add: bool,
+        change: AdminChange,
     },
     SiteSet(Typed, SiteSetArgs),
     Create {
@@ -291,19 +328,21 @@ impl SiteAdminCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Add(_) => ADMIN_ADD.command,
+            Self::Remove(args) if args.gone => ADMIN_REMOVE_GONE.command,
             Self::Remove(_) => ADMIN_REMOVE.command,
         }
     }
 
     pub fn check(self) -> Result<Ready> {
-        let (args, add) = match self {
-            Self::Add(args) => (args, true),
-            Self::Remove(args) => (args, false),
+        let (args, change) = match self {
+            Self::Add(args) => (args, AdminChange::Add),
+            Self::Remove(args) if args.gone => (args.who, AdminChange::RemoveGone),
+            Self::Remove(args) => (args.who, AdminChange::Remove),
         };
         Ok(Ready::SiteAdmin {
             site: site(&args.site)?,
             who: args.person.as_deref().map(Who::parse).transpose()?,
-            add,
+            change,
         })
     }
 }
@@ -491,7 +530,7 @@ impl Ready {
             approval,
         };
         match self {
-            Self::SiteAdmin { site, who, add } => run.site_admin(env, &site, who, add).await,
+            Self::SiteAdmin { site, who, change } => run.site_admin(env, &site, who, change).await,
             Self::SiteSet(site, args) => run.site_set(env, &site, &args).await,
             Self::Create { site, owner, args } => run.create(env, &site, owner, &args).await,
             Self::Delete(site) => run.delete_site(env, &site).await,
@@ -589,6 +628,43 @@ async fn administrators(env: &mut Env, session: &Session, id: Uuid) -> Result<BT
         .collect())
 }
 
+/// The number of an administrator among the users that the site itself keeps.
+/// It has them after their account is gone (Observed).
+async fn own_entry(env: &mut Env, session: &Session, web: &Place, login: &str) -> Result<u32> {
+    let listing = rest::site_admins(&session.transport, web, &mut env.stderr)
+        .await
+        .map_err(|error| {
+            error.context(
+                "nothing was sent, because the site did not show its own administrators. Only one \
+                 of them can use --gone: 'spo admin site admin add SITE --me' makes you one",
+            )
+        })?;
+    if let Some(short) = listing.stopped {
+        return Err(SpoError::message(short));
+    }
+    let mut known: Vec<(u32, String)> = Vec::new();
+    for one in listing.items.iter().map(Member::read) {
+        let (Some(id), Some(name), Some(true)) = (one.id, one.login, one.site_admin) else {
+            return refuse("the site did not send its administrators in the form this tool knows");
+        };
+        let name = name.to_lowercase();
+        if known
+            .iter()
+            .any(|(other, with)| *other == id || *with == name)
+        {
+            return refuse("the site sent one administrator twice, or two with the same number");
+        }
+        known.push((id, name));
+    }
+    let Some((id, _)) = known.iter().find(|(_, name)| name == login) else {
+        return refuse("the site itself does not show them among its administrators");
+    };
+    if known.len() == 1 {
+        return refuse("the site itself shows no other administrator");
+    }
+    Ok(*id)
+}
+
 /// A site in the administration, or `None` if it says that there is none.
 async fn find(env: &mut Env, session: &Session, address: &str) -> Result<Option<(Uuid, Value)>> {
     match admin::site(&session.transport, address, &mut env.stderr).await {
@@ -663,9 +739,11 @@ impl Run<'_> {
         env: &mut Env,
         typed: &Typed,
         who: Option<Who>,
-        add: bool,
+        change: AdminChange,
     ) -> Result<Outcome> {
         let session = self.session;
+        let add = change == AdminChange::Add;
+        let gone = change == AdminChange::RemoveGone;
         let myself = who.is_none();
         let who = match who {
             Some(who) => who,
@@ -697,7 +775,18 @@ impl Run<'_> {
         if !add && before.len() == 1 {
             return refuse("it is the only administrator of the site. Add another one first");
         }
-        let command = if add { ADMIN_ADD } else { ADMIN_REMOVE }.command;
+        let command = match change {
+            AdminChange::Add => ADMIN_ADD,
+            AdminChange::Remove => ADMIN_REMOVE,
+            AdminChange::RemoveGone => ADMIN_REMOVE_GONE,
+        }
+        .command;
+        let web = super::site::place(session, typed)?;
+        let entry = if gone {
+            Some(own_entry(env, session, &web, &login).await?)
+        } else {
+            None
+        };
         let back = if add { "remove" } else { "add" };
         let shell = who.login.replace('\'', "'\\''");
         let effects = vec![
@@ -718,7 +807,13 @@ impl Run<'_> {
                 "Administrators now: {}",
                 before.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
-            format!("To undo it: spo admin site admin {back} {address} '{shell}'"),
+            if gone {
+                "This cannot be undone if the account is gone: SharePoint adds nobody whom it does \
+                 not find"
+                    .to_owned()
+            } else {
+                format!("To undo it: spo admin site admin {back} {address} '{shell}'")
+            },
         ];
         let mut warnings = Vec::new();
         if !who.stands_for_a_person() {
@@ -745,10 +840,19 @@ impl Run<'_> {
             session,
             PlanInput {
                 command,
-                route: WriteRoute::SetSiteAdmin,
-                body: set_site_admin(&address, &who.login, add)?.into(),
+                route: match entry {
+                    Some(user) => WriteRoute::ChangeUser {
+                        web: web.clone(),
+                        user,
+                    },
+                    None => WriteRoute::SetSiteAdmin,
+                },
+                body: match entry {
+                    Some(_) => json!({"IsSiteAdmin": false}),
+                    None => set_site_admin(&address, &who.login, add)?.into(),
+                },
                 if_match: None,
-                version: Some(stand_in(&json!([id.to_string(), before]))),
+                version: Some(stand_in(&json!([id.to_string(), before, entry]))),
                 content: None,
                 effects,
                 warnings,
@@ -760,15 +864,29 @@ impl Run<'_> {
             let admins = administrators(env, session, now)
                 .await
                 .map_err(nothing_sent)?;
-            if now == id && admins == before {
+            let same = match entry {
+                Some(user) => own_entry(env, session, &web, &login).await? == user,
+                None => true,
+            };
+            if now == id && admins == before && same {
                 Ok(())
             } else {
                 refuse(CHANGED)
             }
         };
         let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
-            .await?
-        {
+            .await
+            .map_err(|error| {
+                if change == AdminChange::Remove && !myself && error.is_unknown_person() {
+                    error.context(
+                        "nothing was changed. They are an administrator of the site, but \
+                         SharePoint does not find their account, so it was probably deleted. Run \
+                         the command again with --gone",
+                    )
+                } else {
+                    error
+                }
+            })? {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
         };

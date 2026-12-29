@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 76,
+   "count": 77,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2538,6 +2538,12 @@
      },
      {
       "check": "admin site admin remove",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin site admin remove --gone",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"

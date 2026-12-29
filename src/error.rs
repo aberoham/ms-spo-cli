@@ -718,6 +718,12 @@ impl SpoError {
                 .is_some_and(|refusal| type_name_of(&refusal.code) == NO_SUCH_SITE)
     }
 
+    /// Whether the directory does not know the person that was named.
+    pub fn is_unknown_person(&self) -> bool {
+        self.api()
+            .is_some_and(|refusal| refusal.kind == ErrorKind::PersonNotFound)
+    }
+
     /// The server's own refusal, through any context.
     pub fn api(&self) -> Option<&ApiError> {
         match self {

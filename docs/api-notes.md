@@ -52,7 +52,7 @@ labels are those of [the specification](SPEC.md).
 | Change a row | REST `PATCH …/items(<id>)` with `If-Match` | Observed: 204, and 412 `-1` if the row has changed |
 | Recycle a row | REST `POST …/items(<id>)/recycle()`, which answers the entry's id | Observed: 200. Nothing says that it obeys `If-Match`, so none is sent |
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: refused to `spo` so far, and sent whole to an administrator in a browser (Observed). The properties are in Microsoft's CSOM reference (Docs) |
-| Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to a sign-in that SharePoint does not treat as one |
+| Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, for an app too |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
@@ -60,6 +60,7 @@ labels are those of [the specification](SPEC.md).
 | Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
 | Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder or file | Docs for a list, Community for the rest. That they answer 200: Assumption |
 | Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Take away an administrator whose account is gone | `PATCH {site}/_api/web/siteusers/getbyid({id})` with `{"IsSiteAdmin":false}`, no `If-Match` | Observed: 204 without a body, for an app and a deleted security group. A read of the same address then gave `IsSiteAdmin: false`. For a person who was deleted, from a browser: the same (Observed) |
 | Make somebody a site's administrator, or no longer one | CSOM `Tenant.SetSiteAdmin`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200. `ErrorInfo` in the answer is null, or has a code |
 | Change a site | REST `PATCH -admin/_api/SPO.Tenant/sites('<id>')` | Observed: 204 |
 | Make a site | REST `POST /_api/SPSiteManager/create` | Docs, Observed: 200, with `SiteStatus` 2 for made and 3 for not made |

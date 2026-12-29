@@ -1221,22 +1221,33 @@ Needs:
 
 Take one person or group away from the administrators of a site. The others stay as they are. They keep the access that they have in any other way. The last administrator of a site is never taken away.
 
+SharePoint does not do it for an account that was deleted, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account is gone cannot be added again.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site; not of a subsite |
 | `<PERSON>` | The address that somebody signs in with, or a login name |
 | `--me` | The account that you are signed in with |
+| `--gone` | Their account no longer exists. Changes the site's own entry, and needs you to be an administrator of the site |
 
 ```text
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
   spo admin site admin remove /sites/finance --me --yes
+  spo admin site admin remove /sites/finance sam@contoso.example --gone --dry-run
 
 Needs:
   access level   admin
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
 'spo doctor --for "admin site admin remove"' checks these for your sign-in. Whether less would do is not known.
+
+With --gone it needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+  and permission on the site or file itself
+'spo doctor --for "admin site admin remove --gone"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site set`

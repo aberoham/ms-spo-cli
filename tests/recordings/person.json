@@ -1487,7 +1487,7 @@
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">true</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin add",
-     "digest": "7c4b07a2991cd633f6d67181367ea770236efef8c2e6c4bee224ecf1f43b5991",
+     "digest": "be3e7c14c775ce3afe2297ea73481ba06c2c9ca5949966306de1fd891576bc03",
      "effects": [
       "Makes i:0#.f|membership|kim.akers@contoso.example an administrator of https://contoso.sharepoint.com/sites/spo-live-made",
       "They get full control of everything in the site",
@@ -1501,7 +1501,7 @@
       "the site has 1 administrators"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"daab150c8c58c532dffcbb0c4318147b1c33476f14b3a0c8d05e2bd7ba277a03\"",
+     "version": "\"20df219a38b2ea447d2561046c0215d560417b084c91e9d9ea8e2f76f14f22e3\"",
      "warnings": []
     },
     "result": {
@@ -2187,7 +2187,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 18:06:12 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 18:47:08 GMT)",
     "status": 200
    }
   }
@@ -2682,7 +2682,7 @@
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin remove",
-     "digest": "40698e9a4f05936a17fd61f775e7108fb8a81928e66d33d59085c6ebf3d1336c",
+     "digest": "884cd62e62272e87679772d05e701bbf4056835e560317da87d410f4a23e946a",
      "effects": [
       "Takes i:0#.f|membership|kim.akers@contoso.example away from the administrators of https://contoso.sharepoint.com/sites/spo-live-made",
       "They keep the access that they have in any other way",
@@ -2696,7 +2696,7 @@
       "the site has 2 administrators"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"d3662003ad4b002d3dcc1b620cfbd0897307d5bff6cdaf196ef0c01ecee4c670\"",
+     "version": "\"d76d7913c76399af35b54bef9c83d4ee63a25a7054137384ab9308522e79031d\"",
      "warnings": []
     },
     "result": {
@@ -11347,7 +11347,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 69,
+   "count": 70,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -11389,13 +11389,13 @@
      },
      {
       "check": "through Graph",
-      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 18:06:14 GMT)",
+      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 18:47:11 GMT)",
       "section": "Site",
       "status": "missing"
      },
      {
       "check": "through SharePoint",
-      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Tue, 29 Dec 2026 18:06:14 GMT)",
+      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Tue, 29 Dec 2026 18:47:11 GMT)",
       "section": "Site",
       "status": "missing"
      },
@@ -11694,6 +11694,12 @@
       "status": "unknown"
      },
      {
+      "check": "admin site admin remove --gone",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
       "check": "admin site set",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
@@ -11854,7 +11860,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003e; date: Tue, 29 Dec 2026 18:06:14 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003e; date: Tue, 29 Dec 2026 18:47:11 GMT)",
     "status": 403
    }
   }
@@ -11897,7 +11903,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account does not have the role SharePoint Administrator; the account does not have full control of this site; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003f; date: Tue, 29 Dec 2026 18:06:14 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account does not have the role SharePoint Administrator; the account does not have full control of this site; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003f; date: Tue, 29 Dec 2026 18:47:11 GMT)",
     "status": 403
    }
   }
@@ -12386,7 +12392,7 @@
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-closed</Parameter><Parameter Type=\"String\">i:0#.f|membership|alex.wilber@contoso.example</Parameter><Parameter Type=\"Boolean\">true</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin add",
-     "digest": "417bcc2b600d3eeb8c21930cd71dab06d3868f21807d6c16e6909d6357696870",
+     "digest": "db20869839d1f4081a1ea7985de8fca7f73ae471ea458a07a9bba9dd55f7f060",
      "effects": [
       "Makes i:0#.f|membership|alex.wilber@contoso.example an administrator of https://contoso.sharepoint.com/sites/spo-closed",
       "They get full control of everything in the site",
@@ -12400,7 +12406,7 @@
       "the site has 1 administrators"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"955df37ee52fdccd64662594eac4ebf9d49d0b113b151e556fcc5a5ea862530a\"",
+     "version": "\"d95171881625e12d186922cad04d29271fb990c788147d3a6500bbfb9f58a9e8\"",
      "warnings": []
     },
     "result": {
@@ -12944,7 +12950,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 76,
+   "count": 77,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13328,6 +13334,12 @@
      },
      {
       "check": "admin site admin remove",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin site admin remove --gone",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
@@ -13967,7 +13979,7 @@
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-closed</Parameter><Parameter Type=\"String\">i:0#.f|membership|alex.wilber@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin remove",
-     "digest": "d73d06fc93e88758f5fe53896c2f21f17d4a04c5e09b9505ee3a7ff63ee8ef04",
+     "digest": "48b89968d2bef92192b1fda59cbdfe8dad7587a809277a469086df0adabc05d7",
      "effects": [
       "Takes i:0#.f|membership|alex.wilber@contoso.example away from the administrators of https://contoso.sharepoint.com/sites/spo-closed",
       "They keep the access that they have in any other way",
@@ -13981,7 +13993,7 @@
       "the site has 2 administrators"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"aac3b7722001ecf779ac72e9051d1740c904c72376c0735dbb5e6c3c6614dac6\"",
+     "version": "\"ac088a6be8d0062e69fccf1049c89ea6692b29424c10030b85941768b9e69a75\"",
      "warnings": [
       "this is the account that you are signed in with"
      ]
@@ -14054,7 +14066,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000004d; date: Tue, 29 Dec 2026 18:06:14 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000004d; date: Tue, 29 Dec 2026 18:47:11 GMT)",
     "status": 403
    }
   }

@@ -123,6 +123,10 @@ A signed-in Global Administrator did the same, and so did somebody with only the
 - `admin site admin add` and `remove` change one administrator. SharePoint's newer interface can only replace them all, and
   drops everybody for a name that it does not know, so `spo` uses the older one, and looks afterwards whether anybody
   else has changed. The only administrator is never taken away.
+- `admin site admin remove --gone` is for an administrator whose account was deleted. SharePoint's administration does not
+  find such an account and refuses. This changes the entry that the site itself keeps, by its number, so whoever runs it has
+  to be an administrator of the site. `spo` did it as an app, for a group that was deleted (Observed); that it does the same for
+  a signed-in person is Derived. It cannot be undone while the account is gone.
 - `admin site set` sends only what you name. The plan has the command that gives the old values back. SharePoint accepts
   a storage limit and takes no notice of it while the tenant manages storage by itself; `spo` then exits 4.
 - `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is

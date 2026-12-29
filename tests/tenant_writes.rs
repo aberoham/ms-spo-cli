@@ -216,6 +216,109 @@ async fn an_administrator_is_added_alone_and_the_others_are_looked_at() {
     }
 }
 
+/// The directory does not know somebody whose account was deleted, and the
+/// site still does.
+#[tokio::test]
+async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_site() {
+    let both = [admin(&alex()), admin(SAM)];
+    let target = function("GetSiteAdministrators");
+    let body = json!({"siteId": ID});
+    let remove = |more: &'static str| {
+        let person = "sam@contoso.example";
+        [
+            "admin", "site", "admin", "remove", SITE, person, "--yes", "--json", more,
+        ]
+    };
+    // Without --gone SharePoint refuses, and the message says what to do.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    answers(&harness, "POST", ADMIN, &target, &body, vec![list(&both)]).await;
+    let refusal = json!({"ErrorCode": -2130575276, "ErrorMessage": "No.",
+                         "ErrorTypeName": "Microsoft.SharePoint.SPException"});
+    answers(
+        &harness,
+        "POST",
+        ADMIN,
+        XML,
+        &Value::Null,
+        vec![client_answer(&refusal)],
+    )
+    .await;
+    let run = harness.run(&remove("--verbose")).await.expect(1).json();
+    assert_eq!(run["error"]["code"], "PersonNotFound");
+    assert!(run["error"].to_string().contains("--gone"), "{run:#}");
+
+    let users = format!(
+        "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=IsSiteAdmin%20eq%20true"
+    );
+    let entry = |id: u32, login: &str| json!({"Id": id, "LoginName": login, "IsSiteAdmin": true});
+    let good = || list(&[entry(6, &alex()), entry(18, SAM)]);
+    let was = json!({"Id": 6, "LoginName": alex(), "IsSiteAdmin": false});
+    let unread = json!({"Id": "7", "LoginName": SAM, "IsSiteAdmin": true});
+    let elsewhere = json!({"value": [entry(6, &alex()), entry(18, SAM)],
+                           "odata.nextLink": "https://contoso.sharepoint.com/sites/hr/_api/web/siteusers"});
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    for (known, after, exit, check) in [
+        (vec![good()], &both[..1], 0, "verified"),
+        (vec![good()], &both[..], 4, "different"),
+        // The site does not know them, or knows nobody else.
+        (vec![list(&[entry(6, &alex())])], &both[..], 1, ""),
+        (vec![list(&[entry(18, SAM)])], &both[..], 1, ""),
+        // Entries that contradict each other, or cannot be read.
+        (
+            vec![list(&[entry(6, &alex()), entry(7, SAM), entry(18, SAM)])],
+            &both[..],
+            1,
+            "",
+        ),
+        (
+            vec![list(&[entry(18, &alex()), entry(18, SAM)])],
+            &both[..],
+            1,
+            "",
+        ),
+        (vec![list(&[was, entry(18, SAM)])], &both[..], 1, ""),
+        (
+            vec![list(&[entry(6, &alex()), unread, entry(18, SAM)])],
+            &both[..],
+            1,
+            "",
+        ),
+        (vec![json_response(200, elsewhere)], &both[..], 1, ""),
+        (vec![refused()], &both[..], 1, "AccessDenied"),
+        // Something else when it looks again, just before the request.
+        (
+            vec![good(), list(&[entry(6, &alex()), entry(19, SAM)])],
+            &both[..],
+            1,
+            "",
+        ),
+        (vec![good(), list(&[entry(18, SAM)])], &both[..], 1, ""),
+        (vec![good(), refused()], &both[..], 1, "AccessDenied"),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({}))]).await;
+        let all = vec![list(&both), list(&both), list(after)];
+        answers(&harness, "POST", ADMIN, &target, &body, all).await;
+        answers(&harness, "GET", TENANT, &users, &Value::Null, known).await;
+        let change = format!("{SITE}/_api/web/siteusers/getbyid(18)");
+        if exit != 1 {
+            let body = json!({"IsSiteAdmin": false});
+            let done = vec![ResponseTemplate::new(204)];
+            answers(&harness, "PATCH", TENANT, &change, &body, done).await;
+        }
+        let run = harness.run(&remove("--gone")).await.expect(exit).json();
+        if exit == 1 {
+            assert!(check.is_empty() || run["error"]["code"] == check, "{run:#}");
+        } else {
+            assert_eq!(run["results"]["check"], check, "{run:#}");
+        }
+        let sent = times(&harness, TENANT, "PATCH", &change).await;
+        assert_eq!(sent, usize::from(exit != 1));
+    }
+}
+
 #[tokio::test]
 async fn the_last_administrator_stays_and_me_is_whoever_is_signed_in() {
     let harness = Harness::signed_in(Access::Admin).await;
