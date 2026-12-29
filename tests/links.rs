@@ -566,7 +566,7 @@ async fn a_link_is_revoked_once_and_only_a_404_says_that_it_is_gone() {
 #[tokio::test]
 async fn what_is_not_this_items_link_is_not_revoked() {
     let mut inherited = link("L1", "view", "users");
-    inherited["inheritedFrom"] = json!({"id": "F0"});
+    inherited["inheritedFrom"] = json!({});
     for (found, says) in [
         (
             json_response(200, json!({"id": "L1", "roles": ["owner"]})),

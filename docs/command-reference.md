@@ -788,7 +788,7 @@ Needs:
 
 ## `spo link list`
 
-Show the sharing links of a file, folder or library: what each allows, who can use it, and when it ends. A link on a folder above it can open it as well; the command does not look for those.
+Show the sharing links of a file, folder or library: what each allows, who can use it, and when it ends. A link on a folder above it can open it as well. The command marks those that Microsoft Graph says come from above, and does not look for others.
 
 Somebody who does not own the item is shown only the links that apply to them. Unless you may manage the permissions of the item, the command says so and exits 4.
 

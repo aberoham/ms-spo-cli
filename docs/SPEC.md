@@ -712,7 +712,8 @@ as `$filter`.
   matter most in an access report.
 - `access show` gives, per principal: the rights, **each path by which they arrive** (direct,
   group, link, site admin, Microsoft 365 group) and where the assignment is defined. Graph does
-  not return `inheritedFrom` for SharePoint (Docs), so this uses REST.
+  not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
+  names no folder (Observed).
 - CSOM enums and dates have typed readers. CSOM months count from zero (m365#7674).
 - Never trust a count over the rows (m365#7674: `TotalUserCount` was 0 while users were returned).
 

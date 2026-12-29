@@ -1756,7 +1756,7 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
             {"id": "2", "roles": ["read"], "shareId": "u!canaryShareId0001",
              "expirationDateTime": "0001-01-01T00:00:00Z", "hasPassword": false,
              "link": {"type": "view", "scope": "anonymous", "webUrl": address}},
-            {"id": "4", "link": {"type": "view", "scope": "users"}},
+            {"id": "4", "link": {"type": "view", "scope": "users"}, "inheritedFrom": {}},
             {"id": "3", "roles": ["write"], "expirationDateTime": "2026-03-01T00:00:00Z",
              "link": {"type": "edit", "scope": "users"},
              "grantedToIdentitiesV2": [
@@ -1799,6 +1799,9 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         assert_eq!(links[0]["webUrl"], address, "it was asked for");
         assert_eq!(links[0]["expiresAt"], Value::Null);
         assert_eq!(links[2]["people"][0]["email"], "sam@contoso.example");
+        // Graph says it with an empty object.
+        assert_eq!(links[1]["fromAbove"], true);
+        assert_eq!(links[2]["fromAbove"], Value::Null, "silence proves nothing");
         assert_eq!(
             answer["outcome"]
                 .to_string()
@@ -1815,6 +1818,7 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         let run = harness.run(&["link", "list", &target]).await.expect(exit);
         assert!(run.stdout().contains("anyone with the link"));
         assert!(run.stdout().contains("not named by Microsoft Graph"));
+        assert!(run.stdout().contains("FROM ABOVE"));
     }
 }
 

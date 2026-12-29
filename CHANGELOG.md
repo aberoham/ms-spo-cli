@@ -9,6 +9,9 @@
   and a lookup to another list.
 - `admin settings get --all`: the tenant settings that the SharePoint admin center's own interface sends, with
   their names and values as they come. Without `--all` the command shows Graph's settings, as before.
+- `link list` marks a link that comes from a folder above, in the column FROM ABOVE and as `fromAbove` with `--json`.
+- Tried on a live tenant since rc.5, and it worked: `link create` and `link revoke` on a folder, and `item set` on the
+  title of a file.
 
 ## v0.1.0-rc.5 - 2026-12-28
 

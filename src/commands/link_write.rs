@@ -882,18 +882,15 @@ async fn current(
     if link.id.as_deref() != Some(id) {
         return refuse("Microsoft Graph's answer is not about the id that was asked for");
     }
-    if value
-        .get("inheritedFrom")
-        .is_some_and(|from| !from.is_null())
-    {
+    if link.from_above {
         return refuse("the link belongs to a folder above. Name that folder to revoke it");
     }
     Ok(link)
 }
 
-/// Stops unless the item has permissions of its own. Graph does not say for
-/// SharePoint that a permission comes from above (Docs), and an item without
-/// its own has only such ones.
+/// Stops unless the item has permissions of its own. Graph has said
+/// that a link comes from above (Observed), but is documented not to for
+/// SharePoint, and an item without its own has only such ones.
 async fn has_its_own(env: &mut Env, session: &Session, target: &Target, item: &Item) -> Result<()> {
     let on = match item.kind {
         ItemKind::File => Securable::File,
