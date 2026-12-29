@@ -72,7 +72,7 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - It needs no form digest from a signed-in person (Observed).
 - A plain `GET` of `SPO.Tenant` answers with settings of the tenant in one object, more than 300 of them
   (Observed, in one tenant). cli-microsoft365 reads them through CSOM (Community), and whether that sends any
-  that REST does not is not known. The names are not Graph's, and many choices are numbers. `spo` shows them as
+  that REST does not is not known, so `complete` is `null`. The names are not Graph's, and many choices are numbers. `spo` shows them as
   they come. An answer without `SharingCapability` and `StorageQuota` is an error, because a tenant is
   expected to have both (Assumption).
 - Assumption: `includeDetail` true fills in more of the properties.

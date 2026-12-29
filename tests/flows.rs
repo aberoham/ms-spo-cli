@@ -2363,8 +2363,19 @@ async fn all_settings_come_from_the_administration() {
     assert_eq!(row("DisabledWebPartIds"), "a, b");
     let got = harness.run(&as_json).await.expect(0).json();
     assert_eq!(got["results"], shown);
-    assert_eq!(got["outcome"]["complete"], true);
-    assert_eq!(harness.asked(ADMIN).await, [target, target]);
+    assert_eq!(got["outcome"]["complete"], Value::Null);
+    assert!(got["outcome"]["note"].is_string());
+    // What an administrator typed is marked, whatever the setting is called.
+    let wrapped = [&as_json[..], &["--wrap-untrusted"]].concat();
+    let got = harness.run(&wrapped).await.expect(0).json();
+    for text in [
+        &got["results"]["StorageQuota"],
+        &got["results"]["DisabledWebPartIds"][1],
+    ] {
+        assert!(text.as_str().unwrap().starts_with("[UNTRUSTED:"), "{text}");
+    }
+    assert_eq!(got["results"]["SharingCapability"], 1);
+    assert_eq!(harness.asked(ADMIN).await, [target; 3]);
 
     // It is one object, but a next page would not be passed over.
     for next in ["odata.nextLink", "@odata.nextLink"] {

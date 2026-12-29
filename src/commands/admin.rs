@@ -203,8 +203,9 @@ pub enum SettingsCommand {
 Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph \
 offers: sharing, site creation, storage limits, sync and retention.
 
-With --all, show every setting that the SharePoint admin center's own interface \
-sends instead. Microsoft does not document that interface. Names and values are \
+With --all, show the settings that the SharePoint admin center's own interface \
+sends instead, which are many more. SharePoint does not say whether they are all. \
+Microsoft does not document that interface. Names and values are \
 shown as SharePoint sends them, and they differ from Graph's: many choices are \
 numbers there.",
         after_help = "\
@@ -220,7 +221,7 @@ Examples:
 pub struct SettingsArgs {
     #[arg(
         long,
-        help = "Show every setting that the SharePoint admin center's own interface sends, and not Graph's few"
+        help = "Show the settings that the SharePoint admin center's own interface sends, and not Graph's few"
     )]
     all: bool,
 }
@@ -750,6 +751,9 @@ async fn site_admins(
     )
 }
 
+const NOT_ALL_KNOWN: &str =
+    "SharePoint does not say whether the tenant has settings that it did not send";
+
 async fn settings_get(
     env: &mut Env,
     options: &OutputOptions,
@@ -758,6 +762,7 @@ async fn settings_get(
 ) -> Result<Outcome> {
     let mut completeness = Completeness::default();
     let mut settings = if which.all {
+        completeness.unknown = Some(NOT_ALL_KNOWN);
         let (settings, reason) = admin::settings(&session.transport, &mut env.stderr).await?;
         if let Some(reason) = reason {
             completeness.reasons.push(reason);
