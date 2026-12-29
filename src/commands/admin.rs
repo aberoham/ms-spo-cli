@@ -11,6 +11,7 @@ use super::admin_write::{
 };
 use super::app_grant::{self, AppGrantCommand};
 use super::version_report::{self, VersionReportCommand};
+use super::version_trim::{self, VersionTrimCommand};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_SETTINGS, GRAPH_SITES, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -86,6 +87,9 @@ pub const NEEDS: &[Need] = &[
     app_grant::REMOVE,
     version_report::START,
     version_report::STATUS,
+    version_trim::START,
+    version_trim::STATUS,
+    version_trim::CANCEL,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -131,6 +135,11 @@ Examples:
     VersionReport {
         #[command(subcommand)]
         command: VersionReportCommand,
+    },
+    #[command(about = "Delete old versions of the files in a site or a library, for good")]
+    VersionTrim {
+        #[command(subcommand)]
+        command: VersionTrimCommand,
     },
 }
 
@@ -374,6 +383,7 @@ pub enum Ready {
     Write(admin_write::Ready),
     AppGrant(app_grant::Ready),
     VersionReport(version_report::Ready),
+    VersionTrim(version_trim::Ready),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -457,6 +467,7 @@ impl AdminCommand {
             },
             Self::AppGrant { command } => command.name(),
             Self::VersionReport { command } => command.name(),
+            Self::VersionTrim { command } => command.name(),
         }
     }
 
@@ -493,6 +504,7 @@ impl AdminCommand {
             },
             Self::AppGrant { command } => Ready::AppGrant(command.check()?),
             Self::VersionReport { command } => Ready::VersionReport(command.check()?),
+            Self::VersionTrim { command } => Ready::VersionTrim(command.check()?),
         })
     }
 }
@@ -509,6 +521,7 @@ impl Ready {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
             Self::VersionReport(ready) => ready.run(env, options, session, approval).await,
+            Self::VersionTrim(ready) => ready.run(env, options, session, approval).await,
             Self::Settings(which) => settings_get(env, options, session, &which).await,
             Self::Storage => tenant_storage(env, options, session).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,

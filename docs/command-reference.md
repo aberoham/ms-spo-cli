@@ -1548,6 +1548,74 @@ Needs:
 'spo doctor --for "admin version-report status"' checks these for your sign-in. Whether less would do is not known.
 ```
 
+## `spo admin version-trim start`
+
+Have SharePoint delete old versions of the files in one site, or with --library in one library of it. THIS CANNOT BE UNDONE: the versions go to no recycle bin. The current version of a file always stays.
+
+Choose one rule. --keep N keeps the newest N old versions of each file; in a library with drafts it counts published versions, and keeps the drafts that were made since the last deleted one. --older-than-days N deletes versions older than that, and always every version from before 2023 as well; SharePoint takes no less than 30 days. --automatic applies Microsoft's automatic limits: it deletes what they have let expire, and sets a date for the rest.
+
+Look first: 'spo admin version-report' shows what each rule would delete. SharePoint does the work in the background, which can take days on a large site. 'spo admin version-trim status' follows it, and 'cancel' stops it.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--library <TITLE>` | One library of the site, by its title, instead of all of them |
+| `--keep <N>` | Delete all but the newest N old versions of each file |
+| `--older-than-days <N>` | Delete versions older than N days, and all from before 2023 |
+| `--automatic` | Delete what Microsoft's automatic limits have let expire |
+
+```text
+Examples:
+  spo admin version-trim start /sites/finance --library Documents --keep 50 --dry-run
+  spo admin version-trim start /sites/finance --older-than-days 365
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-trim start"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin version-trim status`
+
+Show the last deletion of old versions that was asked for in a site, or with --library in one library: its rule, how many versions it has deleted, and how much storage that gave back. It exits 4 until everything is done.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--library <TITLE>` | One library of the site, by its title, instead of all of them |
+
+```text
+Examples:
+  spo admin version-trim status /sites/finance --library Documents
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-trim status"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin version-trim cancel`
+
+Stop a deletion of old versions that is not finished. What was deleted before does not come back.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--library <TITLE>` | One library of the site, by its title, instead of all of them |
+
+```text
+Examples:
+  spo admin version-trim cancel /sites/finance --library Documents --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-trim cancel"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## Options for every command
 
 | Option | |

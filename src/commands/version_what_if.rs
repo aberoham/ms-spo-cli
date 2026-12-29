@@ -111,8 +111,8 @@ struct Read {
     all: Sum,
     unreadable: u64,
     minor: u64,
-    /// Each file with its major versions. One with drafts alone has none.
-    files: HashMap<String, Vec<(u64, u64)>>,
+    /// The versions of each file: major, minor and size.
+    files: HashMap<String, Vec<(u64, u64, u64)>>,
     types: BTreeMap<String, Sum>,
     ages: [Sum; AGES.len()],
     older: Vec<Sum>,
@@ -183,14 +183,14 @@ fn read(path: &Path, days: &[u16], now: Timestamp) -> Result<Read> {
         if expires.is_some_and(|expires| expires <= now) {
             read.automatic.add(bytes);
         }
-        if !read.files.contains_key(&document) {
-            read.files.insert(document.clone(), Vec::new());
-        }
-        if minor == 0 {
-            if let Some(versions) = read.files.get_mut(&document) {
-                versions.push((major, bytes));
+        match read.files.get_mut(&document) {
+            Some(versions) => versions.push((major, minor, bytes)),
+            None => {
+                read.files
+                    .insert(document.clone(), vec![(major, minor, bytes)]);
             }
-        } else {
+        }
+        if minor != 0 {
             read.minor += 1;
         }
     }
@@ -198,6 +198,18 @@ fn read(path: &Path, days: &[u16], now: Timestamp) -> Result<Read> {
         versions.sort_unstable_by(|one, other| other.cmp(one));
     }
     Ok(read)
+}
+
+/// What goes if the newest `keep` published versions stay: the next one, and
+/// everything older. The drafts made since then stay (Observed). The report
+/// does not have the current version. If that is a draft, one published
+/// version more stays than is counted here.
+fn beyond(versions: &[(u64, u64, u64)], keep: u16) -> &[(u64, u64, u64)] {
+    let mut published = versions.iter().enumerate().filter(|(_, one)| one.1 == 0);
+    match published.nth(usize::from(keep)) {
+        Some((first, _)) => &versions[first..],
+        None => &[],
+    }
 }
 
 fn whole_days(days: i64) -> SignedDuration {
@@ -245,10 +257,10 @@ pub fn run(env: &mut Env, options: &OutputOptions, args: ShowArgs) -> Result<Out
     }
     for keep in keep {
         let mut sum = Sum::default();
-        for (_, bytes) in read
+        for (_, _, bytes) in read
             .files
             .values()
-            .flat_map(|versions| versions.iter().skip(usize::from(keep)))
+            .flat_map(|versions| beyond(versions, keep))
         {
             sum.add(*bytes);
         }
@@ -311,7 +323,8 @@ pub fn run(env: &mut Env, options: &OutputOptions, args: ShowArgs) -> Result<Out
     }
     if read.minor > 0 {
         reasons.push(format!(
-            "{} versions are drafts. The rules that keep the newest leave them out",
+            "{} versions are drafts. The report does not say whether the current version of a file is \
+             one, and if so, rules that keep the newest delete less than shown",
             read.minor
         ));
     }

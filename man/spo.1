@@ -286,6 +286,8 @@ An app with the permission
 reaches only such sites.
 .It Cm admin version\-report status Ar file
 Show whether SharePoint has finished a list of old versions; exits 4 until then.
+.It Cm admin version\-trim status Ar site Op Fl Fl library Ar title
+Show how far the deletion of old versions is; exits 4 until it is done.
 .It Cm admin version\-report show Ar path Oo Fl Fl by Cm rule | type | age Oc Oo Fl Fl older\-than\-days Ar n Oc Op Fl Fl keep Ar n
 Read a downloaded list, and show what different rules would delete, or where the space is.
 Needs no sign-in, and sends nothing.
@@ -422,6 +424,12 @@ or
 Take the role of an app on one site away.
 .It Cm admin version\-report start Ar file
 Have SharePoint list the old versions of the files in a site, in a new CSV file there.
+.It Cm admin version\-trim start Ar site Oo Fl Fl library Ar title Oc Fl Fl keep Ar n | Fl Fl older\-than\-days Ar n | Fl Fl automatic
+Delete old versions of files for good.
+They go to no recycle bin.
+Approval needs the digest of the plan, or the address of the site typed.
+.It Cm admin version\-trim cancel Ar site Op Fl Fl library Ar title
+Stop that. What was deleted before does not come back.
 .El
 .Sh GLOBAL OPTIONS
 An explicit option overrides its environment variable, and passing an empty value to an option is an error rather than falling back to the variable or default.

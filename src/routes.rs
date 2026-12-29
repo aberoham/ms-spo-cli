@@ -600,6 +600,12 @@ pub enum ReadPost {
     /// How far SharePoint is with a list of old versions. Both are whole
     /// addresses.
     VersionReport { site: String, file: String },
+    /// How far the deletion of old versions is, in a site or in the library
+    /// with this title.
+    TrimState {
+        site: String,
+        library: Option<String>,
+    },
 }
 
 impl ReadPost {
@@ -612,6 +618,7 @@ impl ReadPost {
             | Self::DeletedSites { .. }
             | Self::SiteUse { .. }
             | Self::SiteUseCount
+            | Self::TrimState { .. }
             | Self::VersionReport { .. } => Resource::Admin,
         }
     }
@@ -626,6 +633,12 @@ impl ReadPost {
             }
             Self::SiteUse { .. } => "_api/SPO.Tenant/RenderAdminListData",
             Self::SiteUseCount => "_api/SPO.Tenant/GetSPListItemCount",
+            Self::TrimState { library: None, .. } => {
+                "_api/SPO.Tenant/GetFileVersionBatchDeleteJobProgress"
+            }
+            Self::TrimState { .. } => {
+                "_api/SPO.Tenant/GetFileVersionBatchDeleteJobProgressForLibrary"
+            }
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
@@ -684,6 +697,9 @@ impl ReadPost {
                 json!({"parameters": asked})
             }
             Self::SiteUseCount => json!({}),
+            Self::TrimState { site, library } => {
+                crate::surface::admin::trim_scope(site, library.as_deref())
+            }
             Self::VersionReport { site, file } => {
                 tenant_method("GetFileVersionExpirationReportJobProgress", &[site, file])
             }
@@ -824,6 +840,11 @@ pub enum WriteRoute {
     /// Has SharePoint write a list of old versions into a new file. The same
     /// protocol: REST does not have it.
     StartVersionReport,
+    /// Has SharePoint delete old versions for good, in a library or in a
+    /// whole site.
+    StartTrim { library: bool },
+    /// Stops that.
+    CancelTrim { library: bool },
     /// Changes the properties of a site that its body names.
     ChangeSite { site: Uuid },
     /// Makes a site. An address that is taken gives the site that is there
@@ -856,6 +877,8 @@ impl WriteRoute {
             | Self::ChangeSecurity { .. }
             | Self::SetSiteAdmin
             | Self::StartVersionReport
+            | Self::StartTrim { .. }
+            | Self::CancelTrim { .. }
             | Self::CreateSite
             | Self::DeleteSite
             | Self::RestoreSite
@@ -888,6 +911,8 @@ impl WriteRoute {
             | Self::ChangeSecurity { .. }
             | Self::SetSiteAdmin
             | Self::StartVersionReport
+            | Self::StartTrim { .. }
+            | Self::CancelTrim { .. }
             | Self::CreateSite
             | Self::DeleteSite
             | Self::RestoreSite
@@ -950,6 +975,8 @@ impl WriteRoute {
     pub fn resource(&self) -> Resource {
         match self {
             Self::StartVersionReport
+            | Self::StartTrim { .. }
+            | Self::CancelTrim { .. }
             | Self::SetSiteAdmin
             | Self::ChangeSite { .. }
             | Self::DeleteSite
@@ -1042,6 +1069,14 @@ impl WriteRoute {
             Self::SetSiteAdmin | Self::StartVersionReport => PROCESS_QUERY.to_owned(),
             Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
             Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
+            Self::StartTrim { library } => {
+                let what = if *library { "ForLibrary" } else { "" };
+                format!("_api/SPO.Tenant/NewFileVersionBatchDeleteJob{what}")
+            }
+            Self::CancelTrim { library } => {
+                let what = if *library { "ForLibrary" } else { "" };
+                format!("_api/SPO.Tenant/RemoveFileVersionBatchDeleteJob{what}")
+            }
             Self::DeleteSite => "_api/SPO.Tenant/RemoveSite".to_owned(),
             Self::RestoreSite => "_api/SPO.Tenant/RestoreDeletedSite".to_owned(),
             Self::ChangeSettings => "v1.0/admin/sharepoint/settings".to_owned(),

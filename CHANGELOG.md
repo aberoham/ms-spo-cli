@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.13 - 2026-12-29
 
 - `admin version-report start` has SharePoint list the old versions of all files in a site, in a CSV file there, and
   `admin version-report status` shows whether the list is finished. Nothing is deleted.
 - `admin version-report show` reads the downloaded file, without a sign-in, and shows side by side what different rules would
   free: versions older than a number of days, all but the newest of each file, and Microsoft's automatic limits. `--by type`
   and `--by age` show where the space is.
+- `admin version-trim start` has SharePoint delete old versions for good, in one site or in one library: all but the newest N of
+  each file, those older than N days, or what Microsoft's automatic limits have let expire. **They go to no recycle bin.** It
+  needs the digest of its plan, or a person who types the address of the site. `status` follows the work, and `cancel` stops it.
 - `admin site list` cuts titles of more than 40 characters in the table that people read. `--plain` and `--json` keep them.
 
 ## v0.1.0-rc.12 - 2026-12-29

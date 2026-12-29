@@ -259,6 +259,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin version-report start`, `status`, `show` (old versions of a site) | A; `show` reads a local file | start only makes a file | 7 |
+| `admin version-trim start`, `status`, `cancel` (deletes old versions for good) | A | never: no recycle bin. Digest or typed site needed; `cancel` keeps what is left | 7 |
 | `admin app-grant add`, `list`, `remove` (`Sites.Selected`) | G | reverse command | 7 |
 
 `folder create` takes the whole path of the new folder. Settled by the maintainer on 28 December 2026:

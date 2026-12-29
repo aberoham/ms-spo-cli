@@ -283,3 +283,32 @@ async fn rows_that_cannot_be_read_are_counted_and_said() {
     let run = harness.run(&args).await.expect(1);
     assert!(run.stderr().contains("columns of a version report"));
 }
+
+/// As measured: of these, a rule that keeps two deleted 0.1 and 1.0 when the
+/// current version was 4.2. If it is 5.0, one more published version goes.
+#[tokio::test]
+async fn drafts_go_with_the_published_version_after_them() {
+    let day = "2024-01-01T00:00:00Z";
+    let versions = [
+        "0,1", "1,0", "1,1", "2,0", "2,1", "3,0", "3,1", "4,0", "4,1",
+    ];
+    let rows: Vec<String> = versions
+        .iter()
+        .enumerate()
+        .map(|(at, version)| {
+            let name = if at == 0 { "a.txt" } else { "" };
+            let document = if at == 0 { "a" } else { "" };
+            row(document, "M", name, "1", day, "").replace("M,0", version)
+        })
+        .collect();
+    let shown = show(&rows, &["--keep", "2", "--keep", "3", "--keep", "4"], 4).await;
+    let of = |at: usize| shown["results"]["rules"][3 + at]["versions"].clone();
+    // 0.1 to 2.0; 0.1 and 1.0; nothing.
+    assert_eq!(
+        [of(0), of(1), of(2)],
+        [json!(4), json!(2), json!(0)],
+        "{shown:#}"
+    );
+    let reasons = shown["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("5 versions are drafts"), "{reasons}");
+}

@@ -133,6 +133,30 @@ spo admin version-report show versions.csv --by type
 
 `show` reads the file on your computer and sends nothing. These commands delete no versions.
 
+## Delete old versions for good
+
+**This cannot be undone.** Old versions that SharePoint trims go to no recycle bin. The current version of each file stays.
+
+Choose one rule, and one library or the whole site:
+
+```sh
+spo admin version-trim start /sites/finance --library Documents --keep 50 --dry-run
+spo admin version-trim start /sites/finance --library Documents --keep 50
+```
+
+- `--keep 50` keeps the newest 50 old versions of each file. In a library with drafts it counts published versions, and keeps the drafts made since the last deleted one.
+- `--older-than-days 365` deletes older versions, and always every old version from before 2023. The least is 30 days.
+- `--automatic` deletes what Microsoft's automatic limits have let expire.
+
+You approve it by typing the address of the site. A script passes `--yes` with `--expect-digest` and the digest that `--dry-run` showed. Follow the work, or stop it:
+
+```sh
+spo admin version-trim status /sites/finance --library Documents
+spo admin version-trim cancel /sites/finance --library Documents
+```
+
+`status` exits 4 until everything is done. A deletion for the whole site and one for a library are separate: ask with the same `--library` that you started with. Stopping keeps what is left, and brings nothing back.
+
 ## Grant an app access to one site
 
 An app registered with `Sites.Selected` in Microsoft Entra has access to no sites until granted. Add a grant for one site:

@@ -320,6 +320,11 @@ async fn a_list_of_old_versions() {
 }
 
 #[tokio::test]
+async fn old_versions_deleted_for_good() {
+    play("version_trim").await;
+}
+
+#[tokio::test]
 async fn what_an_administrator_changes() {
     play("tenant").await;
 }
