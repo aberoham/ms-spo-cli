@@ -98,6 +98,7 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "site",
     "library",
     "list",
+    "looksIn",
     "lastModifiedBy",
     "loginName",
     "email",

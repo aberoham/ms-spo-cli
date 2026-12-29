@@ -8,7 +8,7 @@
 //! - Every other request is a read, a `GET` or a `ReadPost`, made at most `MAX_ATTEMPTS` times: again
 //!   after a connection error, a timeout, a cut-off body, HTTP 429, 502,
 //!   503 or 504, or a 500 whose code is not a known permanent one. The wait
-//!   is `Retry-After` (seconds or a date, up to `MAX_RETRY_AFTER`), or
+//!   is `Retry-After` (seconds or a date, up to `MAX_READ_WAIT`), or
 //!   exponential back-off with jitter.
 //! - The first 401 makes the token provider obtain a new token, unless it
 //!   carries a claims challenge, which only a new sign-in can answer.
@@ -64,10 +64,18 @@ const MAX_ADMIN_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_ATTEMPTS: u32 = 3;
 /// Pages followed for one list.
 pub const MAX_PAGES: usize = 500;
-/// The longest `Retry-After` the client waits for. A longer one ends the
-/// read with the server's error, instead of a wait the person cannot see
-/// the end of.
+/// The longest `Retry-After` that a read waits for, with a line that says so
+/// if it is long. Graph has asked for 73 seconds in the middle of a long list
+/// (Observed). A longer one ends the read with the server's error.
+pub const MAX_READ_WAIT: Duration = Duration::from_secs(300);
+/// Once a run has waited this long, a read waits no longer than
+/// `MAX_RETRY_AFTER` again: a command can make thousands of them.
+pub const MAX_WAITED: Duration = Duration::from_secs(900);
+/// The longest wait for a download, an upload, a copy, and the look at what a
+/// write did.
 pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(60);
+/// A wait of this length is announced.
+const LONG_WAIT: Duration = Duration::from_secs(20);
 /// A token must stay valid at least this long when a read is sent.
 pub const TOKEN_VALIDITY: Duration = Duration::from_secs(60);
 /// `--timeout 0`, and no `--timeout`, mean this.
@@ -581,14 +589,34 @@ impl Transport {
             let wait = match header(&reply.headers, RETRY_AFTER.as_str())
                 .and_then(|value| retry_after(&value, self.clock.now()))
             {
-                Some(asked) if asked > MAX_RETRY_AFTER => {
+                Some(asked)
+                    if asked > MAX_READ_WAIT
+                        || (asked > MAX_RETRY_AFTER
+                            && self.waited().saturating_add(asked) > MAX_WAITED) =>
+                {
+                    let longest = if asked > MAX_READ_WAIT {
+                        describe_wait(MAX_READ_WAIT)
+                    } else {
+                        // Each wait before it was allowed.
+                        format!("rest of the {}", describe_wait(MAX_WAITED))
+                    };
                     return Err(SpoError::Api(Box::new(error)).context(format!(
                         "the server asked for a wait of {}, longer than the {} this tool waits",
                         describe_wait(asked),
-                        describe_wait(MAX_RETRY_AFTER)
-                    )))
+                        longest
+                    )));
                 }
-                Some(asked) => asked,
+                Some(asked) => {
+                    if asked >= LONG_WAIT {
+                        // Without it, the command would seem to hang.
+                        let _ = writeln!(
+                            log,
+                            "Waiting {}, because {host} asked for it",
+                            describe_wait(asked)
+                        );
+                    }
+                    asked
+                }
                 None => backoff(attempt)?,
             };
             self.wait(wait, attempt, &mut *log).await;

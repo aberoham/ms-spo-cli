@@ -194,9 +194,12 @@ impl WritePlan {
             .take(if long { 200 } else { ENOUGH })
             .collect();
         Some(format!(
-            "{begin}{} [{} requests, {} bytes together; --json shows all of it]",
+            "{begin}{} [{}, {} bytes together; --json shows all of it]",
             if long { "…" } else { "" },
-            self.bodies.len(),
+            match self.bodies.len() {
+                1 => "1 request".to_owned(),
+                several => format!("{several} requests"),
+            },
             self.bodies.iter().map(Vec::len).sum::<usize>()
         ))
     }

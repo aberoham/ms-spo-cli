@@ -351,8 +351,8 @@ pub async fn shortfall(
     match again.ok().and_then(|list| list.items) {
         Some(now) if now <= sent => None,
         Some(now) => Some(format!(
-            "the list says it holds {now} rows and SharePoint sent {sent}; the others are \
-             probably hidden from this account"
+            "the list says it holds {now} rows and SharePoint sent {sent}; the others may be \
+             hidden from this account, or be something that SharePoint counts and does not list"
         )),
         None => Some(format!(
             "the list said it held {before} rows and SharePoint sent {sent}; its count could not \

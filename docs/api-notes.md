@@ -261,6 +261,19 @@ All Observed:
 | No group with that id | 404, `-2146232832, Microsoft.SharePoint.SPException` |
 | A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
 
+## Columns and dates of a list
+
+- `FromBaseType` is true for the columns that every list of a kind has, and false for those that somebody added, and for a few
+  that SharePoint adds later, such as `_ExtendedDescription` (Observed). `Group` and `CanBeDeleted` say less.
+- `LookupList` is the id of the other list in braces, empty for SharePoint's own lookups, `AppPrincipals` for `AppAuthor`, and
+  the list of users for a column that holds people (Observed).
+- `LastItemModifiedDate` of a list can be days old while the newest change of a row is years old (Observed, on one large site).
+  What changes it is not known. `LastItemUserModifiedDate` was the same to a second or two on a new site (Observed).
+- `ItemCount` can be more than the rows that SharePoint sends to an administrator of the site (Observed, for one library of site
+  pages). Why is not known.
+- Graph's list of a site's drives leaves out some libraries that REST shows, such as Site Assets (Observed).
+- Graph asked for waits of 68 and 73 seconds while three large libraries were read at the same time (Observed).
+
 ## Recycle bin
 
 - To a sign-in that SharePoint does not treat as an administrator of the site, `site/RecycleBin` answers 403,
@@ -278,8 +291,8 @@ All Observed:
   method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
   sites in v1.0 (Docs).
 - `DeleteByIds` deletes entries of both stages in one request, and one from the first stage is then in neither (Observed, for
-  an app). In the browser what somebody deletes from the first stage goes to the second (Docs). That the request does the same
-  for a signed-in person as for an app is an Assumption: the command looks afterwards, and says if entries are in the second.
+  an app and for a signed-in Global Administrator). In the browser what somebody deletes from the first stage goes to the
+  second (Docs). The command looks afterwards, and says if entries are in the second.
   With an id that the bin does not have, it answers 400, `-2147024809, System.ArgumentException`, and deletes none of the
   others. An empty list is a 200. A thousand ids took 7 seconds; the most that it takes is not known. `web/RecycleBin` has
   the same function (Observed). `DeleteAllSecondStageItems` is there too, and `DeleteAll` (Community), which name nothing.

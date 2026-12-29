@@ -220,6 +220,7 @@ def rows(spo):
     spo("list", "list", SITE)
     spo("list", "get", SITE, "Live")
     spo("list", "fields", SITE, "Live")
+    spo("list", "fields", SITE, "Live", "--own")
     full = ["Title=One", "Code=A-1", "Notes=Two\nlines", "Amount=12.5", "Price=9.99", "Done=true",
             "Due=2026-01-31T09:00:00Z", "State=New", "Tags=Red", "Tags=Blue", "Page=https://contoso.example/ A page",
             f"Keeper={KIM}", f"Team={KIM}", f"Team={SAM}", "Region=1", "Regions=1", "Regions=2", "Must=yes"]

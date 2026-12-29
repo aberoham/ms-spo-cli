@@ -94,11 +94,20 @@ pub struct Column {
     pub hidden: Option<bool>,
     /// What a choice column offers; absent for any other.
     pub choices: Option<Vec<Value>>,
+    /// Whether every list of that kind has it, as SharePoint says.
+    pub built_in: Option<bool>,
+    /// The id of the list that a lookup column takes its values from.
+    pub looks_in_id: Option<String>,
+    /// Its title, which only another request gives.
+    pub looks_in: Option<String>,
 }
 
 impl Column {
     pub const SELECT: &'static str =
         "Id,InternalName,EntityPropertyName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices";
+    /// Where a column comes from too, for the command that shows columns.
+    pub const SELECT_WITH_ORIGIN: &'static str = "Id,InternalName,EntityPropertyName,Title,\
+TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList";
 
     pub fn read(value: &Value) -> Self {
         let flag = |name: &str| value.get(name).and_then(Value::as_bool);
@@ -108,12 +117,27 @@ impl Column {
                 .as_array()
                 .or_else(|| at(choices, &["results"])?.as_array())
         });
+        let kind = text(value, &["TypeAsString"]);
+        // One for people names the list of all users.
+        let looks = kind
+            .as_deref()
+            .is_some_and(|kind| kind.starts_with("Lookup"));
         Self {
+            built_in: flag("FromBaseType"),
+            // SharePoint's own have none, or a word (Observed).
+            looks_in_id: text(value, &["LookupList"])
+                .filter(|_| looks)
+                .and_then(|id| match Uuid::parse_str(&id) {
+                    Ok(id) => Some(id.to_string()),
+                    // The list itself. `name_lookups` puts its id there.
+                    Err(_) => id.eq_ignore_ascii_case("self").then_some(id),
+                }),
+            looks_in: None,
             id: text(value, &["Id"]),
             name: text(value, &["EntityPropertyName"]).or_else(|| text(value, &["InternalName"])),
             internal_name: text(value, &["InternalName"]),
             title: text(value, &["Title"]),
-            kind: text(value, &["TypeAsString"]),
+            kind,
             required: flag("Required"),
             read_only: flag("ReadOnlyField"),
             hidden: flag("Hidden"),
@@ -131,6 +155,9 @@ impl Column {
             "readOnly": self.read_only,
             "hidden": self.hidden,
             "choices": self.choices,
+            "builtIn": self.built_in,
+            "looksInId": self.looks_in_id,
+            "looksIn": self.looks_in,
         })
     }
 }
