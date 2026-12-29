@@ -366,6 +366,11 @@ pub struct Env {
     /// map, a host missing from it cannot be reached at all.
     #[doc(hidden)]
     pub host_map: Option<BTreeMap<String, Url>>,
+    /// For tests, whose hosts are on this computer and use no TLS: they leave
+    /// out the system's certificates, which take long to read. `None` in
+    /// production. What `HttpClient` sets itself comes after it.
+    #[doc(hidden)]
+    pub prepare_http: Option<crate::http::PrepareHttp>,
     /// Where tokens persist: the operating-system store in production, a
     /// `MemoryStore` in tests.
     pub credentials: Arc<dyn CredentialStore>,
@@ -470,6 +475,7 @@ impl Env {
                 .collect(),
             identity_base: production_identity_base(),
             host_map: None,
+            prepare_http: None,
             credentials: Arc::new(KeyringStore),
             clock: Arc::new(SystemClock::default()),
             identity_timeout: crate::auth::REQUEST_TIMEOUT,
@@ -516,6 +522,7 @@ impl Env {
             vars: BTreeMap::new(),
             identity_base: unreachable_identity_base(),
             host_map: Some(BTreeMap::new()),
+            prepare_http: None,
             credentials: Arc::new(MemoryStore::default()),
             clock: Arc::new(ManualClock::new(test_epoch())),
             identity_timeout: crate::auth::REQUEST_TIMEOUT,
@@ -594,6 +601,7 @@ mod tests {
             "https://login.microsoftonline.com/"
         );
         assert!(Env::production().host_map.is_none());
+        assert!(Env::production().prepare_http.is_none());
     }
 
     #[tokio::test]

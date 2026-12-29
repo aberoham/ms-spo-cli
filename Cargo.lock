@@ -1078,6 +1078,7 @@ dependencies = [
  "jiff",
  "keyring",
  "libc",
+ "memchr",
  "predicates",
  "proptest",
  "regex",
