@@ -47,8 +47,8 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - `item delete` moves the row to the recycle bin, and `spo` cannot bring a row back: the site's recycle bin
   page can. `spo` looks at the row again just before the request. **A change that somebody makes in the
   moment after that is not noticed.**
-- SharePoint takes a choice that a column does not offer, and a new row without a required column. The plan
-  warns of both.
+- On the list that was tried, SharePoint took a choice that a column does not offer, and a new row without a
+  required column. The plan warns of such a choice, and `item create` also of a required column left out.
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 

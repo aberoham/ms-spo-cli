@@ -5,8 +5,9 @@
 ## v0.1.0-rc.5 - 2026-12-28
 
 Not yet tried on a live tenant: `access grant`, `access revoke`, `access break-inheritance`,
-`access restore-inheritance`, `group member add` and `group member remove`, `link create` for anyone or for named people, signing in with a
-certificate and what an app does then, and `file copy` to another library or site.
+`access restore-inheritance`, `group member add` and `group member remove`, `link create` for anyone, for named people or on a folder, signing in with a certificate
+and what an app does then, `file copy` to another library or site, and `item set` on the columns of a file.
+Currency columns and lists with formulas have not been tried either.
 
 - `auth login --certificate`: sign in as the app itself, without a person. `doctor` and the causes of a refusal then name the app's own permissions.
 - `access grant` and `access revoke`: one role for one person or SharePoint group. `access break-inheritance` and
