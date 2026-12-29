@@ -284,7 +284,7 @@ async fn auth_login(
         &stored,
         wanted.as_ref().map(|wanted| wanted.key.as_str()),
     )?;
-    let http = globals.http()?;
+    let http = globals.http(env)?;
     // Before a person signs in, because a folder that cannot be used ends
     // the command.
     let trace = open_trace(env, globals)?;
@@ -1143,7 +1143,7 @@ pub fn provider(
     credential: Credential,
 ) -> Result<StoredTokenProvider> {
     let identity = IdentityClient::new(
-        globals.http()?,
+        globals.http(env)?,
         env.identity_base.clone(),
         &credential.client_id,
         &credential.tenant_id,

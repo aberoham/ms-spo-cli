@@ -362,8 +362,8 @@ impl Globals {
     }
 
     /// The run's HTTP client, for sign-in and for everything else.
-    pub fn http(&self) -> Result<HttpClient> {
-        HttpClient::new(self.ca_bundle.as_deref())
+    pub fn http(&self, env: &Env) -> Result<HttpClient> {
+        HttpClient::prepared(self.ca_bundle.as_deref(), env.prepare_http)
     }
 }
 
