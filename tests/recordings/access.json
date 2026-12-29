@@ -5245,7 +5245,9 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"d9fdba2583faba87b49863ab58a8abe0a02386acba4c0ed0aca5e97b49213938\"",
-     "warnings": []
+     "warnings": [
+      "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
+     ]
     },
     "result": {
      "given": [
@@ -9644,7 +9646,9 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"49c048ef08a7ce950f0c95e1017cd9f439ee7879aab93bebdf2c8560f1a2ee2e\"",
-     "warnings": []
+     "warnings": [
+      "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
+     ]
     },
     "result": {
      "given": [

@@ -144,6 +144,34 @@ def access(spo):
     spo("access", "restore-inheritance", DOCS, "--yes")
 
 
+def row_access(spo):
+    """Permissions of one row of a list, and how they stay when the access to the list is taken away."""
+    spo.account = SETTINGS["app"]
+    web, title = f"{SITE}/_api/web", "LiveRowAccess"
+    mark = "Made by tests/live, and removed by it"
+    status, found = call("GET", f"{web}/lists/getbytitle('{title}')?$select=Description")
+    if status == 200:
+        if found["Description"] != mark:
+            raise SystemExit(f"the list {title} is not from an earlier run, so it was left alone")
+        ok(call("POST", f"{web}/lists/getbytitle('{title}')", X_HTTP_Method="DELETE", If_Match="*"))
+    ok(call("POST", f"{web}/lists", {"Title": title, "BaseTemplate": 100, "Description": mark}))
+    ok(call("POST", f"{web}/lists/getbytitle('{title}')/items", {"Title": "made up"}))
+    here = f"{SITE}/Lists/{title}"
+    row = f"{here}/1_.000"
+    kim = ["--person", KIM, "--role", "Read"]
+    spo("access", "show", f"https://{HOST}{here}/DispForm.aspx?ID=1", expect=1)
+    spo("access", "break-inheritance", here, "--yes")
+    spo("access", "grant", here, *kim, "--yes")
+    spo("access", "break-inheritance", row, "--yes")
+    spo("access", "broken", SITE, "--list", title)
+    spo("access", "revoke", here, *kim, "--yes")
+    spo("access", "show", row)
+    spo("access", "mine", row)
+    spo("access", "revoke", row, *kim, "--yes")
+    spo("access", "restore-inheritance", row, "--yes")
+    ok(call("POST", f"{web}/lists/getbytitle('{title}')", X_HTTP_Method="DELETE", If_Match="*"))
+
+
 def links(spo):
     """Sharing links: for the organisation, for people, for anyone; one from a folder above."""
     sites()
@@ -875,7 +903,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
 NAMED = {"role": role, "gone_admin": gone_admin}

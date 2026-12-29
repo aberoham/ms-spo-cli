@@ -941,6 +941,7 @@ SharePoint shows this only to somebody who may see permissions, such as an owner
 Examples:
   spo access show /sites/finance
   spo access show '/sites/finance/Shared Documents/Q1 report.xlsx' --json
+  spo access show /sites/finance/Lists/Tasks/91_.000
 
 Needs:
   access level   read
@@ -1011,6 +1012,8 @@ Give one person or SharePoint group a role on a site, library, folder, file or l
 
 The target must have permissions of its own. If it follows those of what holds it, nothing is sent: give the access there, or use 'spo access break-inheritance' first. This command never does that for you.
 
+A row of a list is a target too, by its path, such as /sites/finance/Lists/Tasks/91_.000; 'spo access broken' shows such paths.
+
 The person must be known to the site already. If they are not, add them to a SharePoint group with 'spo group member add'.
 
 | Option | |
@@ -1039,7 +1042,7 @@ Needs:
 
 ## `spo access revoke`
 
-Take one role on a site, library, folder, file or list away from one person or SharePoint group. Only what was given to them directly there can be taken away. They keep the access that they have in any other way, such as through a group.
+Take one role on a site, library, folder, file or list away from one person or SharePoint group. Only what was given to them directly there can be taken away. They keep the access that they have in any other way, such as through a group. Rows, files and folders below with permissions of their own are not changed: find them with 'spo access broken'.
 
 The target must have permissions of its own. Use 'spo link revoke' for a sharing link.
 

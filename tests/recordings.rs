@@ -335,6 +335,11 @@ async fn old_versions_deleted_for_good() {
 }
 
 #[tokio::test]
+async fn a_row_with_permissions_of_its_own() {
+    play("row_access").await;
+}
+
+#[tokio::test]
 async fn how_many_old_versions_a_library_keeps() {
     play("version_limit").await;
 }

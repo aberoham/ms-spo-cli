@@ -76,7 +76,8 @@ somebody who is shown here.",
         after_help = "\
 Examples:
   spo access show /sites/finance
-  spo access show '/sites/finance/Shared Documents/Q1 report.xlsx' --json"
+  spo access show '/sites/finance/Shared Documents/Q1 report.xlsx' --json
+  spo access show /sites/finance/Lists/Tasks/91_.000"
     )]
     Show(AccessShow),
     #[command(
@@ -327,6 +328,27 @@ pub fn kind_name(kind: Securable) -> &'static str {
     }
 }
 
+/// The same, but SharePoint gives each row of a list as a file with a name
+/// such as `91_.000` (Observed). A library can hold a file of that name, so
+/// a list that is not below `Lists` has its rows called files.
+pub fn kind_at(kind: Securable, place: &Place) -> &'static str {
+    let row = |name: &str| {
+        name.strip_suffix("_.000")
+            .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
+    };
+    // The row is in a list, which is in `Lists`.
+    let parts: Vec<&str> = place.path.segments().collect();
+    let in_lists = parts
+        .iter()
+        .rev()
+        .skip(2)
+        .any(|part| part.eq_ignore_ascii_case("lists"));
+    match kind {
+        Securable::File if in_lists && place.path.name().is_some_and(row) => "row",
+        kind => kind_name(kind),
+    }
+}
+
 /// What `FirstUniqueAncestorSecurableObject` is. It has no kind of its own in
 /// an answer without metadata, so its properties tell.
 fn defined_at(value: &Value) -> Value {
@@ -562,7 +584,10 @@ async fn show(
     };
     let mut about = vec![
         ("Site", web.address(hosts)),
-        ("Target", format!("{} ({})", place.path, kind_name(on))),
+        (
+            "Target",
+            format!("{} ({})", place.path, kind_at(on, &place)),
+        ),
         ("Permissions defined", defined),
     ];
     if hidden > 0 {
@@ -575,7 +600,7 @@ async fn show(
     let results = json!({
         "site": web.address(hosts),
         "path": place.path.as_str(),
-        "type": kind_name(on),
+        "type": kind_at(on, &place),
         "ownPermissions": own,
         "definedAt": above,
         "limitedAccessNotShown": hidden,
@@ -642,7 +667,7 @@ async fn mine(
              than spo was granted, and can be an administrator of the site",
         );
     }
-    let kind = kind_name(kind);
+    let kind = kind_at(kind, &place);
     let login = text(&user, &["LoginName"]);
     let results = json!({
         "site": web.address(hosts),

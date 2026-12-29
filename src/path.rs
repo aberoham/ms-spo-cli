@@ -243,6 +243,30 @@ pub enum Named {
     Document { web: ServerRelativePath, id: Uuid },
 }
 
+/// The pages under `_layouts` that are about the site itself. Any other is
+/// refused: SharePoint has hundreds, and most are about one thing in it.
+const PAGES_OF_A_SITE: [&str; 9] = [
+    "adminrecyclebin.aspx",
+    "people.aspx",
+    "recyclebin.aspx",
+    "settings.aspx",
+    "sharepoint.aspx",
+    "siteanalytics.aspx",
+    "start.aspx",
+    "user.aspx",
+    "viewlsts.aspx",
+];
+
+const ONE_ROW: &str = "\
+that address shows one row or file by its number, and its path names only the list. For the \
+values of a row use 'spo item get SITE LIST NUMBER'. For its permissions give its path, such as \
+/sites/finance/Lists/Tasks/91_.000, which 'spo access broken' and the field FileRef show";
+
+fn from_end(parts: &[String], count: usize) -> Option<&str> {
+    let at = parts.len().checked_sub(count)?;
+    parts.get(at).map(String::as_str)
+}
+
 impl Typed {
     /// The address of a place, whose host is known.
     pub fn at(place: &Place, hosts: &TenantHosts) -> Self {
@@ -320,6 +344,14 @@ impl Typed {
                  # belongs to a name, write it as %23, or give the path instead",
             ));
         }
+        // Such an address is about something in the list or site that its path
+        // names. A command must not take the whole list for one row of it.
+        let has_id = query("id").is_some_and(|id| id.trim().parse::<u64>().is_ok());
+        let form = matches!(from_end(&parts, 1), Some("dispform.aspx" | "editform.aspx"));
+        let page_library = matches!(from_end(&parts, 2), Some("sitepages" | "pages"));
+        if form && has_id && !page_library {
+            return Err(SpoError::message(ONE_ROW));
+        }
         let layouts = parts.iter().position(|part| part == "_layouts");
         if let Some(at) = layouts {
             let web = path.up(parts.len() - at);
@@ -329,27 +361,38 @@ impl Typed {
                 })?;
                 return Ok(Named::Document { web, id });
             }
-            return Ok(Named::Path(match Self::shown_folder(&query)? {
-                Some(folder) => folder,
-                None => web,
-            }));
+            if has_id {
+                return Err(SpoError::message(ONE_ROW));
+            }
+            let inside = ["list", "listid", "obj", "uniqueid"]
+                .into_iter()
+                .any(|name| query(name).is_some())
+                || query("membershipgroupid").is_some_and(|id| id != "0");
+            let elsewhere = url.fragment().is_some_and(|text| text.starts_with('/'));
+            let of_site =
+                !is_page || from_end(&parts, 1).is_some_and(|page| PAGES_OF_A_SITE.contains(&page));
+            return match Self::shown_folder(&query)? {
+                Some(folder) if !inside => Ok(Named::Path(folder)),
+                None if of_site && !inside && !elsewhere => Ok(Named::Path(web)),
+                _ => Err(SpoError::message(
+                    "that address is a page of SharePoint that can be about one thing in the site, \
+                     and its path does not say which. Give the address of the thing itself, or its \
+                     path",
+                )),
+            };
         }
         // A view of a library (`…/Forms/AllItems.aspx`) or of a list
         // (`…/Lists/Tasks/AllItems.aspx`) shows the library or list, or the
         // folder its query names.
-        let from_end = |count: usize| {
-            parts
-                .len()
-                .checked_sub(count)
-                .and_then(|at| parts.get(at))
-                .map(String::as_str)
-        };
-        let view = match (is_page, from_end(2), from_end(3)) {
+        let view = match (is_page, from_end(&parts, 2), from_end(&parts, 3)) {
             (true, Some("forms"), Some(_)) => Some(2),
             (true, Some(_), Some("lists")) => Some(1),
             _ => None,
         };
         if let Some(count) = view {
+            if has_id {
+                return Err(SpoError::message(ONE_ROW));
+            }
             if let Some(folder) = Self::shown_folder(&query)? {
                 return Ok(Named::Path(folder));
             }
@@ -496,9 +539,10 @@ mod tests {
                 "/sites/a/Docs/C#",
             ),
             (
-                "/sites/a/Docs/Forms/AllItems.aspx?id=42&RootFolder=%2Fsites%2Fa%2FDocs%2FD",
-                "/sites/a/Docs/D",
+                "/sites/a/SitePages/EditForm.aspx?ID=91",
+                "/sites/a/SitePages/EditForm.aspx",
             ),
+            ("/sites/a/_layouts/15/user.aspx", "/sites/a"),
             (
                 "/sites/a/Lists/Tasks/AllItems.aspx#x",
                 "/sites/a/Lists/Tasks",
@@ -538,6 +582,32 @@ mod tests {
                 matches!(typed(&format!("{base}{link}")), Named::Link(_)),
                 "{link}"
             );
+        }
+    }
+
+    /// Taking the list or the site instead would change the access to all of it.
+    #[test]
+    fn the_address_of_one_row_is_not_taken_for_its_list_or_site() {
+        for address in [
+            "/sites/a/Lists/Tasks/DispForm.aspx?ID=91",
+            "/sites/a/Lists/Tasks/EditForm.aspx?id=91&RootFolder=%2Fsites%2Fa%2FLists%2FTasks",
+            "/sites/a/Lists/Tasks/AllItems.aspx?ID=91",
+            "/sites/a/Docs/Forms/AllItems.aspx?id=42&RootFolder=%2Fsites%2Fa%2FDocs%2FD",
+            "/sites/a/_layouts/15/listform.aspx?ListId=1&ID=91&RootFolder=%2Fsites%2Fa%2FLists%2FTasks",
+            "/sites/a/_layouts/15/listform.aspx?ListId=1&RootFolder=%2Fsites%2Fa%2FLists%2FTasks",
+            "/sites/a/_layouts/15/DocIdRedir.aspx?ID=DOC-123-91",
+            "/sites/a/_layouts/15/people.aspx?MembershipGroupId=5",
+            "/sites/a/Docs/Forms/DispForm.aspx?ID=5&e=x",
+            "/sites/a/Calendar/DispForm.aspx?ID=5",
+            "/sites/a/_layouts/15/listform.aspx?PageType=4&ListId=%7B1%7D&ID=91",
+            "/sites/a/_layouts/15/listedit.aspx?List=%7B1%7D",
+            "/sites/a/_layouts/15/user.aspx?obj=%7B1%7D,91,LISTITEM",
+            "/sites/a/_layouts/15/download.aspx?UniqueId=1",
+            "/sites/a/_layouts/15/user.aspx?UniqueId=1",
+            "/sites/a/_layouts/15/start.aspx#/Lists/Tasks",
+        ] {
+            let address = format!("https://contoso.sharepoint.com{address}");
+            assert!(Typed::parse("<target>", &address).is_err(), "{address}");
         }
     }
 
