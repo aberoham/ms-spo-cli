@@ -330,6 +330,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     };
     let scope = credential.scope(resource).unwrap_or_default();
     let mut causes = Vec::new();
+    // Observed for a link for anyone on a site that does not allow it.
+    if resource == Resource::Graph && refusal.code == "notAllowed" {
+        causes.push(
+            "the site or the organisation does not allow this, such as sharing with anyone or \
+             with people outside"
+                .to_owned(),
+        );
+    }
     let some = need.for_some_targets();
     // A refused sharing link has a message of its own and never gets here.
     let for_a_target = some

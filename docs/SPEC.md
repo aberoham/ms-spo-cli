@@ -398,7 +398,8 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 
 | Error | Recognised by | Message must say |
 |---|---|---|
-| `NotFoundOrHidden` | 404 | missing, **or** hidden from this identity |
+| `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent | missing, **or** hidden from this identity |
+| `PersonNotFound` | 404 with `-2130575276` | that it is the person who was not found |
 | `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4 |
 | `ListViewThreshold` | `-2147024860` | which column to index, or to filter on ID |
 | `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` | who holds it, if known; no bypass |
@@ -883,7 +884,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 - **5.1** `safety.rs` with read-back, first used by `folder create` (R-20, R-21). Built, and worked
   on a live tenant.
   **5.2** `file upload` (R-17, R-22). Built, and worked on a live tenant.
-  **5.3** Rename, move, copy (R-23). Built, and worked on a live tenant within one library.
+  **5.3** Rename, move, copy (R-23). Built, and worked on a live tenant, a copy also to another site.
   **5.4** Delete and `recycle-bin restore`. Built, and worked on a live tenant.
   **5.5 live**, on a disposable site.
 
@@ -894,7 +895,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
   people, lookups, links and several choices have worked in one list on a live tenant. **6.2** `link create`, for the
   organisation, anyone or named people, and `link revoke`. Built.
   **6.3** `group member add` and
-  `remove`. Built. `access` writes (R-28). Built. **6.4 live.**
+  `remove`. Built. `access` writes (R-28). Built. **6.4 live.** All of them have worked on a tenant made for tests.
 
 ### Phase 7: tenant writes
 
@@ -922,7 +923,8 @@ worth starting **before** the code is ready.
 7. If you are an administrator: `spo auth login --access admin-read`, then `doctor` again.
 8. Record answers to section 12's questions in the table of `docs/api-notes.md`, which gives the
    command for each: status codes, field names and
-   types. **Never** copy names, URLs, ids or counts from the tenant, and never commit a trace.
+   types. **Never** copy names, URLs, ids or counts from the tenant, and never commit a trace. The one
+   exception is what `tests/live/clean.py` writes from a tenant made for tests.
 
 | If `doctor` shows | Do next |
 |---|---|

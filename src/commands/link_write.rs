@@ -305,6 +305,12 @@ async fn create(
         "The item may get permissions of its own by this. spo asks to keep those that it \
          inherited, but later changes to the permissions above may then not reach it"
             .to_owned(),
+        // Observed for links for the organisation and for a person, on a
+        // file and on a folder. No request asks for it.
+        "SharePoint may also stop the whole library from following the permissions of the site, and \
+         revoking the link does not undo that. 'spo access broken' shows it, and 'spo access \
+         restore-inheritance' on the library ends it"
+            .to_owned(),
     ];
     if wanted.scope == Scope::People {
         effects.push("spo does not ask for a mail to them. Send them the link yourself".to_owned());

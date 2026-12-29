@@ -1,0 +1,242 @@
+//! Plays back real conversations with SharePoint Online and Microsoft Graph.
+//!
+//! `tests/live/run.py` recorded them with the released `spo` on a tenant made for tests, and
+//! `tests/live/clean.py` replaced every name and id. Here each command runs again, against mock hosts that
+//! answer as Microsoft did. It has to send the same requests, print the same result and end with the same
+//! exit code. So a change to `spo` that SharePoint would answer in another way shows up without a tenant.
+
+mod support;
+
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use base64::Engine;
+use ms_spo_cli::token::Access;
+use serde_json::Value;
+use support::*;
+use wiremock::matchers::method;
+use wiremock::{Mock, Request, ResponseTemplate};
+
+/// What a part of a recorded message holds, as bytes.
+fn bytes(part: &Value) -> Vec<u8> {
+    match (&part["json"], &part["base64"]) {
+        (Value::Null, Value::Null) => Vec::new(),
+        (Value::Null, text) => base64::engine::general_purpose::STANDARD
+            .decode(text.as_str().unwrap())
+            .unwrap(),
+        (json, _) => json.to_string().into_bytes(),
+    }
+}
+
+/// The headers that change what a request does. They have to be as recorded,
+/// and absent where they were absent.
+const HEADERS: [&str; 4] = ["content-type", "if-match", "content-range", "x-http-method"];
+
+/// The numbers of the exchanges that took place, in the order of all hosts.
+type Log = Arc<Mutex<Vec<usize>>>;
+
+/// Answers this exchange once, for exactly the request that was recorded.
+/// It writes its number to `log` when it does.
+async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
+    let text = |name: &str| exchange[name].as_str().unwrap().to_owned();
+    let (verb, host, target) = (text("method"), text("host"), text("target"));
+    if verb != "GET" {
+        harness
+            .writes
+            .lock()
+            .unwrap()
+            .push((host.clone(), target.clone()));
+    }
+    let status = u16::try_from(exchange["status"].as_u64().unwrap()).unwrap();
+    let mut answer = ResponseTemplate::new(status);
+    let kind = exchange["headers"]["content-type"]
+        .as_str()
+        .unwrap_or_default();
+    answer = answer.set_body_raw(bytes(&exchange["response"]), kind);
+    for (name, value) in exchange["headers"].as_object().into_iter().flatten() {
+        if name != "content-type" {
+            answer = answer.insert_header(name.as_str(), value.as_str().unwrap());
+        }
+    }
+    let (sent_body, sent_headers) = (
+        exchange["request"].clone(),
+        exchange["requestHeaders"].clone(),
+    );
+    let log = Arc::clone(log);
+    Mock::given(method(verb.as_str()))
+        .and(Exactly(target.clone()))
+        .and(move |request: &Request| {
+            let same_body = match &sent_body["json"] {
+                Value::Null => request.body == bytes(&sent_body),
+                json => serde_json::from_slice::<Value>(&request.body).is_ok_and(|it| it == *json),
+            };
+            same_body
+                && HEADERS.iter().all(|name| {
+                    let found = request.headers.get_all(*name).iter();
+                    found.eq(sent_headers[*name].as_str())
+                })
+        })
+        .respond_with(move |_: &Request| {
+            log.lock().unwrap().push(number);
+            answer.clone()
+        })
+        .up_to_n_times(1)
+        .named(format!("{verb} {host}{target}"))
+        .mount(harness.server(&host))
+        .await;
+}
+
+/// Checks that the hosts got the recorded requests, no more and no fewer, in
+/// the recorded order. So a write that is sent twice fails, and so does a
+/// check that is left out or comes only after the write. With `fewer`,
+/// requests may be missing. Returns the exchanges that took place.
+async fn in_order(harness: &Harness, all: &[Value], log: &Log, fewer: bool) -> Vec<Value> {
+    let name = |at: &usize| {
+        let part = |key: &str| all[*at][key].as_str().unwrap();
+        format!("{} {}{}", part("method"), part("host"), part("target"))
+    };
+    let took_place = log.lock().unwrap().clone();
+    let mut received = 0;
+    for host in [GRAPH, TENANT, MY, ADMIN] {
+        received += harness.asked(host).await.len();
+    }
+    assert_eq!(received, took_place.len(), "a request that is not recorded");
+    if !fewer {
+        let recorded: Vec<_> = (0..all.len()).map(|at| name(&at)).collect();
+        assert_eq!(took_place.iter().map(name).collect::<Vec<_>>(), recorded);
+    }
+    assert!(took_place.is_sorted(), "another order: {took_place:?}");
+    took_place.iter().map(|at| all[*at].clone()).collect()
+}
+
+/// The parts that differ from run to run although nothing changed: a plan's
+/// digest and version cover ids, and an error quotes ids and dates.
+fn comparable(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .filter(|(key, _)| !matches!(key.as_str(), "digest" | "version"))
+            .map(|(key, item)| {
+                let item = match item.as_str() {
+                    Some(text) if key == "message" => {
+                        let end = text.find("; correlation id").or(text.find("; date: "));
+                        text[..end.unwrap_or(text.len())].into()
+                    }
+                    _ => comparable(item),
+                };
+                (key.clone(), item)
+            })
+            .collect(),
+        Value::Array(items) => items.iter().map(comparable).collect(),
+        other => other.clone(),
+    }
+}
+
+/// With `SPO_UPDATE_RECORDINGS=output` a recording takes on what `spo` prints
+/// now. With `requests` it also loses the exchanges that `spo` no longer asks
+/// for: be sure that none of them was a check before a write. What Microsoft
+/// answered never changes that way. Read the difference before you commit it.
+async fn play(name: &str) {
+    let (update, fewer) = match std::env::var("SPO_UPDATE_RECORDINGS").as_deref() {
+        Err(_) => (false, false),
+        Ok("output") => (true, false),
+        Ok("requests") => (true, true),
+        Ok(other) => panic!("SPO_UPDATE_RECORDINGS is output or requests, not {other}"),
+    };
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/recordings")
+        .join(format!("{name}.json"));
+    let mut steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    for (number, step) in steps.iter_mut().enumerate() {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let exchanges = step["exchanges"].as_array().unwrap().clone();
+        let log = Log::default();
+        for (number, exchange) in exchanges.iter().enumerate() {
+            mount(&harness, number, exchange, &log).await;
+        }
+        let here = harness.root.path().to_str().unwrap().to_owned();
+        for (file, text) in step["files"].as_object().unwrap() {
+            std::fs::write(harness.file(file), text.as_str().unwrap()).unwrap();
+        }
+        let args: Vec<String> = step["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|arg| arg.as_str().unwrap().replace("{tmp}", &here))
+            .collect();
+        let shown = format!("{name}, step {}: spo {}", number + 1, step["args"]);
+        println!("{shown}");
+        let run = harness
+            .run(&args.iter().map(String::as_str).collect::<Vec<_>>())
+            .await;
+        let printed = run.stdout().replace(&here, "{tmp}");
+        let result = match printed.trim() {
+            "" => Value::Null,
+            text => serde_json::from_str(text).unwrap(),
+        };
+        let asked = in_order(&harness, &exchanges, &log, fewer).await;
+        if update {
+            step["exchanges"] = asked.into();
+            step["exit"] = run.code().into();
+            step["stdout"] = result;
+            continue;
+        }
+        assert_eq!(
+            run.code(),
+            step["exit"],
+            "{shown}\n{printed}{}",
+            run.stderr()
+        );
+        assert_same(&comparable(&result), &comparable(&step["stdout"]), &shown);
+    }
+    if update {
+        let mut text = Vec::new();
+        let indent = serde_json::ser::PrettyFormatter::with_indent(b" ");
+        let mut out = serde_json::Serializer::with_formatter(&mut text, indent);
+        serde::Serialize::serialize(&steps, &mut out).unwrap();
+        text.push(b'\n');
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+fn assert_same(printed: &Value, recorded: &Value, shown: &str) {
+    assert!(
+        printed == recorded,
+        "{shown}\nprinted now: {printed:#}\nrecorded: {recorded:#}"
+    );
+}
+
+#[tokio::test]
+async fn files_and_folders() {
+    play("files").await;
+}
+
+#[tokio::test]
+async fn members_of_a_group() {
+    play("groups").await;
+}
+
+#[tokio::test]
+async fn permissions_of_their_own() {
+    play("access").await;
+}
+
+#[tokio::test]
+async fn sharing_links() {
+    play("links").await;
+}
+
+#[tokio::test]
+async fn rows_with_every_type_of_column() {
+    play("rows").await;
+}
+
+#[tokio::test]
+async fn sites_and_who_may_open_them() {
+    play("reading").await;
+}
+
+#[tokio::test]
+async fn what_an_administrator_reads() {
+    play("administration").await;
+}

@@ -1,0 +1,48 @@
+# Recording real conversations with SharePoint
+
+`cargo test --test recordings` plays back the files in `tests/recordings`. Each one holds a scenario: the `spo`
+commands, what Microsoft answered to every request, and what `spo` printed. You need no tenant for that.
+
+You need one to record a scenario again, or to see whether Microsoft's answers have changed since.
+
+## What you need
+
+- **A tenant made for tests, with nothing in it that matters.** The scenarios write to it and delete from it. Never
+  use one that people work in.
+- `spo`, signed in there at the level `admin` by an administrator.
+- `mitmdump`, which comes with mitmproxy, and `openssl`.
+- An app registration with a certificate and the application permission `Sites.FullControl.All` for Microsoft Graph
+  and for SharePoint. The scripts use it for what `spo` cannot do, such as making a site or a list.
+- Two made-up users. They need no licence.
+- The folder `~/.config/spo-test-tenant`, or another that `SPO_LIVE_DIR` names, readable only by you. `tenant.py`
+  says what is in it.
+
+## Record
+
+```bash
+python3 tests/live/run.py              # all scenarios, or name some: files links
+python3 tests/live/clean.py            # writes tests/recordings
+cargo test --test recordings --test fixture_lint
+```
+
+`run.py` writes to `target/live`, which git ignores. **Those files hold the names and ids of the tenant. Do not
+share them.** Tokens are left out before anything is written, but a link for anyone is in them, and works until the
+scenario revokes it. If a run was stopped half way, delete the folder `spo-live-links` in the tenant's first site. `clean.py` replaces every name, id and address, and
+writes nothing for a scenario in which a word that you listed as private, or a long encoded text that it does not
+know, is left. Read the difference yourself before you commit it.
+
+## Look for changes at Microsoft
+
+```bash
+python3 tests/live/run.py --raw target/live-now
+python3 tests/live/drift.py --raw target/live-now
+```
+
+This prints each scenario with `as recorded`, or with what is different: how a command ended, which requests were
+sent, and which statuses, error codes and fields the answers had. It compares no values. Some differences come from
+the state of the tenant and not from Microsoft, so look at both recordings before you change `spo`.
+
+## Add a scenario
+
+Write a function in `scenarios.py`, add it to `ALL`, and add a test with its name to `tests/recordings.rs`. Let it
+clear what an earlier run left before it starts. A recording can hold about 150 different ids.

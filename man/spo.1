@@ -811,6 +811,8 @@ Errors are classified by HTTP status, Microsoft Graph error code, SharePoint HRE
 SharePoint returns 404 both when an object does not exist and when the signed-in account has no permission to see it.
 .Nm
 never probes a site before reading a file inside it.
+.It Li PersonNotFound No (HTTP 404)
+Nobody has the sign-in address or login name in the request.
 .It Li AccessDenied No (HTTP 403)
 Lists the identity, host, correlation identifier and only the causes matching the evidence: missing consent on that host, no permission on the site, a
 .Li Sites.Selected
