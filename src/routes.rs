@@ -165,6 +165,8 @@ pub enum ReadRoute {
     RootSite,
     /// Sites found by search. Graph cannot list them all for a person.
     SiteSearch,
+    /// Every site, for an app alone (Docs).
+    AllSites,
     SiteByPath(Place),
     SiteDrives {
         site: String,
@@ -291,6 +293,7 @@ impl ReadRoute {
         match self {
             Self::RootSite
             | Self::SiteSearch
+            | Self::AllSites
             | Self::SiteByPath(_)
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
@@ -338,6 +341,7 @@ impl ReadRoute {
         Ok(match self {
             Self::RootSite => "v1.0/sites/root".to_owned(),
             Self::SiteSearch => "v1.0/sites".to_owned(),
+            Self::AllSites => "v1.0/sites/getAllSites".to_owned(),
             Self::SiteByPath(place) => {
                 let host = hosts.ok_or_else(hosts::unknown)?.host(place.resource);
                 if place.path.is_root() {
@@ -481,7 +485,14 @@ impl ReadRoute {
                     .collect(),
             )
         };
-        matches!((parts(own), parts(next)), (Some(own), Some(next)) if own == next)
+        // Graph's own links name this one list in another way (Docs).
+        let every_site = |parts: &[String]| {
+            !sharepoint
+                && matches!(parts, [version, sites, list] if version == "v1.0" && sites == "sites"
+                    && ["getallsites", "onedrive.getallsites"].contains(&list.as_str()))
+        };
+        matches!((parts(own), parts(next)), (Some(own), Some(next))
+            if own == next || every_site(&own) && every_site(&next))
     }
 }
 
@@ -857,6 +868,16 @@ mod tests {
             "Drives('b!AbC')/Items('01ABC')/children?$skiptoken=x",
         ] {
             assert!(same(own, next), "{next}");
+        }
+        assert!(same(
+            "sites/getAllSites",
+            "sites/oneDrive.getAllSites?$skiptoken=x"
+        ));
+        assert!(!same("sites/getAllSites", "sites/oneDrive.other"));
+        for list in ["drives/ID/items/X/children", "sites/ID/drives"] {
+            let [own, next] =
+                ["getAllSites", "oneDrive.getAllSites"].map(|name| list.replace("ID", name));
+            assert!(!same(&own, &next), "{next}");
         }
         for next in [
             "drives/b!abc/items/01ABC/children",

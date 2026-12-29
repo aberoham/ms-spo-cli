@@ -15,7 +15,9 @@
 - `admin site list`, with `--template` and `--with-onedrive`, and `admin deleted-site list`, for an
   administrator of the tenant. SharePoint does not say whether such a list is complete, and `spo` says so.
   With `--with-onedrive` SharePoint can leave sites out. If an ordinary site is among them, the command says
-  that OneDrive sites are probably missing, and exits 4. A template of OneDrive sites needs that option.
+    that OneDrive sites are probably missing, and exits 4. A template of OneDrive sites needs that option.
+  An app that signs in as itself gets the list from Microsoft Graph, with less about each site and without
+  `--template`. Not yet tried on a live tenant.
 - `file rename`, `file move` and `file copy`. A move stays within one library, and a copy can go to any
   library or site. A name that is taken is an error. A copy holds only the latest version, and `spo` waits up
   to five minutes for it, then looks at the copy and at the original.

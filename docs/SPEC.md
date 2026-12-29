@@ -872,7 +872,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 ### Phase 4: app-only
 
 - **4.1** Certificate sign-in. Built. **4.2** `doctor` for apps, both `Sites.Selected` catalogues. Built.
-  **4.3** `admin site list` through Graph. **4.4 live.**
+  **4.3** `admin site list` through Graph. Built, from the documentation alone. **4.4 live.**
 
 ### Phase 5: file writes
 
