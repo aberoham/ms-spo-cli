@@ -371,6 +371,11 @@ async fn old_versions_deleted_for_good() {
 }
 
 #[tokio::test]
+async fn what_people_outside_can_open() {
+    play("outside").await;
+}
+
+#[tokio::test]
 async fn an_app_signs_in() {
     play("sign_in").await;
 }

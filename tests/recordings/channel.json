@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 81,
+   "count": 82,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2460,6 +2460,12 @@
      },
      {
       "check": "access broken",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access outside",
       "evidence": "on this site",
       "section": "Commands",
       "status": "have"

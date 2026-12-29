@@ -166,13 +166,99 @@ fn link_audience(title: &str) -> &'static str {
     let kind = title.split('.').nth(2).unwrap_or_default();
     if kind.starts_with("Anonymous") {
         "link for anyone"
-    } else if kind.starts_with("Organization") {
+    } else if matches!(kind, "OrganizationView" | "OrganizationEdit") {
         "link for the organization"
-    } else if kind.starts_with("Flexible") || kind.starts_with("Direct") {
+    } else if matches!(kind, "Flexible" | "Direct" | "DirectView" | "DirectEdit") {
         "link for specific people"
     } else {
         "link, audience unknown"
     }
+}
+
+/// What the name of a link's group says:
+/// `SharingLinks.<id of the item>.<kind>.<id of the link>` (Observed).
+#[derive(Debug)]
+pub struct LinkName {
+    pub item: String,
+    pub link: String,
+}
+
+impl LinkName {
+    pub fn read(title: &str) -> Option<Self> {
+        let mut parts = title.strip_prefix("SharingLinks.")?.split('.');
+        let (item, _, link) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(Self {
+            item: item.to_owned(),
+            link: link.to_owned(),
+        })
+    }
+}
+
+/// Who can come in through an entry that is not simply one of the people of
+/// the organisation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Audience {
+    Guest,
+    Anyone,
+    Everyone,
+    EveryoneExceptGuests,
+    Organization,
+    /// A link of a kind that this tool does not know.
+    UnknownLink,
+}
+
+impl Audience {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Guest => "guest",
+            Self::Anyone => "anyone with the link",
+            Self::Everyone => "everyone, guests included",
+            Self::EveryoneExceptGuests => "everyone except guests",
+            Self::Organization => "the organization, with the link",
+            Self::UnknownLink => "a link, for whom is not known",
+        }
+    }
+
+    pub fn is_outside(self) -> bool {
+        // An unknown one could be for anybody.
+        matches!(
+            self,
+            Self::Guest | Self::Anyone | Self::Everyone | Self::UnknownLink
+        )
+    }
+}
+
+/// Whether an entry only stands for a link for anyone, whose own group is
+/// there as well (Observed).
+pub fn stands_for_a_link(member: &Member) -> bool {
+    let login = member.login.as_deref().unwrap_or_default();
+    login.to_lowercase().starts_with("c:0u.c|tenant|a.")
+}
+
+/// `None` for one of the organisation's own people, for a link for named
+/// people, and for a group whose members would have to be asked for.
+pub fn audience(member: &Member) -> Option<Audience> {
+    match kind(member) {
+        "link for anyone" => return Some(Audience::Anyone),
+        "link for the organization" => return Some(Audience::Organization),
+        "link, audience unknown" => return Some(Audience::UnknownLink),
+        "everyone, guests included" => return Some(Audience::Everyone),
+        "everyone except guests" => return Some(Audience::EveryoneExceptGuests),
+        _ => {}
+    }
+    let login = member.login.as_deref().unwrap_or_default().to_lowercase();
+    // A guest account (Observed). Somebody who proves an address with a code,
+    // or came with a Microsoft account before there were guest accounts
+    // (Community).
+    [
+        "#ext#",
+        "urn%3aspo%3aguest#",
+        "urn:spo:guest#",
+        "|live.com#",
+    ]
+    .iter()
+    .any(|sign| login.contains(sign))
+    .then_some(Audience::Guest)
 }
 
 #[derive(Debug, Default)]

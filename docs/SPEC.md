@@ -222,6 +222,7 @@ from the list is not proof of no access.
 | `access show <target>` (who can reach this, and how) | read | R | 2 |
 | `access mine <target>` (my effective permissions) | read | R | 1 |
 | `access broken <site>` (where inheritance is broken) | read | R | 2 |
+| `access outside <site>` (what is open to guests, or to anyone with a link) | read | R | 2 |
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
 | `link list <target>` | read | G, R | 2 |
@@ -506,7 +507,7 @@ Delegated permissions, by `--access` level:
 
 | Level | Graph | SharePoint resource |
 |---|---|---|
-| `read` (default) | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read`; `access show` needs `AllSites.FullControl` (Derived) |
+| `read` (default) | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read`; `access show` and `access outside` need `AllSites.FullControl` (Derived) |
 | `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write`; managing permissions needs `AllSites.FullControl` (Derived; group members: Community) |
 | `admin-read` | adds `SharePointTenantSettings.Read.All` | `AllSites.FullControl` for the `-admin` host (Docs). Whether less would do for a read is Q4 |
 | `admin` | as `write`, and `SharePointTenantSettings.Read.All`. `admin settings set` also needs `SharePointTenantSettings.ReadWrite.All`, which the script adds only with `TENANT_SETTINGS=write` | as above |

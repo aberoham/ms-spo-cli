@@ -360,6 +360,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
                 "show",
                 "mine",
                 "broken",
+                "outside",
                 "grant",
                 "revoke",
                 "break-inheritance",

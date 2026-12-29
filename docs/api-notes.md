@@ -344,8 +344,16 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `/users` does too, or sends a link to the rest.
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
   `spo-grid-all-users` is everyone except guests (Community).
-- The third part of a link group's name says who can use the link, such as `OrganizationEdit`
-  (Community). Assumption: its members are those who have used it or whom it was made for.
+- A link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`. The kinds seen are `AnonymousView`,
+  `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`, which is for named people, or for those
+  who have access already. Its members are those it was made for, a guest included (Observed). Assumption: also those who have used it.
+  The group stays when the file is deleted. A link for anyone then opens nothing, and works again once the file is restored
+  (Observed).
+- Beside the group, a link for anyone has an entry of its own among the roles of the file: a security group `SLinkClaim.…` with
+  the login `c:0u.c|tenant|a.<id of the link>` (Observed). `access outside` leaves it out.
+- The login of a guest account holds `#ext#` (Observed). `urn:spo:guest#` and `live.com#` are older forms (Community).
+- `…/items?$expand=RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings` gives who has which role on many rows in
+  one request, and `Id eq 1 or Id eq 2 …` picks them (Observed). `access outside` asks for 50 at a time.
 - The library of site pages is not a drive. Graph answers 400 `invalidRequest` to its address
   (Observed), so `link list` and `file list` cannot read it.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share

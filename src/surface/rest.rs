@@ -427,6 +427,35 @@ pub async fn assignments(
     transport.list(&route, &query, None, log).await
 }
 
+/// Some rows of a list, each with who was given which rights on it.
+pub async fn assignments_of_rows(
+    transport: &Transport,
+    web: &Place,
+    list: &ListRef,
+    ids: &[u64],
+    log: Log<'_>,
+) -> Result<Listing> {
+    let filter: Vec<String> = ids.iter().map(|id| format!("Id eq {id}")).collect();
+    let select: Vec<String> = Assignment::SELECT
+        .split(',')
+        .map(|name| format!("RoleAssignments/{name}"))
+        .collect();
+    let query = [
+        ("$top", &*ids.len().to_string()),
+        ("$select", &*format!("Id,{}", select.join(","))),
+        (
+            "$expand",
+            "RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings",
+        ),
+        ("$filter", &*filter.join(" or ")),
+    ];
+    let route = ReadRoute::Rows {
+        web: web.clone(),
+        list: list.clone(),
+    };
+    transport.list(&route, &query, None, log).await
+}
+
 fn security(web: &Place, on: Securable, path: &ServerRelativePath, what: Security) -> ReadRoute {
     ReadRoute::SecurityOf {
         web: web.clone(),
@@ -444,6 +473,14 @@ pub async fn site_admins(transport: &Transport, web: &Place, log: Log<'_>) -> Re
         ("$filter", "IsSiteAdmin eq true"),
     ];
     transport.list(&route, &query, None, log).await
+}
+
+/// Everybody whom a site collection knows.
+pub async fn site_users(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
+    let route = ReadRoute::SiteUsers(web.clone());
+    transport
+        .list(&route, &[("$select", Member::SELECT)], None, log)
+        .await
 }
 
 /// Whoever has this login name among the users of a site collection.

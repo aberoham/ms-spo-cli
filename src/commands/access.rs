@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use super::access_write::{self, GrantArgs, InheritanceArgs, RevokeArgs};
 use super::file::Target;
+use super::outside::{self, OutsideArgs};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -36,6 +37,7 @@ pub const NEEDS: &[Need] = &[
     SHOW,
     super::list::need("access mine"),
     super::list::need("access broken"),
+    outside::OUTSIDE,
     access_write::GRANT,
     access_write::REVOKE,
     access_write::BREAK,
@@ -120,6 +122,15 @@ Examples:
     )]
     Broken(AccessBroken),
     #[command(
+        about = "Show what of a site is open to people outside the organisation",
+        long_about = outside::ABOUT,
+        after_help = "\
+Examples:
+  spo access outside /sites/finance
+  spo access outside /sites/finance --include-organization --json"
+    )]
+    Outside(OutsideArgs),
+    #[command(
         about = "Give somebody a role on a site, library, folder, file or list",
         long_about = access_write::GRANT_ABOUT,
         after_help = "\
@@ -184,6 +195,7 @@ pub enum Ready {
     },
     Mine(Target),
     Write(access_write::Ready),
+    Outside(outside::Ready),
     Broken {
         site: Typed,
         list: Option<ListRef>,
@@ -203,6 +215,7 @@ impl AccessCommand {
             Self::Show(_) => "access show",
             Self::Mine(_) => "access mine",
             Self::Broken(_) => "access broken",
+            Self::Outside(_) => outside::OUTSIDE.command,
             Self::Grant(_) => access_write::GRANT.command,
             Self::Revoke(_) => access_write::REVOKE.command,
             Self::BreakInheritance(_) => access_write::BREAK.command,
@@ -221,6 +234,7 @@ impl AccessCommand {
             Self::Revoke(args) => Ready::Write(args.check()?),
             Self::BreakInheritance(args) => Ready::Write(args.check(false)?),
             Self::RestoreInheritance(args) => Ready::Write(args.check(true)?),
+            Self::Outside(args) => Ready::Outside(args.check()?),
             Self::Broken(args) => Ready::Broken {
                 site: Typed::parse("SITE", &args.site)?.site("SITE")?,
                 list: args.list.as_deref().map(ListRef::parse).transpose()?,
@@ -241,6 +255,7 @@ impl Ready {
         match self {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::Show { target, limited } => show(env, options, session, &target, limited).await,
+            Self::Outside(ready) => ready.run(env, options, session).await,
             Self::Mine(target) => mine(env, options, session, &target).await,
             Self::Broken { site, list, hidden } => {
                 broken(env, options, session, &site, list.as_ref(), hidden).await
@@ -697,11 +712,13 @@ async fn mine(
 }
 
 /// Something with permissions of its own.
-struct Own {
-    kind: &'static str,
-    path: Option<String>,
-    list: Option<String>,
-    id: Option<u64>,
+pub(super) struct Own {
+    pub kind: &'static str,
+    pub path: Option<String>,
+    pub list: Option<String>,
+    pub id: Option<u64>,
+    /// The list that a row is in, to ask for more about it.
+    pub within: Option<ListRef>,
 }
 
 impl Own {
@@ -712,13 +729,15 @@ impl Own {
 
 /// What reading one site found, and what it could not tell.
 #[derive(Default)]
-struct Scan {
-    found: Vec<Own>,
-    reasons: Vec<String>,
+pub(super) struct Scan {
+    pub found: Vec<Own>,
+    pub reasons: Vec<String>,
     /// Lists that hold more rows than SharePoint sent.
     short: Vec<String>,
     /// How many things came without a clear yes or no.
     unsaid: usize,
+    /// Whether it stopped for something that would only happen again.
+    pub halted: bool,
 }
 
 impl Scan {
@@ -765,6 +784,7 @@ impl Scan {
                     path: text(row, &["FileRef"]),
                     list: list.title.clone(),
                     id: row.get("Id").and_then(Value::as_u64),
+                    within: Some(list.reference()?),
                 },
             );
         }
@@ -802,7 +822,8 @@ pub(super) async fn lists_left_out(
         Ok(Some(true)) => None,
         Ok(Some(false)) => Some(
             "SharePoint does not treat this sign-in as an administrator of the site, so it may \
-             have left out whole lists",
+             have left out whole lists; for an administrator of the site, that can mean that spo \
+             was granted less than full control",
         ),
         _ => Some(
             "whether this account is an administrator of the site is not known; if it is not, \
@@ -828,21 +849,18 @@ const HEADERS: &[&str] = &["TYPE", "PATH", "LIST", "ID"];
 /// How many lists a reason names before it only counts them.
 const NAMED: usize = 10;
 
-async fn broken(
+/// Reads what has permissions of its own in a site, or in `only` one list.
+pub(super) async fn scan(
     env: &mut Env,
-    options: &OutputOptions,
     session: &Session,
-    site: &Typed,
+    place: &Place,
     only: Option<&ListRef>,
     hidden: bool,
-) -> Result<Outcome> {
-    // Before minutes of reading, not after.
-    crate::output::selected_indices(&options.select, HEADERS)?;
-    let place = super::site::place(session, site)?;
+) -> Result<Scan> {
     let transport = &session.transport;
     let mut scan = Scan::default();
     let values = if let Some(asked) = only {
-        let value = rest::list_with_inheritance(transport, &place, asked, &mut env.stderr).await?;
+        let value = rest::list_with_inheritance(transport, place, asked, &mut env.stderr).await?;
         let answered = List::read(&value).reference()?;
         if matches!(asked, ListRef::Id(_)) && *asked != answered {
             return Err(SpoError::message(
@@ -852,7 +870,7 @@ async fn broken(
         }
         vec![value]
     } else {
-        let web = rest::own_permissions(transport, &place, &mut env.stderr).await?;
+        let web = rest::own_permissions(transport, place, &mut env.stderr).await?;
         scan.add(
             &json!({ rest::UNIQUE: web }),
             Own {
@@ -860,13 +878,14 @@ async fn broken(
                 path: Some(place.path.as_str().to_owned()),
                 list: None,
                 id: None,
+                within: None,
             },
         );
         let listing =
-            rest::lists_with_inheritance(transport, &place, hidden, &mut env.stderr).await?;
+            rest::lists_with_inheritance(transport, place, hidden, &mut env.stderr).await?;
         scan.reasons.extend(listing.stopped);
         scan.reasons
-            .extend(lists_left_out(env, session, &place).await);
+            .extend(lists_left_out(env, session, place).await);
         listing.items
     };
     let lists: Vec<(&Value, List)> = values
@@ -894,15 +913,17 @@ async fn broken(
                 path: list.path.clone(),
                 list: list.title.clone(),
                 id: None,
+                within: None,
             },
         );
-        if let Err(error) = scan.rows(env, session, &place, list, &fields).await {
+        if let Err(error) = scan.rows(env, session, place, list, &fields).await {
             scan.reasons.push(format!(
                 "list \"{}\" could not be read: {error}",
                 cell(&list.title)
             ));
             // Anything else would only happen again with the next list.
             if !about_one_list(&error) {
+                scan.halted = true;
                 if done + 1 < count {
                     scan.reasons.push(format!(
                         "stopped there, with {} lists not read",
@@ -934,6 +955,21 @@ async fn broken(
             scan.unsaid
         ));
     }
+    Ok(scan)
+}
+
+async fn broken(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    site: &Typed,
+    only: Option<&ListRef>,
+    hidden: bool,
+) -> Result<Outcome> {
+    // Before minutes of reading, not after.
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    let place = super::site::place(session, site)?;
+    let scan = scan(env, session, &place, only, hidden).await?;
     let table = scan
         .found
         .iter()

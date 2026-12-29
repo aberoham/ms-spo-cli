@@ -1006,6 +1006,33 @@ Needs:
 'spo doctor --for "access broken"' checks these for your sign-in.
 ```
 
+## `spo access outside`
+
+Show what of a site is open to people outside the organisation, and how: the site itself, its lists and libraries, folders, files and rows. It shows guests, links that open for anyone, and roles given to everyone, guests included. What a guest may open through a group or through a library shows there, and not again for each file in it.
+
+With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
+
+SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
+
+Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--include-organization` | Show what is open to the whole organisation as well |
+
+```text
+Examples:
+  spo access outside /sites/finance
+  spo access outside /sites/finance --include-organization --json
+
+Needs:
+  access level   read
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access outside"' checks these for your sign-in.
+```
+
 ## `spo access grant`
 
 Give one person or SharePoint group a role on a site, library, folder, file or list, such as Read or Edit.

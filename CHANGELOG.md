@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.16 - 2026-12-29
 
+- When SharePoint does not treat a sign-in as an administrator of the site, the message says that `spo` may have been granted
+  less than full control.
+- `access outside` shows what of a site is open to people outside the organisation: guests, links that open for anyone, and roles
+  given to everyone. `--include-organization` adds what is open to the whole organisation. Groups in which a guest could be, and
+  links whose file was not found, are named apart.
 - `admin version-limit show --all` tells the limits of every library of a site. `admin site get` says that the limits of the
   site or the tenant are only for new libraries.
 - `admin version-trim` shows sizes as MB, GB or TB beside the bytes. Its help says how a large deletion goes on, and that

@@ -473,6 +473,27 @@ def guest(spo):
     spo("folder", "delete", open_, "--yes")
 
 
+def outside(spo):
+    """What people outside can open, on the first site of the tenant, which lets anyone in."""
+    spo.account = SETTINGS["app"]
+    here, pat = "/Shared Documents/spo-live-outside", SETTINGS["guest"]
+    gone(here, "")
+    follow("")
+    spo("access", "outside", "/")
+    spo("folder", "create", here, "--yes")
+    for name in ("anyone", "guest", "company", "deleted"):
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/{name}.txt", "--yes", files={"a.txt": "text\n"})
+    spo("link", "create", f"{here}/anyone.txt", "--scope", "anyone", "--yes")
+    spo("link", "create", f"{here}/guest.txt", "--scope", "people", "--to", pat, "--yes")
+    spo("link", "create", f"{here}/company.txt", "--scope", "organization", "--yes")
+    spo("link", "create", f"{here}/deleted.txt", "--scope", "anyone", "--yes")
+    spo("file", "delete", f"{here}/deleted.txt", "--yes")
+    spo("access", "outside", "/")
+    spo("access", "outside", "/", "--include-organization")
+    gone(here, "")
+    follow("")
+
+
 def columns(spo):
     """Columns that a library has beside the ones that every file has."""
     sites()
@@ -926,6 +947,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
+       "outside": outside,
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
