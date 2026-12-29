@@ -278,15 +278,20 @@ async fn host(env: &mut Env, session: &Session, resource: Resource) -> (Status, 
     match answer {
         Ok(_) => (Status::Have, format!("token, {minutes} min"), true),
         // Someone without a permission on the root site still has a working
-        // token. On the admin host the same answer means no role.
-        Err(error) if is_answer(&error) && resource != Resource::Admin => (
-            Status::Have,
-            format!(
-                "token, {minutes} min; its root site answered HTTP {}",
-                error.metadata().1
-            ),
-            true,
-        ),
+        // token, and so has everybody if it is locked. On the admin host the
+        // same answer means no role.
+        Err(error)
+            if (is_answer(&error) || error.metadata().1 == 423) && resource != Resource::Admin =>
+        {
+            (
+                Status::Have,
+                format!(
+                    "token, {minutes} min; its root site answered HTTP {}",
+                    error.metadata().1
+                ),
+                true,
+            )
+        }
         Err(error) => {
             let (status, asked) = judge(&error);
             (status, error.to_string(), asked)
@@ -375,6 +380,8 @@ struct SiteStatus {
     web: Status,
     /// Read-only or locked: nobody can change anything in it.
     locked: bool,
+    /// Locked as a whole, such as an archived site: nothing in it opens.
+    closed: bool,
 }
 
 /// What can be told about one site.
@@ -503,8 +510,8 @@ async fn site(
         web,
         locked: ["readOnly", "writeLocked"]
             .iter()
-            .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true))
-            || seen.graph.as_ref().err().and_then(SpoError::kind) == Some(ErrorKind::SiteLocked),
+            .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true)),
+        closed: seen.graph.as_ref().err().and_then(SpoError::kind) == Some(ErrorKind::SiteLocked),
     };
     Ok((checks, status, details))
 }
@@ -581,6 +588,9 @@ fn with_a_plain_target(
                 level = need.access.as_str()
             ),
         );
+    }
+    if need.per_site && site.is_some_and(|site| site.closed) {
+        return (Status::Missing, "the site itself is locked".to_owned());
     }
     if need.access.writes() && site.is_some_and(|site| site.locked) {
         return (

@@ -623,6 +623,11 @@ async fn mine(
         .get("IsSiteAdmin")
         .and_then(Value::as_bool)
         .filter(|admin| *admin || full);
+    if rest::is_nobody(&user) {
+        completeness.reasons.push(
+            "SharePoint has no record of you on this site, so it did not name you".to_owned(),
+        );
+    }
     if !full && site_admin != Some(true) {
         completeness.note = Some(
             "this is what SharePoint allows this sign-in; the account itself can be allowed more \

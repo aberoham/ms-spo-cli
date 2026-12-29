@@ -151,9 +151,46 @@ async fn doctor_says_that_a_whole_site_is_locked() {
         "{evidence}"
     );
     assert!(!evidence.contains("has it open"), "{evidence}");
-    let (status, evidence) = check(&value, "Commands", "file upload");
-    assert_eq!(status, "missing", "{evidence}");
-    assert!(evidence.contains("locked against changes"), "{evidence}");
+    for command in ["file upload", "file list", "item list", "access mine"] {
+        let (status, evidence) = check(&value, "Commands", command);
+        assert_eq!(status, "missing", "{command}: {evidence}");
+        assert!(evidence.contains("the site itself is locked"), "{evidence}");
+    }
+}
+
+/// A locked root site does not make the host refuse the token.
+#[tokio::test]
+async fn doctor_does_not_blame_the_token_for_a_locked_root_site() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let locked = graph_error(423, "notAllowed");
+    harness.first(GRAPH, ROOT_SITE, 9, locked).await;
+    mount_hosts(&harness).await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    let (status, evidence) = check(&value, "Hosts", "graph");
+    assert_eq!(status, "have", "{evidence}");
+}
+
+/// SharePoint did not say who asks, so the answer is not whole.
+#[tokio::test]
+async fn access_mine_says_when_the_site_does_not_know_you() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let target =
+        "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+                  sites%2Ffinance%27";
+    let answer = json!({"value": format!("https://{TENANT}{SITE}")});
+    harness.json(TENANT, target, answer).await;
+    let mask = json!({"EffectiveBasePermissions": {"High": "560", "Low": "134287360"}});
+    let target = format!("{SITE}/_api/web/EffectiveBasePermissions");
+    harness.json(TENANT, &target, mask).await;
+    let target = format!("{SITE}{CURRENT_USER}");
+    harness
+        .json(TENANT, &target, json!({"odata.null": true}))
+        .await;
+    let run = harness.run(&["access", "mine", SITE, "--json"]).await;
+    let value = run.expect(4).json();
+    assert_eq!(value["results"]["siteAdmin"], Value::Null);
+    let reasons = value["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("no record of you"), "{reasons}");
 }
 
 /// The token that was asked counts, and not the one that the command began with.
