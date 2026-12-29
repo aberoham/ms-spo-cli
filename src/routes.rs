@@ -588,6 +588,15 @@ pub enum ReadPost {
     },
     /// The same for the deleted sites that can still be restored.
     DeletedSites { start: String },
+    /// One page of the admin center's own list of sites, which knows when a
+    /// site was last used.
+    SiteUse {
+        /// What the page before it gave, without its `?`. With it, the first
+        /// page comes again (Observed).
+        after: Option<String>,
+    },
+    /// How many entries that list has.
+    SiteUseCount,
 }
 
 impl ReadPost {
@@ -597,7 +606,9 @@ impl ReadPost {
             Self::SiteProperties { .. }
             | Self::SiteAdministrators { .. }
             | Self::Sites { .. }
-            | Self::DeletedSites { .. } => Resource::Admin,
+            | Self::DeletedSites { .. }
+            | Self::SiteUse { .. }
+            | Self::SiteUseCount => Resource::Admin,
         }
     }
 
@@ -607,6 +618,8 @@ impl ReadPost {
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
             Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
             Self::Sites { .. } | Self::DeletedSites { .. } => PROCESS_QUERY,
+            Self::SiteUse { .. } => "_api/SPO.Tenant/RenderAdminListData",
+            Self::SiteUseCount => "_api/SPO.Tenant/GetSPListItemCount",
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
@@ -657,9 +670,26 @@ impl ReadPost {
                 "GetDeletedSitePropertiesFromSharePoint",
                 &format!("<Parameter Type=\"String\">{}</Parameter>", xml(start)),
             ),
+            Self::SiteUse { after } => {
+                let mut asked = json!({"ViewXml": SITE_USE, "DatesInUtc": true});
+                if let Some(after) = after {
+                    asked["Paging"] = after.as_str().into();
+                }
+                json!({"parameters": asked})
+            }
+            Self::SiteUseCount => json!({}),
         }
     }
 }
+
+/// The columns of the admin center's list that are read, a thousand sites at
+/// a time (Observed).
+const SITE_USE: &str = "<View><ViewFields><FieldRef Name=\"SiteId\"/>\
+     <FieldRef Name=\"LastActivityOn\"/><FieldRef Name=\"NumOfFiles\"/>\
+     <FieldRef Name=\"PageViews\"/><FieldRef Name=\"SiteOwnerEmail\"/>\
+     <FieldRef Name=\"DesignatedSiteOwnerEmail\"/></ViewFields><Query><OrderBy>\
+     <FieldRef Name=\"ID\" Ascending=\"TRUE\"/></OrderBy></Query>\
+     <RowLimit Paged=\"TRUE\">1000</RowLimit></View>";
 
 /// The older client protocol, which takes XML and answers in JSON.
 const PROCESS_QUERY: &str = "_vti_bin/client.svc/ProcessQuery";

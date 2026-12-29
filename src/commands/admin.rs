@@ -16,7 +16,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
-use crate::model::admin::{deleted_site, listed_site, site_json, storage, Administrator};
+use crate::model::admin::{deleted_site, listed_site, site_json, site_use, storage, Administrator};
 use crate::model::wire::{graph_site, text};
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
@@ -27,6 +27,10 @@ use crate::token::Access;
 /// With `--all` the settings come from another host, so it has a need of its
 /// own.
 const ALL_SETTINGS: &str = "admin settings get --all";
+
+/// The options for which only the administration has an answer, for an app
+/// too. Without them an app asks Graph.
+const SITES_WITH_USAGE: &str = "admin site list --usage";
 
 /// What reading through the administration needs.
 const fn need(command: &'static str) -> Need {
@@ -67,6 +71,7 @@ pub const NEEDS: &[Need] = &[
     need("admin site get"),
     need("admin site admins"),
     need("admin site list"),
+    need(SITES_WITH_USAGE),
     need("admin deleted-site list"),
     admin_write::ADMIN_ADD,
     admin_write::ADMIN_REMOVE,
@@ -160,7 +165,7 @@ pub struct AdminSites {
     #[arg(
         long,
         value_name = "TEMPLATE",
-        help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0; not for an app"
+        help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0"
     )]
     template: Option<String>,
     #[arg(
@@ -172,15 +177,43 @@ pub struct AdminSites {
         long,
         value_enum,
         value_name = "BY",
-        help = "Put the sites that use the most storage first, or those with the most in old versions; not for an app"
+        help = "Put the sites that use the most storage first, those with the most in old versions, those with the most files, or those that were last used the longest ago"
     )]
     sort: Option<SiteOrder>,
+    #[arg(
+        long,
+        help = "Add when each site was last used, how many files it has, and who owns it, from the admin center's own list"
+    )]
+    usage: bool,
+    #[arg(
+        long,
+        value_name = "DAYS",
+        value_parser = clap::value_parser!(u16).range(1..),
+        help = "Only sites without any known activity in that many days, with --usage"
+    )]
+    inactive_days: Option<u16>,
+}
+
+impl AdminSites {
+    /// Whether Graph's list for an app cannot answer it.
+    fn of_administration(&self) -> bool {
+        self.template.is_some() || self.sort.is_some() || self.needs_usage()
+    }
+
+    /// Whether the admin center's own list has to be asked as well.
+    fn needs_usage(&self) -> bool {
+        self.usage
+            || self.inactive_days.is_some()
+            || matches!(self.sort, Some(SiteOrder::Activity | SiteOrder::Files))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum SiteOrder {
     Storage,
     Versions,
+    Activity,
+    Files,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -229,28 +262,37 @@ Examples:
     #[command(
         about = "List the sites of the tenant",
         long_about = "\
-List the sites of the tenant with their owner, storage, the part of it that \
-old versions of files take, sharing and lock. It \
+List the sites of the tenant with their owner, storage, the size of old \
+versions of files, sharing and lock. The two sizes are counted apart, and the \
+versions can be more than what is used. It \
 asks the administration, so it also shows sites that the signed-in account \
 cannot open. 'spo admin site get' has more about one site.
 
 An app that signs in as itself gets the sites from Microsoft Graph instead: \
-their titles, addresses and ids, and whether each is a OneDrive. Graph says \
-nothing of templates, so --template does not work there.
+their titles, addresses and ids, and whether each is a OneDrive. With \
+--template, --sort, --usage or --inactive-days it asks the administration as \
+well, and needs full control of all sites for that.
 
-For a person it reads every page of the list, which takes some seconds for \
+From the administration it reads every page of the list, which takes some seconds for \
 each. If a page after the first fails, or SharePoint does not say that the list has ended, the \
-sites that came are shown and the command exits 4. An app is not told whether \
-the list is whole, so 'complete' is null in the JSON.
+sites that came are shown and the command exits 4. Graph does not tell an app \
+whether its list is whole, so 'complete' is null in the JSON then.
+
+With --usage it also asks the admin center's own list when each site was last \
+used, how many files it has and who owns it. That list can lack a new site for \
+an hour or more, and some system sites. What is not known is left empty. So \
+--inactive-days also shows sites of which no activity is known, unless they \
+were made since.
 
 The list has no owner for the site of a Microsoft 365 group: those are the \
-owners of the group. For a person it uses the SharePoint admin center's own interface, which \
+owners of the group. The administration's list comes from the SharePoint admin center's own interface, which \
 Microsoft does not document.",
         after_help = "\
 Examples:
   spo admin site list
   spo admin site list --sort storage
   spo admin site list --sort versions
+  spo admin site list --inactive-days 365 --sort storage
   spo admin site list --template GROUP#0 --json
   spo admin site list --with-onedrive"
     )]
@@ -393,6 +435,7 @@ impl AdminCommand {
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(_) => "admin site get",
                 AdminSiteCommand::Admins(_) => "admin site admins",
+                AdminSiteCommand::List(which) if which.of_administration() => SITES_WITH_USAGE,
                 AdminSiteCommand::List(_) => "admin site list",
                 AdminSiteCommand::Admin { command } => command.name(),
                 AdminSiteCommand::Set(_) => admin_write::SITE_SET.command,
@@ -764,7 +807,7 @@ async fn site_list(
     session: &Session,
     which: &AdminSites,
 ) -> Result<Outcome> {
-    if session.credential.is_app() {
+    if session.credential.is_app() && !which.of_administration() {
         return sites_for_app(env, options, session, which).await;
     }
     const HEADERS: &[&str] = &[
@@ -777,7 +820,21 @@ async fn site_list(
         "LOCK",
         "URL",
     ];
-    crate::output::selected_indices(&options.select, HEADERS)?;
+    const WITH_USAGE: &[&str] = &[
+        "TITLE",
+        "TEMPLATE",
+        "OWNER",
+        "USED MB",
+        "VERSIONS MB",
+        "FILES",
+        "LAST USED",
+        "SHARING",
+        "LOCK",
+        "URL",
+    ];
+    let usage = which.needs_usage();
+    let headers = if usage { WITH_USAGE } else { HEADERS };
+    crate::output::selected_indices(&options.select, headers)?;
     let template = which.template.as_deref();
     // They are not asked for, so the answer would be none.
     if !which.with_onedrive && template.is_some_and(is_personal) {
@@ -820,14 +877,40 @@ async fn site_list(
             text(site, &["template"]).is_some_and(|has| has.eq_ignore_ascii_case(template))
         });
     }
-    if let Some(order) = which.sort {
-        let by = match order {
-            SiteOrder::Storage => "storageUsedMegabytes",
-            SiteOrder::Versions => "versionsBytes",
+    if usage {
+        add_usage(env, session, &mut sites, &mut reasons).await?;
+    }
+    if let Some(days) = which.inactive_days {
+        let since = env.clock.now() - jiff::SignedDuration::from_hours(24 * i64::from(days));
+        let before = |site: &Value, key: &str| -> Option<bool> {
+            let time: jiff::Timestamp = text(site, &[key])?.parse().ok()?;
+            Some(time < since)
         };
+        // A site of which no activity is known stays, unless it is younger.
+        sites.retain(|site| {
+            before(site, "lastActivity")
+                .or_else(|| before(site, "createdAt"))
+                .unwrap_or(true)
+        });
+    }
+    let by = match which.sort {
+        Some(SiteOrder::Storage) => Some("storageUsedMegabytes"),
+        Some(SiteOrder::Versions) => Some("versionsBytes"),
+        Some(SiteOrder::Files) => Some("fileCount"),
+        // Those of which none is known come first: they are what is looked
+        // for, and their place says nothing more.
+        Some(SiteOrder::Activity) => {
+            sites.sort_by_key(|site| text(site, &["lastActivity"]));
+            None
+        }
+        None => None,
+    };
+    if let Some(by) = by {
         let untold = sites.iter().filter(|site| site[by].as_i64().is_none());
         let untold = untold.count();
-        if untold > 0 {
+        // The admin center does not list every site, and leaves the number
+        // of a new one empty (Observed). Both are normal, and seen.
+        if untold > 0 && by != "fileCount" {
             reasons.push(format!(
                 "{untold} sites came without the number to sort by, and are last"
             ));
@@ -838,10 +921,11 @@ async fn site_list(
         .iter()
         .map(|site| {
             let word = |key: &str| text(site, &[key]).unwrap_or_default();
-            vec![
+            let owner = text(site, &["owner"]).or_else(|| text(site, &["ownerEmail"]));
+            let mut row = vec![
                 word("title"),
                 word("template"),
-                word("owner"),
+                owner.unwrap_or_default(),
                 number(&site["storageUsedMegabytes"]),
                 site["versionsBytes"]
                     .as_i64()
@@ -849,7 +933,13 @@ async fn site_list(
                 word("sharing"),
                 word("lockState"),
                 word("webUrl"),
-            ]
+            ];
+            if usage {
+                let used = word("lastActivity");
+                let day = used.split('T').next().unwrap_or_default().to_owned();
+                row.splice(5..5, [number(&site["fileCount"]), day]);
+            }
+            row
         })
         .collect();
     let count = sites.len();
@@ -868,11 +958,16 @@ async fn site_list(
         }
         sum
     };
-    let about = vec![
+    let mut about = vec![
         ("sites", count.to_string()),
         ("used MB together", together("storageUsedMegabytes")),
         ("old versions MB together", together("versionsBytes")),
     ];
+    if usage {
+        // Not known is something else than long ago.
+        let unknown = sites.iter().filter(|site| site["lastActivity"].is_null());
+        about.push(("without a known activity", unknown.count().to_string()));
+    }
     deliver(
         env,
         options,
@@ -884,10 +979,54 @@ async fn site_list(
         },
         Human::Table {
             about,
-            headers: HEADERS,
+            headers,
             rows,
         },
     )
+}
+
+/// Adds what the admin center's own list knows. It lacks a new site for an
+/// hour or more, and sites of some system templates (Observed), so a site
+/// that is not in it only stays without.
+async fn add_usage(
+    env: &mut Env,
+    session: &Session,
+    sites: &mut [Value],
+    reasons: &mut Vec<String>,
+) -> Result<()> {
+    let (rows, short) = admin::site_use(&session.transport, &mut env.stderr).await?;
+    reasons.extend(short);
+    let mut unread = std::collections::BTreeSet::new();
+    let mut known = std::collections::HashMap::new();
+    let mut nameless = 0;
+    for row in &rows {
+        match site_use(row) {
+            Some((id, added, odd)) => {
+                unread.extend(odd);
+                known.insert(id, added);
+            }
+            None => nameless += 1,
+        }
+    }
+    if nameless > 0 {
+        reasons.push(format!(
+            "the use of {nameless} sites came without the id of the site"
+        ));
+    }
+    if !unread.is_empty() {
+        let unread: Vec<_> = unread.into_iter().collect();
+        reasons.push(format!(
+            "these properties came in a form this tool does not know: {}",
+            unread.join(", ")
+        ));
+    }
+    for site in sites {
+        let found = text(site, &["id"]).and_then(|id| known.get(&id));
+        for key in ["lastActivity", "fileCount", "pageViews", "ownerEmail"] {
+            site[key] = found.map_or(Value::Null, |added| added[key].clone());
+        }
+    }
+    Ok(())
 }
 
 /// Observed: a few minutes after they were made, most sites were not in it.
@@ -904,18 +1043,6 @@ async fn sites_for_app(
 ) -> Result<Outcome> {
     const HEADERS: &[&str] = &["TITLE", "CREATED", "ONEDRIVE", "URL"];
     crate::output::selected_indices(&options.select, HEADERS)?;
-    if which.template.is_some() {
-        return Err(SpoError::message(
-            "an app gets the sites from Microsoft Graph, which does not say which template a site \
-             has. Leave out --template, or sign in as a person",
-        ));
-    }
-    if which.sort.is_some() {
-        return Err(SpoError::message(
-            "an app gets the sites from Microsoft Graph, which does not say how much storage a \
-             site uses. Leave out --sort, or sign in as a person",
-        ));
-    }
     let listing = graph::all_sites(&session.transport, &mut env.stderr).await?;
     let mut untold = 0;
     let read = |site: &Value| {

@@ -1148,25 +1148,30 @@ Needs:
 
 ## `spo admin site list`
 
-List the sites of the tenant with their owner, storage, the part of it that old versions of files take, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
+List the sites of the tenant with their owner, storage, the size of old versions of files, sharing and lock. The two sizes are counted apart, and the versions can be more than what is used. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
 
-An app that signs in as itself gets the sites from Microsoft Graph instead: their titles, addresses and ids, and whether each is a OneDrive. Graph says nothing of templates, so --template does not work there.
+An app that signs in as itself gets the sites from Microsoft Graph instead: their titles, addresses and ids, and whether each is a OneDrive. With --template, --sort, --usage or --inactive-days it asks the administration as well, and needs full control of all sites for that.
 
-For a person it reads every page of the list, which takes some seconds for each. If a page after the first fails, or SharePoint does not say that the list has ended, the sites that came are shown and the command exits 4. An app is not told whether the list is whole, so 'complete' is null in the JSON.
+From the administration it reads every page of the list, which takes some seconds for each. If a page after the first fails, or SharePoint does not say that the list has ended, the sites that came are shown and the command exits 4. Graph does not tell an app whether its list is whole, so 'complete' is null in the JSON then.
 
-The list has no owner for the site of a Microsoft 365 group: those are the owners of the group. For a person it uses the SharePoint admin center's own interface, which Microsoft does not document.
+With --usage it also asks the admin center's own list when each site was last used, how many files it has and who owns it. That list can lack a new site for an hour or more, and some system sites. What is not known is left empty. So --inactive-days also shows sites of which no activity is known, unless they were made since.
+
+The list has no owner for the site of a Microsoft 365 group: those are the owners of the group. The administration's list comes from the SharePoint admin center's own interface, which Microsoft does not document.
 
 | Option | |
 |---|---|
-| `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0; not for an app |
+| `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0 |
 | `--with-onedrive` | Ask for OneDrive sites too; a template of OneDrive sites needs this. For a person, if the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4 |
-| `--sort <BY>` | Put the sites that use the most storage first, or those with the most in old versions; not for an app |
+| `--sort <BY>` | Put the sites that use the most storage first, those with the most in old versions, those with the most files, or those that were last used the longest ago |
+| `--usage` | Add when each site was last used, how many files it has, and who owns it, from the admin center's own list |
+| `--inactive-days <DAYS>` | Only sites without any known activity in that many days, with --usage |
 
 ```text
 Examples:
   spo admin site list
   spo admin site list --sort storage
   spo admin site list --sort versions
+  spo admin site list --inactive-days 365 --sort storage
   spo admin site list --template GROUP#0 --json
   spo admin site list --with-onedrive
 
@@ -1178,6 +1183,12 @@ An app that signs in as itself needs:
   access level   read
   Graph          Sites.Read.All
 'spo doctor --for "admin site list"' checks these for your sign-in. Whether less would do is not known.
+
+With --usage it needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator or Global Reader
+'spo doctor --for "admin site list --usage"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site admin add`

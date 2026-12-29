@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-rc.12 - 2026-12-29
+
+- `admin site list --usage` adds when each site was last used, how many files and page views it has, and who owns it.
+  `--sort activity` and `--sort files` order by that, and `--inactive-days 365` shows the sites without any known activity in a
+  year. What the admin center does not know is left empty, and such a site is shown unless it is younger than that.
+- An app with full control of all sites can use `--template`, `--sort` and these options too. They were refused.
+
 ## v0.1.0-rc.11 - 2026-12-29
 
 - `admin storage` shows how much of its storage the tenant uses, how much of that is old versions of files, and what is kept

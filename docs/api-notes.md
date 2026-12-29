@@ -36,6 +36,7 @@ labels are those of [the specification](SPEC.md).
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The sites, and the deleted sites, for a tenant administrator | CSOM `POST {admin}/_vti_bin/client.svc/ProcessQuery`, for `GetSitePropertiesFromSharePointByFilters` and `GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
+| When the sites were last used | REST `POST {admin}/_api/SPO.Tenant/RenderAdminListData`, and `…/GetSPListItemCount` for how many it has | Observed: 200 |
 | The storage of the tenant | REST `GET {admin}/_api/StorageQuotas()?api-version=1.3.2` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl`, and after a 403 the same below the site collection | Community; the second Observed for an app with `Sites.Selected`, which gets 403 at the tenant's first site |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
@@ -90,6 +91,17 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - A site has `VersionSize` and `VersionCount`, in the list too, even when `IncludeDetail` is false. `VersionSize` is in bytes: for
   a file with one old version of 150 MiB it was 157,286,411, and the tenant's `GeoUsedVersionSizeStorageMB` was 150 (Observed).
   Whether a Global Reader is sent them is not known.
+- `VersionSize` and `StorageUsage` are counted apart: at least one site of a large tenant had several times more in versions than
+  in use (Observed). So `spo` works out no share of one in the other.
+- The admin center has a list of its own, `RenderAdminListData`, with `LastActivityOn`, `NumOfFiles.` and `PageViews.` (the name with a
+  dot has the plain number) and two properties for owners. It takes a token without a digest (Observed). For the next page,
+  `Paging` is what `NextHref` gave **without its `?`**: with it, the first page comes again and nothing says so (Observed).
+  A page without `NextHref` is the last. `GetSPListItemCount` gives the number of entries.
+- That list holds deleted sites too, lacks a new site for an hour or more, and lacks sites of some system templates. In a new
+  tenant every activity was empty (Observed). In one of years, the dates went back years, while `LastContentModifiedDate` of
+  nearly every site was in the last weeks (Observed). A filled `LastActivityOn` has
+  the form `2026-12-29T05:41:06Z`, and was missing for a good part of the active sites (Observed, in a large tenant). Another
+  form is said, and the command exits 4.
 - In a large tenant the list had every site of the admin center's own list, and a few dozen of system templates besides,
   such as `RedirectSite#0` and `POINTPUBLISHINGHUB#0`. It came whole in more than one page (Observed, for a SharePoint
   Administrator).
@@ -130,12 +142,13 @@ to leave out the metadata it otherwise adds to every object (Docs).
   - Graph's settings answered 200 and 403 by turns for some minutes after the app was given
     `SharePointTenantSettings.ReadWrite.All`.
   - Graph takes `read`, `write`, `manage` and `fullcontrol` as roles of an app, and gives the same words back.
-- For an app, `admin site list` asks Graph's `getAllSites`. It is refused to a
+- For an app, `admin site list` without `--template`, `--sort`, `--usage` or `--inactive-days` asks Graph's `getAllSites`. It is refused to a
   person (Docs). The next page may be named `oneDrive.getAllSites`, which `spo` takes for the same list. A site comes
   without template, owner, storage or lock. `isPersonalSite` marks a OneDrive, and
   OneDrive sites are in the list (Observed). New sites come late: some minutes after they were made,
   most were not in the list, and a few minutes later they were (Observed). Microsoft does not say whether subsites are in
-  it. So `complete` stays null, and `--template` is refused. What `Sites.Selected` gets is not documented either (Q26).
+  it. So `complete` stays null. With one of those options an app asks the administration, like a person, which needs full
+  control of all sites. What `Sites.Selected` gets is not documented either (Q26).
 
 ## Search
 

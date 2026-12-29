@@ -379,6 +379,11 @@ fn the_reads_that_are_posts_are_exactly_these() {
             start: "a|b&<\">".into(),
         },
         ReadPost::DeletedSites { start: "0".into() },
+        ReadPost::SiteUse { after: None },
+        ReadPost::SiteUse {
+            after: Some("Paged=TRUE&p_ID=5".into()),
+        },
+        ReadPost::SiteUseCount,
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -387,7 +392,9 @@ fn the_reads_that_are_posts_are_exactly_these() {
             | ReadPost::SiteProperties { .. }
             | ReadPost::SiteAdministrators { .. }
             | ReadPost::Sites { .. }
-            | ReadPost::DeletedSites { .. } => {}
+            | ReadPost::DeletedSites { .. }
+            | ReadPost::SiteUse { .. }
+            | ReadPost::SiteUseCount => {}
         }
     }
     let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
@@ -412,6 +419,24 @@ fn the_reads_that_are_posts_are_exactly_these() {
         format!(
             "https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery {}",
             serde_json::Value::String(xml)
+        )
+    };
+    let usage = |after: &str| {
+        let fields: String = [
+            "SiteId",
+            "LastActivityOn",
+            "NumOfFiles",
+            "PageViews",
+            "SiteOwnerEmail",
+            "DesignatedSiteOwnerEmail",
+        ]
+        .map(|name| format!("<FieldRef Name=\\\"{name}\\\"/>"))
+        .concat();
+        format!(
+            "{admin}/RenderAdminListData {{\"parameters\":{{\"DatesInUtc\":true,{after}\"ViewXml\":\
+             \"<View><ViewFields>{fields}</ViewFields><Query><OrderBy>\
+             <FieldRef Name=\\\"ID\\\" Ascending=\\\"TRUE\\\"/></OrderBy></Query>\
+             <RowLimit Paged=\\\"TRUE\\\">1000</RowLimit></View>\"}}}}"
         )
     };
     let filter = |personal: u8, start: &str| {
@@ -450,6 +475,9 @@ fn the_reads_that_are_posts_are_exactly_these() {
                 "GetDeletedSitePropertiesFromSharePoint",
                 "<Parameter Type=\"String\">0</Parameter>"
             ),
+            usage(""),
+            usage("\"Paging\":\"Paged=TRUE&p_ID=5\","),
+            format!("{admin}/GetSPListItemCount {{}}"),
         ]
     );
 }

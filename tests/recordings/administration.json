@@ -10403,7 +10403,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "contoso-admin.sharepoint.com answered HTTP 500: it is missing, or hidden from this account; SharePoint does not say which (code: -1, Microsoft.Online.SharePoint.Common.SpoNoSiteException; the server said: Cannot get site https://contoso.sharepoint.com/sites/no-such-site.; date: Tue, 29 Dec 2026 16:26:32 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 500: it is missing, or hidden from this account; SharePoint does not say which (code: -1, Microsoft.Online.SharePoint.Common.SpoNoSiteException; the server said: Cannot get site https://contoso.sharepoint.com/sites/no-such-site.; date: Tue, 29 Dec 2026 16:47:40 GMT)",
     "status": 500
    }
   }

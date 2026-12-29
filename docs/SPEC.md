@@ -236,7 +236,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin settings get` | read | G | 1 |
 | `admin settings get --all` | read | A | 3 |
 | `admin storage` | read | A | 3 |
-| `admin site list [--template] [--with-onedrive] [--sort storage\|versions]` | read | A; G when app-only | 3 |
+| `admin site list [--template] [--with-onedrive] [--sort storage\|versions\|activity\|files] [--usage] [--inactive-days]` | read | A; G for an app without an option but `--with-onedrive` | 3 |
 | `admin site get <site>` (quota, sharing, lock, label, owner) | read | A | 3 |
 | `admin site admins <site>` | read | A | 3 |
 | `admin deleted-site list` | read | A | 3 |
