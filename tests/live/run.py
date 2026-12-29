@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Runs the scenarios with a real `spo` against a tenant made for tests, and records them.
+
+    python3 tests/live/run.py [--spo PATH] [--raw DIR] [SCENARIO ...]
+
+Needs mitmdump, and what `tenant.py` describes. It writes and deletes in that tenant.
+Each scenario becomes DIR/<scenario>/: `steps.json`, and one file for each exchange.
+Those files hold the tenant's data. `clean.py` makes the public form in `tests/recordings`.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import scenarios
+from tenant import SETTINGS
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Run:
+    """What a scenario uses: `run("file", "get", path)` gives the parsed JSON output."""
+
+    def __init__(self, spo, raw, env):
+        self.spo, self.raw, self.env = spo, raw, env
+        self.steps = []
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+
+    def __call__(self, *args, expect=0, files=None):
+        number = len(self.steps) + 1
+        (self.raw / "step").write_text(f"{number:03}")
+        for name, text in (files or {}).items():
+            (self.tmp / name).write_text(text)
+        argv = [str(arg).replace("{tmp}", str(self.tmp)) for arg in args] + ["--json"]
+        done = subprocess.run([self.spo, *argv], env=self.env, capture_output=True, text=True, timeout=400)
+        try:
+            shown = done.stdout.replace(str(self.tmp), "{tmp}")
+            out = json.loads(shown) if shown.strip() else None
+        except ValueError:
+            out = {"text": done.stdout}
+        self.steps.append({"args": [str(arg) for arg in args] + ["--json"], "files": files or {},
+                           "exit": done.returncode, "stdout": out})
+        mark = "ok " if done.returncode == expect else "BAD"
+        print(f"  {mark} exit {done.returncode}: spo {' '.join(map(str, args))[:150]}")
+        if done.returncode != expect:
+            self.failed = True
+            print("      expected", expect, "|", (done.stdout or done.stderr).replace("\n", " ")[:700])
+        return out
+
+    failed = False
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spo", default=shutil.which("spo"))
+    parser.add_argument("--raw", type=Path, default=ROOT / "target/live")
+    parser.add_argument("scenarios", nargs="*")
+    options = parser.parse_args()
+    names = options.scenarios or list(scenarios.ALL)
+    failed = []
+    for name in names:
+        raw = options.raw.resolve() / name
+        shutil.rmtree(raw, ignore_errors=True)
+        raw.mkdir(parents=True, mode=0o700)
+        (raw / "step").write_text("000")
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        conf = options.raw.resolve() / ".proxy"
+        proxy = subprocess.Popen(
+            ["mitmdump", "-q", "--listen-host", "127.0.0.1", "--listen-port", str(port), "--set", f"confdir={conf}",
+             "-s", str(ROOT / "tests/live/addon.py")], env={**os.environ, "SPO_LIVE_RAW": str(raw)})
+        try:
+            for _ in range(100):
+                with socket.socket() as probe:
+                    if probe.connect_ex(("127.0.0.1", port)) == 0:
+                        break
+                time.sleep(0.2)
+            env = {**os.environ, "HTTPS_PROXY": f"http://127.0.0.1:{port}", "SPO_NO_INPUT": "true",
+                   "SPO_CA_BUNDLE": str(conf / "mitmproxy-ca-cert.pem"), "SPO_ACCOUNT": SETTINGS["account"]}
+            print(name)
+            run = Run(options.spo, raw, env)
+            scenarios.ALL[name](run)
+        finally:
+            proxy.terminate()
+            proxy.wait()
+        (raw / "steps.json").write_text(json.dumps(run.steps, indent=1))
+        if run.failed:
+            failed.append(name)
+    if failed:
+        sys.exit(f"not as expected: {', '.join(failed)}")
+
+
+if __name__ == "__main__":
+    main()
