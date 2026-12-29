@@ -7,7 +7,7 @@ settings. So are the first commands of phase 2, which read lists, and the first 
 `folder delete` and `recycle-bin restore` (step 5.4), and `item create`, `item set` and `item delete`
 (step 6.1), which have worked on a live tenant, and `link create` and `link revoke` (step 6.2), and
 `group member add` and `remove` and the `access` commands that write (step 6.3). Of these last ones only links
-for an organisation have been tried on one. Live checks have begun:
+for an organisation and for one named person have been tried on one. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere

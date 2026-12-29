@@ -892,6 +892,7 @@ Examples:
 
 Needs:
   access level   read
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "access show"' checks these for your sign-in.
@@ -918,6 +919,7 @@ Examples:
 
 Needs:
   access level   read
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "access mine"' checks these for your sign-in.
@@ -974,6 +976,7 @@ Examples:
 
 Needs:
   access level   write
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access grant"' checks these for your sign-in.
@@ -1002,6 +1005,7 @@ Examples:
 
 Needs:
   access level   write
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access revoke"' checks these for your sign-in.
@@ -1026,6 +1030,7 @@ Examples:
 
 Needs:
   access level   write
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access break-inheritance"' checks these for your sign-in.
@@ -1050,6 +1055,7 @@ Examples:
 
 Needs:
   access level   write
+  Graph          Sites.Read.All, only for --library or a sharing link
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access restore-inheritance"' checks these for your sign-in.

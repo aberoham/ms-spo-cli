@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `--help` and `doctor` now say that the `access` commands need a Microsoft Graph permission when the target is
+  named with `--library` or is a sharing link. With `--library`, so does a refusal.
 - `item create` and `item set` also write columns for people, lookups, links and several choices. Repeat
   `--field` with the same name for several values. Not yet tried on a live tenant: more than one person,
   and a lookup to another list.

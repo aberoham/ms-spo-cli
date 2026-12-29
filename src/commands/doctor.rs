@@ -488,9 +488,44 @@ async fn site(
     Ok((checks, status, details))
 }
 
-/// Whether a command can work, from its declared needs and the answers so
-/// far.
+/// Whether a command can work, and which of its targets would not.
 fn command(
+    need: &Need,
+    credential: &Credential,
+    hosts: &[(Resource, Status)],
+    role: Status,
+    site: Option<&SiteStatus>,
+) -> (Status, String) {
+    let (status, mut evidence) = with_a_plain_target(need, credential, hosts, role, site);
+    let sufficient = need.graph_for_some_targets();
+    let Some(least) = sufficient.first().filter(|_| status != Status::Missing) else {
+        return (status, evidence);
+    };
+    let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    let closed =
+        |(host, answer): &(Resource, Status)| *host == Resource::Graph && *answer != Status::Have;
+    let shown = site.map_or(Status::Have, |site| site.graph);
+    let why = if hosts.iter().any(closed) {
+        "it depends on the graph host".to_owned()
+    } else if need.is_held(scope, sufficient) == Some(false) {
+        format!("the graph token does not hold {least}")
+    } else if shown == Status::Missing {
+        "Graph does not show this site".to_owned()
+    } else if shown == Status::Unknown {
+        "whether Graph shows this site is not known".to_owned()
+    } else {
+        return (status, evidence);
+    };
+    if !evidence.is_empty() {
+        evidence.push_str("; ");
+    }
+    evidence.push_str(&format!("--library or a sharing link may not work: {why}"));
+    (status, evidence)
+}
+
+/// The same for a target that needs nothing besides, from the declared needs
+/// and the answers so far.
+fn with_a_plain_target(
     need: &Need,
     credential: &Credential,
     hosts: &[(Resource, Status)],
