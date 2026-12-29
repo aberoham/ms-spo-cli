@@ -164,7 +164,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
     are apart: neither shows in the state of the other, and both can wait at once. The state is `NoRequestFound`, `New`, then
     `CompleteSuccess`; a small library took from half a minute to two and a half. A deletion that was cancelled before it began
     deleted nothing, and the state is `NoRequestFound` again. For a site the state is JSON inside a text, with all numbers as
-    texts and dates as `12/29/2026 17:34:39`. Not seen: a state for failure, and what a hold does.
+    texts and dates as `12/29/2026 17:34:39`. Not seen: a state for failure, and what a hold does, for
+    which the tenant made for tests has no licence.
   - **A large deletion by age** (Observed, once, in another tenant). It took more than an hour: `New` for some minutes,
     then `InProgress`, then `CompleteSuccess`. The numbers rose in steps of thousands, with pauses of up to ten minutes, and the
     number of versions was final some minutes before the state was. The site's own storage fell sooner than the numbers rose. The
@@ -196,6 +197,10 @@ to leave out the metadata it otherwise adds to every object (Docs).
   most were not in the list, and a few minutes later they were (Observed). Microsoft does not say whether subsites are in
   it. So `complete` stays null. With one of those options an app asks the administration, like a person, which needs full
   control of all sites. What `Sites.Selected` gets is not documented either (Q26).
+- An app with `Sites.FullControl.All` can let another app use a single list: `POST /sites/{id}/lists/{id}/permissions` answers 201,
+  and deleting the permission 204. The list then has permissions of its own, and keeps them when the grant is gone. The other app
+  got 403 for that list with `Sites.Selected` alone (Observed): it needs
+  `Lists.SelectedOperations.Selected` ([Docs](https://learn.microsoft.com/en-us/graph/permissions-selected-overview)).
 
 ## Search
 
@@ -219,6 +224,9 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - A row has an address and no name in the answer (Observed).
 - `GET /sites?search=` can be empty while the content search finds the same sites: so it was on that new tenant, for `*`
   and for a word in their titles (Observed).
+- For an app with `Sites.Selected`, the search answers 403 for files, rows and sites, and names the permissions that it wants:
+  `Sites.Read.All` or `Sites.ReadWrite.All`, and for files the `Files` ones too. A grant on a site changes nothing (Observed). An
+  app with `Sites.FullControl.All` alone got 401 without a body, with a region and without one (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
 
@@ -281,6 +289,10 @@ All Observed:
 | No row with that id | 404, `-2130575338, System.ArgumentException` |
 | No group with that id | 404, `-2146232832, Microsoft.SharePoint.SPException` |
 | A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
+
+In a library with 5,150 files directly in it (Observed): `file upload`, also with `--replace`, `folder create`, `file rename`,
+`file delete`, `link create`, `access break-inheritance` and `access restore-inheritance` on the whole library all worked and were
+verified. `file list` gave every entry. A small upload through REST, `…/Files/AddUsingPath`, answered 200 too. REST refuses `…/Files` of the folder there with the threshold error; `spo` does not ask for it.
 
 ## Columns and dates of a list
 
