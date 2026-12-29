@@ -118,7 +118,8 @@ List the version history of a file.
 .It Cm file download Ar target Fl Fl out Ar path Oo Fl Fl force Oc
 Stream one file to a temporary file beside
 .Ar path ,
-check its size and quickXorHash against Microsoft Graph when provided, and rename it into place.
+check its size and quickXorHash against what SharePoint gives, and rename it into place.
+If SharePoint gives neither, nothing is kept.
 .Ar path
 may be a file or an existing directory;
 .Fl Fl force

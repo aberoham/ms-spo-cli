@@ -1,6 +1,6 @@
 # Request to an administrator
 
-Copy the text below, fill in the two gaps, and send it to whoever manages Microsoft Entra ID in
+Copy the text below, fill in the gaps, and send it to whoever manages Microsoft Entra ID in
 your organisation. A Cloud Application Administrator, Application Administrator or Global
 Administrator can do it.
 
@@ -32,12 +32,14 @@ write permission. The tool's commands that change anything refuse to run with th
 **Safeguards you can set.** Single tenant; assignment required, with only me assigned; and your
 Conditional Access policies apply to it as to any other app.
 
-**How.** Either run the script in the repository, which prints its plan and changes nothing until it
+**How.** Either run the script from a copy of the repository, which prints its plan and changes nothing until it
 is given `--apply`:
 
 ```bash
+git clone https://github.com/aberoham/ms-spo-cli
+cd ms-spo-cli
 az login --tenant <tenant-id>
-TENANT_ID=<tenant-id> ASSIGN_USERS="<my sign-in name>" ./contrib/create-spo-app.sh
+TENANT_ID=<tenant-id> ASSIGN_USERS="<your sign-in name>" ./contrib/create-spo-app.sh
 ```
 
 or follow "In the Entra admin center" in
@@ -65,19 +67,21 @@ your own rights, and the tool refuses to change anything with this sign-in. Ask 
 
 ## If you want to change files, lists or sharing links
 
-Ask for these in place of the read permissions, and change the request to say so: its subject, and
-the paragraph on what it does not ask for. Put `ACCESS=write` before the
-script's name in its command: the script keeps the read permissions beside these, so that a read-only
-sign-in goes on working. You can still change only what you can already change in a browser.
+Ask for these as well, and change the request to say so: its subject, its first sentence, and the
+paragraph on what it does not ask for. Put `ACCESS=write` before the script's name in its command. You
+can still change only what you can already change in a browser.
 
 | API | Delegated permission | Why |
 |---|---|---|
 | Microsoft Graph | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | create, change and delete files and folders, and make sharing links, where you may |
-| SharePoint | `AllSites.Write` | change the rows of lists, and restore from the recycle bin |
+| SharePoint | `AllSites.Write`, in place of `AllSites.Read` | change the rows of lists, and restore from the recycle bin |
 
-To change permissions or the members of SharePoint groups as well, `spo` asks for
-`AllSites.FullControl` (an Assumption: Q23 and Q24 in `docs/api-notes.md`). `ACCESS=write` does not
-add it: ask for it by name.
+Keep the Graph read permissions. Without them an ordinary sign-in, which only reads, fails.
+
+To change permissions or the members of SharePoint groups as well, `spo` asks for the SharePoint
+delegated permission `AllSites.FullControl` in place of `AllSites.Write` (an Assumption: Q23 and Q24 in
+`docs/api-notes.md`). `ACCESS=write` does not add it. An administrator adds it in the Entra admin center
+and grants consent. If the script is run again with `ACCESS=write` later, add it again.
 
 ## If the app exists already
 

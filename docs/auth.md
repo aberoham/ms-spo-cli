@@ -139,7 +139,9 @@ spo --account admin@contoso.example doctor     # for one command
 | `admin` | as `write`, and `SharePointTenantSettings.ReadWrite.All` | `AllSites.FullControl` |
 
 `group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
-(Assumption, Q23 and Q24 in `docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
+(Assumption, Q23 and Q24 in `docs/api-notes.md`). If you want to use them, an
+administrator adds it in the Entra admin center, in place of `AllSites.Write`, and grants consent: the script
+does not add it for `write`. The level stays `write`.
 
 To move to a higher level:
 
