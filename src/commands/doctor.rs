@@ -502,15 +502,17 @@ fn command(
         return (status, evidence);
     };
     let scope = credential.scope(Resource::Graph).unwrap_or_default();
-    let refused = |(host, answer): &(Resource, Status)| {
-        *host == Resource::Graph && *answer == Status::Missing
-    };
-    let why = if need.is_held(scope, sufficient) == Some(false) {
-        format!("the graph token does not hold {least}")
-    } else if hosts.iter().any(refused) {
+    let closed =
+        |(host, answer): &(Resource, Status)| *host == Resource::Graph && *answer != Status::Have;
+    let shown = site.map_or(Status::Have, |site| site.graph);
+    let why = if hosts.iter().any(closed) {
         "it depends on the graph host".to_owned()
-    } else if site.is_some_and(|site| site.graph == Status::Missing) {
+    } else if need.is_held(scope, sufficient) == Some(false) {
+        format!("the graph token does not hold {least}")
+    } else if shown == Status::Missing {
         "Graph does not show this site".to_owned()
+    } else if shown == Status::Unknown {
+        "whether Graph shows this site is not known".to_owned()
     } else {
         return (status, evidence);
     };

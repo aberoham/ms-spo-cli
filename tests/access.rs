@@ -645,7 +645,14 @@ async fn a_role_that_is_not_clear_is_not_given() {
 async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
     let words = "Sites.Read.All, only for --library or a sharing link";
     let harness = Harness::new().await;
-    for command in ["show", "mine", "grant", "revoke"] {
+    for command in [
+        "show",
+        "mine",
+        "grant",
+        "revoke",
+        "break-inheritance",
+        "restore-inheritance",
+    ] {
         let help = harness.run(&["access", command, "--help"]).await.expect(0);
         assert!(help.stdout().contains(words), "{}", help.stdout());
     }

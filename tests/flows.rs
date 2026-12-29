@@ -179,6 +179,32 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
         evidence.contains("Graph does not show this site"),
         "{evidence}"
     );
+
+    // SharePoint alone answers: most targets work, and these may not.
+    for (target, code, why) in [
+        (ROOT_SITE.to_owned(), 400, "it depends on the graph host"),
+        (
+            format!("/v1.0/sites/{TENANT}:{SITE}"),
+            403,
+            "Graph does not show this site",
+        ),
+        (
+            format!("/v1.0/sites/{TENANT}:{SITE}"),
+            400,
+            "whether Graph shows this site is not known",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let refused = graph_error(code, "accessDenied");
+        harness.first(GRAPH, &target, 9, refused).await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, false, "176", "138612833").await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.json();
+        let (status, evidence) = check(&value, "Commands", "access mine");
+        assert_eq!(status, "have", "{evidence}");
+        assert!(evidence.contains(why), "{evidence}");
+    }
 }
 
 /// An administrator, a Global Reader whom the admin host refuses, and an

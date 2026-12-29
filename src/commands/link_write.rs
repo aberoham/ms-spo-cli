@@ -392,8 +392,9 @@ async fn create(
     }
     if wanted.scope == Scope::People {
         // In the reference of the beta alone. Another tool sends it to v1.0
-        // (Community). That it is heeded there is an Assumption, so the look
-        // afterwards has to show the people.
+        // (Community). It was heeded there for one person (Observed, Q25). For
+        // others that is an Assumption, so the look afterwards has to show
+        // the people.
         body["recipients"] = wanted
             .people
             .iter()
