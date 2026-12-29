@@ -492,6 +492,7 @@ impl Harness {
                 })
                 .collect(),
         );
+        env.prepare_http = Some(|builder| builder.tls_built_in_root_certs(false));
         env.account_locks = Some(self.account_locks());
         (env, captured)
     }
@@ -630,9 +631,7 @@ impl Harness {
         for (name, bytes) in sources {
             for (index, value) in values.iter().enumerate() {
                 assert!(
-                    !bytes
-                        .windows(value.len())
-                        .any(|window| window == value.as_bytes()),
+                    memchr::memmem::find(&bytes, value.as_bytes()).is_none(),
                     "value {index} found in {name}"
                 );
             }

@@ -16,6 +16,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 AT_ONCE = 4
+# These start first, so that none of them is left to run alone at the end.
+SLOWEST = ["test regressions", "test flows", "test uploads", "test relocations"]
 LONGEST = 900  # seconds for one program; the slowest takes about 50 on a Mac
 RESULT = re.compile(r"^test result: ok\. (\d+) passed", re.MULTILINE)
 
@@ -68,6 +70,7 @@ def main():
     if not found:
         print("cargo built no test programs")
         return 1
+    found.sort(key=lambda one: SLOWEST.index(one[0]) if one[0] in SLOWEST else len(SLOWEST))
     failed, total = [], 0
     with ThreadPoolExecutor(AT_ONCE) as pool:
         # As they end, so that one that hangs does not hold back a failure.
