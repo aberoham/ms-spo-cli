@@ -173,13 +173,13 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `link list` | `read` | `Files.Read.All` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All` | – | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
-| `access show` | `read` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.Read` | – | yes |
-| `access mine` | `read` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.Read` | – | yes |
+| `access show` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.Read` | – | yes |
+| `access mine` | `read` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
-| `access grant` | `write` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.FullControl` | – | yes |
-| `access revoke` | `write` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.FullControl` | – | yes |
-| `access break-inheritance` | `write` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.FullControl` | – | yes |
-| `access restore-inheritance` | `write` | `Sites.Read.All`, only for `--library` or a sharing link | `AllSites.FullControl` | – | yes |
+| `access grant` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
+| `access revoke` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
+| `access break-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
+| `access restore-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
 | `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
@@ -191,8 +191,10 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 
 The permission named is the least that is enough. A target given by `--library`, by a sharing link or
 by a path that Graph does not take directly is looked up through both APIs, so sign in with all the
-read permissions above. Your own access counts as well: a permission lets
-the app act for you, and never gives you a site you could not open.
+read permissions above. That `Files.Read.All` alone is enough for a sharing link is an assumption:
+this lookup has been seen to work with both read permissions, for the address of a file and of a
+library. Your own access counts as well: a permission lets the app act for you, and never gives you a
+site you could not open.
 
 ## Four hosts, four tokens
 

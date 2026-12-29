@@ -181,20 +181,36 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     );
 
     // SharePoint alone answers: most targets work, and these may not.
-    for (target, code, why) in [
-        (ROOT_SITE.to_owned(), 400, "it depends on the graph host"),
+    let all = graph_scope(Access::Read);
+    for (scope, target, code, why) in [
         (
+            all.as_str(),
+            ROOT_SITE.to_owned(),
+            400,
+            "it depends on the graph host",
+        ),
+        (
+            all.as_str(),
             format!("/v1.0/sites/{TENANT}:{SITE}"),
             403,
             "Graph does not show this site",
         ),
         (
+            all.as_str(),
             format!("/v1.0/sites/{TENANT}:{SITE}"),
             400,
             "whether Graph shows this site is not known",
         ),
+        // Both are true, and one reason is given.
+        (
+            "User.Read Files.Read.All",
+            format!("/v1.0/sites/{TENANT}:{SITE}"),
+            403,
+            "the graph token does not hold Sites.Read.All",
+        ),
     ] {
-        let harness = Harness::signed_in(Access::Read).await;
+        let harness = Harness::new().await;
+        harness.store_sign_in(Access::Read, scope);
         let refused = graph_error(code, "accessDenied");
         harness.first(GRAPH, &target, 9, refused).await;
         mount_hosts(&harness).await;
@@ -204,6 +220,7 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
         let (status, evidence) = check(&value, "Commands", "access mine");
         assert_eq!(status, "have", "{evidence}");
         assert!(evidence.contains(why), "{evidence}");
+        assert_eq!(evidence.matches("may not work").count(), 1, "{evidence}");
     }
 }
 

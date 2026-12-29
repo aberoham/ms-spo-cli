@@ -497,29 +497,41 @@ fn command(
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
     let (status, mut evidence) = with_a_plain_target(need, credential, hosts, role, site);
-    let sufficient = need.graph_for_some_targets();
-    let Some(least) = sufficient.first().filter(|_| status != Status::Missing) else {
+    let targets = need.graph_for_some_targets();
+    if targets.is_empty() || status == Status::Missing {
         return (status, evidence);
-    };
-    let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    }
     let closed =
         |(host, answer): &(Resource, Status)| *host == Resource::Graph && *answer != Status::Have;
-    let shown = site.map_or(Status::Have, |site| site.graph);
-    let why = if hosts.iter().any(closed) {
-        "it depends on the graph host".to_owned()
-    } else if need.is_held(scope, sufficient) == Some(false) {
-        format!("the graph token does not hold {least}")
-    } else if shown == Status::Missing {
-        "Graph does not show this site".to_owned()
-    } else if shown == Status::Unknown {
-        "whether Graph shows this site is not known".to_owned()
-    } else {
-        return (status, evidence);
+    let mut add = |target: &str, why: &str| {
+        if !evidence.is_empty() {
+            evidence.push_str("; ");
+        }
+        evidence.push_str(&format!("{target} may not work: {why}"));
     };
-    if !evidence.is_empty() {
-        evidence.push_str("; ");
+    if hosts.iter().any(closed) {
+        add(
+            "--library or a sharing link",
+            "it depends on the graph host",
+        );
+        return (status, evidence);
     }
-    evidence.push_str(&format!("--library or a sharing link may not work: {why}"));
+    let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    let mut library_is_named = false;
+    for (target, sufficient) in targets {
+        if need.is_held(scope, sufficient) == Some(false) {
+            library_is_named |= *target == "--library";
+            let least = sufficient[0];
+            add(target, &format!("the graph token does not hold {least}"));
+        }
+    }
+    match site.map(|site| site.graph) {
+        // One reason is enough, and the missing permission explains the rest.
+        _ if library_is_named => {}
+        Some(Status::Missing) => add("--library", "Graph does not show this site"),
+        Some(Status::Unknown) => add("--library", "whether Graph shows this site is not known"),
+        _ => {}
+    }
     (status, evidence)
 }
 
