@@ -53,6 +53,9 @@ def decoded(token):
 def layers(text):
     """The text, and what is encoded in it, and what is encoded in that. Starts at each part of a path too."""
     yield text
+    plain = urllib.parse.unquote(text)
+    if plain != text:
+        yield from layers(plain)
     for word in set(re.findall(r"[A-Za-z0-9+/_-]{12,}", text)):
         for part in {word, *word.split("/")}:
             inner = decoded(part)
@@ -171,8 +174,7 @@ def write(recorded, out, scenarios=()):
                 exchange["requestHeaders"].pop("accept", None)
                 step["exchanges"].append({key: item for key, item in exchange.items() if item not in (None, {})})
         text = json.dumps(cleaner.value(steps), indent=1, ensure_ascii=False) + "\n"
-        plain = urllib.parse.unquote(urllib.parse.unquote(text))
-        for layer in [*layers(text), *layers(plain)]:
+        for layer in layers(text):
             if any(needle in layer.lower() for needle in needles):
                 sys.exit(f"{raw.name}: something private is left; nothing was written for it")
             if any(found[0].lower() not in KNOWN and not found[0].startswith("00000000-0000-4000-8000-")

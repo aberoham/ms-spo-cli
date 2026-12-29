@@ -371,8 +371,7 @@ fn base64_texts(line: &str) -> Vec<String> {
             let text = bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok());
             let readable = |c: char| !c.is_control() || c.is_whitespace();
             if let Some(text) = text.filter(|text| text.chars().all(readable)) {
-                found.extend(base64_texts(&text));
-                found.push(text);
+                found.extend(variants(&text).into_iter().map(|(_, form)| form));
             }
         }
     }

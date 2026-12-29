@@ -15,6 +15,7 @@ import json
 import re
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 import clean
@@ -28,7 +29,9 @@ def route(exchange):
     path = IDS.sub("ID", exchange["target"].partition("?")[0])
     path = re.sub(r"'[^']*'", "'…'", path.replace("%27", "'"))
     path = re.sub(r":/.*?(:/|$)", r":/…\1", path)
-    return f"{exchange['method']} {exchange['host']}{path}"
+    query = IDS.sub("ID", urllib.parse.unquote(exchange["target"].partition("?")[2]))
+    query = "&".join(part for part in query.split("&") if not part.startswith("tempauth="))
+    return f"{exchange['method']} {exchange['host']}{path}{'?' if query else ''}{query}"
 
 
 def fields(value, path=""):

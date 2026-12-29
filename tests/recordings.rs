@@ -115,9 +115,9 @@ fn comparable(value: &Value) -> Value {
     match value {
         Value::Object(map) => map
             .iter()
-            .filter(|(key, _)| !matches!(key.as_str(), "digest" | "version"))
             .map(|(key, item)| {
                 let item = match item.as_str() {
+                    Some(_) if matches!(key.as_str(), "digest" | "version") => "text".into(),
                     Some(text) if key == "message" => {
                         let end = text.find("; correlation id").or(text.find("; date: "));
                         text[..end.unwrap_or(text.len())].into()
