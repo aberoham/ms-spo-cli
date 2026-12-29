@@ -43,7 +43,8 @@ Columns go by the names that 'spo list fields' shows. A value is sent as you \
 type it, for the type of its column: text and choices as they are, a number \
 such as 12.5, true or false for a yes/no column, and a date and time in UTC \
 such as 2026-01-31T09:00:00Z. A link is its address, then a space and the text \
-to show, which may be left out. A person is the address that they sign in with, \
+to show, which may be left out. A person is the address that they sign in with \
+(a guest: the login name that 'spo group members' shows), \
 and has to be known to the site already. A lookup is the id of the row in the \
 other list. For a column that holds several values, repeat --field with the same \
 name; they replace the values that are there. Nothing after the = empties any \
@@ -489,13 +490,14 @@ impl On<'_> {
     /// Somebody whom the site knows. Making it know somebody is a change of
     /// its own, which nobody asked for.
     async fn person(&self, env: &mut Env, typed: &str, text: &str) -> Result<(u32, String)> {
-        // A login name with a claim can be a group's.
+        // A guest has a login name of its own. One with another claim is a
+        // group's.
         let who = match Who::parse(text) {
-            Ok(who) if !text.contains('|') => who,
+            Ok(who) if who.stands_for_a_person() => who,
             _ => {
                 return refuse(&format!(
                     "{typed} holds people: give the address that somebody signs in with, such as \
-                     sam@contoso.example"
+                     sam@contoso.example, or a person's login name as 'spo group members' shows it"
                 ))
             }
         };
@@ -516,7 +518,8 @@ impl On<'_> {
             }
             [] if listing.stopped.is_none() => refuse(&format!(
                 "SharePoint shows you nobody on the site who signs in as {text}. The site may not \
-                 know them yet, and spo does not add people to a site"
+                 know them yet, and spo does not add people to a site. A guest is known by a login \
+                 name with #ext# in it, which 'spo group members' shows"
             )),
             _ => refuse(&format!("SharePoint did not say clearly who {text} is")),
         }

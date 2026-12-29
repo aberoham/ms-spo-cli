@@ -16,6 +16,7 @@ app with a certificate. None has been tried yet by a person who is signed in.
 - What everybody on a site or in the tenant can feel, that is `admin site set`, `admin site delete` and `admin settings
   set`, is approved by typing the address of the site or the names of the settings. `--yes` alone is refused with
   `DigestRequired`: add `--expect-digest`.
+- `item create` and `item set` take the login name of a person, which is the only way to name a guest.
 - `doctor` says that an app for selected sites cannot list all sites, and no longer says that it can never manage the roles
   of other apps: with full control of a site it can.
 - `doctor --site` no longer says that a lock on that site stops a command which does not work in it.
@@ -24,8 +25,8 @@ Tried on a tenant made for tests, and it worked: `access show` on a team site, `
 `access break-inheritance` and `access restore-inheritance`, `group member add` and `remove`, links for anyone,
 for somebody else and for several people, signing in with a certificate, `file copy` to another site, currency
 and calculated columns, several people in a column, lookups to another list, `access show` on a private channel, a
-guest in a group and in a link, text, number, choice and date columns of a file, files up to 150 MiB, an app for `Sites.Selected`, and
-sites that are read-only or closed. Not yet tried: a guest in a column of a list.
+guest in a group, in a link and in a column of a list, text, number, choice and date columns of a file, files up to 150 MiB, an app for `Sites.Selected`, and
+sites that are read-only or closed.
 
 - The plan of `link create` warns that SharePoint can stop the whole library from following the permissions of
   its site when one item in it is shared. The guide says how to see that and how to undo it.
