@@ -1,6 +1,6 @@
 # Look after sites with spo
 
-Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for an app with a certificate and for people who were signed in: a Global Administrator, and somebody with only the role SharePoint Administrator.
+Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for an app with a certificate and for people who were signed in: a Global Administrator, and somebody with only the role SharePoint Administrator. Global Reader is enough to look at sites, site administrators, deleted sites, storage and tenant settings, with `--access admin-read`. It is not enough for app grants, version limits and version trimming.
 
 ## Sign in and check what you can do
 

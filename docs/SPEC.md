@@ -49,7 +49,7 @@ It answers four kinds of question, in this order of priority:
 | **User** | Has access to some sites. Cannot consent to broad scopes in a tenant with managed consent |
 | **Site owner / site admin** | Full Control of one or more sites, none of the tenant |
 | **SharePoint Administrator** | Manages every site's *settings*, but has no automatic access to *content* (Docs) |
-| **Global Reader** | Can read tenant settings through Graph (Docs). Can read through the `-admin` host as well (Derived; section 12, Q1) |
+| **Global Reader** | Can read tenant settings through Graph (Docs). Can read through the `-admin` host as well (Observed; section 12, Q1) |
 | **App, tenant-wide** | Certificate, with `Sites.*.All` |
 | **App, selected sites** | `Sites.Selected` with a grant on each site |
 
@@ -586,16 +586,16 @@ of account the first live machine will have.
 
 ### 6.2 What each persona can do
 
-D is documented, I is inferred, C is community. Phase 1 to 4 live checks replace I and C.
+D is documented, O is observed, I is inferred, C is community. Phase 1 to 4 live checks replace I and C.
 
 | Operation | User | Site admin | SharePoint Admin | Global Reader | App `*.All` | App `Selected` |
 |---|---|---|---|---|---|---|
-| Files in sites they can reach | yes D | yes D | only with site access D | only with site access I | yes D | granted sites D |
+| Files in sites they can reach | yes D | yes D | only with site access D | only with site access O | yes D | granted sites D |
 | List all sites, Graph | no D | no D | **no** D | no D | yes D | not documented |
-| List all sites, `-admin` | no I | no I | yes D | yes I (Q1) | certificate C | no I |
+| List all sites, `-admin` | no I | no I | yes D | yes O (Q1) | certificate C | no I |
 | Read tenant settings, Graph | no D | no D | yes D | yes D | with permission D | no D |
-| Site permissions, REST | limited I | yes D | after adding self D | no I | certificate I | with fullcontrol I |
-| Quota, lock, deleted sites | no D | no D | yes D | read only I | certificate C | no I |
+| Site permissions, REST | limited I | yes D | after adding self D | no O | certificate I | with fullcontrol I |
+| Quota, lock, deleted sites | no D | no D | yes D | read O, write no I | certificate C | no I |
 
 **Graph does not support listing all sites with a signed-in user, even an administrator** (Docs).
 This is why the tool cannot be Graph-only.
@@ -971,7 +971,7 @@ Settled by the maintainer on 27 December 2026.
 
 | | Question | PR |
 |---|---|---|
-| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered for reading: probably yes (Derived; `docs/api-notes.md`) | 1.9 |
+| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered: yes, for reading sites, storage and settings, and not for version limits and version trimming. Graph refuses it app grants too (Observed; `docs/api-notes.md`) | 1.9 |
 | Q2 | Which status does each surface give for: no access, missing, locked, archived, Restricted Access Control, Conditional Access? | 1.9 |
 | Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? | 1.9 |
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |

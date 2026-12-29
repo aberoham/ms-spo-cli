@@ -95,7 +95,7 @@ to leave out the metadata it otherwise adds to every object (Docs).
   for holds lie inside `GeoUsedStorageMB`.
 - A site has `VersionSize` and `VersionCount`, in the list too, even when `IncludeDetail` is false. `VersionSize` is in bytes: for
   a file with one old version of 150 MiB it was 157,286,411, and the tenant's `GeoUsedVersionSizeStorageMB` was 150 (Observed).
-  Whether a Global Reader is sent them is not known.
+  A Global Reader is sent the same (Observed).
 - `VersionSize` and `StorageUsage` are counted apart: at least one site of a large tenant had several times more in versions than
   in use (Observed). So `spo` works out no share of one in the other.
 - The admin center has a list of its own, `RenderAdminListData`, with `LastActivityOn`, `NumOfFiles.` and `PageViews.` (the name with a
@@ -452,7 +452,7 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 
 | Question | How to find out | Answer |
 |---|---|---|
-| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo admin site list`, `site get`, `site admins`, `deleted-site list` and `settings get --all` | Yes, for reading. An account with Global Reader, and without SharePoint Administrator or Global Administrator, read the sites, the deleted sites, one site, its administrators and what `admin settings get --all` shows (Observed). It has other roles too, so that Global Reader is the one that counts is Derived; Microsoft's page on roles gives it the "Read APIs" of SharePoint (Docs). An account without any role got 403 for one site and its administrators, with the same permission in the token (Observed) |
+| Q1 Global Reader on `-admin`? | `spo auth login --access admin-read`, then `spo admin site list`, `site get`, `site admins`, `deleted-site list` and `settings get --all` | Yes, for reading. Somebody with Global Reader as the only role read the settings, the storage, the sites with their use and old versions, one site, its administrators and the deleted sites (Observed). `admin app-grant list`, `admin version-limit show` and `admin version-trim status` got 403 (Observed). Such a reader opens a site without being a member and sees its lists and groups, but not its files: a library with 5 entries showed none, and who has access was refused (Observed; the list of groups is not in the recording `reader`). An account without any role got 403 for one site and its administrators, with the same permission in the token (Observed) |
 | Q2 Which status for no access, missing, locked, archived? | `spo doctor --site` on one of each, `--json` | No access: 403 from both (`accessDenied`; `-2147024891`). Missing: 404 from both (`itemNotFound`; `-2147024894`). Archived, on two sites: 423 from Graph, `notAllowed` with the inner code `resourceLocked`, and 403 without a body from SharePoint. Read-only: 200 from both for reads, and 403 for every change. Locked against everybody (`NoAccess`): 423 from Graph as for an archived one, 403 without a body from SharePoint, and 500 with `-2130575247` for the question which site holds a path |
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | Microsoft names `AllSites.FullControl` (Docs) |

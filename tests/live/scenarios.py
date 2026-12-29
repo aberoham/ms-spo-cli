@@ -931,6 +931,23 @@ def role(spo):
     somebody_elses(spo)
 
 
+def reader(spo):
+    """Somebody who is a Global Reader and nothing more, signed in with `--access admin-read`, and a member of no site."""
+    spo.account = KIM
+    spo("doctor", "--site", SITE)
+    administration(spo)
+    # What the role is not enough for.
+    spo("admin", "app-grant", "list", SITE, expect=1)
+    spo("admin", "version-limit", "show", SITE, "--all", expect=1)
+    spo("admin", "version-trim", "status", SITE, expect=1)
+    # The site opens, and what is in it stays hidden or refused.
+    spo("access", "mine", SITE)
+    spo("file", "list", DOCS, expect=4)
+    spo("access", "show", SITE, expect=1)
+    spo("access", "outside", SITE, expect=1)
+    spo("site", "admins", SITE, expect=4)
+
+
 def somebody_elses(spo):
     # A site of somebody else, which being an administrator of the tenant does not open.
     closed = "/sites/spo-closed"
@@ -1009,4 +1026,4 @@ ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
-NAMED = {"sign_in": sign_in, "role": role, "gone_admin": gone_admin}
+NAMED = {"sign_in": sign_in, "role": role, "reader": reader, "gone_admin": gone_admin}
