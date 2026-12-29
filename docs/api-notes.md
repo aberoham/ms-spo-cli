@@ -66,6 +66,7 @@ labels are those of [the specification](SPEC.md).
 | Delete a site, or restore it | REST `POST -admin/_api/SPO.Tenant/RemoveSite` and `RestoreDeletedSite`, with `siteUrl` | Community, Observed: 200, with `IsComplete` |
 | Change settings of the tenant | Graph `PATCH /admin/sharepoint/settings` | Docs, Observed: 200 |
 | List the old versions of a site | CSOM `Tenant.NewFileVersionExpirationReportJob(site, file)` and `GetFileVersionExpirationReportJobProgress(site, file)`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200, with `ErrorInfo` |
+| Delete old versions for good | REST `POST -admin/_api/SPO.Tenant/NewFileVersionBatchDeleteJob`, `GetFileVersionBatchDeleteJobProgress` and `RemoveFileVersionBatchDeleteJob`, and the same with `ForLibrary` and `listParams` | Observed: 200 |
 | Apps with a role on a site | Graph `GET`, `POST /sites/<id>/permissions` and `DELETE …/<permission>` | Docs, Observed: 200, 201, 204 |
 
 `tests/routes.rs` holds the exact addresses.
@@ -137,6 +138,17 @@ to leave out the metadata it otherwise adds to every object (Docs).
   - **The columns of that file** (Observed). `.Compact` in a heading means that an empty cell repeats the one above. The
     current version of a file is not in it. `SnapshotDate` is when a version became an old one.
     `AutomaticPolicyExpirationDate` is when Microsoft's automatic limits would delete it, and empty if never (Assumption).
+  - **Deleting old versions** (Observed, for an app, on made-up files). `BatchDeleteMode` is 0 for age, 1 for a number and 2 for
+    the automatic limits. For a number `MajorWithMinorVersionsLimit` has to be 0 or more, and `MajorVersionLimit` 1 or more; the
+    current version is not counted and stays. With 0 for `MajorWithMinorVersionsLimit` drafts have no limit of their own: of 0.1,
+    1.0, 1.1, 2.0, 2.1, 3.0, 3.1, 4.0, 4.1 and the current 4.2, a limit of 2 deleted 0.1 and 1.0. With 1 it deleted 1.1, 2.1 and
+    3.1 as well. Less than 30 days is refused with HTTP 400. A library that does not exist gives
+    400, and a second deletion in the same place 500; none of them changed anything. A deletion for a site and one for a library
+    are apart: neither shows in the state of the other, and both can wait at once. The state is `NoRequestFound`, `New`, then
+    `CompleteSuccess`; a small library took from half a minute to two and a half. A deletion that was cancelled before it began
+    deleted nothing, and the state is `NoRequestFound` again. For a site the state is JSON inside a text, with all numbers as
+    texts and dates as `12/29/2026 17:34:39`. Not seen: other words for the state, and what a hold does.
+  - Deleting by age also deletes every version from before 2023, whatever the number of days (Docs).
   - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a
     person who does not exist, `-2147024684` on a read-only site, `-2147024894` if there is no such site. REST has no such function
     (404). It has `SetSiteSecondaryAdministrators`, which replaces everybody but the owner, and for a name that it does

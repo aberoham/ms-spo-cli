@@ -627,7 +627,7 @@ async fn deleted_at(
 
 /// Refuses a locked site for what SharePoint does not do there (Observed with
 /// both locks).
-fn unlocked(shown: &Value, rule: &str) -> Result<()> {
+pub(super) fn unlocked(shown: &Value, rule: &str) -> Result<()> {
     match text(shown, &["lockState"]) {
         Some(lock) if lock != "Unlock" => refuse(&format!(
             "the site is locked ({}), and SharePoint {rule}. Unlock it with 'spo admin site set'",
@@ -645,7 +645,7 @@ fn nothing_sent(error: SpoError) -> SpoError {
     error.context("nothing was sent, because the site could not be read again")
 }
 
-fn word(value: &Value) -> String {
+pub(super) fn word(value: &Value) -> String {
     match value {
         Value::Null => "nothing".to_owned(),
         Value::String(text) => text.clone(),

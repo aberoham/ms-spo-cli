@@ -470,6 +470,56 @@ def columns(spo):
     spo("file", "get", f"{here}/a.txt")
 
 
+def version_trim(spo):
+    """Old versions of made-up files, deleted for good, in a library that is made for it and removed again."""
+    spo.account = SETTINGS["app"]
+    web, title = f"{SITE}/_api/web", "LiveTrim"
+    where = ["admin", "version-trim"]
+    here = [SITE, "--library", title]
+
+    mark = "Made by tests/live, and removed by it"
+
+    def clear():
+        status, found = call("GET", f"{web}/lists/getbytitle('{title}')?$select=Description")
+        if status != 200:
+            return
+        if found["Description"] != mark:
+            raise SystemExit(f"the library {title} is not from an earlier run, so it was left alone")
+        ok(call("POST", f"{web}/lists/getbytitle('{title}')", X_HTTP_Method="DELETE", If_Match="*"))
+
+    def wait():
+        for _ in range(60):
+            time.sleep(10)
+            asked = ok(call("POST", f"{TENANT}/GetFileVersionBatchDeleteJobProgressForLibrary",
+                            {"siteUrl": f"https://{HOST}{SITE}", "listParams": {"Title": title}}))
+            if asked["Status"].startswith("Complete"):
+                return
+        raise SystemExit("the deletion did not become finished")
+
+    clear()
+    ok(call("POST", f"{web}/lists", {"Title": title, "BaseTemplate": 101, "Description": mark}))
+    for number in range(6):
+        ok(call("POST", f"{web}/GetFolderByServerRelativePath(decodedUrl='{SITE}/{title}')/Files/"
+                        "AddUsingPath(decodedUrl='a.txt',overwrite=true)", {"text": f"version {number}"}))
+    spo(*where, "status", *here, expect=1)
+    spo(*where, "cancel", *here, "--yes", expect=1)
+    spo(*where, "status", SITE, "--library", "No such library", expect=1)
+    spo(*where, "start", *here, "--older-than-days", "400", "--dry-run")
+    spo(*where, "start", *here, "--keep", "2", "--yes", expect=3)
+    spo(*where, "start", *here, "--keep", "2", "--dry-run")
+    spo(*where, "start", *here, "--keep", "2", "--yes", "--expect-digest", "{digest}")
+    spo(*where, "start", *here, "--automatic", "--dry-run", expect=1)
+    spo(*where, "cancel", *here, "--yes")
+    spo(*where, "status", *here, expect=1)
+    spo("file", "versions", f"{SITE}/{title}/a.txt")
+    spo(*where, "start", *here, "--keep", "2", "--dry-run")
+    spo(*where, "start", *here, "--keep", "2", "--yes", "--expect-digest", "{digest}")
+    wait()
+    spo(*where, "status", *here)
+    spo("file", "versions", f"{SITE}/{title}/a.txt")
+    clear()
+
+
 def version_report(spo):
     """A list of the old versions of a site, asked for, refused a second time, and followed to its end."""
     spo.account = SETTINGS["app"]
@@ -723,7 +773,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "version_report": version_report, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "app": app, "version_report": version_report, "version_trim": version_trim, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
 NAMED = {"role": role}

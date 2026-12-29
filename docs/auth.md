@@ -237,6 +237,9 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin app-grant remove` | `admin` | `Sites.FullControl.All` | – | SharePoint Administrator | – |
 | `admin version-report start` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin version-report status` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin version-trim start` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin version-trim status` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin version-trim cancel` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 <!-- needs:end -->
 
 The permission named is the least that is enough. `admin app-grant` is an exception: an

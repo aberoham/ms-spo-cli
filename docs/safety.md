@@ -10,7 +10,8 @@ create, change and delete the rows of a list, `link create` and `link revoke` ma
 `access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. For an administrator
 of the tenant, `admin site create`, `set`, `delete` and `admin deleted-site restore` do that to a whole site,
 `admin site admin add` and `remove` change who administers one, `admin app-grant add` and `remove` say which apps may
-use it, `admin settings set` changes the settings of the tenant, and `admin version-report start` has SharePoint write a file. No other command changes anything in a tenant.
+use it, `admin settings set` changes the settings of the tenant, `admin version-report start` has SharePoint write a file, and
+`admin version-trim start` and `cancel` have it delete old versions, or stop. No other command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
@@ -140,6 +141,10 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   person. The name is what you type, and nothing checks it: the id is what counts.
 - `admin version-report start` makes one new CSV file and deletes nothing. SharePoint refuses a file that is there. Deleting
   the file stops the work on it (Docs).
+- **`admin version-trim start` deletes for good.** Old versions go to no recycle bin, and nobody can bring them back. It takes a
+  rule that you must name, works in one site or one library, and never on the whole tenant. The current version of a file always
+  stays. `spo` does not know before how many versions go: `admin version-report` shows it, and the count in the plan can be old.
+  The approval is for the library with the address in the plan, and ends if the site gets or loses a lock or a hold. SharePoint works in the background, and `cancel` stops only what is not deleted yet.
 - None of these requests can name a version, so `spo` reads what the plan was made from again just before it sends one, and
   stops if it has changed. **A change in the moment after that is not noticed.**
 

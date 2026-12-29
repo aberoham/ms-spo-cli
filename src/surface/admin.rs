@@ -3,7 +3,10 @@
 //! what a tenant answered (Observed), and an answer in another form is an
 //! error that says so.
 
-use serde_json::Value;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::{Result, SpoError};
@@ -21,6 +24,245 @@ fn changed(what: &str, correlation: &str) -> SpoError {
         "SharePoint's administration API did not send {what} in the form this tool knows{id}; \
          Microsoft does not document that API and may have changed it"
     ))
+}
+
+/// Which old versions go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrimRule {
+    /// All but the newest ones of each file.
+    Keep(u16),
+    OlderThanDays(u16),
+    /// By Microsoft's automatic limits.
+    Automatic,
+}
+
+/// The site, and the library if it is about one.
+pub fn trim_scope(site: &str, library: Option<&str>) -> Value {
+    let mut scope = json!({ "siteUrl": site });
+    if let Some(title) = library {
+        scope["listParams"] = json!({ "Title": title });
+    }
+    scope
+}
+
+impl TrimRule {
+    /// The numbers of the modes, and which of the others has to be 0 or -1,
+    /// are Observed.
+    pub fn request(self, site: &str, library: Option<&str>) -> Value {
+        let (mode, days, major, minor) = match self {
+            Self::OlderThanDays(days) => (0, i32::from(days), -1, -1),
+            Self::Keep(keep) => (1, -1, i32::from(keep), 0),
+            Self::Automatic => (2, -1, -1, -1),
+        };
+        let mut request = trim_scope(site, library);
+        request["batchDeleteParams"] = json!({
+            "BatchDeleteMode": mode,
+            "DeleteOlderThanDays": days,
+            "MajorVersionLimit": major,
+            "MajorWithMinorVersionsLimit": minor,
+        });
+        request
+    }
+}
+
+/// The last deletion of old versions in a site or a library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trim {
+    pub id: String,
+    /// SharePoint's own word.
+    pub status: String,
+    pub error: Option<String>,
+    /// `None` if SharePoint tells one that this tool does not know. The days
+    /// come back as a date, so they are counted from the request.
+    pub rule: Option<TrimRule>,
+    older_than: Option<Timestamp>,
+    requested: Option<Timestamp>,
+    completed: Option<Timestamp>,
+    files: Option<i64>,
+    deleted: Option<i64>,
+    failed: Option<i64>,
+    released: Option<i64>,
+}
+
+impl Trim {
+    pub fn is_done(&self) -> bool {
+        self.status == "CompleteSuccess"
+    }
+
+    /// Whether versions could not be deleted, or it ended in another way.
+    pub fn trouble(&self) -> Option<String> {
+        let failed = self.failed.is_some_and(|failed| failed > 0);
+        if self.is_running() || (self.is_done() && !failed) {
+            return None;
+        }
+        let mut told = format!("SharePoint calls it {}", self.status);
+        if let Some(failed) = self.failed.filter(|_| failed) {
+            told.push_str(&format!(", and {failed} versions could not be deleted"));
+        }
+        if let Some(error) = &self.error {
+            told.push_str(&format!(": {error}"));
+        }
+        Some(told)
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.status.starts_with("Cancel")
+    }
+
+    /// Observed: `New` until SharePoint begins. Whatever does not say that it
+    /// has ended counts as running.
+    pub fn is_running(&self) -> bool {
+        !["Complete", "Fail", "Cancel"]
+            .iter()
+            .any(|end| self.status.starts_with(end))
+    }
+
+    pub fn rule_in_words(&self) -> String {
+        match (self.rule, self.older_than) {
+            (Some(TrimRule::Keep(keep)), _) => format!("all but the newest {keep} of each file"),
+            (Some(TrimRule::OlderThanDays(_)), Some(day)) => {
+                format!("older than {}", day.strftime("%Y-%m-%d"))
+            }
+            (Some(TrimRule::OlderThanDays(days)), None) => format!("older than {days} days"),
+            (Some(TrimRule::Automatic), _) => "Microsoft's automatic limits".to_owned(),
+            (None, _) => "one that this tool does not know".to_owned(),
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        let day = |time: &Option<Timestamp>| time.map(|time| time.to_string());
+        json!({
+            "id": self.id,
+            "state": self.status,
+            "error": self.error,
+            "rule": match self.rule {
+                Some(TrimRule::Keep(keep)) => json!({"keep": keep}),
+                Some(TrimRule::OlderThanDays(_)) => json!({"olderThan": day(&self.older_than)}),
+                Some(TrimRule::Automatic) => json!({"automatic": true}),
+                None => Value::Null,
+            },
+            "requestedAt": day(&self.requested),
+            "completedAt": day(&self.completed),
+            "filesProcessed": self.files,
+            "versionsDeleted": self.deleted,
+            "versionsFailed": self.failed,
+            "bytesReleased": self.released,
+        })
+    }
+
+    fn read(told: &Value) -> Option<Self> {
+        let number = |key: &str| match &told[key] {
+            Value::Number(number) => number.as_i64(),
+            Value::String(text) => text.parse().ok(),
+            _ => None,
+        };
+        // For a library `2026-12-29T17:25:11`, for a site `12/29/2026
+        // 17:34:39`, both in UTC (Observed). The year 1 stands for none.
+        let time = |key: &str| {
+            let text = told[key].as_str()?.trim_end_matches('Z');
+            let form = if text.contains('/') {
+                "%m/%d/%Y %H:%M:%S"
+            } else {
+                "%Y-%m-%dT%H:%M:%S%.f"
+            };
+            let time = DateTime::strptime(form, text).ok()?;
+            let time = TimeZone::UTC.to_timestamp(time).ok()?;
+            (time > Timestamp::UNIX_EPOCH).then_some(time)
+        };
+        let id = text(told, &["WorkItemId"])?;
+        let id = Uuid::parse_str(&id).ok().filter(|id| !id.is_nil())?;
+        let (older_than, requested) = (time("DeleteOlderThan"), time("RequestTimeInUTC"));
+        // A number for a library, a word for a site (Observed; the words for
+        // age and automatic are from Microsoft's client, Community).
+        let mode = match &told["BatchDeleteMode"] {
+            Value::Number(mode) => mode.as_i64(),
+            Value::String(mode) => match mode.as_str() {
+                "DeleteOlderThanDays" => Some(0),
+                "CountLimits" => Some(1),
+                "AutomaticTrim" => Some(2),
+                _ => None,
+            },
+            _ => None,
+        };
+        let rule = match mode {
+            Some(0) => older_than
+                .zip(requested)
+                .and_then(|(day, asked)| days_between(day, asked))
+                .map(TrimRule::OlderThanDays),
+            // Another number there would delete drafts that this tool keeps.
+            Some(1) if number("MajorWithMinorVersionsLimit") == Some(0) => {
+                number("MajorVersionLimit")
+                    .and_then(|keep| u16::try_from(keep).ok())
+                    .map(TrimRule::Keep)
+            }
+            Some(2) => Some(TrimRule::Automatic),
+            _ => None,
+        };
+        Some(Self {
+            id: id.to_string(),
+            status: text(told, &["Status"])?,
+            error: text(told, &["ErrorMessage"]),
+            rule,
+            older_than,
+            requested,
+            completed: time("CompleteTimeInUTC"),
+            files: number("FilesProcessed"),
+            deleted: number("VersionsDeleted"),
+            failed: number("VersionsFailed"),
+            released: number("StorageReleasedInBytes").or_else(|| number("StorageReleased")),
+        })
+    }
+}
+
+/// The number of days that a rule was asked for with. SharePoint gives the
+/// time of the request on that day (Observed), so the two are whole days
+/// apart, but for a moment. If it should cut the time off, the dates count.
+fn days_between(day: Timestamp, asked: Timestamp) -> Option<u16> {
+    const DAY: i64 = 24 * 60 * 60;
+    let (from, to) = (day.as_second(), asked.as_second());
+    let days = if from % DAY == 0 {
+        to.div_euclid(DAY) - from / DAY
+    } else {
+        (to - from + DAY / 2).div_euclid(DAY)
+    };
+    u16::try_from(days).ok().filter(|days| *days > 0)
+}
+
+/// Where old versions are deleted, and the last time that was asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrimState {
+    /// The address of the library's folder. It stays when somebody renames
+    /// the library, and so tells it from another that takes its title.
+    pub folder: Option<String>,
+    pub last: Option<Trim>,
+}
+
+/// For a site the answer is JSON inside a text (Observed).
+pub async fn trim(
+    transport: &Transport,
+    site: &str,
+    library: Option<&str>,
+    log: Log<'_>,
+) -> Result<TrimState> {
+    let route = ReadPost::TrimState {
+        site: site.to_owned(),
+        library: library.map(str::to_owned),
+    };
+    let (answer, correlation) = transport.ask(&route, log).await?;
+    let told = match answer["value"].as_str() {
+        Some(inner) => serde_json::from_str(inner).unwrap_or_default(),
+        None => answer,
+    };
+    let folder = text(&told, &["Url"]).filter(|_| library.is_some());
+    if library.is_some() && folder.is_none() {
+        return Err(changed("the address of the library", &correlation));
+    }
+    let last = match Trim::read(&told) {
+        _ if told["Status"] == "NoRequestFound" => None,
+        Some(trim) => Some(trim),
+        None => return Err(changed("the state of the deletion", &correlation)),
+    };
+    Ok(TrimState { folder, last })
 }
 
 /// How far SharePoint is with a list of old versions.
