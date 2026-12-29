@@ -169,7 +169,11 @@ async fn play(name: &str) {
         let run = harness
             .run(&args.iter().map(String::as_str).collect::<Vec<_>>())
             .await;
-        let printed = run.stdout().replace(&here, "{tmp}");
+        // JSON writes the backslashes of a path on Windows twice.
+        let printed = run
+            .stdout()
+            .replace(&here.replace('\\', "\\\\"), "{tmp}")
+            .replace(&here, "{tmp}");
         let result = match printed.trim() {
             "" => Value::Null,
             text => serde_json::from_str(text).unwrap(),
