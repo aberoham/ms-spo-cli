@@ -142,19 +142,21 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Creating and deleting sites, and changing tenant settings. [The specification](docs/SPEC.md#11-implementation-plan)
-has the order.
+All commands of [the specification](docs/SPEC.md#11-implementation-plan) are built. What is left before 1.0 is to see
+more of them work on real tenants. The `admin` commands that change something have so far been tried only by an app.
 
 ## Documentation
 
 | | |
 |---|---|
 | [docs/command-reference.md](docs/command-reference.md) | Every command and option |
+| [docs/administrator-guide.md](docs/administrator-guide.md) | Looking after sites and the tenant, task by task |
 | [docs/auth.md](docs/auth.md) | App registration, access levels, tokens |
 | [docs/admin-request.md](docs/admin-request.md) | A request to send to your administrator |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Errors and what to do about them |
 | [docs/safety.md](docs/safety.md) | What the tool can and cannot do, and where secrets go |
 | [docs/api-notes.md](docs/api-notes.md) | How SharePoint behaves, and what is still to be observed |
+| [docs/test-tenant.md](docs/test-tenant.md) | Setting up a tenant for tests |
 | [docs/macos-signing.md](docs/macos-signing.md) | How releases are built and signed |
 | [docs/SPEC.md](docs/SPEC.md) | Design, evidence and plan |
 | [SKILL.md](SKILL.md), [AGENTS.md](AGENTS.md) | For coding agents: using `spo`, and working on it |

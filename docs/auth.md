@@ -98,7 +98,7 @@ made for tests, with an app that may do everything (`Sites.FullControl.All`) and
 4. Under **API permissions**, add **Application permissions**, for Microsoft Graph and for SharePoint
    each. `Sites.Selected` gives access only to the sites that an administrator chooses, and is granted
    for each API by itself. `Sites.Read.All` reads every site. Then grant admin consent. With
-   `Sites.Selected`, an administrator must also give the app each site, which `spo` cannot do yet: until
+   `Sites.Selected`, an administrator must also give the app each site, with `spo admin app-grant add`: until
    then it can open none.
 5. Sign in:
 
@@ -161,8 +161,8 @@ To move to a higher level:
 
 2. Sign in again: `spo auth login --access write`.
 
-Only the commands that change something need `write`, and no command needs `admin` yet. Microsoft
-names `AllSites.FullControl` for `-admin` (Docs).
+Only the commands that change something need `write`. The `admin` commands that change a site or the tenant
+need `admin`. Microsoft names `AllSites.FullControl` for `-admin` (Docs).
 
 **The level is a safety catch, not a security boundary.** Microsoft's sign-in service gives a token
 every permission the app already has consent for, whatever was asked for (Observed by the sibling

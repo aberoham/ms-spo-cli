@@ -4,7 +4,8 @@ making the sites, lists and columns that the scenarios use, and removing them.
 SPO_LIVE_DIR holds app.pem (key and certificate) and settings.json:
 {"tenantId": ..., "clientId": ..., "name": "<name>", "domain": "<name>.onmicrosoft.com", "owner": ...,
 "people": [..., ...], "account": ..., "organisation": ..., "private": [...],
-"app": "app-<client id>", "channel": "/sites/<site of a private channel>", "guest": "<address of a guest>",
+"app": "app-<client id>", "selected": "app-<client id of the app with Sites.Selected>",
+"channel": "/sites/<site of a private channel>", "guest": "<address of a guest>",
 "names": {"<sign-in address>": ["<full name>", "<given name>", "<family name>"]}}.
 `private` lists the words that must never be in a recording, such as the names of people.
 """
