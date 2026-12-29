@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `admin site admin remove --gone` takes away an administrator whose account was deleted. SharePoint refuses the usual way for
+  such an account; the message now says so, and names the option.
+- `admin version-report show --by type` counts the end of a name such as `Plan 5.3 final copy` as no type, and the warning
+  about an unfinished report says that its shares are wrong too.
+
 ## v0.1.0-rc.13 - 2026-12-29
 
 - `admin version-report start` has SharePoint list the old versions of all files in a site, in a CSV file there, and

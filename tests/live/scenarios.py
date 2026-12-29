@@ -4,6 +4,7 @@ A step is a whole `spo` command with the exit code that it should have. What `sp
 with `call`, which is not recorded.
 """
 
+import subprocess
 import time
 from urllib.parse import quote
 
@@ -470,6 +471,32 @@ def columns(spo):
     spo("file", "get", f"{here}/a.txt")
 
 
+def gone_admin(spo):
+    """A group that administers a site and is then deleted. `az` has to be signed in to the test tenant."""
+    spo.account = SETTINGS["app"]
+
+    def az(*args):
+        return subprocess.run(["az", *args, "-o", "tsv"], check=True, capture_output=True, text=True).stdout.strip()
+
+    if az("account", "show", "--query", "tenantId") != SETTINGS["tenantId"]:
+        raise SystemExit("az is signed in to another tenant")
+    name = "spo-test-gone"
+    group = az("ad", "group", "create", "--display-name", name, "--mail-nickname", name, "--query", "id")
+    login = f"c:0t.c|tenant|{group}"
+    admin = ["admin", "site", "admin"]
+    time.sleep(45)
+    try:
+        spo(*admin, "add", SITE, login, "--yes")
+    finally:
+        az("ad", "group", "delete", "--group", group)
+    time.sleep(60)
+    spo(*admin, "remove", SITE, login, "--yes", expect=1)
+    spo(*admin, "remove", SITE, login, "--gone", "--dry-run")
+    spo(*admin, "remove", SITE, login, "--gone", "--yes")
+    spo("admin", "site", "admins", SITE)
+    spo(*admin, "remove", SITE, login, "--gone", "--yes", expect=1)
+
+
 def version_trim(spo):
     """Old versions of made-up files, deleted for good, in a library that is made for it and removed again."""
     spo.account = SETTINGS["app"]
@@ -776,4 +803,4 @@ ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows
        "app": app, "version_report": version_report, "version_trim": version_trim, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
-NAMED = {"role": role}
+NAMED = {"role": role, "gone_admin": gone_admin}

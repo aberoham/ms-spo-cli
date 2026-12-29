@@ -392,9 +392,11 @@ Remove a person or group from a SharePoint group through SharePoint REST; they k
 Make one person or group an administrator of a site; the others stay as they are.
 .Fl Fl me
 names the account that is signed in.
-.It Cm admin site admin remove Ar site Ar person | Fl Fl me
+.It Cm admin site admin remove Ar site Ar person | Fl Fl me Op Fl Fl gone
 Take one person or group away from the administrators of a site.
 The last one is never taken away.
+.Fl Fl gone
+is for an account that was deleted, and needs you to be an administrator of the site.
 .It Cm admin site set Ar site Oo Fl Fl sharing Ar who Oc Oo Fl Fl lock Ar lock Oc Oo Fl Fl storage\-limit\-mb Ar MB Oc Oo Fl Fl storage\-warning\-mb Ar MB Oc
 Change who outside the organisation can be given access
 .Pq Cm nobody , existing\-guests , guests No or Cm anyone ,

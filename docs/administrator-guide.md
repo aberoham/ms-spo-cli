@@ -45,6 +45,7 @@ The plan prints the undo command (`spo admin site admin remove …`).
 Watch out for these rules:
 
 - `spo` never removes the only administrator of a site.
+- For an administrator whose account was deleted, `remove` fails with `PersonNotFound`. Add `--gone`. You must be an administrator of the site yourself, so run `add --me` first if you are not. A deleted account cannot be added again.
 - `--me` works for a signed-in person, not an app.
 - A guest or a security group requires its login name, which `spo admin site admins /sites/finance` shows. SharePoint identifies a guest by a login name containing `#ext#`, not by their own email address.
 

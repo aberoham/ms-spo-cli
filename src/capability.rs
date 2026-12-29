@@ -144,7 +144,9 @@ impl Need {
     /// and for giving other apps a role there. It is refused where a command
     /// needs all sites (Observed).
     pub fn is_held(&self, scope: &str, sufficient: &[&str]) -> Option<bool> {
-        let on_a_site = self.per_site || self.controls_a_site();
+        // Selected sites never include the tenant's administration.
+        let on_a_site =
+            (self.per_site && !self.resources.contains(&Resource::Admin)) || self.controls_a_site();
         held_by(scope, sufficient, on_a_site)
     }
 
@@ -431,7 +433,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
                 || for_a_target
                     .is_some_and(|some| need.is_held(scope, some.sufficient) != Some(true)))
         {
-            causes.push("the app may use only selected sites, and this is not one".to_owned());
+            causes.push(
+                if need.resources.contains(&Resource::Admin) {
+                    "the app may use only selected sites, and this needs all of them"
+                } else {
+                    "the app may use only selected sites, and this is not one"
+                }
+                .to_owned(),
+            );
         }
         causes.push("the site is locked or archived".to_owned());
         causes.push("Restricted Access Control limits the site to certain groups".to_owned());
@@ -481,6 +490,8 @@ mod tests {
         assert_eq!(holds("User.Read Files.Read.All"), Some(false));
         assert_eq!(holds("Sites.Selected"), None);
         assert_eq!(scope_holds("Sites.Selected", SHAREPOINT_ADMIN), Some(false));
+        let gone = crate::commands::admin_write::ADMIN_REMOVE_GONE;
+        assert_eq!(gone.is_held("Sites.Selected", gone.sharepoint), Some(false));
         assert_eq!(scope_holds("Sites.Selected", GRAPH_SETTINGS), Some(false));
         let on_a_site = need("group member add").unwrap();
         let of_the_tenant = need("admin site get").unwrap();

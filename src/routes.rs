@@ -837,6 +837,8 @@ pub enum WriteRoute {
     /// it has replaces all of them, and drops them for a name that it does
     /// not know. So this is the older client protocol, in XML.
     SetSiteAdmin,
+    /// Changes the entry that a site itself keeps about somebody.
+    ChangeUser { web: Place, user: u32 },
     /// Has SharePoint write a list of old versions into a new file. The same
     /// protocol: REST does not have it.
     StartVersionReport,
@@ -887,6 +889,7 @@ impl WriteRoute {
             Self::UpdateItem { .. }
             | Self::ChangeRow { .. }
             | Self::ChangeSite { .. }
+            | Self::ChangeUser { .. }
             | Self::ChangeSettings => "PATCH",
             Self::DeleteItem { .. } | Self::DeletePermission { .. } | Self::RevokeApp { .. } => {
                 "DELETE"
@@ -922,6 +925,7 @@ impl WriteRoute {
             Self::DeleteItem { .. }
             | Self::ChangeRow { .. }
             | Self::ChangeSite { .. }
+            | Self::ChangeUser { .. }
             | Self::RevokeApp { .. }
             | Self::DeletePermission { .. } => 204,
         }
@@ -944,6 +948,7 @@ impl WriteRoute {
                 | Self::RemoveMember { .. }
                 | Self::ChangeSecurity { .. }
                 | Self::ChangeSite { .. }
+                | Self::ChangeUser { .. }
                 | Self::RevokeApp { .. }
                 | Self::DeletePermission { .. }
         )
@@ -999,6 +1004,7 @@ impl WriteRoute {
             | Self::AddMember { web, .. }
             | Self::RemoveMember { web, .. }
             | Self::ChangeSecurity { web, .. }
+            | Self::ChangeUser { web, .. }
             | Self::RecycleRow { web, .. } => web.resource,
         }
     }
@@ -1068,6 +1074,7 @@ impl WriteRoute {
             ),
             Self::SetSiteAdmin | Self::StartVersionReport => PROCESS_QUERY.to_owned(),
             Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
+            Self::ChangeUser { web, user } => api(web, &format!("web/siteusers/getbyid({user})")),
             Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
             Self::StartTrim { library } => {
                 let what = if *library { "ForLibrary" } else { "" };

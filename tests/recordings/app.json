@@ -12628,7 +12628,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 76,
+   "count": 77,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13012,6 +13012,12 @@
      },
      {
       "check": "admin site admin remove",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site admin remove --gone",
       "evidence": "the app holds the permission",
       "section": "Commands",
       "status": "have"

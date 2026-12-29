@@ -216,11 +216,17 @@ fn whole_days(days: i64) -> SignedDuration {
     SignedDuration::from_secs(days.saturating_mul(24 * 60 * 60))
 }
 
-/// The ending of a file's name, in small letters.
+/// The ending of a file's name, in small letters. What comes after a dot in the
+/// middle of a name is none.
 fn kind_of(path: &str) -> String {
     let name = path.rsplit('/').next().unwrap_or_default();
     match name.rsplit_once('.') {
-        Some((_, ending)) if !ending.is_empty() => ending.to_lowercase(),
+        Some((_, ending))
+            if (1..=10).contains(&ending.chars().count())
+                && !ending.contains(char::is_whitespace) =>
+        {
+            ending.to_lowercase()
+        }
         _ => "(none)".to_owned(),
     }
 }
@@ -234,6 +240,16 @@ fn chosen(typed: Vec<u16>, otherwise: &[u16]) -> Vec<u16> {
     all.sort_unstable();
     all.dedup();
     all
+}
+
+/// Megabytes, and the same in gigabytes where that is easier to read.
+fn together(bytes: u64) -> String {
+    let megabytes = bytes as f64 / 1_048_576.0;
+    if megabytes < 1024.0 {
+        format!("{megabytes:.1}")
+    } else {
+        format!("{megabytes:.1} ({:.1} GB)", megabytes / 1024.0)
+    }
 }
 
 pub fn run(env: &mut Env, options: &OutputOptions, args: ShowArgs) -> Result<Outcome> {
@@ -338,17 +354,38 @@ pub fn run(env: &mut Env, options: &OutputOptions, args: ShowArgs) -> Result<Out
             note: Some("versions that a retention policy or a hold keeps are counted too"),
             unknown: Some(
                 "the file does not say whether SharePoint had finished it. 'spo admin \
-                 version-report status' does",
+                 version-report status' does. In an unfinished one the shares are wrong too, \
+                 because SharePoint does not take the files in a random order",
             ),
             ..Completeness::default()
         },
         Human::Table {
             about: vec![
                 ("Old versions", read.all.versions.to_string()),
-                ("MB together", megabytes(read.all.bytes)),
+                ("MB together", together(read.all.bytes)),
             ],
             headers,
             rows,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ending_is_one_only_if_it_looks_like_one() {
+        for (path, kind) in [
+            ("Shared Documents/a.DOCX", "docx"),
+            ("Shared Documents/5x3_insert.final comp", "(none)"),
+            ("Shared Documents/a.averylongending", "(none)"),
+            ("Shared Documents/a.", "(none)"),
+            ("Shared.Documents/a", "(none)"),
+        ] {
+            assert_eq!(kind_of(path), kind, "{path}");
+        }
+        assert_eq!(together(150 << 20), "150.0");
+        assert_eq!(together(3 << 30), "3072.0 (3.0 GB)");
+    }
 }
