@@ -2876,7 +2876,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: The resource could not be found.; date: Tue, 29 Dec 2026 07:04:49 GMT)",
+    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: The resource could not be found.; date: Tue, 29 Dec 2026 07:58:00 GMT)",
     "status": 404
    }
   }
@@ -6051,7 +6051,7 @@
   "stdout": {
    "error": {
     "code": "ServerError",
-    "message": "the recycle bin shows no entry with that id. It may have been restored already: contoso.sharepoint.com answered HTTP 400 (code: -2147024809, System.ArgumentException; the server said: Value does not fall within the expected range.; date: Tue, 29 Dec 2026 07:04:49 GMT)",
+    "message": "the recycle bin shows no entry with that id. It may have been restored already: contoso.sharepoint.com answered HTTP 400 (code: -2147024809, System.ArgumentException; the server said: Value does not fall within the expected range.; date: Tue, 29 Dec 2026 07:58:00 GMT)",
     "status": 400
    }
   }

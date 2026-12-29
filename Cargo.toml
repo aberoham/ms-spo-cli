@@ -48,6 +48,10 @@ proptest = "1"
 regex = "1"
 wiremock = "0.6"
 
+[[example]]
+name = "spo_app"
+path = "tests/live/spo_app.rs"
+
 [profile.release]
 lto = true
 codegen-units = 1

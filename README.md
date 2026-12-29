@@ -1,6 +1,6 @@
 # spo
 
-**SharePoint Online from the terminal. Find out what an account can really do, then search, and change files, rows, sharing links and permissions.**
+**SharePoint Online from the terminal. Find out what an account can really do, then search, and change files, rows, sharing links, permissions and sites.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
@@ -32,7 +32,8 @@ So `spo`:
 - **checks what it downloads** against the size and hash that SharePoint gives;
 - **changes nothing without your yes.** The commands that change anything show their plan and
   ask, unless you approve it with `--yes`. They make the change once and read the result back, or say that they could not. What
-  they delete goes to the recycle bin. A test holds the full list of requests that `spo` can send.
+  they delete goes to the recycle bin, or to the deleted sites. What a whole site or the tenant can feel needs
+  more than `--yes`. A test holds the full list of requests that `spo` can send.
 
 ```console
 $ spo doctor --site /sites/finance

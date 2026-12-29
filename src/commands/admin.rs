@@ -6,6 +6,10 @@ use std::collections::HashSet;
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
+use super::admin_write::{
+    self, OneSite, SettingsSetArgs, SiteAdminCommand, SiteCreateArgs, SiteSetArgs,
+};
+use super::app_grant::{self, AppGrantCommand};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_SETTINGS, GRAPH_SITES, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -16,6 +20,7 @@ use crate::model::admin::{deleted_site, listed_site, site_json, Administrator};
 use crate::model::wire::{graph_site, text};
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
+use crate::safety::Approval;
 use crate::surface::{admin, graph};
 use crate::token::Access;
 
@@ -62,24 +67,41 @@ pub const NEEDS: &[Need] = &[
     need("admin site admins"),
     need("admin site list"),
     need("admin deleted-site list"),
+    admin_write::ADMIN_ADD,
+    admin_write::ADMIN_REMOVE,
+    admin_write::SITE_SET,
+    admin_write::SITE_CREATE,
+    admin_write::SITE_DELETE,
+    admin_write::SITE_RESTORE,
+    admin_write::SETTINGS_SET,
+    app_grant::LIST,
+    app_grant::ADD,
+    app_grant::REMOVE,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AdminCommand {
-    #[command(about = "Read the tenant's SharePoint and OneDrive settings")]
+    #[command(about = "Read and change the tenant's SharePoint and OneDrive settings")]
     Settings {
         #[command(subcommand)]
         command: SettingsCommand,
     },
-    #[command(about = "Look at a site as an administrator of the tenant")]
+    #[command(about = "Look at, make, change and delete sites as an administrator of the tenant")]
     Site {
         #[command(subcommand)]
         command: AdminSiteCommand,
     },
-    #[command(about = "Look at deleted sites as an administrator of the tenant")]
+    #[command(
+        about = "Look at deleted sites, and restore them, as an administrator of the tenant"
+    )]
     DeletedSite {
         #[command(subcommand)]
         command: DeletedSiteCommand,
+    },
+    #[command(about = "Say which apps with the permission Sites.Selected may use a site")]
+    AppGrant {
+        #[command(subcommand)]
+        command: AppGrantCommand,
     },
 }
 
@@ -100,6 +122,21 @@ Examples:
   spo admin deleted-site list --json"
     )]
     List,
+    #[command(
+        about = "Bring a deleted site back",
+        long_about = "\
+Bring a deleted site back to its old address, with everything in it. \
+SharePoint keeps deleted sites for 93 days. No other site may have the address.
+
+A Microsoft 365 group is a separate thing and is not brought back with its \
+site. If the site had one, the command shows the id of the group, which is \
+restored in Microsoft Entra, within 30 days.",
+        after_help = "\
+Examples:
+  spo admin deleted-site restore /sites/finance --dry-run
+  spo admin deleted-site restore /sites/finance --yes"
+    )]
+    Restore(OneSite),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -184,6 +221,62 @@ Examples:
   spo admin site list --with-onedrive"
     )]
     List(AdminSites),
+    #[command(about = "Add or remove an administrator of a site")]
+    Admin {
+        #[command(subcommand)]
+        command: SiteAdminCommand,
+    },
+    #[command(
+        about = "Change a site's sharing, lock or storage limit",
+        long_about = "\
+Change who outside the organisation can be given access to a site, close it \
+to changes or to everybody, or limit its storage. Only what you name is \
+changed, and the plan has the command that gives the old values back.
+
+It is felt by everybody who uses the site. So you type the address of the \
+site to approve it, and --yes works only together with --expect-digest and \
+the digest of the plan.
+
+A site cannot share more than the tenant allows. SharePoint takes no notice \
+of a storage limit while the tenant manages storage by itself; the command \
+then exits 4.",
+        after_help = "\
+Examples:
+  spo admin site set /sites/finance --sharing nobody --dry-run
+  spo admin site set /sites/finance --lock read-only
+  spo admin site set /sites/finance --lock none"
+    )]
+    Set(SiteSetArgs),
+    #[command(
+        about = "Make a new site",
+        long_about = "\
+Make a communication site, or a team site without a Microsoft 365 group. The \
+command waits for up to two minutes until the site is there.
+
+It stops if a site or a deleted site has the address already. Sites with a \
+group are made by making the group, in Microsoft Teams or Microsoft Entra.",
+        after_help = "\
+Examples:
+  spo admin site create /sites/finance --title Finance --dry-run
+  spo admin site create /sites/finance --title Finance --template team --owner sam@contoso.example --yes"
+    )]
+    Create(SiteCreateArgs),
+    #[command(
+        about = "Delete a site and everything in it",
+        long_about = "\
+Delete a site, with its files, lists and subsites. SharePoint keeps it for 93 \
+days, and 'spo admin deleted-site restore' brings it back.
+
+You type the address of the site to approve it, and --yes works only together \
+with --expect-digest and the digest of the plan. The root site, OneDrive \
+sites, hubs, and sites that belong to a Microsoft 365 group or a team are \
+refused.",
+        after_help = "\
+Examples:
+  spo admin site delete /sites/finance --dry-run
+  spo admin site delete /sites/finance"
+    )]
+    Delete(OneSite),
 }
 
 /// A command whose arguments have been read, before any sign-in.
@@ -193,6 +286,8 @@ pub enum Ready {
     Admins(Typed),
     Sites(AdminSites),
     DeletedSites,
+    Write(admin_write::Ready),
+    AppGrant(app_grant::Ready),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -215,6 +310,24 @@ Examples:
   spo admin settings get --all"
     )]
     Get(SettingsArgs),
+    #[command(
+        about = "Change settings of the whole tenant",
+        long_about = "\
+Change one or more of the settings that 'spo admin settings get' shows \
+without --all. Only what you name is changed, and the plan has the command \
+that gives the old values back. A list takes its values with commas between \
+them, and replaces the old list.
+
+It is felt by the whole tenant. So you type the names of the settings to \
+approve it, and --yes works only together with --expect-digest and the digest \
+of the plan.",
+        after_help = "\
+Examples:
+  spo admin settings set --setting isLoopEnabled=false --dry-run
+  spo admin settings set --setting sharingDomainRestrictionMode=allowList \\
+      --setting sharingAllowedDomainList=contoso.example,fabrikam.example"
+    )]
+    Set(SettingsSetArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -238,12 +351,23 @@ impl AdminCommand {
                     "admin settings get"
                 }
             }
+            Self::Settings {
+                command: SettingsCommand::Set(_),
+            } => admin_write::SETTINGS_SET.command,
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(_) => "admin site get",
                 AdminSiteCommand::Admins(_) => "admin site admins",
                 AdminSiteCommand::List(_) => "admin site list",
+                AdminSiteCommand::Admin { command } => command.name(),
+                AdminSiteCommand::Set(_) => admin_write::SITE_SET.command,
+                AdminSiteCommand::Create(_) => admin_write::SITE_CREATE.command,
+                AdminSiteCommand::Delete(_) => admin_write::SITE_DELETE.command,
             },
-            Self::DeletedSite { .. } => "admin deleted-site list",
+            Self::DeletedSite { command } => match command {
+                DeletedSiteCommand::List => "admin deleted-site list",
+                DeletedSiteCommand::Restore(_) => admin_write::SITE_RESTORE.command,
+            },
+            Self::AppGrant { command } => command.name(),
         }
     }
 
@@ -253,6 +377,9 @@ impl AdminCommand {
             Self::Settings {
                 command: SettingsCommand::Get(which),
             } => Ready::Settings(which),
+            Self::Settings {
+                command: SettingsCommand::Set(args),
+            } => Ready::Write(args.check()?),
             Self::Site { command } => match command {
                 AdminSiteCommand::Get(one) => Ready::Site(site(one)?),
                 AdminSiteCommand::Admins(one) => Ready::Admins(site(one)?),
@@ -265,8 +392,16 @@ impl AdminCommand {
                     }
                     Ready::Sites(which)
                 }
+                AdminSiteCommand::Admin { command } => Ready::Write(command.check()?),
+                AdminSiteCommand::Set(args) => Ready::Write(args.check()?),
+                AdminSiteCommand::Create(args) => Ready::Write(args.check()?),
+                AdminSiteCommand::Delete(one) => Ready::Write(one.to_delete()?),
             },
-            Self::DeletedSite { .. } => Ready::DeletedSites,
+            Self::DeletedSite { command } => match command {
+                DeletedSiteCommand::List => Ready::DeletedSites,
+                DeletedSiteCommand::Restore(one) => Ready::Write(one.to_restore()?),
+            },
+            Self::AppGrant { command } => Ready::AppGrant(command.check()?),
         })
     }
 }
@@ -277,8 +412,11 @@ impl Ready {
         env: &mut Env,
         options: &OutputOptions,
         session: &Session,
+        approval: &Approval,
     ) -> Result<Outcome> {
         match self {
+            Self::Write(ready) => ready.run(env, options, session, approval).await,
+            Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
             Self::Settings(which) => settings_get(env, options, session, &which).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,
             Self::Admins(typed) => site_admins(env, options, session, &typed).await,
@@ -290,7 +428,11 @@ impl Ready {
 
 /// What the administration keeps about the site that was typed, and nothing
 /// about another one.
-async fn look(env: &mut Env, session: &Session, typed: &Typed) -> Result<(uuid::Uuid, Value)> {
+pub(super) async fn look(
+    env: &mut Env,
+    session: &Session,
+    typed: &Typed,
+) -> Result<(uuid::Uuid, Value)> {
     let place = super::site::place(session, typed)?;
     let hosts = session.hosts()?;
     let address = place.address(hosts);

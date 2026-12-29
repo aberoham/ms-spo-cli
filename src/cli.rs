@@ -957,7 +957,7 @@ async fn run(
         Ready::Group(ready) => ready.run(env, options, &session, approval).await,
         Ready::Links(ready) => ready.run(env, options, &session, approval).await,
         Ready::Access(ready) => ready.run(env, options, &session, approval).await,
-        Ready::Admin(ready) => ready.run(env, options, &session).await,
+        Ready::Admin(ready) => ready.run(env, options, &session, approval).await,
     };
     let waited = session.transport.waited();
     if waited >= Duration::from_secs(1) && (result.is_ok() || options.format != OutputFormat::Json)

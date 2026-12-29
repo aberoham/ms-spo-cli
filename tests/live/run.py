@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the scenarios with a real `spo` against a tenant made for tests, and records them.
 
-    python3 tests/live/run.py [--spo PATH] [--raw DIR] [SCENARIO ...]
+    python3 tests/live/run.py [--spo PATH | --build] [--raw DIR] [SCENARIO ...]
 
 Needs mitmdump, and what `tenant.py` describes. It writes and deletes in that tenant.
 Each scenario becomes DIR/<scenario>/: `steps.json`, and one file for each exchange.
@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 import scenarios
-from tenant import SETTINGS
+from tenant import DIR, HOST, SETTINGS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,7 +38,9 @@ class Run:
         (self.raw / "step").write_text(f"{number:03}")
         for name, text in (files or {}).items():
             (self.tmp / name).write_text(text)
-        argv = [str(arg).replace("{tmp}", str(self.tmp)) for arg in args] + ["--json"]
+        # `{digest}` is that of the plan which the step before showed.
+        fill = {"{tmp}": str(self.tmp), "{digest}": self.digest()}
+        argv = [*(self.filled(str(arg), fill) for arg in args), "--json"]
         done = subprocess.run([self.spo, *argv], env={**self.env, "SPO_ACCOUNT": self.account}, capture_output=True, text=True, timeout=400)
         try:
             shown = done.stdout.replace(str(self.tmp), "{tmp}")
@@ -56,6 +58,18 @@ class Run:
             print("      expected", expect, "|", (done.stdout or done.stderr).replace("\n", " ")[:700])
         return out
 
+    @staticmethod
+    def filled(arg, fill):
+        for name, text in fill.items():
+            arg = arg.replace(name, text)
+        return arg
+
+    def digest(self):
+        try:
+            return self.steps[-1]["stdout"]["results"]["plan"]["digest"]
+        except (IndexError, KeyError, TypeError):
+            return "no plan"
+
     failed = False
     account = SETTINGS["account"]
 
@@ -71,6 +85,7 @@ def same_tenant(spo, env):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--spo", default=shutil.which("spo"))
+    parser.add_argument("--build", action="store_true", help="this build, always as the app: see README.md")
     parser.add_argument("--raw", type=Path, default=ROOT / "target/live")
     parser.add_argument("scenarios", nargs="*")
     options = parser.parse_args()
@@ -78,6 +93,12 @@ def main():
     known = {**scenarios.ALL, **scenarios.NAMED}
     if unknown := set(names) - set(known):
         sys.exit(f"no such scenario: {', '.join(sorted(unknown))}")
+    build = {}
+    if options.build:
+        subprocess.run(["cargo", "build", "--locked", "--example", "spo_app"], cwd=ROOT, check=True)
+        options.spo = str(ROOT / "target/debug/examples/spo_app")
+        build = {"SPO_LIVE_CERTIFICATE": str(DIR / "app.pem"), "SPO_CLIENT_ID": SETTINGS["clientId"],
+                 "SPO_TENANT_ID": SETTINGS["tenantId"], "SPO_TENANT_HOST": HOST}
     failed = []
     for name in names:
         raw = options.raw.resolve() / name
@@ -97,7 +118,7 @@ def main():
                     if probe.connect_ex(("127.0.0.1", port)) == 0:
                         break
                 time.sleep(0.2)
-            env = {**os.environ, "HTTPS_PROXY": f"http://127.0.0.1:{port}", "SPO_NO_INPUT": "true",
+            env = {**os.environ, **build, "HTTPS_PROXY": f"http://127.0.0.1:{port}", "SPO_NO_INPUT": "true",
                    "SPO_CA_BUNDLE": str(conf / "mitmproxy-ca-cert.pem"), "SPO_ACCOUNT": SETTINGS["account"]}
             print(name)
             run = Run(options.spo, raw, env)

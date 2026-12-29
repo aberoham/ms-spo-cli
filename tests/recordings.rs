@@ -165,6 +165,9 @@ async fn play(name: &str) {
         .join("tests/recordings")
         .join(format!("{name}.json"));
     let mut steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    // `{digest}` is that of the plan which the step before showed. It covers
+    // ids, so it is not the recorded one.
+    let mut digest = String::new();
     for (number, step) in steps.iter_mut().enumerate() {
         let harness = Harness::signed_in(Access::Admin).await;
         let account = step["account"].as_str().unwrap();
@@ -186,7 +189,10 @@ async fn play(name: &str) {
             .as_array()
             .unwrap()
             .iter()
-            .map(|arg| arg.as_str().unwrap().replace("{tmp}", &here))
+            .map(|arg| {
+                let arg = arg.as_str().unwrap();
+                arg.replace("{tmp}", &here).replace("{digest}", &digest)
+            })
             .collect();
         let shown = format!("{name}, step {}: spo {}", number + 1, step["args"]);
         println!("{shown}");
@@ -202,6 +208,10 @@ async fn play(name: &str) {
             "" => Value::Null,
             text => serde_json::from_str(text).unwrap(),
         };
+        digest = result["results"]["plan"]["digest"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         let asked = in_order(&harness, &exchanges, &log, fewer).await;
         if update {
             step["exchanges"] = asked.into();
@@ -287,6 +297,16 @@ async fn a_guest() {
 #[tokio::test]
 async fn columns_of_a_file() {
     play("columns").await;
+}
+
+#[tokio::test]
+async fn what_an_administrator_changes() {
+    play("tenant").await;
+}
+
+#[tokio::test]
+async fn settings_of_the_tenant() {
+    play("settings").await;
 }
 
 #[tokio::test]

@@ -8,7 +8,8 @@ use serde_json::{json, Value};
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{
-    self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS, SHAREPOINT_ADMIN,
+    self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE,
+    SHAREPOINT_ADMIN,
 };
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -668,7 +669,9 @@ fn with_a_plain_target(
             ),
         );
     }
-    if need.access.writes() && site.is_some_and(|site| site.locked) {
+    // What an administrator does to a site is not done in it: that is how it
+    // is unlocked.
+    if need.per_site && need.access.writes() && site.is_some_and(|site| site.locked) {
         return (
             Status::Missing,
             "this site is locked against changes".to_owned(),
@@ -728,24 +731,19 @@ fn with_a_plain_target(
         }
     }
     // An app has no role. Its permission stands for one.
+    let settings = [GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE].contains(&need.graph);
     if credential.is_app() && need.role.is_some() {
-        return if need.resources.contains(&Resource::Admin) {
-            (
-                Status::Unknown,
-                untold.unwrap_or_else(|| {
-                    "the app holds the permission; whether that is enough has not been seen"
-                        .to_owned()
-                }),
-            )
-        } else {
-            (tenant.settings, "from the tenant's settings".to_owned())
+        return match untold {
+            _ if settings => (tenant.settings, "from the tenant's settings".to_owned()),
+            Some(untold) => (Status::Unknown, untold),
+            None => (Status::Have, "the app holds the permission".to_owned()),
         };
     }
     let administers = need.resources.contains(&Resource::Admin);
     if let Some(name) = need.role {
         match (tenant.role, tenant.settings) {
             (Status::Missing, _) => return (Status::Missing, format!("needs the role {name}")),
-            (_, status) if !administers && status != Status::Have => {
+            (_, status) if settings && status != Status::Have => {
                 return (status, "from the tenant's settings".to_owned())
             }
             (Status::Unknown, _) if administers => {
@@ -754,13 +752,21 @@ fn with_a_plain_target(
                     format!("needs the role {name}, which could not be checked"),
                 )
             }
+            // Reading the settings is all that shows the role, and a Global
+            // Reader can do that too.
+            _ if !name.contains("Global Reader") => {
+                return (
+                    Status::Unknown,
+                    format!("needs the role {name}; as a Global Reader you can only look"),
+                )
+            }
             _ => {}
         }
     }
     if !need.per_site {
         // Graph showed the settings, which proves more than its token's words.
         // It proves nothing about the token for the administration.
-        let proven = need.role.is_some() && !administers;
+        let proven = settings;
         if let Some(untold) = untold.filter(|_| !proven) {
             return (Status::Unknown, untold);
         }

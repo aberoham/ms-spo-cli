@@ -254,6 +254,9 @@ pub mod hresult {
     pub const SITE_BLOCKED: i64 = -2130575247;
     /// Nobody has that login name (Observed, as HTTP 404).
     pub const NO_SUCH_PERSON: i64 = -2130575276;
+    /// The site is read-only (Observed, when an administrator was added to a
+    /// site with the lock `ReadOnly`).
+    pub const SITE_READ_ONLY: i64 = -2147024684;
 }
 
 /// What a refusal means, from its codes alone.
@@ -289,8 +292,9 @@ impl ErrorKind {
             }
             (401, _) => Self::TokenRefused,
             (403, _) | (_, Some(hresult::ACCESS_DENIED)) => Self::AccessDenied,
-            (_, Some(hresult::SITE_BLOCKED)) => Self::SiteLocked,
-            (404, Some(hresult::NO_SUCH_PERSON)) => Self::PersonNotFound,
+            (_, Some(hresult::SITE_BLOCKED | hresult::SITE_READ_ONLY)) => Self::SiteLocked,
+            // 200 is how the older client protocol says that it failed.
+            (200 | 404, Some(hresult::NO_SUCH_PERSON)) => Self::PersonNotFound,
             // The administration says this with HTTP 500 (Observed).
             (500, _) if type_name_of(code) == NO_SUCH_SITE => Self::NotFoundOrHidden,
             (404, _) | (_, Some(hresult::FILE_NOT_FOUND | hresult::PATH_NOT_FOUND)) => {
@@ -662,6 +666,15 @@ impl SpoError {
         self.api().is_some_and(|refusal| {
             refusal.status == 404 && refusal.kind == ErrorKind::NotFoundOrHidden
         })
+    }
+
+    /// The administration's own word that no site has that address: a 404, or
+    /// a type of error that says just this (Observed, as HTTP 500).
+    pub fn is_no_site(&self) -> bool {
+        self.is_absent()
+            || self
+                .api()
+                .is_some_and(|refusal| type_name_of(&refusal.code) == NO_SUCH_SITE)
     }
 
     /// The server's own refusal, through any context.

@@ -224,6 +224,12 @@ pub async fn permissions(
     transport.list(&route, &[], None, log).await
 }
 
+/// The apps that have a role on a site.
+pub async fn app_grants(transport: &Transport, site: &str, log: Log<'_>) -> Result<Listing> {
+    let route = ReadRoute::AppGrants { site: site.into() };
+    transport.list(&route, &[], None, log).await
+}
+
 /// One permission of an item, which may be a link.
 pub async fn permission(
     transport: &Transport,

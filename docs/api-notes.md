@@ -58,6 +58,12 @@ labels are those of [the specification](SPEC.md).
 | Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
 | Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder or file | Docs for a list, Community for the rest. That they answer 200: Assumption |
 | Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
+| Make somebody a site's administrator, or no longer one | CSOM `Tenant.SetSiteAdmin`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200. `ErrorInfo` in the answer is null, or has a code |
+| Change a site | REST `PATCH -admin/_api/SPO.Tenant/sites('<id>')` | Observed: 204 |
+| Make a site | REST `POST /_api/SPSiteManager/create` | Docs, Observed: 200, with `SiteStatus` 2 for made and 3 for not made |
+| Delete a site, or restore it | REST `POST -admin/_api/SPO.Tenant/RemoveSite` and `RestoreDeletedSite`, with `siteUrl` | Community, Observed: 200, with `IsComplete` |
+| Change settings of the tenant | Graph `PATCH /admin/sharepoint/settings` | Docs, Observed: 200 |
+| Apps with a role on a site | Graph `GET`, `POST /sites/<id>/permissions` and `DELETE …/<permission>` | Docs, Observed: 200, 201, 204 |
 
 `tests/routes.rs` holds the exact addresses.
 
@@ -92,6 +98,24 @@ to leave out the metadata it otherwise adds to every object (Docs).
   the next page is not in the REST answer, so nothing can ask for the rest.
 - The list without OneDrive sites was the same in a repeat, and held every site that it held for each of six
   templates (Observed, in one tenant). That does not show that it is whole.
+- **Writes, Observed in one tenant, by an app with full control:**
+  - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a
+    person who does not exist, `-2147024684` on a read-only site, `-2147024894` if there is no such site. REST has no such function
+    (404). It has `SetSiteSecondaryAdministrators`, which replaces everybody but the owner, and for a name that it does
+    not know answered 200 and dropped the others.
+  - `PATCH …/sites('<id>')` can be read back at once. `Status` is `Updating` for some seconds after a lock, and another change is
+    answered with 503 until it is `Active`. Storage limits are text: a number is a 400. They are accepted and change
+    nothing while `isSitesStorageLimitAutomatic` is true. More sharing than the tenant allows: 500 `-2147213156`.
+    A lock that does not exist: 500. A property that does not exist: 400.
+  - `SPSiteManager/create` answers 200 with the id of the site that is there if the address is taken, and with
+    `SiteStatus` 3 and no id if a deleted site has it.
+  - `RemoveSite` on a closed site: 500 `-2130575247`; on a read-only one: 403 `-2147024891`; if there is none: 404 `-2147024894`. A deleted site is
+    in the list of deleted sites at once, with 92 days left. `GetDeletedSitePropertiesByUrl` answers 500 `-1` if there is
+    none, which can mean anything, so `spo` asks for the list.
+  - `RestoreDeletedSite` brings back the same id. A second time: 400 `-2147024809`.
+  - Graph's settings answered 200 and 403 by turns for some minutes after the app was given
+    `SharePointTenantSettings.ReadWrite.All`.
+  - Graph takes `read`, `write`, `manage` and `fullcontrol` as roles of an app, and gives the same words back.
 - For an app, `admin site list` asks Graph's `getAllSites`. It is refused to a
   person (Docs). The next page may be named `oneDrive.getAllSites`, which `spo` takes for the same list. A site comes
   without template, owner, storage or lock. `isPersonalSite` marks a OneDrive, and
@@ -303,3 +327,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q25 Does a link for named people work with one request? Under which address does Graph name them, is whoever made it among them, and does an equal link take on new people? | On a made-up file: `spo link create --scope people --to` your own address, with `--verbose --json` |  Yes, for one person, the maker of the link, on one file (Observed): 201, and the link names exactly them. Graph gives the address that was asked for as the login name, and `email` can be another one. An equal link gives the first one again, with a 200. Revoking it: 204, then 404. A link for two people works too. An equal link for more people is the same link, and takes them on. The maker is not named when it is for somebody else. An address that nobody has: 400 `invalidRequest`. A guest gets the same answer on a site that allows nobody from outside, and a link by their own address on one that does (Observed) |
 | Q26 Does `getAllSites` send OneDrive sites and subsites, how does it name the next page, and what does an app for `Sites.Selected` get? | Signed in as an app: `spo admin site list --with-onedrive --json --verbose` | It sends OneDrive sites, and new sites some minutes late (Observed). An app for `Sites.Selected` gets 403 (Observed). Not seen: subsites, a next page |
 | Q27 Are people, lookups, links and several choices written, read back and emptied as described above? | In a list made for tests, with such columns: `spo item create` and `item set`, with `--verbose --json` | Yes, in one list (Observed). Two people in one column, and one and two rows of another list, were written, read back and emptied as well (Observed) |
+| Q28 Do the commands that change sites and the tenant work for a person with the role SharePoint Administrator, as they do for an app? Does a site that is locked take a new role for an app? | On a site made for tests: `spo admin site create`, `admin site admin add --me`, `admin site set`, `admin site delete` and `admin deleted-site restore`, with `--verbose --json` | Open |

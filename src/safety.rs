@@ -62,6 +62,8 @@ pub struct WritePlan {
     effects: Vec<String>,
     warnings: Vec<String>,
     preflight: Vec<String>,
+    /// What a person has to type to approve it, where `y` is not enough.
+    to_type: Option<String>,
 }
 
 impl WritePlan {
@@ -73,10 +75,10 @@ impl WritePlan {
             Some(query) => format!("{}?{query}", url.path()),
             None => url.path().to_owned(),
         };
-        let body = if input.body.is_null() {
-            Vec::new()
-        } else {
-            serde_json::to_vec(&input.body)?
+        let body = match &input.body {
+            Value::Null => Vec::new(),
+            Value::String(xml) if input.route.sends_xml() => xml.clone().into_bytes(),
+            body => serde_json::to_vec(body)?,
         };
         let account = session.account.email.clone();
         let tenant = session.account.tenant_id.clone();
@@ -125,7 +127,24 @@ impl WritePlan {
             effects: input.effects,
             warnings: input.warnings,
             preflight: input.preflight,
+            to_type: None,
         })
+    }
+
+    /// For a change that everybody on a site or in the tenant can feel. A
+    /// person types `word` to approve it, and `--yes` needs the digest of the
+    /// plan (`docs/SPEC.md` section 7.3).
+    pub fn affects_everyone(mut self, word: &str) -> Self {
+        self.to_type = Some(word.to_owned());
+        self
+    }
+
+    /// The body as it can be shown: XML is text.
+    fn shown_body(&self) -> Value {
+        if self.route.sends_xml() {
+            return String::from_utf8_lossy(&self.body).into_owned().into();
+        }
+        serde_json::from_slice(&self.body).unwrap_or_default()
     }
 
     pub fn route(&self) -> &WriteRoute {
@@ -148,7 +167,7 @@ impl WritePlan {
             "method": self.route.method(),
             "host": self.host,
             "path": self.path,
-            "body": serde_json::from_slice::<Value>(&self.body).unwrap_or_default(),
+            "body": self.shown_body(),
             "digest": self.digest,
             "effects": self.effects,
             "warnings": self.warnings,
@@ -159,6 +178,9 @@ impl WritePlan {
         }
         if let Some(version) = &self.version {
             plan["version"] = version.as_str().into();
+        }
+        if let Some(word) = &self.to_type {
+            plan["typeToApprove"] = word.as_str().into();
         }
         if let Some(content) = &self.content {
             plan["content"] = json!({
@@ -286,6 +308,7 @@ enum NotApplied {
     ConfirmationRequired,
     Declined,
     DigestMismatch,
+    DigestRequired,
 }
 
 impl NotApplied {
@@ -294,6 +317,7 @@ impl NotApplied {
             Self::ConfirmationRequired => "ConfirmationRequired",
             Self::Declined => "Declined",
             Self::DigestMismatch => "DigestMismatch",
+            Self::DigestRequired => "DigestRequired",
         }
     }
 
@@ -308,6 +332,11 @@ impl NotApplied {
                 "nothing was changed, because this is not the plan that --expect-digest names. \
                  Compare it with the one that was approved"
             }
+            Self::DigestRequired => {
+                "nothing was changed, because this can affect everybody on the site or in the \
+                 tenant. --yes approves it only together with --expect-digest and the digest of \
+                 the plan"
+            }
         }
     }
 }
@@ -321,7 +350,7 @@ enum Decision {
 
 /// `--dry-run` wins over everything, then a digest that does not match, then
 /// `--yes`. Otherwise a person is asked, when there is one to ask: only `y` or
-/// `yes` approves.
+/// `yes` approves, or the word that the plan names.
 async fn decide(
     mut plan: WritePlan,
     approval: &Approval,
@@ -347,21 +376,37 @@ async fn decide(
         return Ok(Decision::NotApplied(plan, NotApplied::DigestMismatch));
     }
     if approval.yes {
+        // A digest that does not match has ended above.
+        if plan.to_type.is_some() && approval.expect_digest.is_none() {
+            return Ok(Decision::NotApplied(plan, NotApplied::DigestRequired));
+        }
         return Ok(Decision::Approved(ApprovedWrite(plan)));
     }
     if approval.no_input || !interactive {
         return Ok(Decision::NotApplied(plan, NotApplied::ConfirmationRequired));
     }
     plan.write_text(prompt, redactor)?;
-    write!(prompt, "Apply? [y/N] ")?;
+    match &plan.to_type {
+        Some(word) => write!(
+            prompt,
+            "Type {} to apply: ",
+            sanitize(&redactor.redact_encoded(word))
+        )?,
+        None => write!(prompt, "Apply? [y/N] ")?,
+    }
     prompt.flush()?;
     let answer = input.read_line().await?;
     if answer.is_none() {
         // Nothing ended the prompt's line.
         writeln!(prompt)?;
     }
-    let answer = answer.unwrap_or_default().trim().to_ascii_lowercase();
-    Ok(if matches!(answer.as_str(), "y" | "yes") {
+    let answer = answer.unwrap_or_default();
+    let answer = answer.trim();
+    let approved = match &plan.to_type {
+        Some(word) => answer == word,
+        None => matches!(answer.to_ascii_lowercase().as_str(), "y" | "yes"),
+    };
+    Ok(if approved {
         Decision::Approved(ApprovedWrite(plan))
     } else {
         Decision::NotApplied(plan, NotApplied::Declined)
@@ -673,6 +718,7 @@ mod tests {
             effects: vec!["Creates a folder".into()],
             warnings: Vec::new(),
             preflight: Vec::new(),
+            to_type: None,
         }
     }
 

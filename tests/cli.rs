@@ -366,7 +366,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
                 "restore-inheritance",
                 "help",
             ],
-            _ => &["settings", "site", "deleted-site", "help"],
+            _ => &["settings", "site", "deleted-site", "app-grant", "help"],
         };
         assert_eq!(commands, expected, "{group}: {text}");
     }

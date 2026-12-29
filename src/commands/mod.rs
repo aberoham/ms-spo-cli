@@ -4,6 +4,8 @@
 pub mod access;
 pub mod access_write;
 pub mod admin;
+pub mod admin_write;
+pub mod app_grant;
 pub mod auth;
 pub mod delete;
 pub mod doctor;

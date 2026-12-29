@@ -7,11 +7,12 @@ with `call`, which is not recorded.
 import time
 from urllib.parse import quote
 
-from tenant import HOST, SETTINGS, call
+from tenant import HOST, NAME, SETTINGS, call
 
 SITE, OTHER = "/sites/spo-live", "/sites/spo-live-2"
 DOCS, OTHER_DOCS = f"{SITE}/Shared Documents", f"{OTHER}/Shared Documents"
 KIM, SAM = SETTINGS["people"]
+TENANT = f"https://{NAME}-admin.sharepoint.com/_api/SPO.Tenant"
 NOBODY = f"nobody.here@{SETTINGS['domain']}"
 
 
@@ -428,14 +429,109 @@ def app(spo):
     spo("admin", "site", "get", SITE)
     spo("admin", "site", "admins", SITE)
     spo("admin", "deleted-site", "list")
-    spo("admin", "settings", "get", expect=1)
+    spo("admin", "settings", "get", expect=None)
     spo("admin", "settings", "get", "--all")
     spo("site", "list", expect=None)
     spo("doctor", "--site", SITE)
 
 
+def tenant(spo):
+    """What an administrator changes: a site of its own, its administrators, apps, and settings of the tenant."""
+    spo.account = SETTINGS["app"]
+    here, address = "/sites/spo-live-made", f"https://{HOST}/sites/spo-live-made"
+    apps = SETTINGS["selected"].removeprefix("app-")
+    def deleted():
+        found = ok(call("POST", f"{TENANT}/GetDeletedSitePropertiesFromSharePoint", {"startIndex": "0"}))["value"]
+        return any(one["Url"] == address for one in found)
+
+    def remove():
+        ok(call("POST", f"{TENANT}/RemoveSite", {"siteUrl": address}))
+        ok(call("POST", f"{TENANT}/RemoveDeletedSite", {"siteUrl": address}))
+        for _ in range(60):
+            if not deleted():
+                return
+            time.sleep(3)
+        raise SystemExit(f"{here} is still among the deleted sites")
+
+    # A deleted site has no title, so nothing would show whose it is.
+    if deleted():
+        raise SystemExit(f"a deleted site has the address {here}. If it is from an earlier run, remove it for good first")
+    status, found = call("POST", f"{TENANT}/GetSitePropertiesByUrl", {"url": address, "includeDetail": False})
+    if status == 200:
+        if found["Title"] != "Made & kept":
+            raise SystemExit(f"{here} is not from an earlier run, so it was left alone")
+        remove()
+
+    def approved(*args, expect=0):
+        """As a script does it: a plan, somebody who reads it, and then its digest."""
+        spo(*args, "--dry-run")
+        spo(*args, "--yes", "--expect-digest", "{digest}", expect=expect)
+
+    made = ("admin", "site", "create", here, "--title", "Made & kept", "--owner", SETTINGS["owner"])
+    spo(*made, "--dry-run")
+    spo(*made, "--yes")
+    spo(*made, "--yes", expect=1)
+    spo("admin", "site", "get", here)
+    spo("admin", "site", "admin", "add", here, KIM, "--yes")
+    spo("admin", "site", "admin", "add", here, KIM, "--yes", expect=1)
+    spo("admin", "site", "admin", "add", here, NOBODY, "--yes", expect=1)
+    spo("admin", "site", "admin", "remove", here, KIM, "--yes")
+    spo("admin", "site", "admin", "remove", here, KIM, "--yes", expect=1)
+    spo("admin", "app-grant", "list", here)
+    grant = ("admin", "app-grant", "add", here, "--app", apps, "--name", "Made for a test", "--role")
+    spo(*grant, "read", "--yes")
+    spo(*grant, "write", "--yes", expect=1)
+    spo("admin", "app-grant", "list", here)
+    spo("admin", "app-grant", "remove", here, "--app", apps, "--yes")
+    spo("admin", "app-grant", "remove", here, "--app", apps, "--yes", expect=1)
+    spo("admin", "site", "set", here, "--sharing", "guests", "--yes", expect=3)
+    approved("admin", "site", "set", here, "--sharing", "guests")
+    # The tenant manages storage by itself, so SharePoint takes no notice.
+    approved("admin", "site", "set", here, "--storage-limit-mb", "2048", expect=4)
+    approved("admin", "site", "set", here, "--lock", "read-only")
+    spo("admin", "site", "admin", "add", here, KIM, "--yes", expect=1)
+    spo("admin", "site", "delete", here, "--dry-run", expect=1)
+    approved("admin", "site", "set", here, "--lock", "none")
+    time.sleep(5)
+    approved("admin", "site", "delete", here)
+    spo(*made, "--yes", expect=1)
+    spo("admin", "deleted-site", "list")
+    spo("admin", "deleted-site", "restore", here, "--yes")
+    spo("admin", "deleted-site", "restore", here, "--yes", expect=1)
+    spo("admin", "site", "delete", SETTINGS["channel"], "--dry-run", expect=1)
+    remove()
+
+
+def settings(spo):
+    """Settings of the whole tenant. It gives them back their values."""
+    spo.account = SETTINGS["app"]
+    before = spo("admin", "settings", "get")["results"]
+    word = {True: "true", False: "false"}
+    comments, kinds = before["isCommentingOnSitePagesEnabled"], before["excludedFileExtensionsForSyncApp"]
+
+    def change(comments, kinds):
+        args = ("admin", "settings", "set", "--setting", f"isCommentingOnSitePagesEnabled={word[comments]}",
+                "--setting", f"excludedFileExtensionsForSyncApp={','.join(kinds)}")
+        spo(*args, "--dry-run")
+        spo(*args, "--yes", "--expect-digest", "{digest}")
+
+    try:
+        spo("admin", "settings", "set", "--setting", f"isCommentingOnSitePagesEnabled={word[not comments]}", "--yes",
+            expect=3)
+        change(not comments, ["bak", "tmp"])
+    finally:
+        # Only what this scenario set. Nobody else's change is undone.
+        now = ok(call("GET", "https://graph.microsoft.com/v1.0/admin/sharepoint/settings"))
+        if (now["isCommentingOnSitePagesEnabled"], sorted(now["excludedFileExtensionsForSyncApp"])) == (
+                not comments, ["bak", "tmp"]):
+            change(comments, kinds)
+    spo("admin", "settings", "set", "--setting", f"isCommentingOnSitePagesEnabled={word[comments]}", "--yes", expect=1)
+    if spo("admin", "settings", "get")["results"] != before:
+        raise SystemExit("the settings of the tenant are not as they were")
+
+
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app}
+       "app": app, "tenant": tenant, "settings": settings}
 # Has to be named to be run, until the test tenant's search works.
 NAMED = {"search": search}

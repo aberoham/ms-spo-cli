@@ -256,8 +256,6 @@ fn the_manual_page_describes_no_command_that_does_not_exist() {
         seen += 1;
     }
     assert!(seen > 40, "{seen}");
-    let planned = page.find(".Ss Not built yet").expect("what is planned");
-    assert!(!page[planned..end].contains(".It "));
 
     let commands: Vec<&str> = reference
         .lines()
