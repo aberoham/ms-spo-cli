@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.17 - 2026-12-29
 
 - `link revoke-listed` revokes the sharing links that a file names, such as a part of what `access outside --json` prints, under
   one plan that names them all. It needs the digest of the plan, or a person who types their number.
