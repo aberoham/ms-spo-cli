@@ -727,7 +727,10 @@ fn sharepoint_hosts(line: &str) -> Vec<(usize, String)> {
             let start = if escaped { start + 2 } else { start };
             let host = &lower[start..at + SHAREPOINT_SUFFIX.len()];
             // `-admin.sharepoint.com` alone is a suffix.
-            (start < at && !host.starts_with('-')).then(|| (start, host.to_owned()))
+            // A type name such as `….SharePoint.Common.…` is not one either.
+            let ends = !lower[at + SHAREPOINT_SUFFIX.len()..]
+                .starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-');
+            (ends && start < at && !host.starts_with('-')).then(|| (start, host.to_owned()))
         })
         .collect()
 }
@@ -1052,6 +1055,7 @@ fn only_the_synthetic_tenants_sharepoint_hosts_pass() {
     assert_eq!(refused(&other), [join(&["fabrikam", ".sharepoint.com"])]);
     let nested = join(&["a.contoso", ".sharepoint.com"]);
     assert_eq!(refused(&nested), [nested]);
+    assert!(refused("Microsoft.Online.SharePoint.Common.SpoNoSiteException").is_empty());
 }
 
 #[test]

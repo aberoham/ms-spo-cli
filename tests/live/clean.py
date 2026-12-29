@@ -52,7 +52,8 @@ class Cleaner:
                            (re.sub(r"\W", "_", person), re.sub(r"\W", "_", f"{new}@contoso.example"))]
             self.words += [(name, full if index == 0 else full.split()[min(index - 1, 1)])
                            for index, name in enumerate(people.get(person, []))]
-        self.words = [(SETTINGS.get("organisation", NAME), "Contoso"), *self.words,
+        organisation = SETTINGS.get("organisation", NAME)
+        self.words = [(organisation, "Contoso"), (re.sub(r"\W", "", organisation), "Contoso"), *self.words,
                       (DOMAIN, "contoso.example"), (NAME, "contoso")]
 
     def guid(self, found):
@@ -103,16 +104,11 @@ class Cleaner:
         return value
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", type=Path, default=ROOT / "target/live")
-    parser.add_argument("scenarios", nargs="*")
-    options = parser.parse_args()
-    out = ROOT / "tests/recordings"
-    out.mkdir(exist_ok=True)
+def write(recorded, out, scenarios=()):
+    """Writes the public form of each scenario in the folder `recorded` to the folder `out`."""
     private = [NAME, DOMAIN, SETTINGS["tenantId"], SETTINGS["clientId"], *SETTINGS.get("private", [])]
-    for raw in sorted(options.raw.iterdir()):
-        if not (raw / "steps.json").exists() or options.scenarios and raw.name not in options.scenarios:
+    for raw in sorted(recorded.iterdir()):
+        if not (raw / "steps.json").exists() or scenarios and raw.name not in scenarios:
             continue
         cleaner, steps = Cleaner(), json.loads((raw / "steps.json").read_text())
         for number, step in enumerate(steps, 1):
@@ -130,6 +126,14 @@ def main():
                 sys.exit(f"{raw.name}: a long encoded text that no rule knows ({found[:12]}…, {len(found)} characters); nothing was written for it")
         (out / f"{raw.name}.json").write_text(text)
         print(f"{raw.name}: {len(steps)} steps, {sum(len(s['exchanges']) for s in steps)} exchanges, {len(text) // 1024} KiB")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--raw", type=Path, default=ROOT / "target/live")
+    parser.add_argument("scenarios", nargs="*")
+    options = parser.parse_args()
+    write(options.raw, ROOT / "tests/recordings", options.scenarios)
 
 
 if __name__ == "__main__":

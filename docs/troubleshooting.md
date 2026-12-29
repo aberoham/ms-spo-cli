@@ -36,6 +36,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `code` | Meaning | What to do |
 |---|---|---|
 | `NotFoundOrHidden` | It does not exist, or SharePoint hides it from you. The answer is the same | Check the path. Ask the owner whether you have access |
+| `PersonNotFound` | Nobody has the sign-in address or login name that you gave, or more than one has it | Check the address. A guest has a login name of another form: `spo group members` shows it |
 | `AccessDenied` | Refused. The message lists the causes that fit | `spo doctor --site <site>` |
 | `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
 | `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |

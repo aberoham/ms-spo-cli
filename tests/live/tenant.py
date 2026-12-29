@@ -2,7 +2,9 @@
 making the sites, lists and columns that the scenarios use, and removing them.
 
 SPO_LIVE_DIR holds app.pem (key and certificate) and settings.json:
-{"tenantId": ..., "clientId": ..., "name": "<name>", "owner": ..., "people": [..., ...], "account": ...}
+{"tenantId": ..., "clientId": ..., "name": "<name>", "domain": "<name>.onmicrosoft.com", "owner": ...,
+"people": [..., ...], "account": ..., "organisation": ..., "names": {"<real>": "<made up>"}, "private": [...]}.
+`private` lists the words that must never be in a recording, such as the names of people.
 """
 
 import base64

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+Tried on a tenant made for tests, and it worked: `access show` on a team site, `access grant`, `access revoke`,
+`access break-inheritance` and `access restore-inheritance`, `group member add` and `remove`, links for anyone,
+for somebody else and for several people, signing in with a certificate, `file copy` to another site, currency
+and calculated columns, several people in a column, and lookups to another list. Not yet tried: `access show` on a
+channel, a guest, an app for `Sites.Selected`, and `item set` on other columns of a file than its title.
+
+- The plan of `link create` warns that SharePoint can stop the whole library from following the permissions of
+  its site when one item in it is shared. The guide says how to see that and how to undo it.
+- A person whom the directory does not know is now called `PersonNotFound`, with a message that says so. It was
+  `NotFoundOrHidden`, which reads as if the group were missing.
+- `admin site get` and the other commands for one site say `NotFoundOrHidden` when SharePoint does not know the site. It
+  answers with HTTP 500, so `spo` called it `ServerError` and asked again.
+- When a link is refused because the site or the organisation does not allow it, the message says so first.
+- `admin site list` as an app says that a new site can be missing from the list. OneDrive sites are in it.
+- The tests play back recorded conversations with SharePoint, and a script shows where its answers have changed.
+
 ## v0.1.0-rc.7 - 2026-12-28
 
 Not yet tried on a live tenant: `access show` on a team site or a channel, `access grant`, `access revoke`,

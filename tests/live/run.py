@@ -47,10 +47,12 @@ class Run:
             out = {"text": done.stdout}
         self.steps.append({"args": [str(arg) for arg in args] + ["--json"], "files": files or {},
                            "exit": done.returncode, "stdout": out})
-        mark = "ok " if done.returncode == expect else "BAD"
+        # `None`: whatever comes is worth recording.
+        good = expect is None or done.returncode == expect
+        mark = "ok " if good else "BAD"
         print(f"  {mark} exit {done.returncode}: spo {' '.join(map(str, args))[:150]}")
-        if done.returncode != expect:
-            self.failed = True
+        if not good or expect is None:
+            self.failed |= not good
             print("      expected", expect, "|", (done.stdout or done.stderr).replace("\n", " ")[:700])
         return out
 

@@ -29,8 +29,8 @@ fn bytes(part: &Value) -> Vec<u8> {
 
 /// Answers this exchange once, for exactly the request that was recorded.
 ///
-/// A read that comes twice in a row was sent again because a connection
-/// broke, so the second need not come.
+/// A read that comes twice in a row was sent again, because a connection
+/// broke or the answer looked like a passing fault. The second need not come.
 async fn mount(harness: &Harness, exchange: &Value, again: bool) {
     let text = |name: &str| exchange[name].as_str().unwrap().to_owned();
     let (verb, host, target) = (text("method"), text("host"), text("target"));
@@ -101,16 +101,22 @@ fn comparable(value: &Value) -> Value {
     }
 }
 
+/// With `SPO_UPDATE_RECORDINGS=1` a recording takes on what `spo` prints
+/// now. What Microsoft answered never changes that way. Read the difference
+/// before you commit it.
 async fn play(name: &str) {
+    let update = std::env::var_os("SPO_UPDATE_RECORDINGS").is_some();
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/recordings")
         .join(format!("{name}.json"));
-    let steps: Vec<Value> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    for (number, step) in steps.iter().enumerate() {
+    let mut steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    for (number, step) in steps.iter_mut().enumerate() {
         let harness = Harness::signed_in(Access::Admin).await;
         let exchanges = step["exchanges"].as_array().unwrap();
         for (at, exchange) in exchanges.iter().enumerate() {
-            let again = at > 0 && exchange["method"] == "GET" && exchanges[at - 1] == *exchange;
+            // The administration's reads are a `POST`.
+            let read = exchange["method"] == "GET" || exchange["status"] == 500;
+            let again = read && at > 0 && exchanges[at - 1] == *exchange;
             mount(&harness, exchange, again).await;
         }
         let here = harness.root.path().to_str().unwrap().to_owned();
@@ -129,6 +135,11 @@ async fn play(name: &str) {
             .run(&args.iter().map(String::as_str).collect::<Vec<_>>())
             .await;
         let printed = run.stdout().replace(&here, "{tmp}");
+        if update {
+            step["exit"] = run.code().into();
+            step["stdout"] = serde_json::from_str(&printed).unwrap_or_default();
+            continue;
+        }
         assert_eq!(
             run.code(),
             step["exit"],
@@ -137,6 +148,14 @@ async fn play(name: &str) {
         );
         let printed: Value = serde_json::from_str(&printed).unwrap_or_default();
         assert_same(&comparable(&printed), &comparable(&step["stdout"]), &shown);
+    }
+    if update {
+        let mut text = Vec::new();
+        let indent = serde_json::ser::PrettyFormatter::with_indent(b" ");
+        let mut out = serde_json::Serializer::with_formatter(&mut text, indent);
+        serde::Serialize::serialize(&steps, &mut out).unwrap();
+        text.push(b'\n');
+        std::fs::write(path, text).unwrap();
     }
 }
 
@@ -160,4 +179,24 @@ async fn members_of_a_group() {
 #[tokio::test]
 async fn permissions_of_their_own() {
     play("access").await;
+}
+
+#[tokio::test]
+async fn sharing_links() {
+    play("links").await;
+}
+
+#[tokio::test]
+async fn rows_with_every_type_of_column() {
+    play("rows").await;
+}
+
+#[tokio::test]
+async fn sites_and_who_may_open_them() {
+    play("reading").await;
+}
+
+#[tokio::test]
+async fn what_an_administrator_reads() {
+    play("administration").await;
 }

@@ -249,12 +249,16 @@ pub mod hresult {
     pub const GENERAL: i64 = -2146232832;
     /// Checked out by someone, as opposed to locked by an open editor.
     pub const CHECKED_OUT: i64 = -2130575306;
+    /// Nobody has that login name (Observed, as HTTP 404).
+    pub const NO_SUCH_PERSON: i64 = -2130575276;
 }
 
 /// What a refusal means, from its codes alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     NotFoundOrHidden,
+    /// The request named a person whom the directory does not know.
+    PersonNotFound,
     AccessDenied,
     ListViewThreshold,
     FileLocked,
@@ -282,6 +286,9 @@ impl ErrorKind {
             }
             (401, _) => Self::TokenRefused,
             (403, _) | (_, Some(hresult::ACCESS_DENIED)) => Self::AccessDenied,
+            (404, Some(hresult::NO_SUCH_PERSON)) => Self::PersonNotFound,
+            // The administration says this with HTTP 500 (Observed).
+            _ if type_name_of(code) == NO_SUCH_SITE => Self::NotFoundOrHidden,
             (404, _) | (_, Some(hresult::FILE_NOT_FOUND | hresult::PATH_NOT_FOUND)) => {
                 Self::NotFoundOrHidden
             }
@@ -308,6 +315,7 @@ impl ErrorKind {
     fn name(self) -> Option<&'static str> {
         Some(match self {
             Self::NotFoundOrHidden => "NotFoundOrHidden",
+            Self::PersonNotFound => "PersonNotFound",
             Self::AccessDenied => "AccessDenied",
             Self::ListViewThreshold => "ListViewThreshold",
             Self::FileLocked => "FileLocked",
@@ -325,6 +333,9 @@ impl ErrorKind {
         match self {
             Self::NotFoundOrHidden => {
                 "it is missing, or hidden from this account; SharePoint does not say which"
+            }
+            Self::PersonNotFound => {
+                "nobody has that sign-in address or login name, or more than one has it"
             }
             Self::AccessDenied => "access denied",
             Self::ListViewThreshold => {
@@ -352,6 +363,14 @@ impl ErrorKind {
 }
 
 /// The number in a SharePoint error code, `-2147024891, System.…Exception`.
+/// What the `-admin` host says when it does not know a site.
+const NO_SUCH_SITE: &str = "Microsoft.Online.SharePoint.Common.SpoNoSiteException";
+
+/// The type name after the number in a SharePoint code.
+fn type_name_of(code: &str) -> &str {
+    code.split_once(',').map_or("", |(_, name)| name.trim())
+}
+
 fn hresult_of(code: &str) -> Option<i64> {
     code.split(',').next()?.trim().parse().ok()
 }
@@ -806,6 +825,25 @@ mod tests {
              alex@contoso.example. Likely causes: no permission on the site (code: -2147024891, \
              System.UnauthorizedAccessException; the server said: Zugriff verweigert; correlation \
              id: request-0001)"
+        );
+    }
+
+    #[test]
+    fn a_missing_person_and_a_site_that_the_administration_does_not_know_are_told_apart() {
+        let person = "-2130575276, Microsoft.SharePoint.SPException";
+        assert_eq!(
+            ErrorKind::classify(404, person, false),
+            ErrorKind::PersonNotFound
+        );
+        let site = "-1, Microsoft.Online.SharePoint.Common.SpoNoSiteException";
+        assert_eq!(
+            ErrorKind::classify(500, site, false),
+            ErrorKind::NotFoundOrHidden
+        );
+        assert!(ErrorKind::is_permanent(500, site));
+        assert_eq!(
+            ErrorKind::classify(500, "-1, System.Exception", false),
+            ErrorKind::Other
         );
     }
 

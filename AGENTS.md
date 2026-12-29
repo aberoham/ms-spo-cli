@@ -5,9 +5,8 @@ and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permi
 settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
 (step 5.1), `file upload` (step 5.2), `file rename`, `file move` and, within one library, `file copy` (step 5.3), `file delete`,
 `folder delete` and `recycle-bin restore` (step 5.4), and `item create`, `item set` and `item delete`
-(step 6.1), which have worked on a live tenant, and `link create` and `link revoke` (step 6.2), and
-`group member add` and `remove` and the `access` commands that write (step 6.3). Of these last ones only links
-for an organisation and for one named person have been tried on one. Live checks have begun:
+(step 6.1), `link create` and `link revoke` (step 6.2), and `group member add` and `remove` and the `access`
+commands that write (step 6.3). All of them have worked on a live tenant. Live checks have begun:
 `docs/api-notes.md` says what has been seen and what has not.
 
 ## Rules that hold everywhere
@@ -51,7 +50,8 @@ wrong, correct it in the same change.
 
 This repository is public. Use `contoso.example` people, `contoso.sharepoint.com` hosts and
 `00000000-0000-4000-8000-…` ids. Never commit a real tenant name, id, address or count, a trace, or
-a path from someone's computer. `tests/fixture_lint.rs` checks this. Scan the text of an issue or
+a path from someone's computer. `tests/fixture_lint.rs` checks this. The one exception is what `tests/live/clean.py`
+writes to `tests/recordings`, from a tenant made for tests and never from one that people work in. Scan the text of an issue or
 pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ignored`.
 
 ## Where things are
@@ -82,6 +82,9 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 - `tests/support` runs whole commands against six separate mock hosts. A request that no test
   expected answers 418 and fails the test, and every run is checked for tokens on the wrong host and
   secrets in the output. **Mount exact addresses, query included.**
+- `tests/recordings.rs` plays back what SharePoint really answered. When a change alters what `spo` prints, run
+  `SPO_UPDATE_RECORDINGS=1 cargo test --test recordings` and read the difference. When a change alters what `spo`
+  sends, record again: [tests/live/README.md](tests/live/README.md).
 - Tests never use the real credential store.
 - `docs/command-reference.md` and the table in `docs/auth.md` are generated. After changing a command,
   run `SPO_UPDATE_DOCS=1 cargo test --test documents`.

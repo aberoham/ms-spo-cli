@@ -548,11 +548,10 @@ async fn site_list(
     )
 }
 
+/// Observed: a few minutes after they were made, most sites were not in it.
 const NO_WORD: &str =
-    "Microsoft Graph sent its list to the end. Microsoft does not say whether that holds \
-                       every kind of site";
-const NO_WORD_WITH_ONEDRIVE: &str =
-    "Microsoft Graph sent its list to the end. Microsoft does not say whether that holds OneDrive sites";
+    "Microsoft Graph sent its list to the end. A site made a short while ago can \
+                       still be missing from it";
 
 /// The same from Graph, which has the list for an app alone (Docs).
 async fn sites_for_app(
@@ -622,11 +621,7 @@ async fn sites_for_app(
         count,
         &Completeness {
             reasons,
-            unknown: Some(if which.with_onedrive {
-                NO_WORD_WITH_ONEDRIVE
-            } else {
-                NO_WORD
-            }),
+            unknown: Some(NO_WORD),
             ..Completeness::default()
         },
         Human::Table {

@@ -53,30 +53,35 @@ a file in a library.
   required column. The plan warns of such a choice, and `item create` also of a required column left out.
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet are refused before anything is sent.
-- Columns for people, lookups, links and several choices have worked too, but not with more than one person
-  or with a lookup to another list, which have not been tried. The plan
+- Columns for people, lookups, links, currency and several choices have worked too, also with more than one
+  person and with a lookup to another list. A guest has not been tried. The plan
   names the person that `spo` found, and shows the row that a lookup will point to. `spo` refuses somebody
   whom SharePoint does not show on the site, because making it know them is a change of its own. Values given for a column
   that holds several replace the ones that are there.
 
-**Sharing links.** Links for an organisation, and one for a named person, have been made and revoked on a live
-tenant, each on one file, and one for an organisation on a folder. The rest is tested only against simulated servers.
+**Sharing links.** Links of every kind have been made and revoked on a live tenant: for the organisation, for one
+and for several people, and for anyone. A guest has not been tried.
 
 - `link create` always says who may use the link: your organisation, anyone, or the people that you name. It
   never leaves that to the tenant's default. The plan warns if people outside the organisation can use it, or
   may be among those named. It cannot tell for certain who is a guest.
 - A link for named people is made with one request. The reference of Graph v1.0 does not have the part that names
-  them, though it was heeded for one person on a live tenant. So `spo` reads afterwards who the link is for, and exits 4 unless exactly those
+  them, though it was heeded for one person and for two on a live tenant. So `spo` reads afterwards who the link is for, and exits 4 unless exactly those
   people are named. If the item has such links already, the plan names their people, and the approval covers them. It does not ask for a mail to them.
 - If an equal link exists, Microsoft Graph may give that one instead of a new one. The plan warns of it, as far
   as your account is shown the item's links.
 - `spo` looks at the item again just before it asks for the link, and stops if the item has changed.
 - Sharing an item for the first time can give it permissions of its own. `spo` asks to keep the ones that it
   inherited. Later changes to the permissions above may then not reach it.
+- **Sharing one item can cut its whole library off from the site.** After the first link on a file or a folder,
+  SharePoint gave the library permissions of its own, which no request had asked for. Somebody who was given a
+  role on the site after that had no such role in the library. Revoking the link left it so (Observed). `spo access
+  broken <site>` shows such a library. `spo access restore-inheritance <library>` makes it follow the site
+  again. A link for anyone still opened its file after that (Observed). Links of the other kinds were not tried.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above.
 
-**SharePoint groups.** Also tested only against simulated servers.
+**SharePoint groups.** These commands have worked on a live tenant, with people of the organisation.
 
 - A member of a group has all the access of the group, in the whole site collection. The plan shows what the
   group may do on the site itself, and says that it did not look at every library and file.
@@ -89,7 +94,7 @@ tenant, each on one file, and one for an organisation on a folder. The rest is t
 - Somebody who is removed keeps the access that they have in any other way.
 - The groups behind sharing links are refused.
 
-**Permissions.** Also tested only against simulated servers.
+**Permissions.** These commands have worked on a live tenant, on folders, files and a library.
 
 - `access grant` and `access revoke` change one role of one person or SharePoint group. They refuse a target that
   follows the permissions of what holds it. **They never break inheritance on the way.**

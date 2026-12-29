@@ -80,8 +80,9 @@ spo doctor --for "file download"
 ## As an app, with a certificate
 
 This is for scripts and servers. Nobody signs in, and what `spo` may do depends only on the permissions
-of the app: a mistake can reach every site it was given. It has been tested against simulated servers,
-**not yet on a real tenant**.
+of the app: a mistake can reach every site it was given. It has been tried on a tenant
+made for tests, with an app that may do everything (`Sites.FullControl.All`), not with one for
+`Sites.Selected`.
 
 1. Use a registration of its own, not the one that people sign in through.
 2. Make a key and a certificate, and join them in one file that only you can read:

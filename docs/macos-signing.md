@@ -14,7 +14,7 @@ accept the program.
 **Keychain questions after an upgrade.** A keychain item trusts the program that first made it, and `spo`
 changes its items in place. rc.5 asked again after an upgrade from rc.4 where a build without this
 signature had made the item (Observed). `spo auth logout` and a new sign-in with the released program make
-the item new. An upgrade from rc.5 to rc.6 then did not ask
+the item new. Upgrades from rc.5 to rc.6 and from rc.6 to rc.7 then did not ask
 (Observed, on one Mac with two accounts). A build of
 your own can ask again each time it changes.
 
