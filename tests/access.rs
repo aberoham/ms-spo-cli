@@ -643,7 +643,7 @@ async fn a_role_that_is_not_clear_is_not_given() {
 /// its permission can still use every other target, and is told which not.
 #[tokio::test]
 async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
-    let words = "Sites.Read.All, only for --library or a sharing link";
+    let words = "Sites.Read.All, only for --library";
     let harness = Harness::new().await;
     for command in [
         "show",
@@ -705,8 +705,10 @@ async fn what_only_graph_can_find_needs_a_permission_of_its_own() {
             let one = checks.iter().find(|one| one["check"] == command).unwrap();
             assert_eq!(one["status"], "unknown", "{one}");
             let evidence = one["evidence"].as_str().unwrap();
-            let limited = evidence.contains("--library or a sharing link may not work");
-            assert_eq!(limited, told && takes_a_link, "{evidence}");
+            let library = evidence.contains("--library may not work");
+            assert_eq!(library, told && takes_a_link, "{evidence}");
+            let link = evidence.contains("a sharing link may not work");
+            assert_eq!(link, scope == "User.Read" && takes_a_link, "{evidence}");
         }
     }
 }

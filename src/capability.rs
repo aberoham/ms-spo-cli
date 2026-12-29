@@ -137,15 +137,14 @@ impl Need {
         self.command == "search"
     }
 
-    /// The Graph permissions, of which one is enough, for the targets that
-    /// only Graph can find: a path with `--library`, whose site it looks up
-    /// (Docs), or a sharing link. For links Microsoft documents only write
-    /// permissions, and whether these do is not known (`docs/SPEC.md` Q13).
-    /// The command does without Graph for any other target, so `graph` is
-    /// empty.
-    pub fn graph_for_some_targets(&self) -> &'static [&'static str] {
+    /// The targets that only Graph can find, each with the permissions of
+    /// which one is enough. `--library` looks up the site first (Docs). For a
+    /// sharing link Microsoft documents write permissions; these are the ones
+    /// that the `file` commands declare for it (`docs/SPEC.md` Q13). The
+    /// command does without Graph for any other target, so `graph` is empty.
+    pub fn graph_for_some_targets(&self) -> &'static [(&'static str, &'static [&'static str])] {
         if commands::access::TAKES_ANY_TARGET.contains(&self.command) {
-            GRAPH_SITES
+            &[("--library", GRAPH_SITES), ("a sharing link", GRAPH_FILES)]
         } else {
             &[]
         }
@@ -183,9 +182,10 @@ impl Need {
         if let Some(least) = self.graph.first() {
             lines.push(format!("  Graph          {least}"));
         }
-        if let Some(least) = self.graph_for_some_targets().first() {
+        for (target, sufficient) in self.graph_for_some_targets() {
             lines.push(format!(
-                "  Graph          {least}, only for --library or a sharing link"
+                "  Graph          {}, only for {target}",
+                sufficient[0]
             ));
         }
         if let Some(least) = self.sharepoint.first() {
@@ -289,7 +289,11 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             .unwrap_or(Resource::Tenant)
     };
     let sufficient = match resource {
-        Resource::Graph if need.graph.is_empty() => need.graph_for_some_targets(),
+        // A refused sharing link has a message of its own and never gets here.
+        Resource::Graph if need.graph.is_empty() => need
+            .graph_for_some_targets()
+            .first()
+            .map_or(need.graph, |(_, sufficient)| sufficient),
         Resource::Graph => need.graph,
         _ => need.sharepoint,
     };

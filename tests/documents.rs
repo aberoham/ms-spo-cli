@@ -288,9 +288,18 @@ fn the_table_of_needs_matches_the_declarations() {
             "| `{}` | `{}` | {} | {} | {} | {} |",
             need.command,
             need.access.as_str(),
-            match need.graph_for_some_targets() {
-                [] => least(need.graph),
-                some => format!("{}, only for `--library` or a sharing link", least(some)),
+            if need.graph_for_some_targets().is_empty() {
+                least(need.graph)
+            } else {
+                let one = |(target, some): &(&str, &[&str])| {
+                    format!(
+                        "{}, only for {}",
+                        least(some),
+                        target.replace("--library", "`--library`")
+                    )
+                };
+                let all: Vec<String> = need.graph_for_some_targets().iter().map(one).collect();
+                all.join("; ")
             },
             least(need.sharepoint),
             need.role.unwrap_or("–"),
