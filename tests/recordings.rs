@@ -315,6 +315,11 @@ async fn columns_of_a_file() {
 }
 
 #[tokio::test]
+async fn a_list_of_old_versions() {
+    play("version_report").await;
+}
+
+#[tokio::test]
 async fn what_an_administrator_changes() {
     play("tenant").await;
 }

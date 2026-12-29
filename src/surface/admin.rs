@@ -23,6 +23,54 @@ fn changed(what: &str, correlation: &str) -> SpoError {
     ))
 }
 
+/// How far SharePoint is with a list of old versions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReportState {
+    /// None was asked for in that file.
+    None,
+    InProgress,
+    Completed,
+    /// With what SharePoint said about it.
+    Failed(Option<String>),
+}
+
+impl ReportState {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::InProgress => "inProgress",
+            Self::Completed => "completed",
+            Self::Failed(_) => "failed",
+        }
+    }
+}
+
+/// The answer is JSON inside a text (Observed).
+pub async fn version_report(
+    transport: &Transport,
+    site: &str,
+    file: &str,
+    log: Log<'_>,
+) -> Result<ReportState> {
+    let route = ReadPost::VersionReport {
+        site: site.to_owned(),
+        file: file.to_owned(),
+    };
+    let (answer, correlation) = transport.ask_client(&route, log).await?;
+    let told: Value = answer
+        .as_ref()
+        .and_then(Value::as_str)
+        .and_then(|told| serde_json::from_str(told).ok())
+        .unwrap_or_default();
+    Ok(match told["status"].as_str() {
+        Some("no_report_found") => ReportState::None,
+        Some("in_progress") => ReportState::InProgress,
+        Some("completed") => ReportState::Completed,
+        Some("failed") => ReportState::Failed(text(&told, &["error_message"])),
+        _ => return Err(changed("the state of the report", &correlation)),
+    })
+}
+
 /// What the administration keeps about a site, and the site's id.
 pub async fn site(transport: &Transport, address: &str, log: Log<'_>) -> Result<(Uuid, Value)> {
     let route = ReadPost::SiteProperties {

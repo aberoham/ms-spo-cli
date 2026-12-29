@@ -393,7 +393,10 @@ impl Transport {
             return Err(SpoError::Api(Box::new(refusal)));
         }
         let last = answer.as_array_mut().and_then(Vec::pop);
-        Ok((last.filter(Value::is_object), correlation))
+        Ok((
+            last.filter(|last| last.is_object() || last.is_string()),
+            correlation,
+        ))
     }
 
     /// Every page of a collection, or the first `limit` elements. It
@@ -818,6 +821,7 @@ impl Transport {
         let refusal = self.client_refusal(host, reply, info)?;
         match refusal.kind {
             ErrorKind::PersonNotFound
+            | ErrorKind::NameTaken
             | ErrorKind::SiteLocked
             | ErrorKind::NotFoundOrHidden
             | ErrorKind::AccessDenied => Err(SpoError::Api(Box::new(refusal))),

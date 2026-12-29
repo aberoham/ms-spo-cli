@@ -10,6 +10,7 @@ use super::admin_write::{
     self, OneSite, SettingsSetArgs, SiteAdminCommand, SiteCreateArgs, SiteSetArgs,
 };
 use super::app_grant::{self, AppGrantCommand};
+use super::version_report::{self, VersionReportCommand};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_SETTINGS, GRAPH_SITES, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -83,6 +84,8 @@ pub const NEEDS: &[Need] = &[
     app_grant::LIST,
     app_grant::ADD,
     app_grant::REMOVE,
+    version_report::START,
+    version_report::STATUS,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -123,6 +126,11 @@ Examples:
     AppGrant {
         #[command(subcommand)]
         command: AppGrantCommand,
+    },
+    #[command(about = "Have SharePoint list the old versions of the files in a site")]
+    VersionReport {
+        #[command(subcommand)]
+        command: VersionReportCommand,
     },
 }
 
@@ -365,6 +373,7 @@ pub enum Ready {
     DeletedSites,
     Write(admin_write::Ready),
     AppGrant(app_grant::Ready),
+    VersionReport(version_report::Ready),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -447,6 +456,7 @@ impl AdminCommand {
                 DeletedSiteCommand::Restore(_) => admin_write::SITE_RESTORE.command,
             },
             Self::AppGrant { command } => command.name(),
+            Self::VersionReport { command } => command.name(),
         }
     }
 
@@ -482,6 +492,7 @@ impl AdminCommand {
                 DeletedSiteCommand::Restore(one) => Ready::Write(one.to_restore()?),
             },
             Self::AppGrant { command } => Ready::AppGrant(command.check()?),
+            Self::VersionReport { command } => Ready::VersionReport(command.check()?),
         })
     }
 }
@@ -497,6 +508,7 @@ impl Ready {
         match self {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
+            Self::VersionReport(ready) => ready.run(env, options, session, approval).await,
             Self::Settings(which) => settings_get(env, options, session, &which).await,
             Self::Storage => tenant_storage(env, options, session).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,
@@ -801,6 +813,18 @@ fn number(value: &Value) -> String {
     value.as_i64().map_or_else(String::new, |n| n.to_string())
 }
 
+/// A long title would push the numbers off the screen of a person. What a
+/// program reads keeps it whole.
+fn cut_title(title: String, options: &OutputOptions) -> String {
+    const LONGEST: usize = 40;
+    if options.format != crate::output::OutputFormat::Table || title.chars().count() <= LONGEST {
+        return title;
+    }
+    let mut title: String = title.chars().take(LONGEST - 1).collect();
+    title.push('…');
+    title
+}
+
 async fn site_list(
     env: &mut Env,
     options: &OutputOptions,
@@ -923,7 +947,7 @@ async fn site_list(
             let word = |key: &str| text(site, &[key]).unwrap_or_default();
             let owner = text(site, &["owner"]).or_else(|| text(site, &["ownerEmail"]));
             let mut row = vec![
-                word("title"),
+                cut_title(word("title"), options),
                 word("template"),
                 owner.unwrap_or_default(),
                 number(&site["storageUsedMegabytes"]),

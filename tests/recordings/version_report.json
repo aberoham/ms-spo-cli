@@ -1,0 +1,561 @@
+[
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "status",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12003",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000b"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "CommandFailed",
+    "message": "SharePoint knows no version report for that file. 'spo admin version-report start' asks for one",
+    "status": 0
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "start",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--dry-run",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000c"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "results": {
+    "applied": false,
+    "check": null,
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><Method Name=\"NewFileVersionExpirationReportJob\" Id=\"3\" ObjectPathId=\"1\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live</Parameter><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv</Parameter></Parameters></Method></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /></ObjectPaths></Request>",
+     "command": "admin version-report start",
+     "digest": "d6f5be2c5a764a36c8941f7c1c2d4522e4da42672bb39b460694662d77b8554f",
+     "effects": [
+      "Has SharePoint list the old versions of all files in https://contoso.sharepoint.com/sites/spo-live",
+      "Into a new file: https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv",
+      "Deletes no version, and changes no file that is there",
+      "SharePoint works on it in the background, for minutes or for days. To stop it, delete the file"
+     ],
+     "host": "contoso-admin.sharepoint.com",
+     "method": "POST",
+     "path": "/_vti_bin/client.svc/ProcessQuery",
+     "preflight": [
+      "SharePoint knows no version report in that file"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"6ef3d17e71bfe8f376844529a86e9901e18980f2a5d9e5690e157a2ab954ef95\"",
+     "warnings": [
+      "the report has the names of all files and of the people who changed them. Choose a folder that few people can open"
+     ]
+    },
+    "result": null
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "start",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000d"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000e"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJOZXdGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2IiIElkPSIzIiBPYmplY3RQYXRoSWQ9IjEiPjxQYXJhbWV0ZXJzPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmU8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IlN0cmluZyI+aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL3Nwby1saXZlL1NoYXJlZCUyMERvY3VtZW50cy92ZXJzaW9uLXJlcG9ydC92ZXJzaW9ucy5jc3Y8L1BhcmFtZXRlcj48L1BhcmFtZXRlcnM+PC9NZXRob2Q+PC9BY3Rpb25zPjxPYmplY3RQYXRocz48Q29uc3RydWN0b3IgSWQ9IjEiIFR5cGVJZD0iezI2ODAwNGFlLWVmNmItNGU5Yi04NDI1LTEyNzIyMGQ4NDcxOX0iIC8+PC9PYmplY3RQYXRocz48L1JlcXVlc3Q+"
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000000f"
+      },
+      3,
+      {
+       "HasTimedout": false,
+       "IsComplete": true,
+       "PollingInterval": 15000,
+       "_ObjectIdentity_": "00000000-0000-4000-8000-00000000000f|00000000-0000-4000-8000-00000000001a:00000000-0000-4000-8000-000000000002\nSpoOperation\nNewFileVersionExpirationReportJob\n639000000000000000\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live\n00000000-0000-0000-0000-000000000000",
+       "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.SpoOperation"
+      }
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000001b"
+      },
+      3,
+      "{\"status\":\"in_progress\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><Method Name=\"NewFileVersionExpirationReportJob\" Id=\"3\" ObjectPathId=\"1\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live</Parameter><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv</Parameter></Parameters></Method></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /></ObjectPaths></Request>",
+     "command": "admin version-report start",
+     "digest": "d6f5be2c5a764a36c8941f7c1c2d4522e4da42672bb39b460694662d77b8554f",
+     "effects": [
+      "Has SharePoint list the old versions of all files in https://contoso.sharepoint.com/sites/spo-live",
+      "Into a new file: https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv",
+      "Deletes no version, and changes no file that is there",
+      "SharePoint works on it in the background, for minutes or for days. To stop it, delete the file"
+     ],
+     "host": "contoso-admin.sharepoint.com",
+     "method": "POST",
+     "path": "/_vti_bin/client.svc/ProcessQuery",
+     "preflight": [
+      "SharePoint knows no version report in that file"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "version": "\"6ef3d17e71bfe8f376844529a86e9901e18980f2a5d9e5690e157a2ab954ef95\"",
+     "warnings": [
+      "the report has the names of all files and of the people who changed them. Choose a folder that few people can open"
+     ]
+    },
+    "result": {
+     "error": null,
+     "file": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv",
+     "site": "https://contoso.sharepoint.com/sites/spo-live",
+     "state": "inProgress"
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "status",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000001c"
+      },
+      3,
+      "{\"status\":\"in_progress\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 4,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": false,
+    "limited": false,
+    "reasons": [
+     "SharePoint is still writing the report"
+    ]
+   },
+   "results": {
+    "error": null,
+    "file": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv",
+    "site": "https://contoso.sharepoint.com/sites/spo-live",
+    "state": "inProgress"
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "start",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000001d"
+      },
+      3,
+      "{\"status\":\"in_progress\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "AlreadyExists",
+    "message": "nothing was sent, because there is a version report in that file already. Choose another name",
+    "status": 0
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "start",
+   "/sites/spo-live/Shared Documents/no such folder/versions.csv",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL25vJTIwc3VjaCUyMGZvbGRlci92ZXJzaW9ucy5jc3Y8L1BhcmFtZXRlcj48L1BhcmFtZXRlcnM+PC9NZXRob2Q+PC9BY3Rpb25zPjxPYmplY3RQYXRocz48Q29uc3RydWN0b3IgSWQ9IjEiIFR5cGVJZD0iezI2ODAwNGFlLWVmNmItNGU5Yi04NDI1LTEyNzIyMGQ4NDcxOX0iIC8+PC9PYmplY3RQYXRocz48L1JlcXVlc3Q+"
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000001f"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL25vJTIwc3VjaCUyMGZvbGRlci92ZXJzaW9ucy5jc3Y8L1BhcmFtZXRlcj48L1BhcmFtZXRlcnM+PC9NZXRob2Q+PC9BY3Rpb25zPjxPYmplY3RQYXRocz48Q29uc3RydWN0b3IgSWQ9IjEiIFR5cGVJZD0iezI2ODAwNGFlLWVmNmItNGU5Yi04NDI1LTEyNzIyMGQ4NDcxOX0iIC8+PC9PYmplY3RQYXRocz48L1JlcXVlc3Q+"
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002a"
+      },
+      3,
+      "{\"status\":\"no_report_found\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   },
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJOZXdGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2IiIElkPSIzIiBPYmplY3RQYXRoSWQ9IjEiPjxQYXJhbWV0ZXJzPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmU8L1BhcmFtZXRlcj48UGFyYW1ldGVyIFR5cGU9IlN0cmluZyI+aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL3Nwby1saXZlL1NoYXJlZCUyMERvY3VtZW50cy9ubyUyMHN1Y2glMjBmb2xkZXIvdmVyc2lvbnMuY3N2PC9QYXJhbWV0ZXI+PC9QYXJhbWV0ZXJzPjwvTWV0aG9kPjwvQWN0aW9ucz48T2JqZWN0UGF0aHM+PENvbnN0cnVjdG9yIElkPSIxIiBUeXBlSWQ9InsyNjgwMDRhZS1lZjZiLTRlOWItODQyNS0xMjcyMjBkODQ3MTl9IiAvPjwvT2JqZWN0UGF0aHM+PC9SZXF1ZXN0Pg=="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": {
+        "ErrorCode": -1,
+        "ErrorMessage": "Exception of type 'Microsoft.FileStore.Exceptions.PathNotFoundException' was thrown.",
+        "ErrorTypeName": "Microsoft.FileStore.Exceptions.PathNotFoundException",
+        "ErrorValue": null,
+        "TraceCorrelationId": "00000000-0000-4000-8000-00000000001e"
+       },
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000001e"
+      }
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "NotFoundOrHidden",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: it is missing, or hidden from this account; SharePoint does not say which (code: -1, Microsoft.FileStore.Exceptions.PathNotFoundException; the server said: Exception of type 'Microsoft.FileStore.Exceptions.PathNotFoundException' was thrown.; date: Tue, 29 Dec 2026 17:38:38 GMT)",
+    "status": 200
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-report",
+   "status",
+   "/sites/spo-live/Shared Documents/version-report/versions.csv",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json; charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE1ldGhvZCBOYW1lPSJHZXRGaWxlVmVyc2lvbkV4cGlyYXRpb25SZXBvcnRKb2JQcm9ncmVzcyIgSWQ9IjMiIE9iamVjdFBhdGhJZD0iMSI+PFBhcmFtZXRlcnM+PFBhcmFtZXRlciBUeXBlPSJTdHJpbmciPmh0dHBzOi8vY29udG9zby5zaGFyZXBvaW50LmNvbS9zaXRlcy9zcG8tbGl2ZTwvUGFyYW1ldGVyPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj5odHRwczovL2NvbnRvc28uc2hhcmVwb2ludC5jb20vc2l0ZXMvc3BvLWxpdmUvU2hhcmVkJTIwRG9jdW1lbnRzL3ZlcnNpb24tcmVwb3J0L3ZlcnNpb25zLmNzdjwvUGFyYW1ldGVyPjwvUGFyYW1ldGVycz48L01ldGhvZD48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48L09iamVjdFBhdGhzPjwvUmVxdWVzdD4="
+    },
+    "requestHeaders": {
+     "content-type": "text/xml"
+    },
+    "response": {
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002b"
+      },
+      3,
+      "{\"status\":\"completed\"}"
+     ]
+    },
+    "status": 200,
+    "target": "/_vti_bin/client.svc/ProcessQuery"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "error": null,
+    "file": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/version-report/versions.csv",
+    "site": "https://contoso.sharepoint.com/sites/spo-live",
+    "state": "completed"
+   }
+  }
+ }
+]

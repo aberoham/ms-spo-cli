@@ -372,6 +372,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
                 "site",
                 "deleted-site",
                 "app-grant",
+                "version-report",
                 "help",
             ],
         };

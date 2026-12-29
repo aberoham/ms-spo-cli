@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 71,
+   "count": 73,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2587,6 +2587,18 @@
      {
       "check": "admin app-grant remove",
       "evidence": "you control this site; it needs the role SharePoint Administrator besides",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin version-report start",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin version-report status",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      }

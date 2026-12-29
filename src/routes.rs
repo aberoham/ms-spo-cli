@@ -597,6 +597,9 @@ pub enum ReadPost {
     },
     /// How many entries that list has.
     SiteUseCount,
+    /// How far SharePoint is with a list of old versions. Both are whole
+    /// addresses.
+    VersionReport { site: String, file: String },
 }
 
 impl ReadPost {
@@ -608,7 +611,8 @@ impl ReadPost {
             | Self::Sites { .. }
             | Self::DeletedSites { .. }
             | Self::SiteUse { .. }
-            | Self::SiteUseCount => Resource::Admin,
+            | Self::SiteUseCount
+            | Self::VersionReport { .. } => Resource::Admin,
         }
     }
 
@@ -617,7 +621,9 @@ impl ReadPost {
             Self::Search { .. } => "v1.0/search/query",
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
             Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
-            Self::Sites { .. } | Self::DeletedSites { .. } => PROCESS_QUERY,
+            Self::Sites { .. } | Self::DeletedSites { .. } | Self::VersionReport { .. } => {
+                PROCESS_QUERY
+            }
             Self::SiteUse { .. } => "_api/SPO.Tenant/RenderAdminListData",
             Self::SiteUseCount => "_api/SPO.Tenant/GetSPListItemCount",
         };
@@ -678,6 +684,9 @@ impl ReadPost {
                 json!({"parameters": asked})
             }
             Self::SiteUseCount => json!({}),
+            Self::VersionReport { site, file } => {
+                tenant_method("GetFileVersionExpirationReportJobProgress", &[site, file])
+            }
         }
     }
 }
@@ -704,6 +713,29 @@ pub fn xml(text: &str) -> String {
 
 /// The request that Microsoft's client libraries send for a list of sites
 /// (Community; Observed). It reads, and changes nothing.
+/// A call of one function of the administration, with texts.
+fn tenant_method(function: &str, texts: &[&str]) -> Value {
+    let parameters: String = texts
+        .iter()
+        .map(|text| format!("<Parameter Type=\"String\">{}</Parameter>", xml(text)))
+        .collect();
+    format!(
+        "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+         LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+         xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+         <Method Name=\"{function}\" Id=\"3\" ObjectPathId=\"1\"><Parameters>{parameters}\
+         </Parameters></Method></Actions><ObjectPaths>\
+         <Constructor Id=\"1\" TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" />\
+         </ObjectPaths></Request>"
+    )
+    .into()
+}
+
+/// The request for a list of the old versions of a site, in a new file.
+pub fn version_report_job(site: &str, file: &str) -> Value {
+    tenant_method("NewFileVersionExpirationReportJob", &[site, file])
+}
+
 fn pages_of(function: &str, parameters: &str) -> Value {
     format!(
         "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
@@ -789,6 +821,9 @@ pub enum WriteRoute {
     /// it has replaces all of them, and drops them for a name that it does
     /// not know. So this is the older client protocol, in XML.
     SetSiteAdmin,
+    /// Has SharePoint write a list of old versions into a new file. The same
+    /// protocol: REST does not have it.
+    StartVersionReport,
     /// Changes the properties of a site that its body names.
     ChangeSite { site: Uuid },
     /// Makes a site. An address that is taken gives the site that is there
@@ -820,6 +855,7 @@ impl WriteRoute {
             | Self::RemoveMember { .. }
             | Self::ChangeSecurity { .. }
             | Self::SetSiteAdmin
+            | Self::StartVersionReport
             | Self::CreateSite
             | Self::DeleteSite
             | Self::RestoreSite
@@ -851,6 +887,7 @@ impl WriteRoute {
             | Self::RemoveMember { .. }
             | Self::ChangeSecurity { .. }
             | Self::SetSiteAdmin
+            | Self::StartVersionReport
             | Self::CreateSite
             | Self::DeleteSite
             | Self::RestoreSite
@@ -907,14 +944,16 @@ impl WriteRoute {
     /// Whether its body is XML, and its answer says with HTTP 200 that it
     /// failed.
     pub fn sends_xml(&self) -> bool {
-        matches!(self, Self::SetSiteAdmin)
+        matches!(self, Self::SetSiteAdmin | Self::StartVersionReport)
     }
 
     pub fn resource(&self) -> Resource {
         match self {
-            Self::SetSiteAdmin | Self::ChangeSite { .. } | Self::DeleteSite | Self::RestoreSite => {
-                Resource::Admin
-            }
+            Self::StartVersionReport
+            | Self::SetSiteAdmin
+            | Self::ChangeSite { .. }
+            | Self::DeleteSite
+            | Self::RestoreSite => Resource::Admin,
             Self::CreateSite => Resource::Tenant,
             Self::ChangeSettings
             | Self::GrantApp { .. }
@@ -1000,7 +1039,7 @@ impl WriteRoute {
                 web,
                 &format!("web/{}/items({id})/recycle()", list.segment()),
             ),
-            Self::SetSiteAdmin => PROCESS_QUERY.to_owned(),
+            Self::SetSiteAdmin | Self::StartVersionReport => PROCESS_QUERY.to_owned(),
             Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
             Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
             Self::DeleteSite => "_api/SPO.Tenant/RemoveSite".to_owned(),
