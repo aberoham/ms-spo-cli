@@ -233,8 +233,8 @@ fn missing_from(page: &str) -> Vec<String> {
     missing
 }
 
-/// What the manual page describes exists. Commands that are still to come are
-/// only named, in a section of their own.
+/// Every command that has an entry or an example in the manual page exists.
+/// The section on what is planned has no entries.
 #[test]
 fn the_manual_page_describes_no_command_that_does_not_exist() {
     let page = read("man/spo.1").replace("\\-", "-");
@@ -255,6 +255,23 @@ fn the_manual_page_describes_no_command_that_does_not_exist() {
         seen += 1;
     }
     assert!(seen > 40, "{seen}");
+    let planned = page.find(".Ss Not built yet").expect("what is planned");
+    assert!(!page[planned..end].contains(".It "));
+
+    let commands: Vec<&str> = reference
+        .lines()
+        .filter_map(|line| line.trim_start_matches('#').strip_prefix(" `spo "))
+        .map(|command| command.trim_end_matches('`'))
+        .collect();
+    let mut examples = 0;
+    for example in page.lines().filter_map(|line| line.strip_prefix("spo ")) {
+        let known = commands
+            .iter()
+            .any(|command| format!("{example} ").starts_with(&format!("{command} ")));
+        assert!(known, "{example}");
+        examples += 1;
+    }
+    assert!(examples > 5, "{examples}");
 }
 
 /// Every command, option and variable that exists is in the manual page.

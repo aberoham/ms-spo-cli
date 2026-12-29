@@ -140,7 +140,7 @@ including hidden columns with
 .Fl Fl include\-hidden .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
-.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
+.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc
 Read rows of
 .Ar list
 to the end through SharePoint Representational State Transfer (REST), exiting 4 if incomplete or if fewer rows arrive than the list reports when
@@ -155,13 +155,11 @@ reports (repeated or comma-separated, using
 .Li Author/Title
 for person or lookup columns),
 .Fl Fl filter
-applies an Open Data Protocol (OData) filter,
+applies an Open Data Protocol (OData) filter, and
 .Fl Fl limit
 stops after
 .Ar n
-rows, and
-.Fl Fl jsonl
-streams JSON Lines.
+rows.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list
@@ -193,9 +191,10 @@ Unless SharePoint treats the sign-in as an administrator of the site, the comman
 .Ss Who has access
 .Bl -tag -width Ds -compact
 .It Cm access show Ar target Oo Fl Fl include\-limited Oc
-Show each principal who can reach
-.Ar target ,
-their rights, every path by which access arrives (direct, group, link, site administrator or Microsoft 365 group) and where the assignment is defined.
+Show who has access to
+.Ar target :
+each person and group that SharePoint lists there, their roles, how the access arrives and where it is defined.
+The members of security groups and Microsoft 365 groups are not listed, and the command exits 4 when a part could not be read.
 .Fl Fl include\-limited
 shows Limited Access entries, which are hidden by default.
 .It Cm access mine Ar target
@@ -232,7 +231,9 @@ Microsoft Graph shows an account that does not own the item only the links that 
 .Ss Tenant administration
 Commands under
 .Cm admin
-require a tenant administration role and use Microsoft Graph or the tenant's
+require a tenant administration role, except
+.Cm admin site list
+for an application, and use Microsoft Graph or the tenant's
 .Li \-admin
 host; no other command falls back to an
 .Cm admin
@@ -243,10 +244,10 @@ Show tenant-wide SharePoint and OneDrive settings from Microsoft Graph (sharing,
 .Li \-admin
 host with
 .Fl Fl all .
-.It Cm admin site list Oo Fl Fl template Oc Oo Fl Fl with\-onedrive Oc
+.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc
 List sites across the tenant through the
 .Li \-admin
-host (or Microsoft Graph when signed in as an application), filtering by template with
+host (or Microsoft Graph when signed in as an application, which takes no template), filtering by template with
 .Fl Fl template
 or including OneDrive sites with
 .Fl Fl with\-onedrive .
@@ -301,7 +302,7 @@ Move a file to the site recycle bin through Microsoft Graph.
 .It Cm folder delete Ar target
 Move a folder to the site recycle bin through Microsoft Graph.
 .It Cm recycle\-bin restore Ar site id
-Restore an item from a site recycle bin through SharePoint REST.
+Restore a file or folder from a site recycle bin through SharePoint REST; rows and other kinds are refused.
 .It Cm item create Ar site Ar list Fl Fl field Ar name=value
 Create a row in a list through SharePoint REST.
 Repeat
@@ -472,7 +473,7 @@ A pasted URL is decoded once on entry, whereas a typed path is left undecoded so
 .Pa a%20b.txt
 work.
 .Nm
-asks SharePoint which web contains a path rather than guessing, and human-readable output opens by naming the resolved site and web.
+asks SharePoint which web contains a path rather than guessing.
 .Sh SIGNING IN
 .Nm
 ships no client identifier.
@@ -511,8 +512,9 @@ Microsoft Graph
 .Li Files.ReadWrite.All ;
 SharePoint
 .Li AllSites.Write
-(permission writes need
-.Li AllSites.FullControl ) .
+(changes to permissions and group members ask for
+.Li AllSites.FullControl ,
+which is an assumption).
 .It Cm admin\-read
 As
 .Cm read ,
@@ -574,6 +576,9 @@ result exits 4.
 If a write times out, returns HTTP 408, 429 or 5xx, or succeeds with an unreadable body,
 .Nm
 reports an unknown outcome and reads back to see what happened.
+A new row whose id SharePoint did not give cannot be read back; look with
+.Cm item list
+before repeating the command.
 .Pp
 Writes pin the entity tag (ETag) observed during preflight and never send
 .Li If\-Match: * .
@@ -582,8 +587,8 @@ Where the service offers no ETag,
 reads the object again just before sending.
 Files are never overwritten without
 .Fl Fl replace ,
-only HTTP 404 means an object is absent, deletes move items to the recycle bin, and no write breaks inheritance, creates folders, redeems links or checks out files as a side effect.
-Deleted sites are kept 93 days while a connected Microsoft 365 group's other resources are kept 30 days, so site delete and restore inspect and report both.
+an error other than "not found" never counts as absent, deletes move items to the recycle bin, and no write redeems a link or checks out a file as a side effect.
+Two have a side effect, which the plan names: a sharing link can give an item permissions of its own, and a restore can make the folder that held the item again.
 After an upload or a copy, Office files rewritten by SharePoint report
 .Li rewritten\-by\-service
 rather than corruption or retry, and exit 0.
@@ -799,9 +804,9 @@ SharePoint returns 404 both when an object does not exist and when the signed-in
 .Nm
 never probes a site before reading a file inside it.
 .It Li AccessDenied No (HTTP 403)
-Lists the identity, host, correlation identifier and only the causes matching the evidence: access level too low, missing consent on that host, no permission on the site, a
+Lists the identity, host, correlation identifier and only the causes matching the evidence: missing consent on that host, no permission on the site, a
 .Li Sites.Selected
-app without a grant for the site, a locked or archived site, Restricted Access Control, Conditional Access or an unmanaged device, or custom scripts disabled.
+app without a grant for the site, a locked or archived site, Restricted Access Control, or Conditional Access.
 .It Cm site list No omits a site
 .Cm site list
 queries Microsoft Graph search, not a tenant inventory.

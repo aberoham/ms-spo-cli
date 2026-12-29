@@ -35,7 +35,7 @@ export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
 | `CONSENT=tenant` | One consent for everyone, in place of one for each assigned person. Assignment still decides who may sign in |
 
 The comments at the top of the script describe the rest. The script has made a
-registration for `read`, and added a person with `admin-read` to it, in one real tenant (Observed).
+registration for `read`, and extended it for `admin-read`, in one real tenant (Observed).
 `write`, `admin` and `CONSENT=tenant` are tested only against a stand-in for `az`. Read the plan
 before you add `--apply`.
 
@@ -75,7 +75,7 @@ spo doctor --site /sites/finance
 spo doctor --for "file download"
 ```
 
-`auth status` checks one token. `doctor` tries everything.
+`auth status` checks one token. `doctor` tries each host that the sign-in uses, and says what it could not check.
 
 ## As an app, with a certificate
 
@@ -141,8 +141,17 @@ spo --account admin@contoso.example doctor     # for one command
 `group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
 (Assumption, Q23 and Q24 in `docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
 
-To change the level, sign in again: `spo auth login --access write`. The app registration must have the
-permissions of that level, with consent. The script adds them with `ACCESS=write` and `CLIENT_ID`.
+To move to a higher level:
+
+1. The app registration needs the permissions of that level, with consent. An administrator can add
+   them with the script, and then run it again with `--apply`:
+
+   ```bash
+   TENANT_ID=<tenant-id> CLIENT_ID=<application-client-id> ASSIGN_USERS="alex@contoso.example" \
+     ACCESS=write ./contrib/create-spo-app.sh
+   ```
+
+2. Sign in again: `spo auth login --access write`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).

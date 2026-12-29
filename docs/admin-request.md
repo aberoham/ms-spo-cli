@@ -51,7 +51,9 @@ Thank you.
 ## If you hold a SharePoint administration role
 
 To read tenant settings and to have `spo doctor` test the `-admin` host, ask for these as well, and
-say so in the request. The script grants them with `ACCESS=admin-read`.
+say so in the request. Put `ACCESS=admin-read` before the script's name in its command. Replace "no
+write permission" in the request: `AllSites.FullControl` allows writing, and it is `spo` that refuses to
+write with this sign-in.
 
 | API | Delegated permission | Why |
 |---|---|---|
@@ -64,8 +66,8 @@ your own rights, and the tool refuses to change anything with this sign-in. Ask 
 ## If you want to change files, lists or sharing links
 
 Ask for these in place of the read permissions, and change the request to say so: its subject, and
-the paragraph on what it does not ask for. The script grants them with `ACCESS=write`. You can still
-change only what you can already change in a browser.
+the paragraph on what it does not ask for. Put `ACCESS=write` before the
+script's name in its command. You can still change only what you can already change in a browser.
 
 | API | Delegated permission | Why |
 |---|---|---|
@@ -74,3 +76,8 @@ change only what you can already change in a browser.
 
 To change permissions or the members of SharePoint groups as well, `spo` asks for
 `AllSites.FullControl` (an Assumption: Q23 and Q24 in `docs/api-notes.md`).
+
+## If the app exists already
+
+Give the administrator its application (client) id, and put `CLIENT_ID=<application-client-id>` before
+the script's name as well. Without it the script tries to make a new app.
