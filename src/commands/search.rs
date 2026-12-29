@@ -26,15 +26,16 @@ pub const NEEDS: &[Need] = &[Need {
 pub const LONG_ABOUT: &str = "\
 Search files, folders, rows, lists and sites through Microsoft Graph, with a \
 query in Keyword Query Language (KQL): words, and conditions such as \
-filetype:docx, author:\"Sam Rivera\" or path: with an address.
+filetype:docx or author:\"Sam Rivera\". To search one site, add path: with \
+its address, as in the example below.
 
 This is a search result and not an inventory. Search shows only what the \
 account can open, takes a while to notice a change, and leaves out what was \
 hidden from it. Something that is missing here may still exist.
 
 The best matches come first. When they do not fit on one page of up to 200, \
-the rest have the last changed first, because Microsoft Graph loses results between the pages of a long \
-search by best match.
+the rest have the last changed first, because Microsoft Graph loses results \
+between the pages of a long search by best match.
 
 Without a --limit that cuts it short, the command exits 4 when Microsoft Graph \
 sends fewer results than it says it found. It also exits 4 when the search \

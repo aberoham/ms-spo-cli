@@ -2428,6 +2428,16 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     assert_eq!(short["outcome"]["limited"], false);
 }
 
+/// Other commands take a site, so `--site` is a natural thing to try.
+#[tokio::test]
+async fn a_search_of_one_site_is_explained() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let args = ["search", "budget", "--site", "/sites/private-name"];
+    let run = harness.run(&args).await.expect(1);
+    assert!(run.stderr().contains("path:"), "{}", run.stderr());
+    assert!(!run.stderr().contains("private-name"), "{}", run.stderr());
+}
+
 /// A search that fits on one page is asked once, by best match, whatever the
 /// limit. By date, a new tenant found nothing (Observed).
 #[tokio::test]
