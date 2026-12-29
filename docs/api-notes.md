@@ -143,7 +143,7 @@ All Observed:
 - `/_api` under a path that is not a site, such as a library's, answers 404. It does not answer for
   the site above.
 - `HasUniqueRoleAssignments` comes for a row when it is asked for, also to somebody who is not an
-  administrator of the site. Assumption: for a list and a web too.
+  administrator of the site. For a list and a web too (Community).
 - A row's `Id` is a number, and the same number comes again as `ID`.
 
 | Mistake | Answer |
