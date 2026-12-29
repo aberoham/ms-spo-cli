@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -37,14 +38,20 @@ def programs(messages):
 def run(program):
     name, path, folder = program
     started = time.monotonic()
-    process = subprocess.Popen([path], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT)
-    try:
-        output, end = process.communicate(timeout=LONGEST)[0], None
-    except subprocess.TimeoutExpired:
-        process.kill()
-        output, end = process.communicate()[0], f"stopped after {LONGEST} s"
-    output = output.decode("utf-8", errors="replace")
+    end = None
+    # A file and not a pipe: a process that the program leaves behind could
+    # hold a pipe open for ever.
+    with tempfile.TemporaryFile() as written:
+        process = subprocess.Popen([path], cwd=folder, stdin=subprocess.DEVNULL, stdout=written,
+                                   stderr=subprocess.STDOUT)
+        try:
+            process.wait(LONGEST)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            end = f"stopped after {LONGEST} s"
+        written.seek(0)
+        output = written.read().decode("utf-8", errors="replace")
     result = RESULT.search(output)
     passed = int(result.group(1)) if process.returncode == 0 and result and not end else None
     return name, passed, time.monotonic() - started, end or f"exit code {process.returncode}", output
