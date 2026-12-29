@@ -134,27 +134,29 @@ async fn doctor_does_not_take_a_no_about_an_administrator_for_certain() {
 /// An archived site: Graph says 423 with a code of its own, SharePoint 403.
 #[tokio::test]
 async fn doctor_says_that_a_whole_site_is_locked() {
-    let harness = Harness::signed_in(Access::Write).await;
-    mount_hosts(&harness).await;
-    let site = format!("/v1.0/sites/{TENANT}:{SITE}");
-    harness
-        .on(GRAPH, &site, graph_error(423, "notAllowed"))
-        .await;
-    let empty = ResponseTemplate::new(403);
-    harness.on(TENANT, &format!("{SITE}{WEB}"), empty).await;
-    let args = ["doctor", "--site", SITE, "--json"];
-    let value = harness.run(&args).await.expect(0).json();
-    let (status, evidence) = check(&value, "Site", "through Graph");
-    assert_eq!(status, "missing");
-    assert!(
-        evidence.contains("the site itself is locked, and may be archived"),
-        "{evidence}"
-    );
-    assert!(!evidence.contains("has it open"), "{evidence}");
-    for command in ["file upload", "file list", "item list", "access mine"] {
-        let (status, evidence) = check(&value, "Commands", command);
-        assert_eq!(status, "missing", "{command}: {evidence}");
-        assert!(evidence.contains("the site itself is locked"), "{evidence}");
+    for access in [Access::Read, Access::Write] {
+        let harness = Harness::signed_in(access).await;
+        mount_hosts(&harness).await;
+        let site = format!("/v1.0/sites/{TENANT}:{SITE}");
+        harness
+            .on(GRAPH, &site, graph_error(423, "notAllowed"))
+            .await;
+        let empty = ResponseTemplate::new(403);
+        harness.on(TENANT, &format!("{SITE}{WEB}"), empty).await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        let (status, evidence) = check(&value, "Site", "through Graph");
+        assert_eq!(status, "missing");
+        assert!(
+            evidence.contains("the site itself is locked, and may be archived"),
+            "{evidence}"
+        );
+        assert!(!evidence.contains("has it open"), "{evidence}");
+        for command in ["file upload", "file list", "item list", "access mine"] {
+            let (status, evidence) = check(&value, "Commands", command);
+            assert_eq!(status, "missing", "{command}: {evidence}");
+            assert!(evidence.contains("the site itself is locked"), "{evidence}");
+        }
     }
 }
 

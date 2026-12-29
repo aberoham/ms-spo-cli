@@ -579,6 +579,10 @@ fn with_a_plain_target(
             "works for a person only, not for an app".to_owned(),
         );
     }
+    // Before the access level: a higher one would not help.
+    if need.per_site && site.is_some_and(|site| site.closed) {
+        return (Status::Missing, "the site itself is locked".to_owned());
+    }
     if !credential.access.allows(need.access) {
         return (
             Status::Missing,
@@ -588,9 +592,6 @@ fn with_a_plain_target(
                 level = need.access.as_str()
             ),
         );
-    }
-    if need.per_site && site.is_some_and(|site| site.closed) {
-        return (Status::Missing, "the site itself is locked".to_owned());
     }
     if need.access.writes() && site.is_some_and(|site| site.locked) {
         return (
