@@ -53,7 +53,7 @@ impl Session {
         account: AccountRecord,
         credential: Credential,
     ) -> Result<Self> {
-        let http = globals.http()?;
+        let http = globals.http(env)?;
         let provider = Arc::new(auth::provider(env, globals, credential.clone())?);
         let trace = auth::open_trace(env, globals)?;
         let transport = Transport::new(

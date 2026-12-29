@@ -2448,3 +2448,22 @@ async fn r29_a_template_that_no_site_has_gives_an_empty_list() {
         assert_eq!(answer["outcome"]["complete"], complete);
     }
 }
+
+/// Every simulated run is searched for secrets. This shows that the search
+/// finds one, in the output and in a file, at the end of much else.
+#[tokio::test]
+async fn the_search_for_secrets_finds_one() {
+    let harness = Harness::new().await;
+    let run = harness.run(&["version"]).await;
+    let finds = |value: &str| {
+        let look = std::panic::AssertUnwindSafe(|| {
+            harness.assert_absent(&run, &["canary-made-up-0008", value])
+        });
+        std::panic::catch_unwind(look).is_err()
+    };
+    assert!(finds(env!("CARGO_PKG_VERSION")));
+    assert!(!finds("canary-made-up-0009"));
+    let much = "canary-made-up-000 ".repeat(100_000) + "canary-made-up-0009";
+    std::fs::write(harness.root.path().join("left"), much).unwrap();
+    assert!(finds("canary-made-up-0009"));
+}

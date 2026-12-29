@@ -79,6 +79,9 @@ pub const USER_AGENT: &str = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_V
 /// Where a command's log lines go: its redacted stderr.
 pub type Log<'a> = &'a mut (dyn Write + Send);
 
+/// A change to the client's settings before `HttpClient` adds its own.
+pub type PrepareHttp = fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder;
+
 /// The HTTP client, made once per run and used for sign-in and for
 /// everything else.
 #[derive(Debug, Clone)]
@@ -88,7 +91,18 @@ impl HttpClient {
     /// `ca_bundle` is a PEM file of certificates to trust besides the
     /// system's.
     pub fn new(ca_bundle: Option<&Path>) -> Result<Self> {
-        let mut builder = reqwest::Client::builder()
+        Self::prepared(ca_bundle, None)
+    }
+
+    /// As `new`, from a builder that `prepare` has changed first: see
+    /// `Env::prepare_http`.
+    pub(crate) fn prepared(ca_bundle: Option<&Path>, prepare: Option<PrepareHttp>) -> Result<Self> {
+        let plain = reqwest::Client::builder();
+        let mut builder = match prepare {
+            Some(change) => change(plain),
+            None => plain,
+        };
+        builder = builder
             .redirect(reqwest::redirect::Policy::none())
             // Reads are tried again here, where it can be seen, and writes
             // never are.
