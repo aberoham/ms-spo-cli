@@ -133,6 +133,29 @@ impl Column {
     }
 }
 
+/// Where a lookup column gets its values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookupSource {
+    pub name: Option<String>,
+    /// The id of the other list in braces, or `Self`.
+    pub list: Option<String>,
+    /// The column of the other list that is shown.
+    pub shows: Option<String>,
+}
+
+impl LookupSource {
+    /// Asked for only when a lookup is written.
+    pub const SELECT: &'static str = "Id,InternalName,EntityPropertyName,LookupList,LookupField";
+
+    pub fn read(value: &Value) -> Self {
+        Self {
+            name: text(value, &["EntityPropertyName"]).or_else(|| text(value, &["InternalName"])),
+            list: text(value, &["LookupList"]),
+            shows: text(value, &["LookupField"]),
+        }
+    }
+}
+
 /// A row: its id, and its columns exactly as SharePoint sent them.
 pub fn row_json(row: &Value) -> Value {
     json!({

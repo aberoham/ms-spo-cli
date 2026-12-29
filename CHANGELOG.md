@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `item create` and `item set` also write columns for people, lookups, links and several choices. Repeat
+  `--field` with the same name for several values. Not yet tried on a live tenant.
 - `admin settings get --all`: the tenant settings that the SharePoint admin center's own interface sends, with
   their names and values as they come. Without `--all` the command shows Graph's settings, as before.
 
