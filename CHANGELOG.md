@@ -5,10 +5,11 @@
 ## v0.1.0-rc.6 - 2026-12-28
 
 Not yet tried on a live tenant: `access grant`, `access revoke`, `access break-inheritance`,
-`access restore-inheritance`, `group member add` and `group member remove`, `link create` for anyone or for
-several people, signing in with a certificate and what an app does then, `file copy` to another library or
+`access restore-inheritance`, `group member add` and `group member remove`, `link create` for anyone, for
+somebody else than yourself or for several people, signing in with a certificate and what an app does then, `file copy` to another library or
 site, and `item set` on other columns of a file than its title. Currency columns, lists with formulas, rows
-with more than one person in a column and a lookup to another list have not been tried either.
+with more than one person or a guest in a column, a lookup to another list, and required columns of the new
+types have not been tried either.
 
 - `doctor`, `access`, `site admins` and `recycle-bin list` no longer say that you are not an administrator of a site when
   SharePoint only says so of the sign-in. It can say so to an administrator whose token does not hold
@@ -23,8 +24,8 @@ with more than one person in a column and a lookup to another list have not been
 - `admin settings get --all`: the tenant settings that the SharePoint admin center's own interface sends, with
   their names and values as they come. Without `--all` the command shows Graph's settings, as before.
 - `link list` marks a link that comes from a folder above, in the column FROM ABOVE and as `fromAbove` with `--json`.
-- Tried on a live tenant since rc.5, and it worked: `link create` and `link revoke` on a folder, and `item set` on the
-  title of a file.
+- Tried on a live tenant since rc.5, and it worked: `link create` and `link revoke` on a folder and for one named
+  person, the maker of the link, and `item set` on the title of a file.
 
 ## v0.1.0-rc.5 - 2026-12-28
 

@@ -83,8 +83,7 @@ cd ms-spo-cli
 On macOS the keychain asks again after every build of your own, because each build looks like a new program.
 A self-signed certificate does not prevent that. `install.sh` still signs the program with a certificate
 of your own, and stops if you have none; the first lines of `contrib/resign.sh` say how to make one.
-`cargo install` needs none. The Homebrew program should not ask again after an upgrade if a Homebrew
-program made the sign-in. If yours is older, run `spo auth logout` and sign in once more
+`cargo install` needs none. The Homebrew program should not ask again after an upgrade
 ([why](docs/macos-signing.md)).
 
 ## Set up
