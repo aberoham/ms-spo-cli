@@ -738,7 +738,7 @@ async fn follow(
                 if wait >= left(env) {
                     return Err(error);
                 }
-                transport.pause(wait).await;
+                transport.pause(wait, &mut env.stderr).await;
                 pause = (pause * 2).min(LONGEST_PAUSE);
                 continue;
             }
@@ -760,7 +760,8 @@ async fn follow(
             return Ok(End::Late);
         }
         // Not a wait for a busy server, which is reported at the end.
-        env.clock.sleep(wait).await;
+        let sleep = env.clock.sleep(wait);
+        transport.quiet.watch(sleep, &mut env.stderr).await;
         pause = (pause * 2).min(LONGEST_PAUSE);
     }
 }

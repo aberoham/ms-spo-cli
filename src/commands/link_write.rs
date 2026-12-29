@@ -5,9 +5,11 @@ use std::collections::HashSet;
 use clap::{Args, ValueEnum};
 use serde_json::{json, Value};
 
+use super::access_write;
 use super::delete::is_the_document;
 use super::file::{ids, locate, Target, TargetArgs};
 use super::group_write::stand_in;
+use super::other_ways::{self, Loser};
 use super::{cell, Session};
 use crate::capability::{Need, GRAPH_FILES_WRITE, SHAREPOINT_READ};
 use crate::cli::Outcome;
@@ -16,10 +18,12 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::Listing;
 use crate::http::WriteAnswer;
+use crate::model::access::{Assignment, LinkName};
 use crate::model::link::{Link, Person};
 use crate::model::wire::{Item, ItemKind};
 use crate::odata::is_moment;
 use crate::output::{hidden_characters, OutputOptions};
+use crate::path::{Place, ServerRelativePath};
 use crate::routes::{Securable, WriteRoute};
 use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
 use crate::surface::{graph, rest};
@@ -792,7 +796,7 @@ async fn revoke(
     let (drive, id) = ids(item)?;
     let transport = &session.transport;
     let link = current(env, session, drive, id, link_id).await?;
-    has_its_own(env, session, target, item).await?;
+    let there = has_its_own(env, session, target, item).await?;
     let mut effects = vec![format!(
         "Revokes a link that lets {} {} the {} {}",
         link.who(),
@@ -807,6 +811,14 @@ async fn revoke(
         "Whoever has access only through this link loses it. The link cannot be brought back"
             .to_owned(),
     );
+    let losers: Vec<Loser> = link.people.iter().map(Loser::of_a_link).collect();
+    effects.extend(who_keeps_access(env, session, &there, link_id, &losers).await);
+    if item.kind == ItemKind::Folder {
+        effects.push(
+            "Items below with permissions of their own can have the same link. It ends there too"
+                .to_owned(),
+        );
+    }
     let plan = WritePlan::new(
         session,
         PlanInput {
@@ -843,7 +855,7 @@ async fn revoke(
         if (&again.id, &again.web_url) != (&item.id, &item.web_url) {
             return refuse("the item has changed since the plan was made. Run the command again");
         }
-        has_its_own(env, session, target, &again).await
+        has_its_own(env, session, target, &again).await.map(|_| ())
     };
     let sent = match safety::begin_after(env, options, session, approval, plan, look).await? {
         Progress::Done(outcome) => return Ok(outcome),
@@ -877,7 +889,8 @@ pub(super) async fn current(
                 error.context("nothing was sent, because the link could not be read")
             }
         })?;
-    let Some(link) = Link::read(&value).filter(|link| link.kind.is_some() || link.scope.is_some())
+    let Some(mut link) =
+        Link::read(&value).filter(|link| link.kind.is_some() || link.scope.is_some())
     else {
         return refuse("nothing shows that this id is a link and not another permission");
     };
@@ -891,7 +904,48 @@ pub(super) async fn current(
     {
         return refuse("the link belongs to a folder above. Name that folder to revoke it");
     }
+    // Graph promises no order, and an approval is for what the plan says.
+    link.people
+        .sort_by_cached_key(|person| (person.shown(), person.whole.to_string()));
     Ok(link)
+}
+
+/// Where SharePoint has an item.
+pub(super) struct Spot {
+    web: Place,
+    on: Securable,
+    path: ServerRelativePath,
+}
+
+/// What else lets the people of a link in at the item.
+async fn who_keeps_access(
+    env: &mut Env,
+    session: &Session,
+    spot: &Spot,
+    link_id: &str,
+    losers: &[Loser],
+) -> Vec<String> {
+    if losers.is_empty() {
+        return Vec::new();
+    }
+    let transport = &session.transport;
+    let read = rest::assignments(transport, &spot.web, spot.on, &spot.path, &mut env.stderr).await;
+    let given: Option<Vec<Assignment>> = read
+        .ok()
+        .filter(|listing| listing.stopped.is_none())
+        .and_then(|listing| listing.items.iter().map(access_write::whole).collect());
+    let Some(mut given) = given else {
+        return vec![
+            "Whether they keep access in another way is not known: this sign-in could not read who \
+             has access there"
+                .to_owned(),
+        ];
+    };
+    given.retain(|one| {
+        let link = one.member.title.as_deref().and_then(LinkName::read);
+        !link.is_some_and(|name| name.link.eq_ignore_ascii_case(link_id))
+    });
+    other_ways::lines(env, session, &spot.web, &given, losers).await
 }
 
 /// Stops unless the item has permissions of its own. Graph has said
@@ -902,7 +956,7 @@ pub(super) async fn has_its_own(
     session: &Session,
     target: &Target,
     item: &Item,
-) -> Result<()> {
+) -> Result<Spot> {
     let on = match item.kind {
         ItemKind::File => Securable::File,
         ItemKind::Folder => Securable::Folder,
@@ -911,16 +965,19 @@ pub(super) async fn has_its_own(
     let own = async {
         let place = super::link::place_of(env, session, target, item).await?;
         let web = rest::web_of(&session.transport, &place, &mut env.stderr).await?;
-        rest::inheritance(&session.transport, &web, on, &place.path, &mut env.stderr).await
+        let own =
+            rest::inheritance(&session.transport, &web, on, &place.path, &mut env.stderr).await?;
+        let path = place.path;
+        Ok((own, Spot { web, on, path }))
     }
     .await
-    .map_err(|error| {
+    .map_err(|error: SpoError| {
         error.context(
             "nothing was sent, because whether the link belongs to the item could not be read",
         )
     })?;
-    match own {
-        Some(true) => Ok(()),
+    match own.0 {
+        Some(true) => Ok(own.1),
         Some(false) => refuse(
             "the item has no permissions of its own, so the link belongs to a folder above. Name \
              that folder to revoke it",

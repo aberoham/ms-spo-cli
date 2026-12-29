@@ -90,7 +90,7 @@ struct Opening {
 }
 
 /// The members that came with a group, unless some may be missing.
-fn whole(group: &Value) -> Option<Vec<Member>> {
+pub(super) fn whole(group: &Value) -> Option<Vec<Member>> {
     let mut fields = group.as_object()?.keys();
     // Such as a link to the rest of them.
     if fields.any(|name| name.starts_with("Users@")) {
@@ -394,6 +394,7 @@ impl Search<'_> {
                 );
                 // The report matters more than this.
                 let _ = writeln!(env.stderr, "{note}");
+                self.session.transport.quiet.spoke();
             }
         }
     }

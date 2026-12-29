@@ -563,7 +563,12 @@ pub async fn begin_after(
     plan: WritePlan,
     look: impl AsyncFnOnce(&mut Env) -> Result<()>,
 ) -> Result<Progress> {
-    let write = match approve(env, options, approval, plan).await? {
+    let approved = approve(env, options, approval, plan).await?;
+    if !approval.yes {
+        // Whoever was asked has just read the plan.
+        session.transport.quiet.spoke();
+    }
+    let write = match approved {
         Approved::No(outcome) => return Ok(Progress::Done(outcome)),
         Approved::Yes(write) => write,
     };
@@ -621,7 +626,12 @@ pub async fn upload(
     path: &Path,
     pinned: Option<&Pinned>,
 ) -> Result<Progress> {
-    let write = match approve(env, options, approval, plan).await? {
+    let approved = approve(env, options, approval, plan).await?;
+    if !approval.yes {
+        // Whoever was asked has just read the plan.
+        session.transport.quiet.spoke();
+    }
+    let write = match approved {
         Approved::No(outcome) => return Ok(Progress::Done(outcome)),
         Approved::Yes(write) => write,
     };

@@ -832,3 +832,191 @@ async fn a_site_is_found_without_the_right_to_open_the_first_one() {
     let value = run.await.expect(0).json();
     assert_eq!(value["results"]["permissions"]["high"], "66096");
 }
+
+fn admins_target() -> String {
+    format!(
+        "{API}/siteusers?$select={}&$filter=IsSiteAdmin%20eq%20true",
+        Member::SELECT
+    )
+}
+
+fn members_target(group: u32) -> String {
+    let select: Vec<String> = Member::SELECT
+        .split(',')
+        .map(|name| format!("Users%2F{name}"))
+        .collect();
+    let select = select.join(",");
+    format!("{API}/sitegroups?$select=Id,{select}&$expand=Users&$filter=Id%20eq%20{group}")
+}
+
+/// Taking a role away does not say that somebody is out when they are not, or
+/// when that could not be seen.
+#[tokio::test]
+async fn taking_a_role_away_says_who_keeps_access() {
+    let someone = |id: u32, login: &str, kind: u32| json!({"Id": id, "Title": login, "LoginName": login, "PrincipalType": kind, "IsSiteAdmin": id == 1});
+    let boss = someone(1, "i:0#.f|membership|alex@contoso.example", 1);
+    let me = someone(11, SAM, 1);
+    let sales = "c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
+    let everyone = "c:0(.s|true";
+    let staff = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    let link = |kind: &str| {
+        format!("SharingLinks.00000000-0000-4000-8000-000000000008.{kind}.00000000-0000-4000-8000-000000000009")
+    };
+    let (named_link, open_link) = (link("Flexible"), link("OrganizationView"));
+    let none = "has no other way in here that spo can see";
+    let unknown = "keeps access here is not known: ";
+    let plain = vec![boss.clone()];
+    let admin = |mut who: Value| {
+        who["IsSiteAdmin"] = true.into();
+        who
+    };
+    let cases = [
+        // What else is there, who is in the group 5, the administrators, what is said.
+        (
+            vec![],
+            Some(vec![boss.clone()]),
+            plain.clone(),
+            none.to_owned(),
+        ),
+        (
+            vec![],
+            Some(vec![boss.clone(), me.clone()]),
+            plain.clone(),
+            "keeps access here: Full Control, through the group \\\"Finance Owners\\\"".into(),
+        ),
+        (
+            vec![],
+            Some(vec![]),
+            vec![boss.clone(), admin(me.clone())],
+            "keeps access here: as an administrator of the site".into(),
+        ),
+        (
+            vec![given(12, staff, 4, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            "keeps access here: Read, given to everyone".into(),
+        ),
+        (
+            vec![given(12, everyone, 4, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            "keeps access here: Read, given to everyone".into(),
+        ),
+        // Limited Access opens nothing here.
+        (
+            vec![given(12, sales, 4, &[LIMITED])],
+            Some(vec![]),
+            plain.clone(),
+            none.into(),
+        ),
+        (
+            vec![given(12, sales, 4, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            format!("{unknown}SharePoint does not show who is in {sales}"),
+        ),
+        // A group within the group, and one among the administrators.
+        (
+            vec![],
+            Some(vec![someone(12, sales, 4)]),
+            plain.clone(),
+            format!("{unknown}SharePoint does not show who is in {sales}"),
+        ),
+        (
+            vec![],
+            Some(vec![]),
+            vec![boss.clone(), admin(someone(12, sales, 4))],
+            format!("{unknown}SharePoint does not show who is in {sales}"),
+        ),
+        (
+            vec![given(12, &open_link, 8, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            format!("{unknown}another link is open to more than named people"),
+        ),
+        (
+            vec![],
+            None,
+            plain.clone(),
+            format!("{unknown}who is in \\\"Finance Owners\\\" could not be read"),
+        ),
+        // Not everybody can be told apart.
+        (
+            vec![],
+            Some(vec![json!({"Id": 12, "Title": "?", "PrincipalType": 1})]),
+            plain.clone(),
+            format!("{unknown}who is in \\\"Finance Owners\\\" could not be read"),
+        ),
+        // The filter did not count.
+        (
+            vec![],
+            Some(vec![]),
+            vec![boss.clone(), me.clone()],
+            format!("{unknown}who administers the site could not be read"),
+        ),
+        // Every site has an administrator.
+        (
+            vec![],
+            Some(vec![]),
+            vec![],
+            format!("{unknown}who administers the site could not be read"),
+        ),
+    ];
+    for (more, members, admins, said) in cases {
+        let harness = ready().await;
+        let held = [vec![owners(), sam(&[READ])], more].concat();
+        states(&harness, &file(), (true, &held), (true, &held)).await;
+        harness.on(TENANT, &admins_target(), all(&admins)).await;
+        if let Some(members) = members {
+            let group = json!({"Id": 5, "Users": members});
+            harness.on(TENANT, &members_target(5), all(&[group])).await;
+        }
+        let run = harness
+            .run(&[&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat())
+            .await;
+        let effects = run.expect(0).json()["results"]["plan"]["effects"].to_string();
+        assert!(effects.contains(&said), "{said}\n{effects}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+    // Another role, and a link for named people.
+    let harness = ready().await;
+    let held = [sam(&[READ, EDIT]), given(12, &named_link, 8, &[READ])];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    harness.on(TENANT, &admins_target(), all(&plain)).await;
+    let group = json!({"Id": 12, "Users": [me]});
+    harness.on(TENANT, &members_target(12), all(&[group])).await;
+    let args = [&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat();
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    let said = "keeps access here: Edit, given to them directly; Read, through another link";
+    assert!(effects.contains(said), "{effects}");
+}
+
+/// "Everyone" in a group may count for a guest or not.
+#[tokio::test]
+async fn whether_a_guest_is_everyone_is_not_known() {
+    const PAT: &str = "i:0#.f|membership|pat_fabrikam.example#ext#@contoso.example";
+    let harness = ready().await;
+    let held = [owners(), given(11, PAT, 1, &[READ])];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    let boss = json!({"Id": 1, "Title": "Alex", "LoginName": "i:0#.f|membership|alex@contoso.example",
+                      "PrincipalType": 1, "IsSiteAdmin": true});
+    harness.on(TENANT, &admins_target(), all(&[boss])).await;
+    let everyone =
+        json!({"Id": 12, "Title": "Everyone", "LoginName": "c:0(.s|true", "PrincipalType": 4});
+    let group = json!({"Id": 5, "Users": [everyone]});
+    harness.on(TENANT, &members_target(5), all(&[group])).await;
+    let args = [
+        "access",
+        "revoke",
+        FILE,
+        "--person",
+        PAT,
+        "--dry-run",
+        "--json",
+    ];
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    let said = "keeps access here is not known: access was given to everyone, which may";
+    assert!(effects.contains(said), "{effects}");
+}

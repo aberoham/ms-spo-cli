@@ -253,9 +253,9 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `recycle-bin restore` | R | delete again | 5 |
 | `recycle-bin empty <site> [--stage 1\|2] [--older-than-days N]` | R | never. Digest or typed site needed | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
-| `link create`, `link revoke` | G | a revoked link cannot be brought back | 6 |
-| `link revoke-listed <file>`: the links that a report names, 200 at most | G | never. Digest or typed number needed | 6 |
-| `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state | 6 |
+| `link create`, `link revoke` | G, and R for the checks of `link revoke` | a revoked link cannot be brought back. The plan says who keeps access | 6 |
+| `link revoke-listed <file>`: the links that a report names, 200 at most | G, and R for the checks | never. Digest or typed number needed | 6 |
+| `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state, and for `revoke` of a person whether they keep access | 6 |
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
 | `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while SharePoint does not find the account | 7 |
@@ -382,7 +382,8 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   of the tenant's own hosts (Assumption, Q11). Any other host is refused and named in the error, except that a copy is then looked for in its new place. All three URLs are **secrets**: registered with the
   redactor and never printed or traced.
 - **Retries, reads only.** Three attempts on connection errors, 429, 502, 503 and 504, honouring
-  `Retry-After` in both forms up to 5 minutes, with a line on stderr from 20 s on,
+  `Retry-After` in both forms up to 5 minutes, with a line on stderr from 20 s on, and a note
+  after 10 s of silence and then every 30 s (`quiet.rs`),
   and after 15 minutes of waiting in one run only up to 60 s, as for the content of a file; otherwise exponential back-off with jitter. A 500 is
   retried only when its error code is not a known permanent one: the list-view threshold arrives
   as a 500 (R-15).

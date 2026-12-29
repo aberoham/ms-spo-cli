@@ -118,7 +118,11 @@ pub async fn download(
         let part = match transport.open_content(&address, &mut *log).await {
             Opened::Refused(error) => return Err(error),
             Opened::Again(error, asked) => Part::Again(error, asked),
-            Opened::Content(body) => receive(body, dir, &address.host()).await?,
+            Opened::Content(body) => {
+                let part = receive(transport, body, dir, &address.host(), &mut *log).await;
+                transport.quiet.arrived();
+                part?
+            }
         };
         match part {
             Part::Whole(file, quick_xor, sha256, length) => {
@@ -199,7 +203,13 @@ pub async fn download(
     })
 }
 
-async fn receive(mut body: crate::http::Content, dir: &Path, host: &str) -> Result<Part> {
+async fn receive(
+    transport: &Transport,
+    mut body: crate::http::Content,
+    dir: &Path,
+    host: &str,
+    log: Log<'_>,
+) -> Result<Part> {
     let mut file = tempfile::Builder::new()
         .prefix(".spo-download-")
         .tempfile_in(dir)
@@ -222,7 +232,11 @@ async fn receive(mut body: crate::http::Content, dir: &Path, host: &str) -> Resu
         ))
     };
     loop {
-        match body.chunk().await {
+        transport
+            .quiet
+            .moved("received", quick_xor.length(), body.length);
+        let next = transport.quiet.watch(body.chunk(), &mut *log).await;
+        match next {
             Ok(Some(chunk)) => {
                 let chunk = chunk.as_ref();
                 file.write_all(chunk)

@@ -65,6 +65,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 | `auth.rs`, `token.rs`, `secrets.rs`, `config.rs` | sign-in, tokens per host, storage |
 | `hosts.rs`, `path.rs`, `routes.rs`, `odata.rs` | where a request goes |
 | `http.rs`, `error.rs`, `trace.rs`, `redact.rs` | sending it, and what came back |
+| `quiet.rs` | the note that a slow command is still working |
 | `safety.rs` | plans, approval, and the report on what a write did |
 | `surface/`, `model/` | Graph and REST calls, and the shapes they return |
 | `transfer/` | download, and Microsoft's quickXorHash |

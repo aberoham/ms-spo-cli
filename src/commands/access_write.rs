@@ -11,6 +11,7 @@ use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
 use super::group_write::{named, own_ending, refuse, stand_in, Who};
+use super::other_ways::{self, Loser};
 use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -217,7 +218,7 @@ struct Found {
 }
 
 /// An assignment that leaves nothing open: a write is decided by it.
-fn whole(item: &Value) -> Option<Assignment> {
+pub(super) fn whole(item: &Value) -> Option<Assignment> {
     let filled = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.trim().is_empty());
     let one = Assignment::read(item)?;
     let same = item.get("PrincipalId").and_then(Value::as_u64) == one.member.id.map(u64::from);
@@ -680,6 +681,27 @@ impl Ready {
                          through it"
                             .to_owned(),
                     );
+                }
+                if one.member.principal_type == Some(1) {
+                    let left: Vec<Assignment> = found
+                        .given
+                        .iter()
+                        .cloned()
+                        .map(|mut other| {
+                            if other.member.id == one.member.id {
+                                other.roles.retain(|held| held.id != role.id);
+                            }
+                            other
+                        })
+                        .collect();
+                    let loser = Loser {
+                        name: named(&one.member),
+                        login: one.member.login.clone(),
+                        id: one.member.id,
+                        is_many: false,
+                    };
+                    effects
+                        .extend(other_ways::lines(env, session, &found.web, &left, &[loser]).await);
                 }
                 effects.push("To undo it, use 'spo access grant'".to_owned());
                 warn_of(&mut warnings, &one.member);

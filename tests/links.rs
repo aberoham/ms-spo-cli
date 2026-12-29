@@ -864,3 +864,105 @@ async fn a_listed_link_is_gone_only_when_graph_says_so() {
         .expect(1);
     assert!(run.stdout().contains("1 of 1 links"), "{}", run.stdout());
 }
+
+/// The plan for a link says who still gets in without it, and leaves out the
+/// link that goes.
+#[tokio::test]
+async fn revoking_a_link_says_who_keeps_access() {
+    use ms_spo_cli::model::access::Assignment;
+    use ms_spo_cli::model::group::Member;
+    const API: &str = "/sites/finance/_api/web";
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    let gone = "00000000-0000-4000-8000-000000000009";
+    let person = |login: Option<&str>, email: &str| json!({"siteUser": {"loginName": login, "email": email, "displayName": email}});
+    let login = |name: &str| format!("i:0#.f|membership|{name}@contoso.example");
+    let mut there = link(gone, "view", "users");
+    there["grantedToIdentitiesV2"] = json!([
+        person(Some(&login("sam")), "sam@contoso.example"),
+        {"siteUser": {"id": "12", "email": "kim@contoso.example"}},
+        person(None, "lee@contoso.example"),
+        person(Some("i:0#.f|membership|pat_fabrikam.example#ext#@contoso.example"), "pat@fabrikam.example"),
+        {"group": {"displayName": "Sales"}},
+    ]);
+    harness.json(GRAPH, &one(gone), there).await;
+    let file = OWN.split_once('?').unwrap().0;
+    let given = |id: u32, title: &str, login: &str, kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": 2, "Name": "Read", "RoleTypeKind": 2}]})
+    };
+    let name = format!("SharingLinks.00000000-0000-4000-8000-000000000008.Flexible.{gone}");
+    let assignments = json!({"value": [
+        given(7, &name, &name, 8),
+        given(5, "Visitors", "Visitors", 8),
+        given(6, "Everyone", "c:0(.s|true", 4),
+    ]});
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let target =
+        format!("{file}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
+    harness.json(TENANT, &target, assignments).await;
+    let user = |id: u32, name: &str| {
+        json!({"Id": id, "Title": name, "Email": format!("{name}@contoso.example"),
+               "LoginName": login(name), "PrincipalType": 1, "IsSiteAdmin": id == 1})
+    };
+    let target = format!(
+        "{API}/siteusers?$select={}&$filter=IsSiteAdmin%20eq%20true",
+        Member::SELECT
+    );
+    harness
+        .json(TENANT, &target, json!({"value": [user(1, "alex")]}))
+        .await;
+    let select: Vec<String> = Member::SELECT
+        .split(',')
+        .map(|name| format!("Users%2F{name}"))
+        .collect();
+    // Only the group that stays is asked for.
+    let target = format!(
+        "{API}/sitegroups?$select=Id,{}&$expand=Users&$filter=Id%20eq%205",
+        select.join(",")
+    );
+    let groups = json!({"value": [{"Id": 5, "Users": [user(12, "kim"), user(13, "lee")]}]});
+    harness.json(TENANT, &target, groups).await;
+    let args = ["link", "revoke", FILE, "--id", gone, "--dry-run", "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    for said in [
+        "sam@contoso.example keeps access here: Read, given to everyone",
+        "kim@contoso.example keeps access here: Read, through the group \\\"Visitors\\\"",
+        "pat@fabrikam.example keeps access here is not known: access was given to everyone",
+        "lee@contoso.example keeps access here is not known: Microsoft Graph did not say which",
+        "Whether Sales keeps access here is not known: it is a group",
+    ] {
+        assert!(effects.contains(said), "{said}\n{effects}");
+    }
+    assert!(!effects.contains("another link"), "{effects}");
+}
+
+/// Whom to warn before many links go.
+#[tokio::test]
+async fn the_plan_for_listed_links_counts_them_by_person() {
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    let sam = json!({"user": {"email": "sam@contoso.example", "displayName": "Sam Rivera"}});
+    let same = json!({"user": {"email": "Sam@contoso.example"},
+                      "siteUser": {"loginName": "i:0#.f|membership|sam@contoso.example"}});
+    let login = json!({"siteUser": {"loginName": "i:0#.f|membership|sam@contoso.example"}});
+    // Two people who had one address, one after the other.
+    let pat = |id: &str| json!({"siteUser": {"id": id, "displayName": "Pat", "email": "pat@contoso.example"}});
+    for (id, people) in [
+        ("L1", json!([pat("1"), sam, same])),
+        ("L2", json!([login, pat("2")])),
+    ] {
+        let mut there = link(id, "view", "users");
+        there["grantedToIdentitiesV2"] = people;
+        harness.json(GRAPH, &one(id), there).await;
+    }
+    let file = report(&harness, &["L1", "L2"]);
+    let args = ["link", "revoke-listed", &file, "--dry-run", "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    let said = "they are named: Sam@contoso.example on 2, \
+                pat@contoso.example on 1, pat@contoso.example on 1. Whether";
+    assert!(effects.contains(said), "{effects}");
+}

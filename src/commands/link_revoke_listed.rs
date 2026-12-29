@@ -1,6 +1,6 @@
 //! `link revoke-listed`: ends the links that a report names, under one plan.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use clap::Args;
@@ -14,7 +14,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::http::WriteAnswer;
-use crate::model::link::Link;
+use crate::model::link::{Link, Person};
 use crate::model::wire::Item;
 use crate::output::OutputOptions;
 use crate::path::Typed;
@@ -178,6 +178,13 @@ impl Listed {
             if found.len() == 1 { "link" } else { "links" }
         )];
         effects.extend(found.iter().map(One::effect));
+        if found.len() > 1 {
+            effects.extend(by_person(
+                found
+                    .iter()
+                    .map(|one| (one.item.site_url.as_deref(), &*one.link.people)),
+            ));
+        }
         let mut warnings: Vec<String> = found.iter().flat_map(|one| unseen(&one.item)).collect();
         if !missing.is_empty() {
             warnings.push(format!(
@@ -360,6 +367,92 @@ async fn find(env: &mut Env, session: &Session, path: &str, id: &str) -> Result<
         link_id: id.to_owned(),
         item,
         link,
+    })
+}
+
+/// What tells somebody from others: of each kind, what is known.
+type Known = BTreeMap<String, BTreeSet<String>>;
+
+/// Whether two are one person. An address can pass to another, so it only
+/// counts where nothing else speaks against it.
+fn are_one(one: &Known, other: &Known) -> bool {
+    let mut same = false;
+    for (kind, values) in one {
+        let Some(others) = other.get(kind) else {
+            continue;
+        };
+        if !values.is_disjoint(others) {
+            same = true;
+        } else if kind != "email" {
+            return false;
+        }
+    }
+    same
+}
+
+/// Whom to warn, those with the most links first.
+fn by_person<'a>(links: impl Iterator<Item = (Option<&'a str>, &'a [Person])>) -> Option<String> {
+    struct Named {
+        // Whatever tells them from others. One link can name the email of
+        // somebody, and another the login.
+        known: Known,
+        shown: String,
+        links: BTreeSet<usize>,
+    }
+    let mut named: Vec<Named> = Vec::new();
+    for (link, (site, people)) in links.enumerate() {
+        for person in people {
+            let Some(shown) = person.shown() else {
+                continue;
+            };
+            let known = [
+                ("email".to_owned(), &person.email),
+                ("login".to_owned(), &person.login),
+                ("directory".to_owned(), &person.ids[0]),
+                // It counts only on that site.
+                (format!("site {}", site.unwrap_or_default()), &person.ids[1]),
+            ];
+            let mut one = Named {
+                known: known
+                    .into_iter()
+                    .filter_map(|(kind, value)| {
+                        Some((kind, BTreeSet::from([value.as_ref()?.to_lowercase()])))
+                    })
+                    .collect(),
+                shown,
+                links: BTreeSet::from([link]),
+            };
+            // They can be the missing piece between two that seemed different.
+            // A name alone tells nobody from a namesake.
+            while let Some(at) = named
+                .iter()
+                .position(|other| are_one(&other.known, &one.known))
+            {
+                let other = named.remove(at);
+                for (kind, values) in other.known {
+                    one.known.entry(kind).or_default().extend(values);
+                }
+                one.links.extend(other.links);
+                one.shown = other.shown;
+            }
+            named.push(one);
+        }
+    }
+    let mut named: Vec<(String, usize)> = named
+        .into_iter()
+        .map(|one| (one.shown, one.links.len()))
+        .collect();
+    named.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let named: Vec<String> = named
+        .into_iter()
+        .map(|(who, count)| format!("{who} on {count}"))
+        .collect();
+    (!named.is_empty()).then(|| {
+        format!(
+            "By person, on how many of these links they are named: {}. Whether they keep access in \
+             another way was not looked up",
+            named.join(", ")
+        )
     })
 }
 
