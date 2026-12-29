@@ -434,10 +434,8 @@ async fn a_refused_app_is_told_of_permissions_and_not_of_roles() {
         mount_root(&harness).await;
         login(&harness, &["--access", "admin-read"]).await.expect(0);
         harness
-            .on_write(
-                ADMIN,
-                "/_api/SPO.Tenant/GetDeletedSitePropertiesFromSharePoint",
-                &json!({"startIndex": "0"}),
+            .on_sites(
+                &bin_of_sites("0"),
                 sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
             )
             .await;

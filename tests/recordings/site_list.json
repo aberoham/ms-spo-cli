@@ -1,0 +1,99 @@
+[
+ {
+  "args": [
+   "site",
+   "list",
+   "--json"
+  ],
+  "files": {},
+  "account": "alex.wilber@contoso.example",
+  "exit": 0,
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "reasons": []
+   },
+   "results": [
+    {
+     "createdAt": "2026-12-29T05:41:06Z",
+     "description": null,
+     "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
+     "personal": null,
+     "title": "Communication site",
+     "webUrl": "https://contoso.sharepoint.com"
+    }
+   ]
+  },
+  "exchanges": [
+   {
+    "method": "GET",
+    "host": "graph.microsoft.com",
+    "target": "/v1.0/sites?search=*",
+    "status": 200,
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites",
+      "value": [
+       {
+        "createdDateTime": "2026-12-29T05:41:06Z",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000a,00000000-0000-4000-8000-00000000000b",
+        "lastModifiedDateTime": "2026-12-25T03:00:34Z",
+        "name": "contoso.sharepoint.com",
+        "webUrl": "https://contoso.sharepoint.com",
+        "displayName": "Communication site",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        }
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "args": [
+   "site",
+   "list",
+   "live",
+   "--json"
+  ],
+  "files": {},
+  "account": "alex.wilber@contoso.example",
+  "exit": 0,
+  "stdout": {
+   "count": 0,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "reasons": []
+   },
+   "results": []
+  },
+  "exchanges": [
+   {
+    "method": "GET",
+    "host": "graph.microsoft.com",
+    "target": "/v1.0/sites?search=live",
+    "status": 200,
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites",
+      "value": []
+     }
+    }
+   }
+  ]
+ }
+]

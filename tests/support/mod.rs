@@ -331,6 +331,24 @@ impl Harness {
             .await;
     }
 
+    /// Answers for one page of a list of sites, which is asked for with
+    /// exactly the body of `route`. `tests/routes.rs` pins its text.
+    pub async fn on_sites(&self, route: &ms_spo_cli::routes::ReadPost, response: ResponseTemplate) {
+        let target = "/_vti_bin/client.svc/ProcessQuery".to_owned();
+        self.writes
+            .lock()
+            .unwrap()
+            .push((ADMIN.to_owned(), target.clone()));
+        let body = route.body().as_str().unwrap().to_owned();
+        Mock::given(method("POST"))
+            .and(Exactly(target))
+            .and(header("content-type", "text/xml"))
+            .and(move |request: &Request| request.body == body.as_bytes())
+            .respond_with(response)
+            .mount(&self.admin)
+            .await;
+    }
+
     /// Answers a `PATCH` with exactly this body, which has to pin this
     /// version, and lets a run send it.
     pub async fn on_patch(
@@ -964,4 +982,33 @@ pub async fn mount_free_name(harness: &Harness, name: &str) {
             graph_error(404, "itemNotFound"),
         )
         .await;
+}
+
+/// One page of a list of sites, as the older client protocol sends it, with
+/// the start of the next page. `null` ends the list.
+pub fn sites_page(sites: impl Into<Value>, next: impl Into<Value>) -> ResponseTemplate {
+    json_response(
+        200,
+        json!([
+            {"SchemaVersion": "15.0.0.0", "ErrorInfo": null}, 2, {"IsNull": false}, 4,
+            {"IsNull": false}, 5,
+            {"NextStartIndex": -1, "NextStartIndexFromSharePoint": next.into(),
+             "_Child_Items_": sites.into()}
+        ]),
+    )
+}
+
+/// The page of the tenant's sites that starts here.
+pub fn all_sites(with_onedrive: bool, start: &str) -> ms_spo_cli::routes::ReadPost {
+    ms_spo_cli::routes::ReadPost::Sites {
+        with_onedrive,
+        start: start.to_owned(),
+    }
+}
+
+/// The same for the deleted sites.
+pub fn bin_of_sites(start: &str) -> ms_spo_cli::routes::ReadPost {
+    ms_spo_cli::routes::ReadPost::DeletedSites {
+        start: start.to_owned(),
+    }
 }

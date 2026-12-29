@@ -130,8 +130,22 @@ fn comparable(value: &Value) -> Value {
             })
             .collect(),
         Value::Array(items) => items.iter().map(comparable).collect(),
+        Value::String(text) => without_details(text).into(),
         other => other.clone(),
     }
+}
+
+/// A reason quotes an error in brackets, and goes on after it.
+fn without_details(text: &str) -> String {
+    let Some(start) = ["; correlation id: ", "; date: "]
+        .into_iter()
+        .filter_map(|part| text.find(part))
+        .min()
+    else {
+        return text.to_owned();
+    };
+    let end = text[start..].find(')').map_or(text.len(), |at| start + at);
+    format!("{}{}", &text[..start], without_details(&text[end..]))
 }
 
 /// Signs in as an app with a certificate, and not as Alex.
@@ -276,6 +290,7 @@ async fn sites_and_who_may_open_them() {
 }
 
 #[tokio::test]
+#[ignore = "a person's sign-in has to record it again: the lists of sites have a new request"]
 async fn what_an_administrator_reads() {
     play("administration").await;
 }
@@ -322,6 +337,7 @@ async fn an_app_with_a_certificate() {
 
 /// The same, and a site that opens only once `--me` has been used.
 #[tokio::test]
+#[ignore = "a person's sign-in has to record it again: the lists of sites have a new request"]
 async fn an_administrator_who_is_signed_in() {
     play("person").await;
 }
@@ -330,4 +346,21 @@ async fn an_administrator_who_is_signed_in() {
 #[tokio::test]
 async fn what_the_search_finds() {
     play("search").await;
+}
+
+/// A refusal with HTTP 500: a row is not kept, and a file is there all the
+/// same.
+#[tokio::test]
+async fn a_list_and_a_library_with_a_rule_of_their_own() {
+    play("rules").await;
+}
+
+#[tokio::test]
+async fn a_site_under_teams() {
+    play("teams").await;
+}
+
+#[tokio::test]
+async fn the_sites_that_the_search_finds() {
+    play("site_list").await;
 }

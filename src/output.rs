@@ -234,16 +234,21 @@ pub fn write_fields(mut writer: impl Write, fields: &[(&str, String)]) -> Result
     Ok(())
 }
 
-/// The failure document: `{"error": {"code", "status", "message"}}`.
+/// The failure document: `{"error": {"code", "status", "message"}}`, and
+/// `retryAfterSeconds` when the server asked for a wait.
 pub fn error_value(error: &SpoError) -> Value {
     let (code, status) = error.metadata();
-    json!({
+    let mut value = json!({
         "error": {
             "code": code,
             "status": status,
             "message": error.to_string(),
         }
-    })
+    });
+    if let Some(seconds) = error.retry_after_seconds() {
+        value["error"]["retryAfterSeconds"] = seconds.into();
+    }
+    value
 }
 
 /// `error_value` for `--wrap-untrusted`. A message can quote a name or what

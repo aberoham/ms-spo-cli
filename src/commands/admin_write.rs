@@ -548,11 +548,7 @@ fn xml(text: &str) -> Result<String> {
             "an address or a login name holds a control character",
         ));
     }
-    Ok(text
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;"))
+    Ok(crate::routes::xml(text))
 }
 
 /// The request that Microsoft's client libraries send for
@@ -614,7 +610,12 @@ async fn deleted_at(
     session: &Session,
     address: &str,
 ) -> Result<(Vec<Value>, Option<String>)> {
-    let (all, short) = admin::deleted_sites(&session.transport, &mut env.stderr).await?;
+    let (all, mut short) = admin::deleted_sites(&session.transport, &mut env.stderr).await?;
+    let nameless = all.iter().filter(|site| deleted_site(site).is_none());
+    let nameless = nameless.count();
+    if nameless > 0 && short.is_none() {
+        short = Some(format!("{nameless} deleted sites came without an address"));
+    }
     let here = all
         .iter()
         .filter_map(deleted_site)
@@ -1260,6 +1261,13 @@ impl Run<'_> {
         };
         let (sites, short) = deleted_at(env, session, &address).await?;
         let entry = match sites.as_slice() {
+            // Only its address can be sent, so a second one must not be hidden.
+            [_] if short.is_some() => {
+                return refuse(&format!(
+                    "another deleted site may have that address: {}",
+                    short.unwrap_or_default()
+                ))
+            }
             [one] => one.clone(),
             [] => {
                 return refuse(&match short {
@@ -1298,12 +1306,7 @@ impl Run<'_> {
                          belongs to a group"
                     ),
                 ],
-                // Only its address can be sent. Two should not be able to have
-                // the same: SharePoint makes no site where a deleted one was.
-                warnings: short
-                    .iter()
-                    .map(|short| format!("another deleted site may have that address: {short}"))
-                    .collect(),
+                warnings: Vec::new(),
                 preflight: vec![
                     format!("it was deleted at {}", word(&entry["deletedAt"])),
                     "no site has that address now".to_owned(),
@@ -1311,11 +1314,15 @@ impl Run<'_> {
             },
         )?;
         let again = async |env: &mut Env| {
-            let (sites, _) = deleted_at(env, session, &address)
+            let (sites, short) = deleted_at(env, session, &address)
                 .await
                 .map_err(nothing_sent)?;
             taken(&find(env, session, &address).await.map_err(nothing_sent)?)?;
             match sites.as_slice() {
+                _ if short.is_some() => refuse(&format!(
+                    "another deleted site may have that address: {}",
+                    short.unwrap_or_default()
+                )),
                 [one] if one["id"] == entry["id"] && one["deletedAt"] == entry["deletedAt"] => {
                     Ok(())
                 }

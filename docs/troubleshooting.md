@@ -38,6 +38,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `NotFoundOrHidden` | It does not exist, or SharePoint hides it from you. The answer is the same | Check the path. Ask the owner whether you have access |
 | `PersonNotFound` | Nobody has the sign-in address or login name that you gave, or more than one has it | Check the address. A guest has a login name of another form: `spo group members` shows it |
 | `AccessDenied` | Refused. The message lists the causes that fit | `spo doctor --site <site>` |
+| `Throttled` | HTTP 429: too many requests in a short time. `retryAfterSeconds` has the wait that the server asked for, if it named one. `spo` waits by itself for up to 60 seconds, twice | Wait that long. Run fewer commands at once: they do not know of each other's waits, and the administration allows few. `admin site list` gives in a few requests what `admin site get` for every site gives in thousands |
 | `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
 | `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |
 | `LinkNeedsRedeeming` | The sharing link has to be accepted first, or it is gone | Use the file's own address. Opening the link in a browser accepts it, which can give you lasting access |
@@ -52,6 +53,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
 | `TargetExists` | The local file exists | `--force` replaces it |
 | `AlreadyExists` | Something in SharePoint has that name, or the person already has that membership or role. Nothing was changed | For a name, choose another. `file upload --replace` adds a version to a file |
+| `RefusedByRule` | The list or library has a rule, a formula in its validation settings, that refuses the values or the file. A row is then not saved. A file can be there all the same: whole after a copy, and empty after an upload. The command then exits 4 | Look at the rule in the settings of the list or library. Look for the file before you try again |
 | `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was changed | Answer `y`, or add `--yes` |
 | `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was changed | Compare it with the plan that was approved |
 | `DigestRequired` | The change can affect everybody on a site or in the tenant, and `--yes` alone is not enough. Nothing was changed | Look at the plan with `--dry-run`, then repeat the command with `--yes --expect-digest <digest>`, or run it in a terminal and type what it asks for |

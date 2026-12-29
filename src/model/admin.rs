@@ -117,6 +117,7 @@ pub fn listed_site(site: &Value) -> Option<(Value, Vec<&'static str>)> {
         "sensitivityLabel": read.id("SensitivityLabel").or_else(|| read.id("SensitivityLabel2")),
         "groupId": read.id("GroupId"),
         "hubSiteId": read.id("HubSiteId"),
+        "createdAt": read.text("CreatedTime"),
         "lastContentModified": read.text("LastContentModifiedDate"),
     });
     Some((shown, read.odd))

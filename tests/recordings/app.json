@@ -21,7 +21,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000b,00000000-0000-4000-8000-00000000000c",
-      "lastModifiedDateTime": "2026-12-29T07:02:52Z",
+      "lastModifiedDateTime": "2026-12-29T15:43:16Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -78,7 +78,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000b;639341245761730000;1458441640"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000b;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -685,94 +685,129 @@
        },
        {
         "Description": "This is a sharing link group.",
+        "Id": 40,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000000e.OrganizationView.00000000-0000-4000-8000-00000000000f"
+       },
+       {
+        "Description": "This is a sharing link group.",
         "Id": 38,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000000e.Flexible.00000000-0000-4000-8000-00000000000f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001a.Flexible.00000000-0000-4000-8000-00000000001b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 37,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000000e.OrganizationEdit.00000000-0000-4000-8000-00000000001a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001a.OrganizationEdit.00000000-0000-4000-8000-00000000001c"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 41,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001d.OrganizationView.00000000-0000-4000-8000-00000000001e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 16,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001b.Flexible.00000000-0000-4000-8000-00000000001c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001f.Flexible.00000000-0000-4000-8000-00000000002a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 14,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001b.OrganizationEdit.00000000-0000-4000-8000-00000000001d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001f.OrganizationEdit.00000000-0000-4000-8000-00000000002b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001e.Flexible.00000000-0000-4000-8000-00000000001f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002c.Flexible.00000000-0000-4000-8000-00000000002d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000001e.OrganizationEdit.00000000-0000-4000-8000-00000000002a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002c.OrganizationEdit.00000000-0000-4000-8000-00000000002e"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 42,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002f.OrganizationView.00000000-0000-4000-8000-00000000003a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002b.Flexible.00000000-0000-4000-8000-00000000002c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003b.Flexible.00000000-0000-4000-8000-00000000003c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002b.OrganizationEdit.00000000-0000-4000-8000-00000000002d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003b.OrganizationEdit.00000000-0000-4000-8000-00000000003d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 24,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002e.Flexible.00000000-0000-4000-8000-00000000002f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003e.Flexible.00000000-0000-4000-8000-00000000003f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 23,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000002e.OrganizationEdit.00000000-0000-4000-8000-00000000003a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003e.OrganizationEdit.00000000-0000-4000-8000-00000000004a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 32,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003b.Flexible.00000000-0000-4000-8000-00000000003c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004b.Flexible.00000000-0000-4000-8000-00000000004c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 31,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003b.OrganizationEdit.00000000-0000-4000-8000-00000000003d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004b.OrganizationEdit.00000000-0000-4000-8000-00000000004d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 35,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000003e.OrganizationView.00000000-0000-4000-8000-00000000003f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004e.OrganizationView.00000000-0000-4000-8000-00000000004f"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 45,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.Flexible.00000000-0000-4000-8000-00000000005b"
+       },
+       {
+        "Description": "This is a sharing link group.",
+        "Id": 44,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationEdit.00000000-0000-4000-8000-00000000005c"
        }
       ]
      }
@@ -784,7 +819,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 18,
+   "count": 23,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -828,94 +863,129 @@
     },
     {
      "description": "This is a sharing link group.",
+     "id": 40,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000000e.OrganizationView.00000000-0000-4000-8000-00000000000f"
+    },
+    {
+     "description": "This is a sharing link group.",
      "id": 38,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000000e.Flexible.00000000-0000-4000-8000-00000000000f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001a.Flexible.00000000-0000-4000-8000-00000000001b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 37,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000000e.OrganizationEdit.00000000-0000-4000-8000-00000000001a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001a.OrganizationEdit.00000000-0000-4000-8000-00000000001c"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 41,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001d.OrganizationView.00000000-0000-4000-8000-00000000001e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 16,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000001b.Flexible.00000000-0000-4000-8000-00000000001c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001f.Flexible.00000000-0000-4000-8000-00000000002a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 14,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000001b.OrganizationEdit.00000000-0000-4000-8000-00000000001d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000001f.OrganizationEdit.00000000-0000-4000-8000-00000000002b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000001e.Flexible.00000000-0000-4000-8000-00000000001f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002c.Flexible.00000000-0000-4000-8000-00000000002d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000001e.OrganizationEdit.00000000-0000-4000-8000-00000000002a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002c.OrganizationEdit.00000000-0000-4000-8000-00000000002e"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 42,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000002f.OrganizationView.00000000-0000-4000-8000-00000000003a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000002b.Flexible.00000000-0000-4000-8000-00000000002c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000003b.Flexible.00000000-0000-4000-8000-00000000003c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000002b.OrganizationEdit.00000000-0000-4000-8000-00000000002d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000003b.OrganizationEdit.00000000-0000-4000-8000-00000000003d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 24,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000002e.Flexible.00000000-0000-4000-8000-00000000002f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000003e.Flexible.00000000-0000-4000-8000-00000000003f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 23,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000002e.OrganizationEdit.00000000-0000-4000-8000-00000000003a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000003e.OrganizationEdit.00000000-0000-4000-8000-00000000004a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 32,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000003b.Flexible.00000000-0000-4000-8000-00000000003c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004b.Flexible.00000000-0000-4000-8000-00000000004c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 31,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000003b.OrganizationEdit.00000000-0000-4000-8000-00000000003d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004b.OrganizationEdit.00000000-0000-4000-8000-00000000004d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 35,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000003e.OrganizationView.00000000-0000-4000-8000-00000000003f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004e.OrganizationView.00000000-0000-4000-8000-00000000004f"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 45,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.Flexible.00000000-0000-4000-8000-00000000005b"
+    },
+    {
+     "description": "This is a sharing link group.",
+     "id": 44,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationEdit.00000000-0000-4000-8000-00000000005c"
     }
    ]
   }
@@ -944,7 +1014,7 @@
        "childCount": 5
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-29T07:02:52Z",
+      "lastModifiedDateTime": "2026-12-29T15:43:16Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -953,7 +1023,7 @@
       "root": {},
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -986,7 +1056,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "etag": "\"{00000000-0000-4000-8000-00000000004A},1\"",
+     "etag": "\"{00000000-0000-4000-8000-00000000005D},1\"",
      "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0002')"
     },
     "host": "graph.microsoft.com",
@@ -1004,7 +1074,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004A},1\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005D},1\"",
       "commentSettings": {
        "commentingDisabled": {
         "isDisabled": false
@@ -1012,18 +1082,18 @@
       },
       "createdBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T07:02:59Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004A},1\"",
+      "createdDateTime": "2026-12-29T15:45:35Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005D},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T07:02:59Z",
-       "lastModifiedDateTime": "2026-12-29T07:02:59Z"
+       "createdDateTime": "2026-12-29T15:45:35Z",
+       "lastModifiedDateTime": "2026-12-29T15:45:35Z"
       },
       "folder": {
        "childCount": 0
@@ -1031,14 +1101,14 @@
       "id": "01MADEUPITEM0002",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:02:59Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:35Z",
       "name": "app",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1047,7 +1117,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1073,23 +1143,23 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
-      "createdDateTime": "2026-12-29T07:02:59Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
+      "createdDateTime": "2026-12-29T15:45:35Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
       "folder": {
        "childCount": 0
       },
       "id": "01MADEUPITEM0002",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:02:59Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:35Z",
       "name": "app",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1099,7 +1169,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1108,8 +1178,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "77",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+       "listItemId": "131",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1160,11 +1230,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-29T07:02:59Z",
+     "createdAt": "2026-12-29T15:45:35Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-29T07:02:59Z",
+     "lastModifiedAt": "2026-12-29T15:45:35Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "app",
@@ -1196,23 +1266,23 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
-      "createdDateTime": "2026-12-29T07:02:59Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
+      "createdDateTime": "2026-12-29T15:45:35Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
       "folder": {
        "childCount": 0
       },
       "id": "01MADEUPITEM0002",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:02:59Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:35Z",
       "name": "app",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1222,7 +1292,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1231,8 +1301,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "77",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+       "listItemId": "131",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1282,11 +1352,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-29T07:18:00.343Z",
+      "expirationDateTime": "2026-12-29T16:00:37.056Z",
       "nextExpectedRanges": [
        "0-"
       ],
-      "uploadUrl": "https://contoso.sharepoint.com/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid='00000000-0000-4000-8000-00000000004d'&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
+      "uploadUrl": "https://contoso.sharepoint.com/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid='00000000-0000-4000-8000-00000000006a'&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
      }
     },
     "status": 200,
@@ -1306,21 +1376,21 @@
     },
     "response": {
      "json": {
-      "@content.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000004c&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
-      "@content.downloadUrlNoAuth": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000004c&Translate=false&ApiVersion=2.0",
+      "@content.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000005f&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
+      "@content.downloadUrlNoAuth": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000005f&Translate=false&ApiVersion=2.0",
       "@odata.context": "https://contoso.sharepoint.com/sites/spo-live/_api/v2.0/$metadata#items/$entity",
-      "cTag": "\"c:{00000000-0000-4000-8000-00000000004C},2\"",
+      "cTag": "\"c:{00000000-0000-4000-8000-00000000005F},2\"",
       "createdBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T07:03:00Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+      "createdDateTime": "2026-12-29T15:45:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -1331,21 +1401,21 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T07:03:00Z",
-       "lastModifiedDateTime": "2026-12-29T07:03:01Z"
+       "createdDateTime": "2026-12-29T15:45:37Z",
+       "lastModifiedDateTime": "2026-12-29T15:45:37Z"
       },
       "id": "01MADEUPITEM0003",
       "isAuthoritative": false,
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1366,7 +1436,7 @@
      }
     },
     "status": 201,
-    "target": "/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid=%2700000000-0000-4000-8000-00000000004d%27&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
+    "target": "/sites/spo-live/_api/v2.0/drives/b!made-up-drive-01/items/01MADEUPITEM0003/uploadSession?guid=%2700000000-0000-4000-8000-00000000006a%27&overwrite=False&rename=False&dc=0&tempauth=canary-tempauth-recorded"
    },
    {
     "headers": {
@@ -1377,9 +1447,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
-      "createdDateTime": "2026-12-29T07:03:00Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
+      "createdDateTime": "2026-12-29T15:45:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -1390,14 +1460,14 @@
       "id": "01MADEUPITEM0003",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1407,7 +1477,7 @@
        "path": "/drives/b!made-up-drive-01/root:/app",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1416,8 +1486,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "78",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004c",
+       "listItemId": "132",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005f",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1479,11 +1549,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-29T07:03:00Z",
+     "createdAt": "2026-12-29T15:45:37Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-29T07:03:01Z",
+     "lastModifiedAt": "2026-12-29T15:45:37Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "a.txt",
@@ -1513,23 +1583,23 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
-      "createdDateTime": "2026-12-29T07:02:59Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
+      "createdDateTime": "2026-12-29T15:45:35Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
       "folder": {
        "childCount": 1
       },
       "id": "01MADEUPITEM0002",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:02:59Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:35Z",
       "name": "app",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1539,7 +1609,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1548,8 +1618,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "77",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+       "listItemId": "131",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1573,9 +1643,9 @@
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
       "value": [
        {
-        "@odata.etag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
-        "createdDateTime": "2026-12-29T07:03:00Z",
-        "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+        "@odata.etag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
+        "createdDateTime": "2026-12-29T15:45:37Z",
+        "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
         "file": {
          "fileExtension": ".txt",
          "hashes": {
@@ -1586,14 +1656,14 @@
         "id": "01MADEUPITEM0003",
         "lastModifiedBy": {
          "application": {
-          "displayName": "Microsoft Graph",
+          "displayName": "Another",
           "id": "00000000-0000-4000-8000-00000000000a"
          },
          "user": {
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+        "lastModifiedDateTime": "2026-12-29T15:45:37Z",
         "name": "a.txt",
         "parentReference": {
          "driveId": "b!made-up-drive-01",
@@ -1603,7 +1673,7 @@
          "path": "/drives/b!made-up-drive-01/root:/app",
          "sharepointIds": {
           "listId": "00000000-0000-4000-8000-00000000000d",
-          "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+          "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
           "siteId": "00000000-0000-4000-8000-00000000000b",
           "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
           "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1612,8 +1682,8 @@
         },
         "sharepointIds": {
          "listId": "00000000-0000-4000-8000-00000000000d",
-         "listItemId": "78",
-         "listItemUniqueId": "00000000-0000-4000-8000-00000000004c",
+         "listItemId": "132",
+         "listItemUniqueId": "00000000-0000-4000-8000-00000000005f",
          "siteId": "00000000-0000-4000-8000-00000000000b",
          "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
          "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1641,11 +1711,11 @@
    "results": [
     {
      "childCount": null,
-     "createdAt": "2026-12-29T07:03:00Z",
+     "createdAt": "2026-12-29T15:45:37Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-29T07:03:01Z",
+     "lastModifiedAt": "2026-12-29T15:45:37Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "a.txt",
@@ -1679,9 +1749,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
-      "createdDateTime": "2026-12-29T07:03:00Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
+      "createdDateTime": "2026-12-29T15:45:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -1692,14 +1762,14 @@
       "id": "01MADEUPITEM0003",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1709,7 +1779,7 @@
        "path": "/drives/b!made-up-drive-01/root:/app",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1718,8 +1788,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "78",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004c",
+       "listItemId": "132",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005f",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1822,7 +1892,7 @@
          "user": {
           "displayName": "Alex Wilber",
           "email": "alex.wilber@contoso.example",
-          "id": "00000000-0000-4000-8000-00000000004f"
+          "id": "00000000-0000-4000-8000-00000000006c"
          }
         },
         "grantedToV2": {
@@ -1836,7 +1906,7 @@
           "@odata.type": "#microsoft.graph.sharePointIdentity",
           "displayName": "Alex Wilber",
           "email": "alex.wilber@contoso.example",
-          "id": "00000000-0000-4000-8000-00000000004f"
+          "id": "00000000-0000-4000-8000-00000000006c"
          }
         },
         "id": "aTowIy5mfG1lbWJlcnNoaXB8YWxleC53aWxiZXJAY29udG9zby5leGFtcGxl",
@@ -1849,7 +1919,7 @@
        {
         "grantedToIdentities": [],
         "grantedToIdentitiesV2": [],
-        "id": "00000000-0000-4000-8000-00000000004c",
+        "id": "00000000-0000-4000-8000-00000000005f",
         "link": {
          "scope": "existingAccess",
          "type": "unknown",
@@ -1874,9 +1944,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
-      "createdDateTime": "2026-12-29T07:03:00Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
+      "createdDateTime": "2026-12-29T15:45:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -1887,14 +1957,14 @@
       "id": "01MADEUPITEM0003",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1904,7 +1974,7 @@
        "path": "/drives/b!made-up-drive-01/root:/app",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -1913,8 +1983,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "78",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004c",
+       "listItemId": "132",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005f",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -1930,7 +2000,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0003')/permissions('00000000-0000-4000-8000-00000000004e')"
+     "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0003')/permissions('00000000-0000-4000-8000-00000000006b')"
     },
     "host": "graph.microsoft.com",
     "method": "POST",
@@ -1948,7 +2018,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.permission",
       "hasPassword": false,
-      "id": "00000000-0000-4000-8000-00000000004e",
+      "id": "00000000-0000-4000-8000-00000000006b",
       "link": {
        "preventsDownload": false,
        "scope": "organization",
@@ -1976,7 +2046,7 @@
       "grantedToIdentities": [],
       "grantedToIdentitiesV2": [],
       "hasPassword": false,
-      "id": "00000000-0000-4000-8000-00000000004e",
+      "id": "00000000-0000-4000-8000-00000000006b",
       "link": {
        "preventsDownload": false,
        "scope": "organization",
@@ -1990,7 +2060,7 @@
      }
     },
     "status": 200,
-    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0003/permissions/00000000-0000-4000-8000-00000000004e"
+    "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0003/permissions/00000000-0000-4000-8000-00000000006b"
    }
   ],
   "exit": 0,
@@ -2013,7 +2083,7 @@
       "type": "view"
      },
      "command": "link create",
-     "digest": "7ec5ad2be41dc864e65c15c731d1116712a49c953830fe653b58e97298216e8b",
+     "digest": "ed966f6566e8e6513534c0ff2d8d30062489b56b1e2c6087e3d7bafe1bf343b6",
      "effects": [
       "Makes a link that lets anyone signed in to your organisation who has the link read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app/a.txt",
       "The link has no end, unless your organisation sets one",
@@ -2029,7 +2099,7 @@
       "the file is there, in the site https://contoso.sharepoint.com/sites/spo-live"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+     "version": "\"{00000000-0000-4000-8000-00000000005F},2\"",
      "warnings": []
     },
     "result": {
@@ -2037,7 +2107,7 @@
      "expiresAt": null,
      "fromAbove": null,
      "hasPassword": false,
-     "id": "00000000-0000-4000-8000-00000000004e",
+     "id": "00000000-0000-4000-8000-00000000006b",
      "people": [],
      "preventsDownload": false,
      "roles": [
@@ -2068,9 +2138,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
-      "createdDateTime": "2026-12-29T07:03:00Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004C},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
+      "createdDateTime": "2026-12-29T15:45:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005F},2\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -2081,14 +2151,14 @@
       "id": "01MADEUPITEM0003",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:03:01Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -2098,7 +2168,7 @@
        "path": "/drives/b!made-up-drive-01/root:/app",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -2107,8 +2177,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "78",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004c",
+       "listItemId": "132",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005f",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -2135,7 +2205,7 @@
         "grantedToIdentities": [],
         "grantedToIdentitiesV2": [],
         "hasPassword": false,
-        "id": "00000000-0000-4000-8000-00000000004e",
+        "id": "00000000-0000-4000-8000-00000000006b",
         "link": {
          "preventsDownload": false,
          "scope": "organization",
@@ -2224,7 +2294,7 @@
          "user": {
           "displayName": "Alex Wilber",
           "email": "alex.wilber@contoso.example",
-          "id": "00000000-0000-4000-8000-00000000004f"
+          "id": "00000000-0000-4000-8000-00000000006c"
          }
         },
         "grantedToV2": {
@@ -2238,7 +2308,7 @@
           "@odata.type": "#microsoft.graph.sharePointIdentity",
           "displayName": "Alex Wilber",
           "email": "alex.wilber@contoso.example",
-          "id": "00000000-0000-4000-8000-00000000004f"
+          "id": "00000000-0000-4000-8000-00000000006c"
          }
         },
         "id": "aTowIy5mfG1lbWJlcnNoaXB8YWxleC53aWxiZXJAY29udG9zby5leGFtcGxl",
@@ -2250,7 +2320,7 @@
        {
         "grantedToIdentities": [],
         "grantedToIdentitiesV2": [],
-        "id": "00000000-0000-4000-8000-00000000004c",
+        "id": "00000000-0000-4000-8000-00000000005f",
         "link": {
          "scope": "existingAccess",
          "type": "unknown",
@@ -2311,7 +2381,7 @@
      "expiresAt": null,
      "fromAbove": null,
      "hasPassword": false,
-     "id": "00000000-0000-4000-8000-00000000004e",
+     "id": "00000000-0000-4000-8000-00000000006b",
      "people": [],
      "preventsDownload": false,
      "roles": [
@@ -2325,7 +2395,7 @@
      "expiresAt": null,
      "fromAbove": null,
      "hasPassword": null,
-     "id": "00000000-0000-4000-8000-00000000004c",
+     "id": "00000000-0000-4000-8000-00000000005f",
      "people": [],
      "preventsDownload": null,
      "roles": [
@@ -2400,13 +2470,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -2495,13 +2565,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -2604,13 +2674,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": true
      }
     },
@@ -2713,7 +2783,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "ee56a948c8571c0ddff285957685a6f888088b062da65dd19bf83c1add944661",
+     "digest": "786f89cc7b14582a150a9ca95083c65fdb501170753ca5fc503c369b2c27fd97",
      "effects": [
       "Gives the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -2730,7 +2800,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"633a4f87697fceecaf5c18e8bec254714fcc975f62a77af5a7949c1c5944ab50\"",
+     "version": "\"49adf17786b48a89f0efaeb20773ed9192c71e9a602e6efe3f44f54e3406f1db\"",
      "warnings": []
     },
     "result": {
@@ -2847,13 +2917,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": true
      }
     },
@@ -3106,13 +3176,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": true
      }
     },
@@ -3310,13 +3380,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000004a,2\""
+     "etag": "\"00000000-0000-4000-8000-00000000005d,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-00000000005a",
+      "GUID": "00000000-0000-4000-8000-00000000006d",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -3419,7 +3489,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "f5bb11593599d1caeba0f5975092d03d66e95e4c62c17ceab516da702a239b6f",
+     "digest": "549434f7d083ad2c097851a10a53996e0c7318d6281a301eb7ebdf3045885892",
      "effects": [
       "Makes the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -3437,7 +3507,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"262fb6d127019a42e7eb0973cb2f3748b1534743a53b4d423045959e45c02029\"",
+     "version": "\"f4d7f05515eec908840b936026aa68248542dbb3452bfdc3eff16c48a2d220fc\"",
      "warnings": []
     },
     "result": {
@@ -4261,23 +4331,23 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
-      "createdDateTime": "2026-12-29T07:02:59Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
+      "createdDateTime": "2026-12-29T15:45:35Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
       "folder": {
        "childCount": 1
       },
       "id": "01MADEUPITEM0002",
       "lastModifiedBy": {
        "application": {
-        "displayName": "Microsoft Graph",
+        "displayName": "Another",
         "id": "00000000-0000-4000-8000-00000000000a"
        },
        "user": {
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T07:02:59Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:35Z",
       "name": "app",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -4287,7 +4357,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000000d",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000004b",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000005e",
         "siteId": "00000000-0000-4000-8000-00000000000b",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000c"
@@ -4296,8 +4366,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000d",
-       "listItemId": "77",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000004a",
+       "listItemId": "131",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000005d",
        "siteId": "00000000-0000-4000-8000-00000000000b",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -4314,7 +4384,7 @@
     "host": "graph.microsoft.com",
     "method": "DELETE",
     "requestHeaders": {
-     "if-match": "\"{00000000-0000-4000-8000-00000000004A},2\""
+     "if-match": "\"{00000000-0000-4000-8000-00000000005D},2\""
     },
     "status": 204,
     "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002"
@@ -4353,18 +4423,18 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "folder delete",
-     "digest": "e47cc85f6c32cac5b629a3888fbb04a7e9a70c683e21554bc3d8b13fc5d654e6",
+     "digest": "d4bf1812c945e1d8966b80fa06ba504726e5d8ff456917e33edb8749b0701e88",
      "effects": [
       "Deletes the folder \"app\", https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app",
       "Everything in it is deleted too: 1 files and folders directly in it, and all that those folders hold",
       "It goes to the recycle bin of the site. It can be restored from there for 93 days, unless somebody empties the bin first"
      ],
      "host": "graph.microsoft.com",
-     "ifMatch": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+     "ifMatch": "\"{00000000-0000-4000-8000-00000000005D},2\"",
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002",
      "preflight": [
-      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-29T07:02:59Z by SharePoint App"
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-29T15:45:35Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": [
@@ -4373,11 +4443,11 @@
     },
     "result": {
      "childCount": 1,
-     "createdAt": "2026-12-29T07:02:59Z",
+     "createdAt": "2026-12-29T15:45:35Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-00000000004A},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-00000000005D},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-29T07:02:59Z",
+     "lastModifiedAt": "2026-12-29T15:45:35Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "app",
@@ -4406,7 +4476,22 @@
     "method": "GET",
     "response": {
      "json": {
-      "value": []
+      "value": [
+       {
+        "AuthorEmail": "alex.wilber@contoso.example",
+        "AuthorName": "Alex Wilber",
+        "DeletedByEmail": "",
+        "DeletedByName": "SharePoint App",
+        "DeletedDate": "2026-12-29T15:24:52Z",
+        "DirName": "sites/spo-live-2/Shared Documents/big",
+        "Id": "00000000-0000-4000-8000-00000000006e",
+        "ItemState": 1,
+        "ItemType": 1,
+        "LeafName": "temp-src.bin",
+        "Size": "26214960",
+        "Title": "temp-src.bin"
+       }
+      ]
      }
     },
     "status": 200,
@@ -4434,13 +4519,28 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 0,
+   "count": 1,
    "outcome": {
     "complete": true,
     "limited": false,
     "reasons": []
    },
-   "results": []
+   "results": [
+    {
+     "author": "Alex Wilber",
+     "authorEmail": "alex.wilber@contoso.example",
+     "deletedAt": "2026-12-29T15:24:52Z",
+     "deletedBy": "SharePoint App",
+     "deletedByEmail": null,
+     "folder": "sites/spo-live-2/Shared Documents/big",
+     "id": "00000000-0000-4000-8000-00000000006e",
+     "name": "temp-src.bin",
+     "size": 26214960,
+     "stage": 1,
+     "title": "temp-src.bin",
+     "type": "file"
+    }
+   ]
   }
  },
  {
@@ -4463,9 +4563,61 @@
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites",
       "value": [
        {
+        "createdDateTime": "2026-12-29T13:34:29Z",
+        "displayName": "Sam only",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006f,00000000-0000-4000-8000-00000000000c",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T13:34:29Z",
+        "name": "Sam only",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+       },
+       {
+        "createdDateTime": "2026-12-29T06:50:53Z",
+        "displayName": "Live team-Quiet",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007a,00000000-0000-4000-8000-00000000007b",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T06:50:53Z",
+        "name": "Live team-Quiet",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+       },
+       {
+        "createdDateTime": "2026-12-29T06:50:49Z",
+        "displayName": "Live team-Quiet",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007c,00000000-0000-4000-8000-00000000007b",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T06:50:49Z",
+        "name": "Live team-Quiet",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet"
+       },
+       {
+        "createdDateTime": "2026-12-29T07:17:49Z",
+        "displayName": "Throwaway two",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007d,00000000-0000-4000-8000-00000000000c",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T07:17:49Z",
+        "name": "Throwaway two",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-throwaway"
+       },
+       {
         "createdDateTime": "2026-12-29T06:50:27Z",
         "displayName": "Live team",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005b,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007e,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T06:50:27Z",
         "name": "Live team",
@@ -4478,7 +4630,7 @@
        {
         "createdDateTime": "2026-12-29T05:58:53Z",
         "displayName": "Live two",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005d,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008a,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:58:53Z",
         "name": "Live two",
@@ -4504,7 +4656,7 @@
        {
         "createdDateTime": "2026-12-29T05:52:05Z",
         "displayName": "SPO test B",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005e,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008b,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:52:05Z",
         "name": "SPO test B",
@@ -4517,7 +4669,7 @@
        {
         "createdDateTime": "2026-12-29T05:52:03Z",
         "displayName": "SPO test A",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005f,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008c,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:52:03Z",
         "name": "SPO test A",
@@ -4530,7 +4682,7 @@
        {
         "createdDateTime": "2026-12-29T05:51:54Z",
         "displayName": "Alex Wilber",
-        "id": "contoso-my.sharepoint.com,00000000-0000-4000-8000-00000000007b,00000000-0000-4000-8000-00000000007c",
+        "id": "contoso-my.sharepoint.com,00000000-0000-4000-8000-00000000009e,00000000-0000-4000-8000-00000000009f",
         "isPersonalSite": true,
         "lastModifiedDateTime": "2026-12-29T05:51:54Z",
         "name": "Alex Wilber",
@@ -4543,7 +4695,7 @@
        {
         "createdDateTime": "2026-12-29T05:45:08Z",
         "displayName": "All Company",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006a,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008d,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:45:08Z",
         "name": "All Company",
@@ -4556,7 +4708,7 @@
        {
         "createdDateTime": "2026-12-29T05:43:15Z",
         "displayName": "Contoso",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006b,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008e,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:43:15Z",
         "name": "Contoso",
@@ -4569,7 +4721,7 @@
        {
         "createdDateTime": "2026-12-29T05:41:41Z",
         "displayName": "Team Site",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006c,00000000-0000-4000-8000-00000000006d",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008f,00000000-0000-4000-8000-00000000009a",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:41Z",
         "name": "Team Site",
@@ -4581,7 +4733,7 @@
        },
        {
         "createdDateTime": "2026-12-29T05:41:38Z",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006e,00000000-0000-4000-8000-00000000006f",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009b,00000000-0000-4000-8000-00000000009c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:38Z",
         "root": {},
@@ -4593,7 +4745,7 @@
        {
         "createdDateTime": "2026-12-29T05:41:06Z",
         "displayName": "Communication site",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007a,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009d,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:06Z",
         "name": "Communication site",
@@ -4613,7 +4765,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 10,
+   "count": 14,
    "outcome": {
     "complete": null,
     "limited": false,
@@ -4622,16 +4774,48 @@
    },
    "results": [
     {
+     "createdAt": "2026-12-29T13:34:29Z",
+     "id": "00000000-0000-4000-8000-00000000006f",
+     "personal": false,
+     "title": "Sam only",
+     "webId": "00000000-0000-4000-8000-00000000000c",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+    },
+    {
+     "createdAt": "2026-12-29T06:50:53Z",
+     "id": "00000000-0000-4000-8000-00000000007a",
+     "personal": false,
+     "title": "Live team-Quiet",
+     "webId": "00000000-0000-4000-8000-00000000007b",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+    },
+    {
+     "createdAt": "2026-12-29T06:50:49Z",
+     "id": "00000000-0000-4000-8000-00000000007c",
+     "personal": false,
+     "title": "Live team-Quiet",
+     "webId": "00000000-0000-4000-8000-00000000007b",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet"
+    },
+    {
+     "createdAt": "2026-12-29T07:17:49Z",
+     "id": "00000000-0000-4000-8000-00000000007d",
+     "personal": false,
+     "title": "Throwaway two",
+     "webId": "00000000-0000-4000-8000-00000000000c",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-throwaway"
+    },
+    {
      "createdAt": "2026-12-29T06:50:27Z",
-     "id": "00000000-0000-4000-8000-00000000005b",
+     "id": "00000000-0000-4000-8000-00000000007e",
      "personal": false,
      "title": "Live team",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-team"
     },
     {
      "createdAt": "2026-12-29T05:58:53Z",
-     "id": "00000000-0000-4000-8000-00000000005d",
+     "id": "00000000-0000-4000-8000-00000000008a",
      "personal": false,
      "title": "Live two",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4647,7 +4831,7 @@
     },
     {
      "createdAt": "2026-12-29T05:52:05Z",
-     "id": "00000000-0000-4000-8000-00000000005e",
+     "id": "00000000-0000-4000-8000-00000000008b",
      "personal": false,
      "title": "SPO test B",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4655,7 +4839,7 @@
     },
     {
      "createdAt": "2026-12-29T05:52:03Z",
-     "id": "00000000-0000-4000-8000-00000000005f",
+     "id": "00000000-0000-4000-8000-00000000008c",
      "personal": false,
      "title": "SPO test A",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4663,39 +4847,39 @@
     },
     {
      "createdAt": "2026-12-29T05:45:08Z",
-     "id": "00000000-0000-4000-8000-00000000006a",
+     "id": "00000000-0000-4000-8000-00000000008d",
      "personal": false,
      "title": "All Company",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/allcompany"
     },
     {
      "createdAt": "2026-12-29T05:43:15Z",
-     "id": "00000000-0000-4000-8000-00000000006b",
+     "id": "00000000-0000-4000-8000-00000000008e",
      "personal": false,
      "title": "Contoso",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/Contoso"
     },
     {
      "createdAt": "2026-12-29T05:41:41Z",
-     "id": "00000000-0000-4000-8000-00000000006c",
+     "id": "00000000-0000-4000-8000-00000000008f",
      "personal": false,
      "title": "Team Site",
-     "webId": "00000000-0000-4000-8000-00000000006d",
+     "webId": "00000000-0000-4000-8000-00000000009a",
      "webUrl": "https://contoso.sharepoint.com/sites/contentTypeHub"
     },
     {
      "createdAt": "2026-12-29T05:41:38Z",
-     "id": "00000000-0000-4000-8000-00000000006e",
+     "id": "00000000-0000-4000-8000-00000000009b",
      "personal": false,
      "title": null,
-     "webId": "00000000-0000-4000-8000-00000000006f",
+     "webId": "00000000-0000-4000-8000-00000000009c",
      "webUrl": "https://contoso.sharepoint.com/search"
     },
     {
      "createdAt": "2026-12-29T05:41:06Z",
-     "id": "00000000-0000-4000-8000-00000000007a",
+     "id": "00000000-0000-4000-8000-00000000009d",
      "personal": false,
      "title": "Communication site",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4725,9 +4909,61 @@
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites",
       "value": [
        {
+        "createdDateTime": "2026-12-29T13:34:29Z",
+        "displayName": "Sam only",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006f,00000000-0000-4000-8000-00000000000c",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T13:34:29Z",
+        "name": "Sam only",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+       },
+       {
+        "createdDateTime": "2026-12-29T06:50:53Z",
+        "displayName": "Live team-Quiet",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007a,00000000-0000-4000-8000-00000000007b",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T06:50:53Z",
+        "name": "Live team-Quiet",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+       },
+       {
+        "createdDateTime": "2026-12-29T06:50:49Z",
+        "displayName": "Live team-Quiet",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007c,00000000-0000-4000-8000-00000000007b",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T06:50:49Z",
+        "name": "Live team-Quiet",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet"
+       },
+       {
+        "createdDateTime": "2026-12-29T07:17:49Z",
+        "displayName": "Throwaway two",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007d,00000000-0000-4000-8000-00000000000c",
+        "isPersonalSite": false,
+        "lastModifiedDateTime": "2026-12-29T07:17:49Z",
+        "name": "Throwaway two",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-throwaway"
+       },
+       {
         "createdDateTime": "2026-12-29T06:50:27Z",
         "displayName": "Live team",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005b,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007e,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T06:50:27Z",
         "name": "Live team",
@@ -4740,7 +4976,7 @@
        {
         "createdDateTime": "2026-12-29T05:58:53Z",
         "displayName": "Live two",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005d,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008a,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:58:53Z",
         "name": "Live two",
@@ -4766,7 +5002,7 @@
        {
         "createdDateTime": "2026-12-29T05:52:05Z",
         "displayName": "SPO test B",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005e,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008b,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:52:05Z",
         "name": "SPO test B",
@@ -4779,7 +5015,7 @@
        {
         "createdDateTime": "2026-12-29T05:52:03Z",
         "displayName": "SPO test A",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000005f,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008c,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:52:03Z",
         "name": "SPO test A",
@@ -4792,7 +5028,7 @@
        {
         "createdDateTime": "2026-12-29T05:51:54Z",
         "displayName": "Alex Wilber",
-        "id": "contoso-my.sharepoint.com,00000000-0000-4000-8000-00000000007b,00000000-0000-4000-8000-00000000007c",
+        "id": "contoso-my.sharepoint.com,00000000-0000-4000-8000-00000000009e,00000000-0000-4000-8000-00000000009f",
         "isPersonalSite": true,
         "lastModifiedDateTime": "2026-12-29T05:51:54Z",
         "name": "Alex Wilber",
@@ -4805,7 +5041,7 @@
        {
         "createdDateTime": "2026-12-29T05:45:08Z",
         "displayName": "All Company",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006a,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008d,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:45:08Z",
         "name": "All Company",
@@ -4818,7 +5054,7 @@
        {
         "createdDateTime": "2026-12-29T05:43:15Z",
         "displayName": "Contoso",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006b,00000000-0000-4000-8000-00000000005c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008e,00000000-0000-4000-8000-00000000007f",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:43:15Z",
         "name": "Contoso",
@@ -4831,7 +5067,7 @@
        {
         "createdDateTime": "2026-12-29T05:41:41Z",
         "displayName": "Team Site",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006c,00000000-0000-4000-8000-00000000006d",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008f,00000000-0000-4000-8000-00000000009a",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:41Z",
         "name": "Team Site",
@@ -4843,7 +5079,7 @@
        },
        {
         "createdDateTime": "2026-12-29T05:41:38Z",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006e,00000000-0000-4000-8000-00000000006f",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009b,00000000-0000-4000-8000-00000000009c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:38Z",
         "root": {},
@@ -4855,7 +5091,7 @@
        {
         "createdDateTime": "2026-12-29T05:41:06Z",
         "displayName": "Communication site",
-        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007a,00000000-0000-4000-8000-00000000000c",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009d,00000000-0000-4000-8000-00000000000c",
         "isPersonalSite": false,
         "lastModifiedDateTime": "2026-12-29T05:41:06Z",
         "name": "Communication site",
@@ -4875,7 +5111,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 11,
+   "count": 15,
    "outcome": {
     "complete": null,
     "limited": false,
@@ -4884,16 +5120,48 @@
    },
    "results": [
     {
+     "createdAt": "2026-12-29T13:34:29Z",
+     "id": "00000000-0000-4000-8000-00000000006f",
+     "personal": false,
+     "title": "Sam only",
+     "webId": "00000000-0000-4000-8000-00000000000c",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+    },
+    {
+     "createdAt": "2026-12-29T06:50:53Z",
+     "id": "00000000-0000-4000-8000-00000000007a",
+     "personal": false,
+     "title": "Live team-Quiet",
+     "webId": "00000000-0000-4000-8000-00000000007b",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet2"
+    },
+    {
+     "createdAt": "2026-12-29T06:50:49Z",
+     "id": "00000000-0000-4000-8000-00000000007c",
+     "personal": false,
+     "title": "Live team-Quiet",
+     "webId": "00000000-0000-4000-8000-00000000007b",
+     "webUrl": "https://contoso.sharepoint.com/sites/Liveteam-Quiet"
+    },
+    {
+     "createdAt": "2026-12-29T07:17:49Z",
+     "id": "00000000-0000-4000-8000-00000000007d",
+     "personal": false,
+     "title": "Throwaway two",
+     "webId": "00000000-0000-4000-8000-00000000000c",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-throwaway"
+    },
+    {
      "createdAt": "2026-12-29T06:50:27Z",
-     "id": "00000000-0000-4000-8000-00000000005b",
+     "id": "00000000-0000-4000-8000-00000000007e",
      "personal": false,
      "title": "Live team",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-team"
     },
     {
      "createdAt": "2026-12-29T05:58:53Z",
-     "id": "00000000-0000-4000-8000-00000000005d",
+     "id": "00000000-0000-4000-8000-00000000008a",
      "personal": false,
      "title": "Live two",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4909,7 +5177,7 @@
     },
     {
      "createdAt": "2026-12-29T05:52:05Z",
-     "id": "00000000-0000-4000-8000-00000000005e",
+     "id": "00000000-0000-4000-8000-00000000008b",
      "personal": false,
      "title": "SPO test B",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4917,7 +5185,7 @@
     },
     {
      "createdAt": "2026-12-29T05:52:03Z",
-     "id": "00000000-0000-4000-8000-00000000005f",
+     "id": "00000000-0000-4000-8000-00000000008c",
      "personal": false,
      "title": "SPO test A",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -4925,47 +5193,47 @@
     },
     {
      "createdAt": "2026-12-29T05:51:54Z",
-     "id": "00000000-0000-4000-8000-00000000007b",
+     "id": "00000000-0000-4000-8000-00000000009e",
      "personal": true,
      "title": "Alex Wilber",
-     "webId": "00000000-0000-4000-8000-00000000007c",
+     "webId": "00000000-0000-4000-8000-00000000009f",
      "webUrl": "https://contoso-my.sharepoint.com/personal/alex_wilber_contoso_example"
     },
     {
      "createdAt": "2026-12-29T05:45:08Z",
-     "id": "00000000-0000-4000-8000-00000000006a",
+     "id": "00000000-0000-4000-8000-00000000008d",
      "personal": false,
      "title": "All Company",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/allcompany"
     },
     {
      "createdAt": "2026-12-29T05:43:15Z",
-     "id": "00000000-0000-4000-8000-00000000006b",
+     "id": "00000000-0000-4000-8000-00000000008e",
      "personal": false,
      "title": "Contoso",
-     "webId": "00000000-0000-4000-8000-00000000005c",
+     "webId": "00000000-0000-4000-8000-00000000007f",
      "webUrl": "https://contoso.sharepoint.com/sites/Contoso"
     },
     {
      "createdAt": "2026-12-29T05:41:41Z",
-     "id": "00000000-0000-4000-8000-00000000006c",
+     "id": "00000000-0000-4000-8000-00000000008f",
      "personal": false,
      "title": "Team Site",
-     "webId": "00000000-0000-4000-8000-00000000006d",
+     "webId": "00000000-0000-4000-8000-00000000009a",
      "webUrl": "https://contoso.sharepoint.com/sites/contentTypeHub"
     },
     {
      "createdAt": "2026-12-29T05:41:38Z",
-     "id": "00000000-0000-4000-8000-00000000006e",
+     "id": "00000000-0000-4000-8000-00000000009b",
      "personal": false,
      "title": null,
-     "webId": "00000000-0000-4000-8000-00000000006f",
+     "webId": "00000000-0000-4000-8000-00000000009c",
      "webUrl": "https://contoso.sharepoint.com/search"
     },
     {
      "createdAt": "2026-12-29T05:41:06Z",
-     "id": "00000000-0000-4000-8000-00000000007a",
+     "id": "00000000-0000-4000-8000-00000000009d",
      "personal": false,
      "title": "Communication site",
      "webId": "00000000-0000-4000-8000-00000000000c",
@@ -5073,7 +5341,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T07:03:11.203Z",
+      "LastContentModifiedDate": "2026-12-29T15:45:54.433Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5129,8 +5397,8 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "1",
-      "StorageWarningLevel": "0",
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
       "TimeZoneId": 13,
@@ -5165,7 +5433,7 @@
     "hubSiteId": null,
     "id": "00000000-0000-4000-8000-00000000000b",
     "isHubSite": false,
-    "lastContentModified": "2026-12-29T07:03:11.203Z",
+    "lastContentModified": "2026-12-29T15:45:54.433Z",
     "lockIssue": null,
     "lockState": "Unlock",
     "owner": "Alex Wilber",
@@ -5176,8 +5444,8 @@
     "sharing": "nobody outside",
     "status": "Active",
     "storageLimitMegabytes": 26214400,
-    "storageUsedMegabytes": 1,
-    "storageWarningMegabytes": 0,
+    "storageUsedMegabytes": 132,
+    "storageWarningMegabytes": 25574400,
     "teamsChannelConnected": false,
     "teamsConnected": false,
     "template": "SITEPAGEPUBLISHING#0",
@@ -5285,7 +5553,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T07:03:11.203Z",
+      "LastContentModifiedDate": "2026-12-29T15:45:54.433Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5341,8 +5609,8 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "1",
-      "StorageWarningLevel": "0",
+      "StorageUsage": "132",
+      "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
       "TimeZoneId": 13,
@@ -5421,38 +5689,78 @@
   "exchanges": [
    {
     "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+     "content-type": "application/json; charset=utf-8"
     },
     "host": "contoso-admin.sharepoint.com",
     "method": "POST",
     "request": {
-     "json": {
-      "startIndex": "0"
-     }
+     "base64": "PFJlcXVlc3QgQWRkRXhwYW5kb0ZpZWxkVHlwZVN1ZmZpeD0idHJ1ZSIgU2NoZW1hVmVyc2lvbj0iMTUuMC4wLjAiIExpYnJhcnlWZXJzaW9uPSIxNi4wLjAuMCIgQXBwbGljYXRpb25OYW1lPSJzcG8iIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3NoYXJlcG9pbnQvY2xpZW50cXVlcnkvMjAwOSI+PEFjdGlvbnM+PE9iamVjdFBhdGggSWQ9IjIiIE9iamVjdFBhdGhJZD0iMSIgLz48T2JqZWN0UGF0aCBJZD0iNCIgT2JqZWN0UGF0aElkPSIzIiAvPjxRdWVyeSBJZD0iNSIgT2JqZWN0UGF0aElkPSIzIj48UXVlcnkgU2VsZWN0QWxsUHJvcGVydGllcz0idHJ1ZSI+PFByb3BlcnRpZXMgLz48L1F1ZXJ5PjxDaGlsZEl0ZW1RdWVyeSBTZWxlY3RBbGxQcm9wZXJ0aWVzPSJ0cnVlIj48UHJvcGVydGllcyAvPjwvQ2hpbGRJdGVtUXVlcnk+PC9RdWVyeT48L0FjdGlvbnM+PE9iamVjdFBhdGhzPjxDb25zdHJ1Y3RvciBJZD0iMSIgVHlwZUlkPSJ7MjY4MDA0YWUtZWY2Yi00ZTliLTg0MjUtMTI3MjIwZDg0NzE5fSIgLz48TWV0aG9kIElkPSIzIiBQYXJlbnRJZD0iMSIgTmFtZT0iR2V0RGVsZXRlZFNpdGVQcm9wZXJ0aWVzRnJvbVNoYXJlUG9pbnQiPjxQYXJhbWV0ZXJzPjxQYXJhbWV0ZXIgVHlwZT0iU3RyaW5nIj4wPC9QYXJhbWV0ZXI+PC9QYXJhbWV0ZXJzPjwvTWV0aG9kPjwvT2JqZWN0UGF0aHM+PC9SZXF1ZXN0Pg=="
     },
     "requestHeaders": {
-     "content-type": "application/json"
+     "content-type": "text/xml"
     },
     "response": {
-     "json": {
-      "value": []
-     }
+     "json": [
+      {
+       "ErrorInfo": null,
+       "LibraryVersion": "16.0.28016.12002",
+       "SchemaVersion": "15.0.0.0",
+       "TraceCorrelationId": "00000000-0000-4000-8000-0000000000a1"
+      },
+      2,
+      {
+       "IsNull": false
+      },
+      4,
+      {
+       "IsNull": false
+      },
+      5,
+      {
+       "NextStartIndex": -1,
+       "NextStartIndexFromSharePoint": null,
+       "_Child_Items_": [
+        {
+         "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 91,
+         "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-0000000000a0)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-0000000000a1|00000000-0000-4000-8000-0000000000a2:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        }
+       ],
+       "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.SPODeletedSitePropertiesEnumerable"
+      }
+     ]
     },
     "status": 200,
-    "target": "/_api/SPO.Tenant/GetDeletedSitePropertiesFromSharePoint"
+    "target": "/_vti_bin/client.svc/ProcessQuery"
    }
   ],
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 0,
+   "count": 1,
    "outcome": {
-    "complete": null,
+    "complete": true,
     "limited": false,
-    "note": "SharePoint does not say whether there are more sites than it sent",
     "reasons": []
    },
-   "results": []
+   "results": [
+    {
+     "archiveStatus": "NotArchived",
+     "daysRemaining": 91,
+     "deletedAt": "2026-12-29T07:29:55.927",
+     "id": "00000000-0000-4000-8000-0000000000a0",
+     "status": "Recycled",
+     "storageLimitMegabytes": 26214400,
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-made-0129"
+    }
+   ]
   }
  },
  {
@@ -5466,34 +5774,99 @@
   "exchanges": [
    {
     "headers": {
-     "content-type": "application/json"
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
     },
     "host": "graph.microsoft.com",
     "method": "GET",
     "response": {
      "json": {
-      "error": {
-       "code": "accessDenied",
-       "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-00000000007d",
-        "date": "2026-12-29T07:03:15",
-        "request-id": "00000000-0000-4000-8000-00000000007d"
-       },
-       "message": "Caller does not have required permissions for this API"
-      }
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
      }
     },
-    "status": 403,
+    "status": 200,
     "target": "/v1.0/admin/sharepoint/settings"
    }
   ],
-  "exit": 1,
+  "exit": 0,
   "files": {},
   "stdout": {
-   "error": {
-    "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold SharePointTenantSettings.Read.All, so an administrator has to consent to it; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Caller does not have required permissions for this API; correlation id: 00000000-0000-4000-8000-00000000007d; date: Tue, 29 Dec 2026 07:58:01 GMT)",
-    "status": 403
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "allowedDomainGuidsForSyncApp": [],
+    "availableManagedPathsForSiteCreation": [
+     "/sites/",
+     "/teams/"
+    ],
+    "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+    "excludedFileExtensionsForSyncApp": [],
+    "idleSessionSignOut": {
+     "isEnabled": false,
+     "signOutAfterInSeconds": 0,
+     "warnAfterInSeconds": 0
+    },
+    "imageTaggingOption": "basic",
+    "isCommentingOnSitePagesEnabled": true,
+    "isFileActivityNotificationEnabled": true,
+    "isLegacyAuthProtocolsEnabled": true,
+    "isLoopEnabled": false,
+    "isMacSyncAppEnabled": true,
+    "isResharingByExternalUsersEnabled": true,
+    "isSharePointMobileNotificationEnabled": true,
+    "isSharePointNewsfeedEnabled": false,
+    "isSiteCreationEnabled": true,
+    "isSiteCreationUIEnabled": true,
+    "isSitePagesCreationEnabled": true,
+    "isSitesStorageLimitAutomatic": true,
+    "isSyncButtonHiddenOnPersonalSite": false,
+    "isUnmanagedSyncAppForTenantRestricted": false,
+    "personalSiteDefaultStorageLimitInMB": 1048576,
+    "sharingAllowedDomainList": [],
+    "sharingBlockedDomainList": [],
+    "sharingCapability": "externalUserAndGuestSharing",
+    "sharingDomainRestrictionMode": "none",
+    "siteCreationDefaultManagedPath": "/sites/",
+    "siteCreationDefaultStorageLimitInMB": 26214400,
+    "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
    }
   }
  },
@@ -5842,7 +6215,27 @@
       "UnlicensedOdbActiveStorageRetentionPeriod": 93,
       "UnlicensedOdbStorageBillingMode": 0,
       "UnlicensedOdbSyntexBillingEnabled": false,
-      "UnlicensedOneDriveForBusinessTenantMetricsData": null,
+      "UnlicensedOneDriveForBusinessTenantMetricsData": {
+       "adminLockedCount": 0,
+       "adminLockedSizeBytes": 0.0,
+       "billableCount": 0,
+       "billableSizeBytes": 0.0,
+       "complianceHoldCount": 0,
+       "complianceHoldSizeBytes": 0.0,
+       "count": 0,
+       "duplicateSiteCount": 0,
+       "duplicateSiteSizeBytes": 0.0,
+       "invalidLicenseCount": 0,
+       "invalidLicenseSizeBytes": 0.0,
+       "lastRefreshOn": "2026-12-29T08:37:40.8722916Z",
+       "restoredByTenantAdminCount": 0,
+       "restoredByTenantAdminSizeBytes": 0.0,
+       "retentionPeriodCount": 0,
+       "retentionPeriodSizeBytes": 0.0,
+       "sizeBytes": 0.0,
+       "unknownCount": 0,
+       "unknownSizeBytes": 0.0
+      },
       "UseFindPeopleInPeoplePicker": false,
       "UsePersistentCookiesForExplorerView": false,
       "VersionPolicyFileTypeOverride": [],
@@ -6197,7 +6590,27 @@
     "UnlicensedOdbActiveStorageRetentionPeriod": 93,
     "UnlicensedOdbStorageBillingMode": 0,
     "UnlicensedOdbSyntexBillingEnabled": false,
-    "UnlicensedOneDriveForBusinessTenantMetricsData": null,
+    "UnlicensedOneDriveForBusinessTenantMetricsData": {
+     "adminLockedCount": 0,
+     "adminLockedSizeBytes": 0.0,
+     "billableCount": 0,
+     "billableSizeBytes": 0.0,
+     "complianceHoldCount": 0,
+     "complianceHoldSizeBytes": 0.0,
+     "count": 0,
+     "duplicateSiteCount": 0,
+     "duplicateSiteSizeBytes": 0.0,
+     "invalidLicenseCount": 0,
+     "invalidLicenseSizeBytes": 0.0,
+     "lastRefreshOn": "2026-12-29T08:37:40.8722916Z",
+     "restoredByTenantAdminCount": 0,
+     "restoredByTenantAdminSizeBytes": 0.0,
+     "retentionPeriodCount": 0,
+     "retentionPeriodSizeBytes": 0.0,
+     "sizeBytes": 0.0,
+     "unknownCount": 0,
+     "unknownSizeBytes": 0.0
+    },
     "UseFindPeopleInPeoplePicker": false,
     "UsePersistentCookiesForExplorerView": false,
     "VersionPolicyFileTypeOverride": [],
@@ -6221,79 +6634,113 @@
   "exchanges": [
    {
     "headers": {
-     "content-type": "application/json"
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
     },
     "host": "graph.microsoft.com",
     "method": "GET",
     "response": {
      "json": {
-      "error": {
-       "code": "generalException",
-       "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-00000000007f",
-        "date": "2026-12-29T07:03:29",
-        "request-id": "00000000-0000-4000-8000-00000000007f"
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites",
+      "value": [
+       {
+        "createdDateTime": "2026-12-29T05:41:06Z",
+        "displayName": "Communication site",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009d,00000000-0000-4000-8000-00000000000c",
+        "lastModifiedDateTime": "2026-12-25T03:00:34Z",
+        "name": "contoso.sharepoint.com",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com"
        },
-       "message": "General exception while processing"
-      }
+       {
+        "createdDateTime": "2026-12-29T05:58:28Z",
+        "displayName": "Live",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000b,00000000-0000-4000-8000-00000000000c",
+        "lastModifiedDateTime": "2026-12-25T03:00:34Z",
+        "name": "spo-live",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
+       },
+       {
+        "createdDateTime": "2026-12-29T13:34:29Z",
+        "displayName": "Sam only",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006f,00000000-0000-4000-8000-00000000000c",
+        "lastModifiedDateTime": "2026-12-25T03:00:34Z",
+        "name": "spo-closed",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+       },
+       {
+        "createdDateTime": "2026-12-29T05:58:53Z",
+        "displayName": "Live two",
+        "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008a,00000000-0000-4000-8000-00000000000c",
+        "lastModifiedDateTime": "2026-12-25T03:00:34Z",
+        "name": "spo-live-2",
+        "root": {},
+        "siteCollection": {
+         "hostname": "contoso.sharepoint.com"
+        },
+        "webUrl": "https://contoso.sharepoint.com/sites/spo-live-2"
+       }
+      ]
      }
     },
-    "status": 500,
-    "target": "/v1.0/sites?search=*"
-   },
-   {
-    "headers": {
-     "content-type": "application/json"
-    },
-    "host": "graph.microsoft.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "error": {
-       "code": "generalException",
-       "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-00000000008a",
-        "date": "2026-12-29T07:03:29",
-        "request-id": "00000000-0000-4000-8000-00000000008a"
-       },
-       "message": "General exception while processing"
-      }
-     }
-    },
-    "status": 500,
-    "target": "/v1.0/sites?search=*"
-   },
-   {
-    "headers": {
-     "content-type": "application/json"
-    },
-    "host": "graph.microsoft.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "error": {
-       "code": "generalException",
-       "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-00000000007e",
-        "date": "2026-12-29T07:03:30",
-        "request-id": "00000000-0000-4000-8000-00000000007e"
-       },
-       "message": "General exception while processing"
-      }
-     }
-    },
-    "status": 500,
+    "status": 200,
     "target": "/v1.0/sites?search=*"
    }
   ],
-  "exit": 1,
+  "exit": 0,
   "files": {},
   "stdout": {
-   "error": {
-    "code": "generalException",
-    "message": "graph.microsoft.com answered HTTP 500 (code: generalException; the server said: General exception while processing; correlation id: 00000000-0000-4000-8000-00000000007e; date: Tue, 29 Dec 2026 07:58:01 GMT)",
-    "status": 500
-   }
+   "count": 4,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "reasons": []
+   },
+   "results": [
+    {
+     "createdAt": "2026-12-29T05:41:06Z",
+     "description": null,
+     "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009d,00000000-0000-4000-8000-00000000000c",
+     "personal": null,
+     "title": "Communication site",
+     "webUrl": "https://contoso.sharepoint.com"
+    },
+    {
+     "createdAt": "2026-12-29T05:58:28Z",
+     "description": null,
+     "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000b,00000000-0000-4000-8000-00000000000c",
+     "personal": null,
+     "title": "Live",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
+    },
+    {
+     "createdAt": "2026-12-29T13:34:29Z",
+     "description": null,
+     "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000006f,00000000-0000-4000-8000-00000000000c",
+     "personal": null,
+     "title": "Sam only",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
+    },
+    {
+     "createdAt": "2026-12-29T05:58:53Z",
+     "description": null,
+     "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000008a,00000000-0000-4000-8000-00000000000c",
+     "personal": null,
+     "title": "Live two",
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live-2"
+    }
+   ]
   }
  },
  {
@@ -6314,7 +6761,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites(id,webUrl,siteCollection)/$entity",
-      "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000007a,00000000-0000-4000-8000-00000000000c",
+      "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000009d,00000000-0000-4000-8000-00000000000c",
       "siteCollection": {
        "hostname": "contoso.sharepoint.com"
       },
@@ -6380,24 +6827,51 @@
    },
    {
     "headers": {
-     "content-type": "application/json"
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
     },
     "host": "graph.microsoft.com",
     "method": "GET",
     "response": {
      "json": {
-      "error": {
-       "code": "accessDenied",
-       "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-00000000008b",
-        "date": "2026-12-29T07:03:32",
-        "request-id": "00000000-0000-4000-8000-00000000008b"
-       },
-       "message": "Caller does not have required permissions for this API"
-      }
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
      }
     },
-    "status": 403,
+    "status": 200,
     "target": "/v1.0/admin/sharepoint/settings"
    },
    {
@@ -6413,7 +6887,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000b,00000000-0000-4000-8000-00000000000c",
-      "lastModifiedDateTime": "2026-12-29T07:03:11Z",
+      "lastModifiedDateTime": "2026-12-29T15:45:54Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -6470,7 +6944,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000b;639341246124000000;1458442087"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000b;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -6573,9 +7047,9 @@
      },
      {
       "check": "read settings",
-      "evidence": "HTTP 403: the token does not hold SharePointTenantSettings.Read.All",
+      "evidence": "Microsoft Graph showed them",
       "section": "Tenant",
-      "status": "missing"
+      "status": "have"
      },
      {
       "check": "through Graph",

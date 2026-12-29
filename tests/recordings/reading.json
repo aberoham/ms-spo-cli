@@ -78,7 +78,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244559400000;1458440785"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -275,7 +275,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000d;639341244562700000;1458440787"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000d;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -442,7 +442,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Requested site could not be found; correlation id: 00000000-0000-4000-8000-00000000000f; date: Tue, 29 Dec 2026 07:57:59 GMT)",
+    "message": "graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Requested site could not be found; correlation id: 00000000-0000-4000-8000-00000000000f; date: Tue, 29 Dec 2026 15:54:15 GMT)",
     "status": 404
    }
   }
@@ -1564,7 +1564,7 @@
       "Configuration": 0,
       "Created": "2026-12-29T05:45:08.907",
       "CurrentChangeToken": {
-       "StringValue": "1;2;00000000-0000-4000-8000-00000000000e;639341244622400000;1458440832"
+       "StringValue": "1;2;00000000-0000-4000-8000-00000000000e;639000000000000000;1"
       },
       "CustomMasterUrl": "/sites/allcompany/_catalogs/masterpage/seattle.master",
       "Description": "",

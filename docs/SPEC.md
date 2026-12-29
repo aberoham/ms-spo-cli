@@ -159,7 +159,7 @@ A write's `results` are `{"applied", "check", "plan", "result"}`. `applied` is `
 verified, `false` when nothing was sent, and `null` when it is not known. With exit 3 the envelope
 also has `error`, and `--results-only` does not remove it.
 
-JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`.
+JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`, with `retryAfterSeconds` when the server asked for a wait.
 Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list` does, and
 `item list` will.
 
@@ -235,7 +235,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 |---|---|---|---|
 | `admin settings get` | read | G | 1 |
 | `admin settings get --all` | read | A | 3 |
-| `admin site list [--template] [--with-onedrive]` | read | A; G when app-only | 3 |
+| `admin site list [--template] [--with-onedrive] [--sort storage]` | read | A; G when app-only | 3 |
 | `admin site get <site>` (quota, sharing, lock, label, owner) | read | A | 3 |
 | `admin site admins <site>` | read | A | 3 |
 | `admin deleted-site list` | read | A | 3 |
@@ -377,7 +377,8 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
 - **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
   because someone else may have made the same change. The one exception is a copy whose own status address
-  says that it finished. Any other 4xx, or a connection that could not be
+  says that it finished. A row that the list refuses by its own rule comes as a 500 and is
+  an error, because nothing was saved (Observed). Any other 4xx, or a connection that could not be
   opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
   the one status that means it was done, and any other 2xx is unclear too. After a 408, 429 or
   5xx the read waits for `Retry-After`, but no longer than 60 s.
@@ -427,8 +428,8 @@ for almost four years (m365#7552).
 - In a query, the quotes around a literal are encoded as `%27` as well. A URL library may do that
   itself, so an address that changes while it is built is refused, not sent.
 - `ODataLiteral` (a value) and `ODataExpr` (a filter the user wrote) are different types.
-- CSOM XML is produced only by an XML writer, never by formatting strings (m365#6430, and still
-  unescaped at `src/utils/spo.ts:1798` today).
+- CSOM XML is produced in two places, `routes.rs` and `commands/admin_write.rs`, and every value in it goes through
+  `routes::xml` (m365#6430, and still unescaped at `src/utils/spo.ts:1798` today).
 - "Is this path inside that site?" is answered by comparing **whole segments**, ignoring case.
   The Python client removes the site prefix as plain text, so on `/sites/a` the path
   `/sites/archive/x` becomes `rchive/x`.
@@ -868,8 +869,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **3.0 live:** try the `-admin` REST routes that existing clients use, and decide REST or CSOM for
   each command. Prefer documented Graph, then REST, then CSOM.
 - **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). **3.2** `admin site list` and `get` (R-29).
-  Built, over REST. **3.3** `admin site admins`, `admin deleted-site list`. Built, over REST. In 3.0 REST
-  named no next page for either list, so both say that they cannot tell whether they are complete. **3.4** `admin settings get --all`.
+  Built. **3.3** `admin site admins`, `admin deleted-site list`. Built. REST named no next page for either
+  list, and left out sites of a large tenant without a sign, so both lists are read over CSOM. **3.4** `admin settings get --all`.
   Built, over REST.
 
 The `-admin` API is undocumented; one route that cli-microsoft365 uses is
@@ -961,7 +962,7 @@ Settled by the maintainer on 27 December 2026.
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |
 | Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator | 1.9 |
 | Q6 | What are the exact `High` and `Low` values of full control? | 1.6 |
-| Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Does CSOM need a digest? | 3.0 |
+| Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Answered: REST cannot for the two lists, because it does not name the next page, and CSOM needs no digest (Observed) | 3.0 |
 | Q8 | What does search return for a `Sites.Selected` app? | 4.4 |
 | Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? | 5.5 |
 | Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree | 7.3 |

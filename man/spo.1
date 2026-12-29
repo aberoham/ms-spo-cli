@@ -245,13 +245,16 @@ Show tenant-wide SharePoint and OneDrive settings from Microsoft Graph (sharing,
 .Li \-admin
 host with
 .Fl Fl all .
-.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc
+.It Cm admin site list Oo Fl Fl template Ar name Oc Oo Fl Fl with\-onedrive Oc Oo Fl Fl sort Cm storage Oc
 List sites across the tenant through the
 .Li \-admin
 host (or Microsoft Graph when signed in as an application, which takes no template), filtering by template with
 .Fl Fl template
 or including OneDrive sites with
 .Fl Fl with\-onedrive .
+With
+.Fl Fl sort Cm storage
+the sites that use the most come first.
 .It Cm admin site get Ar site
 Show administrative properties of
 .Ar site ,
@@ -604,6 +607,7 @@ result exits 4.
 If a write times out, returns HTTP 408, 429 or 5xx, or succeeds with an unreadable body,
 .Nm
 reports an unknown outcome and reads back to see what happened.
+A row that the list refuses by its own rule is an error, although it comes with HTTP 500.
 A new row whose id SharePoint did not give cannot be read back; look with
 .Cm item list
 before repeating the command.

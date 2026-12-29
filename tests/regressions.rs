@@ -2434,18 +2434,15 @@ async fn r29_a_template_that_no_site_has_gives_an_empty_list() {
                "Template": template})
     };
     for (template, code, complete) in [
-        (json!("STS#3"), 0, Value::Null),
+        (json!("STS#3"), 0, json!(true)),
         (Value::Null, 4, json!(false)),
         (json!(""), 4, json!(false)),
     ] {
         let harness = Harness::signed_in(Access::AdminRead).await;
         harness
-            .on_write(
-                ADMIN,
-                "/_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters",
-                &json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-                        "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}}),
-                json_response(200, json!({"value": [site(template)]})),
+            .on_sites(
+                &all_sites(false, "0"),
+                sites_page(json!([site(template)]), Value::Null),
             )
             .await;
         let args = ["admin", "site", "list", "--template", "GROUP#0", "--json"];
