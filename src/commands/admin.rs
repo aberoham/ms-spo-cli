@@ -756,14 +756,19 @@ async fn settings_get(
     session: &Session,
     which: &SettingsArgs,
 ) -> Result<Outcome> {
+    let mut completeness = Completeness::default();
     let mut settings = if which.all {
-        admin::settings(&session.transport, &mut env.stderr).await?
+        let (settings, reason) = admin::settings(&session.transport, &mut env.stderr).await?;
+        if let Some(reason) = reason {
+            completeness.reasons.push(reason);
+        }
+        settings
     } else {
         graph::tenant_settings(&session.transport, &mut env.stderr).await?
     };
     let mut rows = Vec::new();
     if let Some(object) = settings.as_object_mut() {
-        object.retain(|key, _| !key.trim_start_matches('@').starts_with("odata"));
+        object.retain(|key, _| !key.starts_with("odata.") && !key.contains("@odata."));
         for (name, value) in object.iter() {
             let value = match value {
                 Value::Null => String::new(),
@@ -786,7 +791,7 @@ async fn settings_get(
         options,
         settings,
         1,
-        &Completeness::default(),
+        &completeness,
         Human::Table {
             about: Vec::new(),
             headers: &["SETTING", "VALUE"],

@@ -2345,61 +2345,88 @@ async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
 async fn all_settings_come_from_the_administration() {
     let target = "/_api/SPO.Tenant";
     let args = ["admin", "settings", "get", "--all"];
+    let as_json = ["admin", "settings", "get", "--all", "--json"];
+    let sent = json!({"odata.metadata": "x", "SharingCapability": 1, "StorageQuota": 2048,
+        "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"],
+        (["DisabledWebPartIds", "odata.type"].join("@")): "x"});
+    let shown = json!({"SharingCapability": 1, "StorageQuota": 2048,
+        "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"]});
     let harness = Harness::signed_in(Access::AdminRead).await;
-    harness
-        .json(
-            ADMIN,
-            target,
-            json!({"odata.metadata": "x", "SharingCapability": 1, "LegacyAuthProtocolsEnabled": false,
-                   "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"],
-                   "CompatibilityRange": "15,15"}),
-        )
-        .await;
+    harness.json(ADMIN, target, sent.clone()).await;
     let table = harness.run(&args).await.expect(0).stdout();
     let row = |name: &str| {
         let line = table.lines().find(|line| line.starts_with(name)).unwrap();
         line[name.len()..].trim().to_owned()
     };
     assert_eq!(row("SharingCapability"), "1");
-    assert_eq!(row("LegacyAuthProtocolsEnabled"), "false");
     assert_eq!(row("NoAccessRedirectUrl"), "");
     assert_eq!(row("DisabledWebPartIds"), "a, b");
-    let got = harness
-        .run(&[&args[..], &["--json"]].concat())
-        .await
-        .expect(0)
-        .json();
-    assert_eq!(
-        got["results"],
-        json!({"SharingCapability": 1, "LegacyAuthProtocolsEnabled": false, "NoAccessRedirectUrl": null,
-               "DisabledWebPartIds": ["a", "b"], "CompatibilityRange": "15,15"})
-    );
+    let got = harness.run(&as_json).await.expect(0).json();
+    assert_eq!(got["results"], shown);
+    assert_eq!(got["outcome"]["complete"], true);
     assert_eq!(harness.asked(ADMIN).await, [target, target]);
+
+    // It is one object, but a next page would not be passed over.
+    for next in ["odata.nextLink", "@odata.nextLink"] {
+        let mut sent = sent.clone();
+        sent[next] = json!(format!("https://{ADMIN}{target}?page=2"));
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        harness.json(ADMIN, target, sent).await;
+        let got = harness.run(&as_json).await.expect(4).json();
+        assert_eq!(got["results"], shown);
+        assert_eq!(got["outcome"]["complete"], false);
+        assert_eq!(harness.asked(ADMIN).await, [target]);
+    }
 
     for answer in [
         json!({}),
         json!({"value": []}),
-        json!({"odata.metadata": "x"}),
+        json!({"SharingCapability": null, "StorageQuota": null}),
+        json!({"SharingCapability": {}, "StorageQuota": {}}),
+        // What a site looks like.
+        json!({"SharingCapability": 1, "SiteId": "00000000-0000-4000-8000-000000000071", "Title": "Finance"}),
     ] {
         let harness = Harness::signed_in(Access::AdminRead).await;
-        harness.json(ADMIN, target, answer).await;
+        let answer = json_response(200, answer).insert_header("SPRequestGuid", "corr-1");
+        harness.on(ADMIN, target, answer).await;
         let run = harness.run(&args).await.expect(1);
-        assert!(
-            run.stderr().contains("the tenant's settings"),
-            "{}",
-            run.stderr()
-        );
+        let error = run.stderr();
+        assert!(error.contains("the tenant's settings"), "{error}");
+        assert!(error.contains("corr-1"), "{error}");
     }
+}
 
-    // The refusal names what this way needs, and not what Graph's does.
+/// `--all` needs something else than the command without it.
+#[tokio::test]
+async fn all_settings_have_a_need_of_their_own() {
+    let args = ["admin", "settings", "get", "--all"];
     let harness = Harness::signed_in(Access::AdminRead).await;
-    harness.on(ADMIN, target, denied()).await;
-    let refused = harness.run(&args).await.expect(1);
-    assert!(!refused.stderr().contains("SharePointTenantSettings"));
+    harness.on(ADMIN, "/_api/SPO.Tenant", denied()).await;
+    let error = harness.run(&args).await.expect(1).stderr();
+    assert!(error.contains("SharePoint Administrator"), "{error}");
+    assert!(!error.contains("Global Reader"), "{error}");
+
     let harness = Harness::signed_in(Access::Read).await;
-    let run = harness.run(&[&args[..], &["--json"]].concat()).await;
-    assert_eq!(run.expect(1).json()["error"]["code"], "AccessLevelTooLow");
+    let error = harness.run(&args).await.expect(1).stderr();
+    assert!(error.contains("admin settings get --all"), "{error}");
     assert!(harness.asked(ADMIN).await.is_empty());
+
+    // An open admin host does not prove the role, and Graph's settings do not
+    // either.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    mount_hosts(&harness).await;
+    harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+    harness
+        .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+        .await;
+    for (command, wanted) in [
+        ("admin settings get", "have"),
+        ("admin settings get --all", "unknown"),
+    ] {
+        let run = harness.run(&["doctor", "--for", command, "--json"]).await;
+        let value = run.expect(0).json();
+        assert_eq!(check(&value, "Commands", command).0, wanted);
+    }
 }
 
 #[tokio::test]

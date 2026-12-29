@@ -217,7 +217,7 @@ pub enum ReadRoute {
     TenantSettings,
 
     // The administration, on the `-admin` host.
-    /// Every setting of the tenant.
+    /// The settings of the tenant.
     AllSettings,
 
     // SharePoint REST, on the host of the place.

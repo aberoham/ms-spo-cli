@@ -315,6 +315,20 @@ impl Transport {
         self.json(&url, reply)
     }
 
+    /// One read, with the correlation id of the answer, for an error about its
+    /// form.
+    pub async fn get_with_id(
+        &self,
+        route: &ReadRoute,
+        query: Query<'_>,
+        log: Log<'_>,
+    ) -> Result<(Value, String)> {
+        let url = route.url(self.hosts(), query)?;
+        let reply = self.fetch(route.resource(), &url, None, log).await?;
+        let correlation = self.clean(&correlation_id(&reply.headers));
+        Ok((self.json(&url, reply)?, correlation))
+    }
+
     /// One read, with the version that the answer names: in its `ETag`, or in
     /// the object (either is an Assumption for a row).
     pub async fn get_versioned(
