@@ -2512,43 +2512,43 @@
      },
      {
       "check": "admin site admin add",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin site admin remove",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin site set",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin site create",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin site delete",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin deleted-site restore",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },
      {
       "check": "admin settings set",
-      "evidence": "needs the role SharePoint Administrator; as a Global Reader you can only look",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
      },

@@ -133,9 +133,15 @@ to leave out the metadata it otherwise adds to every object (Docs).
   same query gave another number of different results a minute later.
 - With `sortProperties` by `lastModifiedDateTime`, the same search gave no result twice, and as many as
   Graph's `total`; a larger one gave none twice over 50 pages (Observed). Assumption: that order always
-  holds. So `search` sorts that way unless `--limit` keeps it to one page. It still exits 4 when Graph's
-  highest `total` is above the number of different results, unless `--limit` cut the search short.
+  holds.
+- **On a tenant one day old, the same search found 20 results without `sortProperties` and none with them,** with
+  `total` 0 and `moreResultsAvailable` false, every time (Observed). Nothing in the answer says so. So `search` asks
+  for the first page without them. Only if there is more does it start again in that order, unless `--limit` keeps it to
+  one page. It exits 4 when Graph's highest `total` is above the number of different results, unless `--limit` cut the
+  search short.
 - A row has an address and no name in the answer (Observed).
+- `GET /sites?search=` can be empty while the content search finds the same sites: so it was on that new tenant, for `*`
+  and for a word in their titles (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
 

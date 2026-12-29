@@ -270,10 +270,12 @@ pub struct Found {
 
 /// Everything that a query finds, or the first `limit` results. The next
 /// page is asked for by position. By best match, the order changes in between
-/// and results are lost (Observed), so only a search that fits on one page is
-/// in that order; a longer one has the last changed first. A result that
-/// still comes twice is kept once, and the number is compared with the one
-/// that Graph gives.
+/// and results are lost (Observed), so a search that does not fit on one page
+/// starts again with the last changed first. In that order a new tenant found
+/// nothing at all, and said that this was everything (Observed): so the first
+/// page is always by best match, and what it held and counted is kept. A
+/// result that comes twice is kept once, and the number is compared with the
+/// highest one that Graph gave.
 pub async fn search(
     transport: &Transport,
     query: &str,
@@ -284,14 +286,20 @@ pub async fn search(
     let mut seen = std::collections::HashSet::new();
     let mut from = 0;
     let (mut unread, mut changed) = (0, false);
+    let mut unread_before = 0;
     let mut total = None;
     let mut whole = false;
-    for number in 1..=SEARCH_PAGES {
+    let several_pages = limit.is_none_or(|limit| limit > SEARCH_PAGE);
+    let mut newest_first = false;
+    let mut in_this_order = std::collections::HashSet::new();
+    // The page by best match is asked for besides.
+    let last = SEARCH_PAGES + usize::from(several_pages);
+    for number in 1..=last {
         let route = ReadPost::Search {
             query: query.to_owned(),
             from,
             size: limit.map_or(SEARCH_PAGE, |limit| limit.min(SEARCH_PAGE)),
-            newest_first: limit.is_none_or(|limit| limit > SEARCH_PAGE),
+            newest_first,
         };
         let page = match transport
             .ask(&route, &mut *log)
@@ -313,17 +321,21 @@ pub async fn search(
         changed |= page.changed;
         // A number that falls on the way does not say that nothing was lost.
         total = total.max(page.total);
-        let known = seen.len();
+        let known = in_this_order.len();
         from += page.hits.len();
         for value in &page.hits {
-            match Hit::read(value) {
+            let hit = Hit::read(value);
+            in_this_order.extend(hit.iter().map(|hit| hit.id.clone()));
+            match hit {
                 Some(hit) if seen.insert(hit.id.clone()) => found.hits.push(hit),
                 Some(_) => {}
                 None => unread += 1,
             }
         }
         if let Some(limit) = limit {
-            let reached = found.hits.len() == limit && page.more == Some(true);
+            // What is left may be only what the first page had already.
+            let others = !several_pages || total.is_none_or(|total| total > limit);
+            let reached = found.hits.len() == limit && page.more == Some(true) && others;
             if found.hits.len() > limit || reached {
                 found.limited = true;
                 found.hits.truncate(limit);
@@ -335,7 +347,15 @@ pub async fn search(
                 whole = true;
                 break;
             }
-            Some(true) if seen.len() > known => {}
+            Some(true) if several_pages && !newest_first => {
+                newest_first = true;
+                // There is at least one more, whatever the other order finds.
+                total = total.max(Some(in_this_order.len() + unread + 1));
+                from = 0;
+                unread_before = std::mem::take(&mut unread);
+                in_this_order.clear();
+            }
+            Some(true) if in_this_order.len() > known => {}
             Some(true) => {
                 found.reasons.push(format!(
                     "page {number} had nothing new, although Microsoft Graph says that there is more"
@@ -349,12 +369,14 @@ pub async fn search(
                 break;
             }
         }
-        if number == SEARCH_PAGES {
+        if number == last {
             found.reasons.push(format!(
                 "the search did not end within {SEARCH_PAGES} pages; make the query narrower"
             ));
         }
     }
+    // The same ones may have come in both orders.
+    let unread = unread.max(unread_before);
     if unread > 0 {
         found
             .reasons

@@ -658,7 +658,16 @@ fn with_control_of_the_site(
     let scope = credential.scope(Resource::Graph).unwrap_or_default();
     let held = need.is_held(scope, need.graph);
     let app = credential.is_app();
-    let selected = scope.to_ascii_lowercase().contains("sites.selected");
+    // What the site says comes from SharePoint's own permission, which can be
+    // wider than the one for Graph.
+    let only_selected = |scope: &str| {
+        let scope = scope.to_ascii_lowercase();
+        scope.contains("sites.selected") && !scope.contains("sites.fullcontrol.all")
+    };
+    let selected = only_selected(scope)
+        && credential
+            .scope(Resource::Tenant)
+            .is_some_and(only_selected);
     let (status, evidence) = match site {
         // Neither every site nor selected ones.
         _ if app && held == Some(false) => (
@@ -678,8 +687,8 @@ fn with_control_of_the_site(
             Some(true) if app && selected => (Status::Have, "the app controls this site"),
             Some(true) if app => (
                 Status::Unknown,
-                "the app controls this site; the graph token does not show whether it holds \
-                 Sites.Selected",
+                "the app controls this site in SharePoint, which does not show whether it does in \
+                 Microsoft Graph",
             ),
             Some(true) => (
                 Status::Unknown,
@@ -827,7 +836,7 @@ fn with_a_plain_target(
             _ if !name.contains("Global Reader") => {
                 return (
                     Status::Unknown,
-                    format!("needs the role {name}; as a Global Reader you can only look"),
+                    format!("needs the role {name}; that you can read the tenant does not show whether you have it"),
                 )
             }
             _ => {}

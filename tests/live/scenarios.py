@@ -265,9 +265,16 @@ def reading(spo):
 
 
 def search(spo):
-    """What Microsoft's search finds. On a tenant made that day it answers HTTP 500."""
+    """What Microsoft's search finds. A tenant made that day answers HTTP 500."""
+    spo("search", "Live", "--limit", "3")
+    spo("search", "Live", "--limit", "200")
+    spo("search", "nothing-has-this-name", "--limit", "200")
+
+
+def site_list(spo):
+    """The search for sites. On a new tenant it finds none long after `search` finds them."""
     spo("site", "list")
-    spo("search", "text")
+    spo("site", "list", "live")
 
 
 def administration(spo):
@@ -612,6 +619,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person}
-# Has to be named to be run, until the test tenant's search works.
-NAMED = {"search": search}
+       "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "search": search}
+# Has to be named to be run, until the test tenant's search finds sites.
+NAMED = {"site_list": site_list}
