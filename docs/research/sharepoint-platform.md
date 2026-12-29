@@ -127,6 +127,7 @@ Read on 2026-12-28.
 - User and app must both have the permission. Docs, for add-ins: https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/add-in-authorization-policy-types-in-sharepoint
 - Admin APIs on behalf of a user: `AllSites.FullControl`; without one: `Sites.FullControl.All`. Docs: https://learn.microsoft.com/en-us/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization
 - Role assignments: `AllSites.Read` and `AllSites.Manage` got 403, `AllSites.FullControl` with an owner worked, and with a member got 403. Community: https://robwindsor.hashnode.dev/sharepoint-rest-api-working-with-permissions
+- `HasUniqueRoleAssignments` of a site, list or item, and `EffectiveBasePermissions`: `AllSites.Read`. Community: the same page.
 - Role assignments: 403 with anything but FullControl. Community: https://docs.glean.com/connectors/native/sharepoint/security/faq
 - cli-microsoft365 at e824287b names `AllSites.FullControl` for `file roleassignment list`, `listitem get --withPermissions`, `group member add` and `remove`, and every command that changes roles or inheritance. `file get`, `folder get` and `list get` name `AllSites.Read` and do not mention their `--withPermissions`. Community.
 - office365-rest-python-client at 371c3d6f declares read for `get_role_assignments` and manage for changing them, without a test that shows it. Community.
