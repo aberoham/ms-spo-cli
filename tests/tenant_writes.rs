@@ -11,7 +11,7 @@ use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
 use wiremock::matchers::{body_json, body_string_contains, method};
-use wiremock::{Mock, ResponseTemplate};
+use wiremock::{Mock, Request, ResponseTemplate};
 
 const SITE: &str = "/sites/finance";
 const ID: &str = "00000000-0000-4000-8000-000000000021";
@@ -90,7 +90,13 @@ async fn answers(
         let mock = if body.is_null() {
             mock
         } else {
-            mock.and(body_json(body))
+            match body.as_str() {
+                Some(xml) => {
+                    let xml = xml.to_owned();
+                    mock.and(move |sent: &Request| sent.body == xml.as_bytes())
+                }
+                None => mock.and(body_json(body)),
+            }
         };
         let mock = mock.respond_with(answer);
         let server = harness.server(host);
@@ -109,16 +115,12 @@ async fn sites(harness: &Harness, all: Vec<ResponseTemplate>) {
 }
 
 async fn bin(harness: &Harness, all: Vec<ResponseTemplate>) {
-    let target = function("GetDeletedSitePropertiesFromSharePoint");
-    answers(
-        harness,
-        "POST",
-        ADMIN,
-        &target,
-        &json!({"startIndex": "0"}),
-        all,
-    )
-    .await;
+    answers(harness, "POST", ADMIN, XML, &bin_of_sites("0").body(), all).await;
+}
+
+/// The last page of the deleted sites.
+fn in_bin(items: &[Value]) -> ResponseTemplate {
+    sites_page(items.to_vec(), Value::Null)
 }
 
 /// How often this was sent.
@@ -355,7 +357,7 @@ async fn a_new_site_is_the_one_that_was_made() {
         )
     };
     let there = || site(&json!({}));
-    let empty = || vec![list(&[])];
+    let empty = || vec![in_bin(&[])];
     for (answer, before, after, bin_has, exit, check) in [
         (
             made(ID, 2),
@@ -427,7 +429,7 @@ async fn a_new_site_is_the_one_that_was_made() {
             made(ID, 2),
             no_site(),
             vec![no_site()],
-            vec![list(&[deleted(ID)])],
+            vec![in_bin(&[deleted(ID)])],
             1,
             "",
         ),
@@ -513,7 +515,7 @@ async fn only_a_plain_site_is_deleted_and_it_has_to_be_among_the_deleted_ones() 
         let harness = Harness::signed_in(Access::Admin).await;
         let now = || site(&json!({}));
         sites(&harness, vec![now(), now(), after]).await;
-        bin(&harness, vec![list(&[bin_has])]).await;
+        bin(&harness, vec![in_bin(&[bin_has])]).await;
         let done = json_response(200, json!({"IsComplete": true, "HasTimedout": false}));
         let target = function("RemoveSite");
         let body = json!({"siteUrl": address()});
@@ -536,7 +538,7 @@ async fn a_restore_brings_back_the_site_that_was_deleted() {
     ] {
         let harness = Harness::signed_in(Access::Admin).await;
         sites(&harness, vec![no_site(), no_site(), no_site(), back]).await;
-        bin(&harness, vec![list(&[deleted(ID)])]).await;
+        bin(&harness, vec![in_bin(&[deleted(ID)])]).await;
         let target = function("RestoreDeletedSite");
         let body = json!({"siteUrl": address()});
         let begun = json_response(200, json!({"IsComplete": false, "HasTimedout": false}));
@@ -546,6 +548,18 @@ async fn a_restore_brings_back_the_site_that_was_deleted() {
         assert_eq!(run["results"]["check"], check, "{run:#}");
         assert_eq!(times(&harness, ADMIN, "POST", &target).await, 1);
     }
+    // One, but the list did not end: another could have the address too.
+    for cut in [
+        sites_page(json!([deleted(ID)]), json!(7)),
+        in_bin(&[deleted(ID), json!({"SiteId": GROUP})]),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![no_site()]).await;
+        bin(&harness, vec![cut]).await;
+        let args = ["admin", "deleted-site", "restore", SITE, "--yes"];
+        let run = harness.run(&args).await.expect(1);
+        assert!(run.stderr().contains("another deleted site may have"));
+    }
     // None, two, or a site that took the address: nothing is sent.
     for (bin_has, now) in [
         (vec![], no_site()),
@@ -554,7 +568,7 @@ async fn a_restore_brings_back_the_site_that_was_deleted() {
     ] {
         let harness = Harness::signed_in(Access::Admin).await;
         sites(&harness, vec![now]).await;
-        bin(&harness, vec![list(&bin_has)]).await;
+        bin(&harness, vec![in_bin(&bin_has)]).await;
         let args = ["admin", "deleted-site", "restore", SITE, "--yes"];
         harness.run(&args).await.expect(1);
     }
@@ -699,7 +713,7 @@ async fn r30_a_group_is_never_taken_for_a_part_of_its_site() {
     let harness = Harness::signed_in(Access::Admin).await;
     let back = site(&json!({"GroupId": GROUP}));
     sites(&harness, vec![no_site(), no_site(), back]).await;
-    bin(&harness, vec![list(&[deleted(ID)])]).await;
+    bin(&harness, vec![in_bin(&[deleted(ID)])]).await;
     let target = function("RestoreDeletedSite");
     let body = json!({"siteUrl": address()});
     let done = json_response(200, json!({"IsComplete": true}));

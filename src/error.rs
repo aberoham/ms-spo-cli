@@ -257,7 +257,19 @@ pub mod hresult {
     /// The site is read-only (Observed, when an administrator was added to a
     /// site with the lock `ReadOnly`).
     pub const SITE_READ_ONLY: i64 = -2147024684;
+    /// `SPListDataValidationException`: the list's own rule refuses the
+    /// values. The row was not made or changed (Observed, as HTTP 500).
+    pub const LIST_RULE: i64 = -2130575162;
 }
+
+/// The innermost code with which Graph and an upload session say that the
+/// library's own rule refuses the file, under HTTP 500 and `generalException`.
+/// The file was there all the same, whole after a copy and empty after an
+/// upload (Observed).
+pub const LIBRARY_RULE: &str = "tP_E_VALIDATION_ITEM_FAILED";
+
+/// The same from a copy that had begun and then failed (Observed). Its letters come in an odd mix of cases.
+pub const COPY_RULE: &str = "v_listdatavalidation_movecopy_notsupported";
 
 /// What a refusal means, from its codes alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,6 +286,8 @@ pub enum ErrorKind {
     SiteLocked,
     Changed,
     NameTaken,
+    /// The validation formula of the list or library said no.
+    RefusedByRule,
     ClaimsChallenge,
     /// The token was refused, and a new one as well.
     TokenRefused,
@@ -295,6 +309,8 @@ impl ErrorKind {
             (_, Some(hresult::SITE_BLOCKED | hresult::SITE_READ_ONLY)) => Self::SiteLocked,
             // 200 is how the older client protocol says that it failed.
             (200 | 404, Some(hresult::NO_SUCH_PERSON)) => Self::PersonNotFound,
+            (_, Some(hresult::LIST_RULE)) => Self::RefusedByRule,
+            _ if code == LIBRARY_RULE => Self::RefusedByRule,
             // The administration says this with HTTP 500 (Observed).
             (500, _) if type_name_of(code) == NO_SUCH_SITE => Self::NotFoundOrHidden,
             (404, _) | (_, Some(hresult::FILE_NOT_FOUND | hresult::PATH_NOT_FOUND)) => {
@@ -331,6 +347,7 @@ impl ErrorKind {
             Self::SiteLocked => "SiteLocked",
             Self::Changed => "Changed",
             Self::NameTaken => "AlreadyExists",
+            Self::RefusedByRule => "RefusedByRule",
             Self::ClaimsChallenge => "ClaimsChallenge",
             Self::TokenRefused => "TokenRefused",
             Self::Other => return None,
@@ -361,6 +378,10 @@ impl ErrorKind {
             }
             Self::Changed => "the item changed since it was read; run the command again",
             Self::NameTaken => "something with that name is already there",
+            Self::RefusedByRule => {
+                "the list or library has a rule of its own (its validation settings) that refuses \
+                 this"
+            }
             Self::ClaimsChallenge => {
                 "Conditional Access wants a new sign-in for this host; run 'spo auth login \
                  --browser' again"
@@ -554,6 +575,8 @@ impl SpoError {
             Self::TokenUnavailable { source, .. } => source.metadata(),
             // The OAuth error itself, such as `invalid_grant`.
             Self::OAuth(details) => (details.error.as_str(), details.status),
+            // Whatever the service calls it, the answer is to wait.
+            Self::Api(details) if details.status == 429 => ("Throttled", 429),
             Self::Api(details) => match details.kind.name() {
                 Some(name) => (name, details.status),
                 None if is_plain_code(&details.code) => (details.code.as_str(), details.status),
@@ -584,6 +607,17 @@ impl SpoError {
             | Self::Http(_)
             | Self::Keyring(_)
             | Self::CredentialEncoding(_) => ("CommandFailed", 0),
+        }
+    }
+
+    /// The wait that the server asked for, in whole seconds.
+    pub fn retry_after_seconds(&self) -> Option<u64> {
+        match self {
+            Self::Context { source, .. } | Self::TokenUnavailable { source, .. } => {
+                source.retry_after_seconds()
+            }
+            Self::Api(details) => details.retry_after.map(|wait| wait.as_secs()),
+            _ => None,
         }
     }
 
@@ -864,6 +898,14 @@ mod tests {
             ErrorKind::NotFoundOrHidden
         );
         assert!(ErrorKind::is_permanent(500, site));
+        let row = "-2130575162, Microsoft.SharePoint.SPListDataValidationException";
+        for code in [row, LIBRARY_RULE] {
+            assert_eq!(
+                ErrorKind::classify(500, code, false),
+                ErrorKind::RefusedByRule
+            );
+            assert!(ErrorKind::is_permanent(500, code));
+        }
         assert_eq!(
             ErrorKind::classify(500, "-1, System.Exception", false),
             ErrorKind::Other

@@ -12339,7 +12339,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000002c;639341482619230000;1458586579"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000002c;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -12722,7 +12722,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000002c;639341482638600000;1458586612"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000002c;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,

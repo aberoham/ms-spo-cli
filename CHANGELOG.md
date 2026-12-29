@@ -1,7 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.10 - 2026-12-29
 
+- **`admin site list` could leave out sites without a word.** In a large tenant SharePoint sends the list in pages, and the
+  interface that `spo` used does not say so. It now uses the one that does and reads every page, and so does
+  `admin deleted-site list`. When it cannot show that the list has ended, it says so and exits 4. `complete` is now `true` or
+  `false` for a person, and no longer `null`.
+- `admin site list --sort storage` puts the sites that use the most first. The table begins with the number of sites and
+  the storage they use together, and the JSON has `createdAt`.
+- Too many requests, HTTP 429, now has the code `Throttled` whatever the service calls it, and `retryAfterSeconds` when the
+  server says how long to wait.
+- `admin deleted-site restore` stops when the list of deleted sites is not whole, because another site could have the address.
+- When a list or library has a rule of its own, a formula in its validation settings, and refuses a row or a file by it, the
+  message now says so. A row that is refused is an error, exit 1, because nothing was saved. It was "unverified", exit 4. A
+  file can be there all the same, so an upload or a copy still exits 4 and says what is there.
 - `search --site` is still refused, and the message now says how to search one site: with `path:` in the query.
 
 ## v0.1.0-rc.9 - 2026-12-29

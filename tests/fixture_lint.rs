@@ -69,6 +69,7 @@ const ALLOWED_GUIDS: &[&str] = &[
     "00000003-0000-0000-c000-000000000000", // Microsoft Graph application
     "00000003-0000-0ff1-ce00-000000000000", // Office 365 SharePoint Online application
     "268004ae-ef6b-4e9b-8425-127220d84719", // The class `Tenant` in SharePoint's client protocol
+    "b92aeee2-c92c-4b67-abcc-024e471bc140", // And its filter for a list of sites
 ];
 
 /// Domains of Teams thread identifiers, which look like addresses but name

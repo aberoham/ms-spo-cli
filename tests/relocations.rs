@@ -577,6 +577,25 @@ async fn a_copy_that_was_refused_or_got_no_clear_answer() {
     }
 }
 
+/// A library's own rule refuses with HTTP 500, three codes deep, and leaves
+/// the copy there (Observed). The rule is named, and so is what is there.
+#[tokio::test]
+async fn a_copy_that_the_library_refuses_by_its_rule() {
+    let refusal = json!({"error": {"code": "generalException", "message": "General exception",
+        "innerError": {"code": "spException",
+                       "innerError": {"code": "tP_E_VALIDATION_ITEM_FAILED"}}}});
+    let harness = copying("b.pdf", json_response(500, refusal), ok(copy_of("b.pdf"))).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    let run = harness.run(COPY_ARGS).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "unverified");
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("rule of its own"), "{reasons}");
+    assert!(reasons.contains("is there now"), "{reasons}");
+    assert_eq!(harness.written(GRAPH).await, 1);
+}
+
 #[tokio::test]
 async fn a_file_that_changes_before_the_copy_is_not_copied() {
     let harness = ready("D2").await;

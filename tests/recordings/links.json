@@ -4347,7 +4347,7 @@
   "stdout": {
    "error": {
     "code": "invalidRequest",
-    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002c; date: Tue, 29 Dec 2026 07:58:00 GMT)",
+    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002c; date: Tue, 29 Dec 2026 15:54:15 GMT)",
     "status": 400
    }
   }
@@ -4745,7 +4745,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the site or the organisation does not allow this, such as sharing with anyone or with people outside; the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: notAllowed; the server said: The operation failed because sharing has been disabled on this site.; correlation id: 00000000-0000-4000-8000-00000000002d; date: Tue, 29 Dec 2026 07:58:00 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the site or the organisation does not allow this, such as sharing with anyone or with people outside; the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: notAllowed; the server said: The operation failed because sharing has been disabled on this site.; correlation id: 00000000-0000-4000-8000-00000000002d; date: Tue, 29 Dec 2026 15:54:15 GMT)",
     "status": 403
    }
   }
@@ -6433,7 +6433,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "nothing was sent. The item has no link with that id, or hides it: graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Permission was not found.; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 07:58:00 GMT)",
+    "message": "nothing was sent. The item has no link with that id, or hides it: graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Permission was not found.; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 15:54:16 GMT)",
     "status": 404
    }
   }

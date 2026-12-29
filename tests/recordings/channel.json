@@ -85,7 +85,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244762830000;1458440887"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,
@@ -848,7 +848,7 @@
       "Configuration": 1,
       "Created": "2026-12-29T06:50:53.983",
       "CurrentChangeToken": {
-       "StringValue": "1;2;00000000-0000-4000-8000-00000000000b;639341244799530000;1458440897"
+       "StringValue": "1;2;00000000-0000-4000-8000-00000000000b;639000000000000000;1"
       },
       "CustomMasterUrl": "/sites/Liveteam-Quiet2/_catalogs/masterpage/seattle.master",
       "Description": "",
@@ -2079,7 +2079,7 @@
       "Classification": "",
       "CompatibilityLevel": 15,
       "CurrentChangeToken": {
-       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639341244859800000;1458440954"
+       "StringValue": "1;1;00000000-0000-4000-8000-00000000000a;639000000000000000;1"
       },
       "DisableAppViews": false,
       "DisableCompanyWideSharingLinks": false,

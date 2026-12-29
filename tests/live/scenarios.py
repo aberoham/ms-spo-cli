@@ -272,8 +272,66 @@ def search(spo):
     spo("search", "nothing-has-this-name", "--limit", "200")
 
 
+def rules(spo):
+    """A list and a library with a rule of their own that refuses what comes. Both say so with HTTP 500."""
+    sites()
+    spo.account = SETTINGS["app"]
+    web, source = f"{SITE}/_api/web", f"{DOCS}/rules"
+    titles = {"Rule": 100, "RuleFiles": 101}
+
+    def clear():
+        for title in titles:
+            call("POST", f"{web}/lists/getbytitle('{title}')", X_HTTP_Method="DELETE", If_Match="*")
+        gone(source)
+
+    clear()
+    for title, kind in titles.items():
+        ok(call("POST", f"{web}/lists", {"Title": title, "BaseTemplate": kind}))
+    ok(call("POST", f"{web}/lists/getbytitle('Rule')/items", {"Title": "before the rule"}))
+    for title in titles:
+        formula = '=[Title]="good"' if title == "Rule" else "=1=2"
+        ok(call("POST", f"{web}/lists/getbytitle('{title}')",
+                {"ValidationFormula": formula, "ValidationMessage": "Not here"}, X_HTTP_Method="MERGE", If_Match="*"))
+    spo("folder", "create", source, "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{source}/a.txt", "--yes", files={"a.txt": "a text\n"})
+    spo("item", "create", SITE, "Rule", "--field", "Title=good", "--yes")
+    spo("item", "create", SITE, "Rule", "--field", "Title=bad", "--yes", expect=1)
+    spo("item", "set", SITE, "Rule", "1", "--field", "Title=bad", "--yes", expect=1)
+    spo("item", "list", SITE, "Rule")
+    spo("file", "upload", "{tmp}/b.txt", f"{SITE}/RuleFiles/b.txt", "--yes", expect=4, files={"b.txt": "b text\n"})
+    spo("file", "copy", f"{source}/a.txt", f"{SITE}/RuleFiles/a.txt", "--yes", expect=4)
+    clear()
+
+
+def teams(spo):
+    """A site under /teams/, from its making to its end."""
+    sites()
+    spo.account = SETTINGS["app"]
+    here, address = "/teams/spo-live-made", f"https://{HOST}/teams/spo-live-made"
+    status, found = call("POST", f"{TENANT}/GetSitePropertiesByUrl", {"url": address, "includeDetail": False})
+    if status == 200:
+        raise SystemExit(f"{here} is there already. If it is from an earlier run, delete it first")
+    docs, copy = f"{here}/Shared Documents", f"{DOCS}/from-teams.txt"
+    call("POST", f"{SITE}/_api/web/GetFileByServerRelativePath(decodedUrl='{copy.replace(' ', '%20')}')",
+         X_HTTP_Method="DELETE", If_Match="*")
+    spo("admin", "site", "create", here, "--title", "Under teams", "--template", "team", "--owner", SETTINGS["owner"],
+        "--yes")
+    spo("site", "get", here)
+    spo("folder", "create", f"{docs}/one", "--yes")
+    spo("file", "upload", "{tmp}/a.txt", f"{docs}/one/a.txt", "--yes", files={"a.txt": "a text\n"})
+    spo("file", "get", f"https://{HOST}{here}/Shared%20Documents/one/a.txt")
+    spo("list", "list", here)
+    spo("file", "copy", f"{docs}/one/a.txt", copy, "--yes")
+    spo("file", "delete", copy, "--yes")
+    # The administration learns late when the content last changed, and that makes another plan of it.
+    time.sleep(120)
+    spo("admin", "site", "delete", here, "--dry-run")
+    spo("admin", "site", "delete", here, "--yes", "--expect-digest", "{digest}")
+    ok(call("POST", f"{TENANT}/RemoveDeletedSite", {"siteUrl": address}))
+
+
 def site_list(spo):
-    """The search for sites. On a new tenant it finds none long after `search` finds them."""
+    """The search for sites. On a new tenant it found none for a while after `search` did."""
     spo("site", "list")
     spo("site", "list", "live")
 
@@ -635,6 +693,6 @@ def limited(spo):
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
        "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
-       "search": search}
-# Has to be named to be run, until the test tenant's search finds sites.
-NAMED = {"site_list": site_list, "role": role}
+       "search": search, "site_list": site_list, "rules": rules, "teams": teams}
+# Has to be named to be run, because somebody else has to have signed in.
+NAMED = {"role": role}

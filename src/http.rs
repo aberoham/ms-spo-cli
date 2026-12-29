@@ -41,6 +41,7 @@ use url::Url;
 use crate::env::Clock;
 use crate::error::{
     describe_wait, is_plain_code, is_sharepoint_code, ApiError, ErrorKind, Result, SpoError,
+    COPY_RULE, LIBRARY_RULE,
 };
 use crate::hosts::{self, Resource, TenantHosts};
 use crate::model::wire::text;
@@ -368,6 +369,31 @@ impl Transport {
             .await?;
         let correlation = self.clean(&correlation_id(&reply.headers));
         Ok((self.json(&url, reply)?, correlation))
+    }
+
+    /// The same over the older client protocol: a list whose first element
+    /// has `ErrorInfo`, and whose last is the answer (Observed). A refusal
+    /// comes with HTTP 200. `None` stands for another form.
+    pub async fn ask_client(
+        &self,
+        route: &ReadPost,
+        log: Log<'_>,
+    ) -> Result<(Option<Value>, String)> {
+        let url = route.url(self.hosts())?;
+        let reply = self
+            .fetch(route.resource(), &url, Some(&route.body()), log)
+            .await?;
+        let correlation = self.clean(&correlation_id(&reply.headers));
+        let mut answer = self.any_json(&url, &reply)?;
+        let Some(info) = answer.get(0).and_then(|first| first.get("ErrorInfo")) else {
+            return Ok((None, correlation));
+        };
+        if !info.is_null() {
+            let refusal = self.client_refusal(&host_of(&url), reply, info)?;
+            return Err(SpoError::Api(Box::new(refusal)));
+        }
+        let last = answer.as_array_mut().and_then(Vec::pop);
+        Ok((last.filter(Value::is_object), correlation))
     }
 
     /// Every page of a collection, or the first `limit` elements. It
@@ -746,13 +772,33 @@ impl Transport {
             }
             _ => {}
         }
-        let reason = self.refusal(&host, &reply).to_string();
+        let refusal = self.refusal(&host, &reply);
+        // A list looks at its rule before it keeps a row.
+        if route.is_a_row() && refusal.kind == ErrorKind::RefusedByRule {
+            return Err(SpoError::Api(Box::new(refusal)));
+        }
+        let reason = refusal.to_string();
         // For the read that follows; the write is not repeated.
         if plan.route().is_the_change() {
             self.wait_to_look(self.asked_wait(&reply.headers), log)
                 .await;
         }
         Ok((plan, WriteAnswer::Unclear(reason), None))
+    }
+
+    /// The refusal that the older client protocol gives as `ErrorInfo`.
+    fn client_refusal(&self, host: &str, reply: Reply, info: &Value) -> Result<ApiError> {
+        let code = info["ErrorCode"].as_i64().unwrap_or_default();
+        let kind = info["ErrorTypeName"].as_str().unwrap_or_default();
+        let body = json!({"error": {
+            "code": format!("{code}, {kind}"),
+            "message": info["ErrorMessage"],
+        }});
+        let reply = Reply {
+            body: serde_json::to_vec(&body)?,
+            ..reply
+        };
+        Ok(self.refusal(host, &reply))
     }
 
     /// What the older client protocol says with HTTP 200: a list that starts
@@ -769,19 +815,7 @@ impl Transport {
         if info.is_null() {
             return Ok(WriteAnswer::Accepted(answer));
         }
-        let code = info["ErrorCode"].as_i64().unwrap_or_default();
-        let kind = info["ErrorTypeName"].as_str().unwrap_or_default();
-        let body = json!({"error": {
-            "code": format!("{code}, {kind}"),
-            "message": info["ErrorMessage"],
-        }});
-        let refusal = self.refusal(
-            host,
-            &Reply {
-                body: serde_json::to_vec(&body)?,
-                ..reply
-            },
-        );
+        let refusal = self.client_refusal(host, reply, info)?;
         match refusal.kind {
             ErrorKind::PersonNotFound
             | ErrorKind::SiteLocked
@@ -860,6 +894,16 @@ impl Transport {
         );
         match status.as_deref() {
             Some("completed") => CopyStatus::Done(text(&value, &["resourceId"])),
+            Some("failed")
+                if value
+                    .get("error")
+                    .and_then(innermost_code)
+                    .is_some_and(|code| code.eq_ignore_ascii_case(COPY_RULE)) =>
+            {
+                CopyStatus::Failed(
+                    "the library has a rule of its own, its validation settings".to_owned(),
+                )
+            }
             Some("failed") => CopyStatus::Failed(
                 text(&value, &["error", "code"])
                     .filter(|code| is_plain_code(code) || is_sharepoint_code(code))
@@ -1341,12 +1385,14 @@ impl Transport {
         };
         let request = match body {
             None => self.http.0.get(wire),
-            Some(body) => self
-                .http
-                .0
-                .post(wire)
-                .header(CONTENT_TYPE, "application/json")
-                .body(body.to_string()),
+            Some(body) => {
+                let (kind, body) = match body {
+                    Value::String(xml) => ("text/xml", xml.clone()),
+                    json => ("application/json", json.to_string()),
+                };
+                let request = self.http.0.post(wire);
+                request.header(CONTENT_TYPE, kind).body(body)
+            }
         };
         let mut request = request
             .timeout(self.settings.timeout)
@@ -1418,44 +1464,51 @@ impl Transport {
     /// The JSON object in a success: status first, then content type, then
     /// the parse (R-13).
     fn json(&self, url: &Url, reply: Reply) -> Result<Value> {
-        let kind = header(&reply.headers, CONTENT_TYPE.as_str()).unwrap_or_default();
-        let kind = kind.split(';').next().unwrap_or_default().trim().to_owned();
-        let unexpected = |kind: String| {
-            // Redacted whole, and only then cut: a secret cut in half would
-            // no longer be recognised.
-            let start: String = self
-                .clean(&String::from_utf8_lossy(&reply.body))
-                .chars()
-                .take(80)
-                .collect();
-            SpoError::UnexpectedBody {
-                host: host_of(url),
-                status: reply.status,
-                kind,
-                start: if start.trim().is_empty() {
-                    "(nothing)".to_owned()
-                } else {
-                    start
-                },
-            }
-        };
-        if reply.status >= 300 {
-            return Err(unexpected("a redirect".to_owned()));
-        }
-        if !kind.is_empty() && !kind.to_ascii_lowercase().contains("json") {
-            return Err(unexpected(self.clean(&kind)));
-        }
-        match serde_json::from_slice::<Value>(&reply.body) {
+        match self.any_json(url, &reply)? {
             // An error sent as a success.
-            Ok(Value::Object(object))
+            Value::Object(object)
                 if ["error", "odata.error"]
                     .iter()
                     .any(|key| object.get(*key).is_some_and(Value::is_object)) =>
             {
                 Err(SpoError::Api(Box::new(self.refusal(&host_of(url), &reply))))
             }
-            Ok(value @ Value::Object(_)) => Ok(value),
-            _ => Err(unexpected("something".to_owned())),
+            value @ Value::Object(_) => Ok(value),
+            _ => Err(self.unexpected(url, &reply, "something".to_owned())),
+        }
+    }
+
+    /// The JSON of an answer, and not a redirect or a page of a proxy.
+    fn any_json(&self, url: &Url, reply: &Reply) -> Result<Value> {
+        let kind = header(&reply.headers, CONTENT_TYPE.as_str()).unwrap_or_default();
+        let kind = kind.split(';').next().unwrap_or_default().trim().to_owned();
+        if reply.status >= 300 {
+            return Err(self.unexpected(url, reply, "a redirect".to_owned()));
+        }
+        if !kind.is_empty() && !kind.to_ascii_lowercase().contains("json") {
+            return Err(self.unexpected(url, reply, self.clean(&kind)));
+        }
+        serde_json::from_slice(&reply.body)
+            .map_err(|_| self.unexpected(url, reply, "something".to_owned()))
+    }
+
+    fn unexpected(&self, url: &Url, reply: &Reply, kind: String) -> SpoError {
+        // Redacted whole, and only then cut: a secret cut in half would no
+        // longer be recognised.
+        let start: String = self
+            .clean(&String::from_utf8_lossy(&reply.body))
+            .chars()
+            .take(80)
+            .collect();
+        SpoError::UnexpectedBody {
+            host: host_of(url),
+            status: reply.status,
+            kind,
+            start: if start.trim().is_empty() {
+                "(nothing)".to_owned()
+            } else {
+                start
+            },
         }
     }
 
@@ -1503,7 +1556,12 @@ impl Transport {
             .filter(|code| is_plain_code(code) || is_sharepoint_code(code))
             .map(|code| self.clean(code))
             .unwrap_or_default();
-        let inner = error.get("innerError").or_else(|| error.get("innererror"));
+        let inner = inner_error(&error);
+        // The one inner code that says more than the outer one.
+        let code = match innermost_code(&error) {
+            Some(LIBRARY_RULE) => LIBRARY_RULE.to_owned(),
+            _ => code,
+        };
         let correlation_id = match correlation_id(&reply.headers) {
             id if id.is_empty() => shown(inner.and_then(|inner| inner.get("request-id"))),
             id => self.clean(&id),
@@ -1685,6 +1743,19 @@ impl UploadSession {
     fn public(&self) -> Option<Url> {
         Url::parse(&format!("https://{}/upload-session", self.host())).ok()
     }
+}
+
+/// Graph nests what a refusal means, each layer with a code of its own.
+fn inner_error(error: &Value) -> Option<&Value> {
+    error.get("innerError").or_else(|| error.get("innererror"))
+}
+
+fn innermost_code(error: &Value) -> Option<&str> {
+    let mut innermost = error;
+    while let Some(deeper) = inner_error(innermost) {
+        innermost = deeper;
+    }
+    innermost.get("code")?.as_str()
 }
 
 /// Where to ask how far a copy is. The address is itself the permission.

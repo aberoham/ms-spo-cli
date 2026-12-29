@@ -2707,64 +2707,145 @@ async fn an_administrator_is_never_shown_another_site() {
         .contains("does not have the role SharePoint Administrator or Global Reader"));
 }
 
+/// The list goes on until SharePoint names no next page: a page can be empty
+/// with more behind it. Whatever else ends it is told, with what came.
 #[tokio::test]
-async fn the_sites_of_the_tenant_are_not_called_whole_without_reason() {
-    let site = |number: usize, template: &str| {
-        json!({"Url": format!("https://{TENANT}/sites/{number}"), "SiteId": SITE_ID,
-               "Title": "Finance", "Owner": "", "OwnerName": null, "Template": template,
-               "StorageUsage": "12", "StorageMaximumLevel": "1024", "SharingCapability": 0,
-               "DaysRemaining": 90, "DeletionTime": "2026-12-01T10:00:00Z"})
+async fn the_sites_of_the_tenant_are_read_to_the_end() {
+    let site = |number: usize| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"),
+               "SiteId": format!("/Guid(00000000-0000-4000-8000-{number:012})/"),
+               "Title": "Finance", "Owner": "", "OwnerName": null, "Template": "STS#3",
+               "HubSiteId": "/Guid(00000000-0000-0000-0000-000000000000)/",
+               "StorageUsage": 12, "StorageMaximumLevel": 1024, "SharingCapability": 0,
+               "CreatedTime": "/Date(1796119200000)/", "LastContentModifiedDate": "/Date(1,0,1,0,0,0,0)/",
+               "DaysRemaining": 90, "DeletionTime": "/Date(2026,11,1,7,29,55,927)/"})
     };
-    let some = || vec![site(1, "GROUP#0"), site(2, "STS#3")];
-    let mut nameless = some();
-    nameless.push(json!({"Title": "No address"}));
-    let full: Vec<Value> = (0..100).map(|number| site(number, "STS#3")).collect();
-    let more = |key: &str, value: Value| json!({ key: value });
-    let next = "NextStartIndexFromSharePoint";
-    for (sent, extra, code, count) in [
-        (some(), json!({}), 0, 2),
-        (some(), more(next, Value::Null), 0, 2),
-        (some(), more(next, json!("300")), 4, 2),
-        (some(), more("odata.nextLink", json!("x")), 4, 2),
-        (some(), more("odata.count", json!("3")), 4, 2),
-        (nameless, json!({}), 4, 2),
-        (full, json!({}), 4, 100),
-    ] {
-        for (function, body, args) in [
+    let end = Value::Null;
+    let error = |code: i64, kind: &str| {
+        json_response(
+            200,
+            json!([{"ErrorInfo": {"ErrorMessage": "Nein", "ErrorCode": code,
+                                  "ErrorTypeName": kind}}]),
+        )
+    };
+    let nameless = json!([site(1), {"Title": "No address"}]);
+    let mut renamed = site(2);
+    renamed["Url"] = format!("https://{TENANT}/sites/renamed").into();
+    let no_word = json_response(
+        200,
+        json!([{"ErrorInfo": null}, 5, {"_Child_Items_": [site(1)]}]),
+    );
+    // The pages by their start, then the exit code, the sites, and a reason.
+    type Pages = Vec<(&'static str, ResponseTemplate)>;
+    #[rustfmt::skip]
+    let cases: Vec<(Pages, i32, usize, &str)> = vec![
+        (vec![("0", sites_page(json!([site(1), site(2)]), end.clone()))], 0, 2, ""),
+        (vec![("0", sites_page(json!([site(1)]), ""))], 4, 1, "did not say whether there are more"),
+        (vec![("0", sites_page(json!([site(1), site(2)]), "a|1")),
+              ("a|1", sites_page(json!([]), "b&2")),
+              // A site that has moved to a later page is one site.
+              ("b&2", sites_page(json!([renamed, site(3)]), end.clone()))], 0, 3, ""),
+        (vec![("0", sites_page(json!([site(1)]), "a")),
+              ("a", sites_page(json!([site(2)]), "0"))], 4, 2, "repeated a page"),
+        (vec![("0", sites_page(json!([site(1)]), "a")),
+              ("a", error(-2147024891, "System.UnauthorizedAccessException"))], 4, 1, "page 2 of the list failed"),
+        (vec![("0", sites_page(json!([site(1)]), "a")),
+              ("a", json_response(200, json!([{"ErrorInfo": null}])))], 4, 1, "in the form this tool knows"),
+        (vec![("0", sites_page(json!([site(1)]), 7))], 4, 1, "did not say whether there are more"),
+        (vec![("0", no_word)], 4, 1, "did not say whether there are more"),
+        (vec![("0", sites_page(nameless, end.clone()))], 4, 1, ""),
+    ];
+    for (pages, code, count, reason) in cases {
+        for (route, args) in [
             (
-                "GetSitePropertiesFromSharePointByFilters",
-                json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-                       "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}}),
+                (|start| all_sites(false, start)) as fn(&str) -> ms_spo_cli::routes::ReadPost,
                 ["admin", "site", "list", "--json"],
             ),
-            (
-                "GetDeletedSitePropertiesFromSharePoint",
-                json!({"startIndex": "0"}),
-                ["admin", "deleted-site", "list", "--json"],
-            ),
+            (bin_of_sites, ["admin", "deleted-site", "list", "--json"]),
         ] {
             let harness = Harness::signed_in(Access::AdminRead).await;
-            let mut answer = json!({"value": sent});
-            for (key, value) in extra.as_object().unwrap() {
-                answer[key] = value.clone();
+            for (start, answer) in &pages {
+                harness.on_sites(&route(start), answer.clone()).await;
             }
-            let answer = json_response(200, answer);
-            harness
-                .on_write(ADMIN, &admin_target(function), &body, answer)
-                .await;
             let got = harness.run(&args).await.expect(code).json();
-            assert_eq!(got["count"], count);
-            assert_eq!(got["results"][0]["storageLimitMegabytes"], 1024);
-            let outcome = &got["outcome"];
-            if code == 0 {
-                assert_eq!(outcome["complete"], Value::Null);
-                assert!(outcome["note"].is_string());
+            assert_eq!(harness.asked(ADMIN).await.len(), pages.len());
+            assert_eq!(got["count"], count, "{got}");
+            let first = &got["results"][0];
+            assert_eq!(first["id"], "00000000-0000-4000-8000-000000000001");
+            assert_eq!(first["storageLimitMegabytes"], 1024);
+            if args[1] == "site" {
+                assert_eq!(first["createdAt"], "2026-12-01T10:00:00Z");
+                assert_eq!(first["lastContentModified"], Value::Null);
+                assert_eq!(first["hubSiteId"], Value::Null);
             } else {
-                assert_eq!(outcome["complete"], false);
-                assert_eq!(outcome["note"], Value::Null);
+                assert_eq!(first["deletedAt"], "2026-12-01T07:29:55.927");
             }
+            assert_eq!(got["outcome"]["complete"], code == 0);
+            assert!(
+                got["outcome"]["reasons"].to_string().contains(reason),
+                "{got}"
+            );
         }
     }
+
+    // A refusal of the first page is an error, although it comes with 200.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let refused = error(-2147024891, "System.UnauthorizedAccessException");
+    harness.on_sites(&all_sites(false, "0"), refused).await;
+    let run = harness.run(&["admin", "site", "list", "--json"]).await;
+    assert_eq!(run.expect(1).json()["error"]["code"], "AccessDenied");
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness
+        .on_sites(
+            &all_sites(false, "0"),
+            json_response(200, json!({"value": []})),
+        )
+        .await;
+    let run = harness.run(&["admin", "site", "list"]).await.expect(1);
+    assert!(run.stderr().contains("in the form this tool knows"));
+}
+
+/// The sites that use the most come first, and the table begins with a total.
+#[tokio::test]
+async fn sites_are_sorted_by_storage() {
+    let site = |number: usize, used: Value| {
+        json!({"Url": format!("https://{TENANT}/sites/{number}"), "Title": "Finance",
+               "Template": "STS#3", "StorageUsage": used})
+    };
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let pages = [
+        (
+            "0",
+            json!([site(1, json!(5)), site(2, Value::Null)]),
+            json!("a"),
+        ),
+        ("a", json!([site(3, json!("4000000000"))]), Value::Null),
+    ];
+    for (start, sites, next) in pages {
+        let answer = sites_page(sites, next);
+        harness.on_sites(&all_sites(false, start), answer).await;
+    }
+    let args = ["admin", "site", "list", "--sort", "storage"];
+    let table = harness.run(&args).await.expect(0).stdout();
+    let place = |text: &str| table.find(text).unwrap();
+    assert!(
+        table.contains("4000000005 (no number came for 1)"),
+        "{table}"
+    );
+    assert!(place("/sites/3") < place("/sites/1") && place("/sites/1") < place("/sites/2"));
+}
+
+/// A server that wants fewer requests has a code of its own, and its wait.
+#[tokio::test]
+async fn throttling_has_a_code_and_a_wait() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let busy = ResponseTemplate::new(429).insert_header("retry-after", "130");
+    harness.on_sites(&all_sites(false, "0"), busy).await;
+    let run = harness.run(&["admin", "site", "list", "--json"]).await;
+    let error = run.expect(1).json()["error"].clone();
+    assert_eq!(error["code"], "Throttled");
+    assert_eq!(error["status"], 429);
+    assert_eq!(error["retryAfterSeconds"], 130);
 }
 
 /// The administration's settings come from its own host, and Graph is not
@@ -2963,11 +3044,13 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
         site["SiteId"] = "00000000-0000-0000-0000-000000000000".into();
         site
     };
-    let target = admin_target("GetSitePropertiesFromSharePointByFilters");
     // More than another host may send.
     let long = "x".repeat(9 * 1024 * 1024);
     let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
-    let sent = |all: Value| json_response(200, json!({"value": all, "Something new": long}));
+    let sent = |mut all: Value| {
+        all[0]["Something new"] = json!(long);
+        sites_page(all, Value::Null)
+    };
     let mut unnumbered = one.clone();
     unnumbered["SiteId"] = "00000000-0000-0000-0000-000000000000".into();
     unnumbered["Url"] = format!("https://{TENANT}/Sites/1/").into();
@@ -2978,7 +3061,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             vec![],
             0,
             vec![1, 2, 3],
-            Value::Null,
+            json!(true),
             "",
         ),
         (
@@ -2986,7 +3069,7 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             vec![],
             0,
             vec![1, 2, 3, 4, 5],
-            Value::Null,
+            json!(true),
             "",
         ),
         (
@@ -3017,13 +3100,10 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     for (answer, more, code, sites, complete, said) in cases {
         let harness = Harness::signed_in(Access::AdminRead).await;
         for (personal, answer) in [
-            (0, json_response(200, json!({"value": [one, two]}))),
-            (1, answer),
+            (false, sites_page(json!([one, two]), Value::Null)),
+            (true, answer),
         ] {
-            let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-                              "IncludePersonalSite": personal, "StartIndex": "0",
-                              "Template": ""}});
-            harness.on_write(ADMIN, &target, &body, answer).await;
+            harness.on_sites(&all_sites(personal, "0"), answer).await;
         }
         let args = ["admin", "site", "list", "--with-onedrive", "--json"];
         let run = harness.run(&[&args[..], &more].concat()).await;
@@ -3044,20 +3124,15 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
             got["outcome"]["reasons"].to_string().contains(said),
             "{got}"
         );
-        let note = got["outcome"]["note"].as_str().unwrap_or_default();
-        assert_eq!(note.contains("OneDrive"), code == 0, "{got}");
+        assert_eq!(got["outcome"]["note"], Value::Null);
     }
 
-    let ask = |personal: u8| {
-        json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-               "IncludePersonalSite": personal, "StartIndex": "0", "Template": ""}})
-    };
     let list = ["admin", "site", "list", "--with-onedrive", "--json"];
 
     // An ordinary template leaves out OneDrive sites, so they are not asked for.
     let harness = Harness::signed_in(Access::AdminRead).await;
-    let answer = json_response(200, json!({"value": [one, two]}));
-    harness.on_write(ADMIN, &target, &ask(0), answer).await;
+    let answer = sites_page(json!([one, two]), Value::Null);
+    harness.on_sites(&all_sites(false, "0"), answer).await;
     let args = [&list[..], &["--template", "group#0"]].concat();
     let got = harness.run(&args).await.expect(0).json();
     assert_eq!(got["count"], 1);
@@ -3066,9 +3141,9 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
 
     // Nothing but OneDrive sites was asked for, and they were refused.
     let harness = Harness::signed_in(Access::AdminRead).await;
-    let answer = json_response(200, json!({"value": [one, two]}));
-    harness.on_write(ADMIN, &target, &ask(0), answer).await;
-    harness.on_write(ADMIN, &target, &ask(1), refused()).await;
+    let answer = sites_page(json!([one, two]), Value::Null);
+    harness.on_sites(&all_sites(false, "0"), answer).await;
+    harness.on_sites(&all_sites(true, "0"), refused()).await;
     let args = [&list[..], &["--template", "SPSPERS#10"]].concat();
     let got = harness.run(&args).await.expect(1).json();
     assert_eq!(got["error"]["code"], "AccessDenied");
@@ -3077,28 +3152,26 @@ async fn a_list_with_onedrive_sites_that_was_cut_short_is_noticed() {
     let harness = Harness::signed_in(Access::AdminRead).await;
     let mut unplaced = two.clone();
     unplaced["Url"] = Value::Null;
-    let answer = json_response(200, json!({"value": [one, unplaced]}));
-    harness.on_write(ADMIN, &target, &ask(0), answer).await;
-    let answer = json_response(200, json!({"value": [one, two, mine]}));
-    harness.on_write(ADMIN, &target, &ask(1), answer).await;
+    let answer = sites_page(json!([one, unplaced]), Value::Null);
+    harness.on_sites(&all_sites(false, "0"), answer).await;
+    let answer = sites_page(json!([one, two, mine]), Value::Null);
+    harness.on_sites(&all_sites(true, "0"), answer).await;
     let got = harness.run(&list).await.expect(4).json();
     assert_eq!(got["count"], 3);
     assert!(!got["outcome"].to_string().contains("cut it short"));
 
     // No ordinary site at all is never expected.
     let harness = Harness::signed_in(Access::AdminRead).await;
-    let answer = json_response(200, json!({"value": []}));
-    harness.on_write(ADMIN, &target, &ask(0), answer).await;
-    let answer = json_response(200, json!({"value": [mine]}));
-    harness.on_write(ADMIN, &target, &ask(1), answer).await;
+    let answer = sites_page(json!([]), Value::Null);
+    harness.on_sites(&all_sites(false, "0"), answer).await;
+    let answer = sites_page(json!([mine]), Value::Null);
+    harness.on_sites(&all_sites(true, "0"), answer).await;
     let got = harness.run(&list).await.expect(4).json();
     assert_eq!(got["count"], 1);
 
     // Without the ordinary sites there is nothing to show.
     let harness = Harness::signed_in(Access::AdminRead).await;
-    let body = json!({"speFilter": {"Filter": "", "IncludeDetail": false,
-                      "IncludePersonalSite": 0, "StartIndex": "0", "Template": ""}});
-    harness.on_write(ADMIN, &target, &body, refused()).await;
+    harness.on_sites(&all_sites(false, "0"), refused()).await;
     let args = ["admin", "site", "list", "--with-onedrive"];
     harness.run(&args).await.expect(1);
     assert_eq!(harness.asked(ADMIN).await.len(), 1);

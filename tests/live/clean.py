@@ -24,6 +24,8 @@ GUID = re.compile(r"(?:(?<![0-9a-fA-F])|(?<=%[0-9a-fA-F]{2}))[0-9a-fA-F]{8}-(?:[
 BARE_GUID = re.compile(r"(?<![0-9a-zA-Z])[0-9a-fA-F]{32}(?![0-9a-zA-Z])")
 DRIVE = re.compile(r"b(!|%21)([A-Za-z0-9_-]{64})(?![A-Za-z0-9_-])")
 ITEM = re.compile(r"(?<![A-Z0-9])01[A-Z2-7]{32}(?![A-Z0-9])")
+# When something changed, and its number among all changes there: the end of a change token.
+CHANGE = re.compile(r"(?i)(?<=[0-9a-f])(;|%3b)\d{18}(?:;|%3b)\d+")
 LINK = re.compile(r"(/:\w:/\w/(?:[^/\"\s?]+/)*)([A-Za-z0-9_-]{30,})")
 # A content type's id ends with one of a list or a site.
 CONTENT_TYPE = re.compile(r"(0x01(?:[0-9A-F]{2})*?00)([0-9A-F]{32})(?![0-9A-F])")
@@ -138,6 +140,7 @@ class Cleaner:
             return code if padding else code.rstrip("=")
 
         text = TOKEN.sub(lambda f: again(f[1], f[2]), text)
+        text = CHANGE.sub(lambda f: f"{f[1]}639000000000000000{f[1]}1", text)
         text = LINK.sub(lambda f: f"{f[1]}made-up-sharing-link-{self.number('link', f[2]):02}", text)
         text = OPERATION.sub(lambda f: f"{f[1]}made-up-operation-{self.number('operation', f[0]):02}?tempauth=canary-tempauth-recorded", text)
         text = DRIVE.sub(lambda f: f"b{f[1]}made-up-drive-{self.number('drive', f[2]):02}", text)

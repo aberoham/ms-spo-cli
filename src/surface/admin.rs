@@ -88,7 +88,11 @@ pub async fn sites(
     with_onedrive: bool,
     log: Log<'_>,
 ) -> Result<(Vec<Value>, Option<String>)> {
-    all_sites(transport, &ReadPost::Sites { with_onedrive }, log).await
+    let page = |start| ReadPost::Sites {
+        with_onedrive,
+        start,
+    };
+    all_sites(transport, page, log).await
 }
 
 /// The deleted sites, and why they are not all.
@@ -96,39 +100,142 @@ pub async fn deleted_sites(
     transport: &Transport,
     log: Log<'_>,
 ) -> Result<(Vec<Value>, Option<String>)> {
-    all_sites(transport, &ReadPost::DeletedSites, log).await
+    all_sites(transport, |start| ReadPost::DeletedSites { start }, log).await
 }
 
+/// Sites come more than a thousand at a time (Observed), so this is more than
+/// a tenant can have.
+const MAX_PAGES: usize = 5_000;
+
 /// The entries of one of the two lists of sites, and why they are not all.
-/// Such an answer held nothing but the entries (Observed), so the page size
-/// is not known. An answer that has more, or that looks like a full page, is
-/// not passed off as whole.
+///
+/// The service walks a stretch of the sites and gives those that fit, so a
+/// page can be short, or empty, with more behind it. Only `null` as the start
+/// of the next page ends the list. A page that names none at all is not
+/// passed off as the last.
 async fn all_sites(
     transport: &Transport,
-    route: &ReadPost,
+    page: impl Fn(String) -> ReadPost,
     log: Log<'_>,
 ) -> Result<(Vec<Value>, Option<String>)> {
-    let (answer, correlation) = transport.ask(route, log).await?;
-    let Some(Value::Array(all)) = answer.get("value") else {
-        return Err(changed("the sites", &correlation));
+    const NEXT: &str = "NextStartIndexFromSharePoint";
+    let mut all = Vec::new();
+    let mut start = "0".to_owned();
+    let mut asked = std::collections::HashSet::new();
+    let mut known = std::collections::HashSet::new();
+    for number in 1..=MAX_PAGES {
+        let route = page(start.clone());
+        asked.insert(start);
+        let (answer, correlation) = match transport.ask_client(&route, &mut *log).await {
+            Ok(answer) => answer,
+            Err(error) if number == 1 => return Err(error),
+            Err(error) => {
+                return Ok((
+                    all,
+                    Some(format!(
+                        "page {number} of the list failed, so only the sites before it are here: \
+                         {error}"
+                    )),
+                ))
+            }
+        };
+        let unknown = || changed("the sites", &correlation);
+        let mut answer = answer.unwrap_or_default();
+        let Some(Value::Array(sites)) = answer.get_mut("_Child_Items_").map(Value::take) else {
+            if number == 1 {
+                return Err(unknown());
+            }
+            return Ok((all, Some(unknown().to_string())));
+        };
+        for mut site in sites {
+            plain(&mut site);
+            // A site can move to a later page while the list is read, and even
+            // get another address. Two deleted sites can have had the same.
+            let id = text(&site, &["SiteId"])
+                .and_then(|id| Uuid::parse_str(&id).ok())
+                .filter(|id| !id.is_nil())
+                .map(|id| id.to_string());
+            let one = id.or_else(|| text(&site, &["Url"]).map(|url| url.to_lowercase()));
+            if one.is_none_or(|one| known.insert(one)) {
+                all.push(site);
+            }
+        }
+        start = match answer.get(NEXT) {
+            Some(Value::Null) => return Ok((all, None)),
+            Some(Value::String(next)) if next.chars().any(char::is_control) => {
+                return Ok((all, Some(unknown().to_string())))
+            }
+            Some(Value::String(next)) if asked.contains(next) => {
+                return Ok((
+                    all,
+                    Some("SharePoint repeated a page before the list ended".to_owned()),
+                ))
+            }
+            Some(Value::String(next)) if !next.is_empty() => next.clone(),
+            _ => {
+                return Ok((
+                    all,
+                    Some(
+                        "SharePoint did not say whether there are more sites than it sent"
+                            .to_owned(),
+                    ),
+                ))
+            }
+        };
+    }
+    Ok((
+        all,
+        Some(format!("the list did not end within {MAX_PAGES} pages")),
+    ))
+}
+
+/// Writes GUIDs and times as REST does. The older protocol has `/Guid(…)/`
+/// and `/Date(…)/`, with the milliseconds since 1970, or with the parts of a
+/// time without a zone, its month counted from 0. The year 1 stands for none
+/// (Observed).
+fn plain(site: &mut Value) {
+    let Some(site) = site.as_object_mut() else {
+        return;
     };
-    let more =
-        names_more(&answer) || counted(&answer).is_some_and(|count| count > all.len() as u64);
-    let reason = if more {
-        Some(format!(
-            "SharePoint has more than the {} sites it sent, and this tool does not know how to ask \
-             for the rest",
-            all.len()
-        ))
-    } else if !all.is_empty() && all.len() % 100 == 0 {
-        Some(format!(
-            "SharePoint sent exactly {} sites, which can be a full page with more behind it",
-            all.len()
-        ))
-    } else {
-        None
+    for value in site.values_mut() {
+        let Some(text) = value.as_str() else {
+            continue;
+        };
+        let inside = |start: &str| text.strip_prefix(start)?.strip_suffix(")/");
+        if let Some(id) = inside("/Guid(") {
+            *value = id.into();
+        } else if let Some(time) = inside("/Date(") {
+            let read = match time.parse().map(jiff::Timestamp::from_millisecond) {
+                Ok(time) => time.ok().map(|time| Value::from(time.to_string())),
+                Err(_) if time.starts_with("1,0,1,") => Some(Value::Null),
+                Err(_) => parts(time).map(|time| time.to_string().into()),
+            };
+            // Else it stays as it is, which shows that it was not understood.
+            *value = read.unwrap_or_else(|| text.into());
+        }
+    }
+}
+
+/// `2026,11,29,7,29,55,927`, which is in December.
+fn parts(time: &str) -> Option<jiff::civil::DateTime> {
+    let parts: Vec<i32> = time
+        .split(',')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    let [year, month, day, hour, minute, second, thousandth] = parts[..] else {
+        return None;
     };
-    Ok((all.clone(), reason))
+    let small = |part: i32| i8::try_from(part).ok();
+    jiff::civil::DateTime::new(
+        i16::try_from(year).ok()?,
+        small(month)?.checked_add(1)?,
+        small(day)?,
+        small(hour)?,
+        small(minute)?,
+        small(second)?,
+        thousandth.checked_mul(1_000_000)?,
+    )
+    .ok()
 }
 
 /// The administrators, and why they may not be all of them.

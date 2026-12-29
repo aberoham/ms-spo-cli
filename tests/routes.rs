@@ -61,7 +61,8 @@ fn only_the_transport_sends_http() {
     let http = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http.rs"));
     assert_eq!(http.matches(".post(").count(), 3);
     assert_eq!(http.matches("write: ApprovedWrite").count(), 1);
-    assert_eq!(http.matches("route: &ReadPost").count(), 1);
+    // Once for JSON, and once for the older client protocol.
+    assert_eq!(http.matches("route: &ReadPost").count(), 2);
     assert_eq!(
         files_with("ReadPost::"),
         ["surface/admin.rs", "surface/graph.rs"]
@@ -368,11 +369,13 @@ fn the_reads_that_are_posts_are_exactly_these() {
         },
         ReadPost::Sites {
             with_onedrive: false,
+            start: "0".into(),
         },
         ReadPost::Sites {
             with_onedrive: true,
+            start: "a|b&<\">".into(),
         },
-        ReadPost::DeletedSites,
+        ReadPost::DeletedSites { start: "0".into() },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -381,7 +384,7 @@ fn the_reads_that_are_posts_are_exactly_these() {
             | ReadPost::SiteProperties { .. }
             | ReadPost::SiteAdministrators { .. }
             | ReadPost::Sites { .. }
-            | ReadPost::DeletedSites => {}
+            | ReadPost::DeletedSites { .. } => {}
         }
     }
     let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
@@ -390,10 +393,32 @@ fn the_reads_that_are_posts_are_exactly_these() {
         format!("{url} {}", route.body())
     });
     let admin = "https://contoso-admin.sharepoint.com/_api/SPO.Tenant";
-    let filter = |personal: u8| {
+    let page = |function: &str, parameters: &str| {
+        let xml = format!(
+            "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+             LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+             xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+             <ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" />\
+             <Query Id=\"5\" ObjectPathId=\"3\"><Query SelectAllProperties=\"true\"><Properties />\
+             </Query><ChildItemQuery SelectAllProperties=\"true\"><Properties /></ChildItemQuery>\
+             </Query></Actions><ObjectPaths><Constructor Id=\"1\" \
+             TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" /><Method Id=\"3\" ParentId=\"1\" \
+             Name=\"{function}\"><Parameters>{parameters}</Parameters></Method></ObjectPaths>\
+             </Request>"
+        );
         format!(
-            "{{\"speFilter\":{{\"Filter\":\"\",\"IncludeDetail\":false,\
-             \"IncludePersonalSite\":{personal},\"StartIndex\":\"0\",\"Template\":\"\"}}}}"
+            "https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery {}",
+            serde_json::Value::String(xml)
+        )
+    };
+    let filter = |personal: u8, start: &str| {
+        format!(
+            "<Parameter TypeId=\"{{b92aeee2-c92c-4b67-abcc-024e471bc140}}\">\
+             <Property Name=\"Filter\" Type=\"String\"></Property>\
+             <Property Name=\"IncludeDetail\" Type=\"Boolean\">false</Property>\
+             <Property Name=\"IncludePersonalSite\" Type=\"Enum\">{personal}</Property>\
+             <Property Name=\"StartIndex\" Type=\"String\">{start}</Property>\
+             <Property Name=\"Template\" Type=\"String\"></Property></Parameter>"
         )
     };
     assert_eq!(
@@ -413,15 +438,15 @@ fn the_reads_that_are_posts_are_exactly_these() {
                  \"https://contoso.sharepoint.com/sites/a\"}}"
             ),
             format!("{admin}/GetSiteAdministrators {{\"siteId\":\"{site}\"}}"),
-            format!(
-                "{admin}/GetSitePropertiesFromSharePointByFilters {}",
-                filter(0)
+            page("GetSitePropertiesFromSharePointByFilters", &filter(0, "0")),
+            page(
+                "GetSitePropertiesFromSharePointByFilters",
+                &filter(1, "a|b&amp;&lt;&quot;&gt;")
             ),
-            format!(
-                "{admin}/GetSitePropertiesFromSharePointByFilters {}",
-                filter(1)
+            page(
+                "GetDeletedSitePropertiesFromSharePoint",
+                "<Parameter Type=\"String\">0</Parameter>"
             ),
-            format!("{admin}/GetDeletedSitePropertiesFromSharePoint {{\"startIndex\":\"0\"}}"),
         ]
     );
 }

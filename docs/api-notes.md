@@ -22,7 +22,7 @@ labels are those of [the specification](SPEC.md).
 | One item, to see whether it is gone | Graph `GET /drives/{id}/items/{id}` | Observed: 404 right after its delete |
 | Rename or move a file | Graph `PATCH /drives/{id}/items/{id}` with `name`, `parentReference.id` or both, and `If-Match` | 200 (Observed). Docs: 412 if it has changed, and not to another drive |
 | Copy a file | Graph `POST /drives/{id}/items/{id}/copy?@microsoft.graph.conflictBehavior=fail` | 202, with a status address in `Location` (Observed) |
-| How far a copy is | `GET` on that address, without a token | 200 and `status` `completed` (Observed). Docs: `resourceId`, `error` |
+| How far a copy is | `GET` on that address, without a token | 200 and `status` `completed`, or `failed` with an `error` (Observed). Docs: `resourceId` |
 | Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match` | Observed: 204, and it is in the recycle bin at once. 412 if it has changed: Docs |
 | One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
@@ -35,7 +35,7 @@ labels are those of [the specification](SPEC.md).
 | The tenant settings that the administration has, for a tenant administrator | REST `GET {admin}/_api/SPO.Tenant` | Observed: 200 |
 | One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
-| The sites, and the deleted sites, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters` and `…/GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
+| The sites, and the deleted sites, for a tenant administrator | CSOM `POST {admin}/_vti_bin/client.svc/ProcessQuery`, for `GetSitePropertiesFromSharePointByFilters` and `GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
 | The web that holds an address | REST `GET /_api/SP.Web.GetWebUrlFromPageUrl`, and after a 403 the same below the site collection | Community; the second Observed for an app with `Sites.Selected`, which gets 403 at the tenant's first site |
 | A web, its site collection, you | REST `GET {web}/_api/web`, `/_api/site`, `/_api/web/currentuser` | Observed |
 | Your permissions | REST `GET …/EffectiveBasePermissions` | Observed on a site |
@@ -82,22 +82,25 @@ to leave out the metadata it otherwise adds to every object (Docs).
   they come. An answer without `SharingCapability` and `StorageQuota` is an error, because a tenant is
   expected to have both (Assumption).
 - Assumption: `includeDetail` true fills in more of the properties.
-- The service describes `GetSitePropertiesFromSharePointByFilters` and
-  `GetDeletedSitePropertiesFromSharePoint` for REST too (Community). Their CSOM answers carry
-  `NextStartIndexFromSharePoint`. Over REST both answered with `value` alone, more than 100 sites in one
-  answer, and nothing about another page (Observed). Whether such a list is complete is
-  not known, so both commands say so. They exit 4 if a next page is named after all, or if the number is a
-  multiple of 100, which can be a full page (Assumption).
-- With `IncludePersonalSite` 1 the answer has OneDrive sites too, in the same order as without. It was cut
-  short with no sign of it: every ordinary site after one position was missing (Observed, in one tenant). So
-  `--with-onedrive` asks for both lists, unless `--template` names ordinary sites, and joins them by the id
-  or the address of the site. If the longer one lacks an
-  ordinary site, the command says that OneDrive sites are probably missing, and exits 4. A site that is
-  deleted between the two requests has the same effect.
-- `StartIndex` is not a number. `1000` and an empty one were answered with HTTP 500 (Observed). The token for
-  the next page is not in the REST answer, so nothing can ask for the rest.
-- The list without OneDrive sites was the same in a repeat, and held every site that it held for each of six
-  templates (Observed, in one tenant). That does not show that it is whole.
+- **The lists of sites are read over the older client protocol, CSOM.** REST has the same two functions, and answered with
+  `value` alone and nothing about another page. In a large tenant that list ended at the same site every time, and hundreds of
+  sites were missing without a sign (Observed). `spo` used REST up to `0.1.0-rc.9`.
+- The CSOM answer has `NextStartIndexFromSharePoint`. It is `null` when there is no more (Observed, in a small tenant), and
+  otherwise the text to send as `StartIndex` for the next page (Community). The first page starts at `0`. Any other text that
+  the service did not give is refused: over REST with HTTP 500, over CSOM with HTTP 200 and `ErrorCode` `-2147024809` (Observed).
+- The service walks a stretch of the sites and then leaves out what the filter does not want, so a page can be short or empty
+  with more behind it (Derived: over REST a filter gave exactly the matching sites of the page without one). So only `null`
+  ends the list for `spo`. If the field is missing, a page fails, or a page comes a second time, the command exits 4.
+- CSOM writes a GUID as `/Guid(…)/` and a time as `/Date(…)/` with milliseconds since 1970. When a site was deleted comes as
+  `/Date(2026,11,29,7,29,55,927)/`: a time without a zone, its month counted from 0. `/Date(1,0,1,0,0,0,0)/` stands for
+  none (Observed). It is a refusal with HTTP 200 when `ErrorInfo` of the first element is not `null` (Observed).
+- With `IncludePersonalSite` 1 the answer has OneDrive sites too. One page of it held fewer of the ordinary sites (Observed, in
+  one tenant, over REST). `--with-onedrive` still asks for both lists, unless `--template` names ordinary sites, and joins them
+  by the id or the address of the site. If the longer one lacks an ordinary site, the command says so and exits 4. A site
+  that is deleted between the two requests has the same effect.
+- The list has no owner for the site of a Microsoft 365 group. The administration allows few requests: asking for one site
+  after another was answered with 429 after some minutes, with a `Retry-After` between 5 seconds and more than two minutes
+  (Observed).
 - **Writes, Observed in one tenant, by an app with full control:**
   - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a
     person who does not exist, `-2147024684` on a read-only site, `-2147024894` if there is no such site. REST has no such function
@@ -147,6 +150,22 @@ to leave out the metadata it otherwise adds to every object (Docs).
   and for a word in their titles (Observed).
 - Graph can correct the spelling of a query that finds nothing (Docs). `search` does not ask for it,
   and exits 4 if an answer says that it was done.
+
+## Lists and libraries with a rule of their own
+
+A list or library can have a validation formula. What SharePoint does when that says no (Observed, all on a tenant made
+for tests):
+
+- **A row** is refused with HTTP 500 and the code `-2130575162`, and nothing is saved. So it is an error, exit 1.
+- **An upload** through a session is refused at its last part with HTTP 500 and `generalException`. The cause,
+  `tP_E_VALIDATION_ITEM_FAILED`, is two layers down in `innerError`. An empty file stays behind. So it is `unverified`, exit 4.
+- **A copy** ended in one of two ways. For a person: HTTP 500 with that same code, and the copy was there, whole. For an
+  app: 202, and then the status `failed` with the inner code `v_listdatavalidatioN_MOVECOPY_NOTSUPPORTED`, and nothing
+  was there. Whether the kind of sign-in is what makes the difference is not known.
+
+Other things that a copy meets are refused at once, before it begins: a name that is taken (409), a path that is too long
+(400), and characters that are not allowed (400). A copy of 25 MiB between two sites was completed before the deletion of its
+new folder could stop it, and its status was `completed` although the folder was gone. So `spo` always looks at the new place.
 
 ## Lists and rows
 

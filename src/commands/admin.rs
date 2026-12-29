@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use clap::{Args, Subcommand};
+use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{json, Value};
 
 use super::admin_write::{
@@ -113,8 +113,8 @@ pub enum DeletedSiteCommand {
 List the deleted sites of the tenant that can still be restored, and for how \
 many days. SharePoint sends no title and no owner for them.
 
-SharePoint does not say whether there are more than it sent. When it says so \
-after all, or the number looks like a full page, the command exits 4. It uses the \
+It reads every page of the list. If a page after the first fails, or SharePoint does not say \
+that the list has ended, the command exits 4. It uses the \
 SharePoint admin center's own interface, which Microsoft does not document.",
         after_help = "\
 Examples:
@@ -152,6 +152,18 @@ pub struct AdminSites {
         help = "Ask for OneDrive sites too; a template of OneDrive sites needs this. For a person, if the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4"
     )]
     with_onedrive: bool,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "BY",
+        help = "Put the sites that use the most storage first; not for an app"
+    )]
+    sort: Option<SiteOrder>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum SiteOrder {
+    Storage,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -208,15 +220,18 @@ An app that signs in as itself gets the sites from Microsoft Graph instead: \
 their titles, addresses and ids, and whether each is a OneDrive. Graph says \
 nothing of templates, so --template does not work there.
 
-SharePoint does not say whether there are more sites than it sent, so \
-'complete' is null in the JSON. For a person, \
-when it says so after all, or the number looks like a full page, the command \
-exits 4. \
-For a person it uses the SharePoint admin center's own interface, which \
+For a person it reads every page of the list, which takes some seconds for \
+each. If a page after the first fails, or SharePoint does not say that the list has ended, the \
+sites that came are shown and the command exits 4. An app is not told whether \
+the list is whole, so 'complete' is null in the JSON.
+
+The list has no owner for the site of a Microsoft 365 group: those are the \
+owners of the group. For a person it uses the SharePoint admin center's own interface, which \
 Microsoft does not document.",
         after_help = "\
 Examples:
   spo admin site list
+  spo admin site list --sort storage
   spo admin site list --template GROUP#0 --json
   spo admin site list --with-onedrive"
     )]
@@ -587,12 +602,6 @@ fn join(ordinary: &mut Vec<Value>, with_onedrive: Vec<Value>) -> Option<String> 
     })
 }
 
-const NO_END: &str = "SharePoint does not say whether there are more sites than it sent";
-const NO_END_WITH_ONEDRIVE: &str =
-    "SharePoint does not say whether there are more sites than it sent, and has been seen to leave \
-     out OneDrive sites. Its list with them holds every site that it sent without them, but that does \
-     not show that it is whole";
-
 fn number(value: &Value) -> String {
     value.as_i64().map_or_else(String::new, |n| n.to_string())
 }
@@ -652,6 +661,12 @@ async fn site_list(
             text(site, &["template"]).is_some_and(|has| has.eq_ignore_ascii_case(template))
         });
     }
+    if which.sort == Some(SiteOrder::Storage) {
+        // Those without a number go last.
+        sites.sort_by_key(|site| {
+            std::cmp::Reverse(site["storageUsedMegabytes"].as_i64().unwrap_or(-1))
+        });
+    }
     let rows = sites
         .iter()
         .map(|site| {
@@ -668,6 +683,16 @@ async fn site_list(
         })
         .collect();
     let count = sites.len();
+    let known = || {
+        sites
+            .iter()
+            .filter_map(|site| site["storageUsedMegabytes"].as_i64())
+    };
+    let mut used = known().fold(0, i64::saturating_add).to_string();
+    let untold = count - known().count();
+    if untold > 0 {
+        used.push_str(&format!(" (no number came for {untold})"));
+    }
     deliver(
         env,
         options,
@@ -675,15 +700,10 @@ async fn site_list(
         count,
         &Completeness {
             reasons,
-            unknown: Some(if with_onedrive {
-                NO_END_WITH_ONEDRIVE
-            } else {
-                NO_END
-            }),
             ..Completeness::default()
         },
         Human::Table {
-            about: Vec::new(),
+            about: vec![("sites", count.to_string()), ("used MB together", used)],
             headers: HEADERS,
             rows,
         },
@@ -708,6 +728,12 @@ async fn sites_for_app(
         return Err(SpoError::message(
             "an app gets the sites from Microsoft Graph, which does not say which template a site \
              has. Leave out --template, or sign in as a person",
+        ));
+    }
+    if which.sort.is_some() {
+        return Err(SpoError::message(
+            "an app gets the sites from Microsoft Graph, which does not say how much storage a \
+             site uses. Leave out --sort, or sign in as a person",
         ));
     }
     let listing = graph::all_sites(&session.transport, &mut env.stderr).await?;
@@ -803,7 +829,6 @@ async fn deleted_sites(
         count,
         &Completeness {
             reasons,
-            unknown: Some(NO_END),
             ..Completeness::default()
         },
         Human::Table {

@@ -573,14 +573,17 @@ pub enum ReadPost {
     /// The administrators of one site. SharePoint's own description of the
     /// service says that it has no side effect (Community).
     SiteAdministrators { site: Uuid },
-    /// The sites of the tenant. Nothing in the answer says that there are
-    /// more (Observed).
+    /// One page of the sites of the tenant, over the older client protocol:
+    /// only that says where the next page starts. Over REST the list ended
+    /// after one page without a sign (Observed).
     Sites {
-        /// Ask for OneDrive sites too. Not seen yet (Assumption).
+        /// Ask for OneDrive sites too.
         with_onedrive: bool,
+        /// Where the page starts: `0`, or what the page before it gave.
+        start: String,
     },
-    /// The deleted sites that can still be restored.
-    DeletedSites,
+    /// The same for the deleted sites that can still be restored.
+    DeletedSites { start: String },
 }
 
 impl ReadPost {
@@ -590,7 +593,7 @@ impl ReadPost {
             Self::SiteProperties { .. }
             | Self::SiteAdministrators { .. }
             | Self::Sites { .. }
-            | Self::DeletedSites => Resource::Admin,
+            | Self::DeletedSites { .. } => Resource::Admin,
         }
     }
 
@@ -599,12 +602,12 @@ impl ReadPost {
             Self::Search { .. } => "v1.0/search/query",
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
             Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
-            Self::Sites { .. } => "_api/SPO.Tenant/GetSitePropertiesFromSharePointByFilters",
-            Self::DeletedSites => "_api/SPO.Tenant/GetDeletedSitePropertiesFromSharePoint",
+            Self::Sites { .. } | Self::DeletedSites { .. } => PROCESS_QUERY,
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }
 
+    /// JSON, or XML as one string.
     pub fn body(&self) -> Value {
         match self {
             // `drive` is left out: it finds nothing without a word of the
@@ -630,16 +633,57 @@ impl ReadPost {
             Self::SiteProperties { address } => json!({"url": address, "includeDetail": true}),
             Self::SiteAdministrators { site } => json!({"siteId": site.to_string()}),
             // 0 leaves OneDrive to the service, and 1 includes it (Community).
-            Self::Sites { with_onedrive } => json!({"speFilter": {
-                "Filter": "",
-                "IncludeDetail": false,
-                "IncludePersonalSite": u8::from(*with_onedrive),
-                "StartIndex": "0",
-                "Template": "",
-            }}),
-            Self::DeletedSites => json!({"startIndex": "0"}),
+            Self::Sites {
+                with_onedrive,
+                start,
+            } => pages_of(
+                "GetSitePropertiesFromSharePointByFilters",
+                &format!(
+                    "<Parameter TypeId=\"{{b92aeee2-c92c-4b67-abcc-024e471bc140}}\">\
+                     <Property Name=\"Filter\" Type=\"String\"></Property>\
+                     <Property Name=\"IncludeDetail\" Type=\"Boolean\">false</Property>\
+                     <Property Name=\"IncludePersonalSite\" Type=\"Enum\">{}</Property>\
+                     <Property Name=\"StartIndex\" Type=\"String\">{}</Property>\
+                     <Property Name=\"Template\" Type=\"String\"></Property></Parameter>",
+                    u8::from(*with_onedrive),
+                    xml(start)
+                ),
+            ),
+            Self::DeletedSites { start } => pages_of(
+                "GetDeletedSitePropertiesFromSharePoint",
+                &format!("<Parameter Type=\"String\">{}</Parameter>", xml(start)),
+            ),
         }
     }
+}
+
+/// The older client protocol, which takes XML and answers in JSON.
+const PROCESS_QUERY: &str = "_vti_bin/client.svc/ProcessQuery";
+
+/// Text as XML has it. It must not hold control characters.
+pub fn xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The request that Microsoft's client libraries send for a list of sites
+/// (Community; Observed). It reads, and changes nothing.
+fn pages_of(function: &str, parameters: &str) -> Value {
+    format!(
+        "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+         LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+         xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+         <ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" />\
+         <Query Id=\"5\" ObjectPathId=\"3\"><Query SelectAllProperties=\"true\"><Properties />\
+         </Query><ChildItemQuery SelectAllProperties=\"true\"><Properties /></ChildItemQuery>\
+         </Query></Actions><ObjectPaths>\
+         <Constructor Id=\"1\" TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" />\
+         <Method Id=\"3\" ParentId=\"1\" Name=\"{function}\"><Parameters>{parameters}\
+         </Parameters></Method></ObjectPaths></Request>"
+    )
+    .into()
 }
 
 /// `/sites/a/_api/web`, or `/_api/web` for the root web, without the first
@@ -820,6 +864,12 @@ impl WriteRoute {
         !matches!(self, Self::UploadNew { .. } | Self::UploadVersion { .. })
     }
 
+    /// Whether it makes or changes a row, which a list checks against its own
+    /// rule before it keeps anything (Observed).
+    pub fn is_a_row(&self) -> bool {
+        matches!(self, Self::CreateRow { .. } | Self::ChangeRow { .. })
+    }
+
     /// Whether its body is XML, and its answer says with HTTP 200 that it
     /// failed.
     pub fn sends_xml(&self) -> bool {
@@ -916,7 +966,7 @@ impl WriteRoute {
                 web,
                 &format!("web/{}/items({id})/recycle()", list.segment()),
             ),
-            Self::SetSiteAdmin => "_vti_bin/client.svc/ProcessQuery".to_owned(),
+            Self::SetSiteAdmin => PROCESS_QUERY.to_owned(),
             Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
             Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
             Self::DeleteSite => "_api/SPO.Tenant/RemoveSite".to_owned(),
