@@ -41,7 +41,10 @@ class Run:
         # `{digest}` is that of the plan which the step before showed.
         fill = {"{tmp}": str(self.tmp), "{digest}": self.digest()}
         argv = [*(self.filled(str(arg), fill) for arg in args), "--json"]
-        done = subprocess.run([self.spo, *argv], env={**self.env, "SPO_ACCOUNT": self.account}, capture_output=True, text=True, timeout=400)
+        env = {**self.env, "SPO_ACCOUNT": self.account}
+        if "SPO_LIVE_CERTIFICATE" in env and self.account.startswith("app-"):
+            env["SPO_CLIENT_ID"] = self.account.removeprefix("app-")
+        done = subprocess.run([self.spo, *argv], env=env, capture_output=True, text=True, timeout=400)
         try:
             shown = done.stdout.replace(str(self.tmp), "{tmp}")
             out = json.loads(shown) if shown.strip() else None
@@ -49,6 +52,9 @@ class Run:
             out = {"text": done.stdout}
         self.steps.append({"args": [str(arg) for arg in args] + ["--json"], "files": files or {}, "account": self.account,
                            "exit": done.returncode, "stdout": out})
+        if self.account == SETTINGS["selected"]:
+            # What the token holds is not in a recording, and `doctor` prints it.
+            self.steps[-1]["scope"] = "Sites.Selected"
         # `None`: whatever comes is worth recording.
         good = expect is None or done.returncode == expect
         mark = "ok " if good else "BAD"

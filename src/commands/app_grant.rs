@@ -47,7 +47,8 @@ Sites.Selected can use only the sites that it has a role on.
 
 Apps with a permission for every site are not in this list. It needs \
 Sites.FullControl.All, which the usual sign-in of a person does not have; an \
-app that signs in with a certificate can have it.",
+app that signs in with a certificate can have it. An app with the role full-control on \
+the site can do it too.",
         after_help = "\
 Examples:
   spo admin app-grant list /sites/finance
@@ -63,7 +64,8 @@ nothing. An app that has a role on the site already is refused: remove that \
 one first.
 
 It needs Sites.FullControl.All, which the usual sign-in of a person does not \
-have; an app that signs in with a certificate can have it.",
+have; an app that signs in with a certificate can have it. An app with the role \
+full-control on the site can do it too: it can let other apps in.",
         after_help = "\
 Examples:
   spo admin app-grant add /sites/finance --app 00000000-0000-4000-8000-000000000007 \\
@@ -77,7 +79,8 @@ Take away the role that an app has on one site. It then keeps only what other \
 permissions give it.
 
 It needs Sites.FullControl.All, which the usual sign-in of a person does not \
-have; an app that signs in with a certificate can have it.",
+have; an app that signs in with a certificate can have it. An app with the role \
+full-control on the site can do it too.",
         after_help = "\
 Examples:
   spo admin app-grant remove /sites/finance --app 00000000-0000-4000-8000-000000000007 --yes"
@@ -99,7 +102,7 @@ pub enum Role {
     Write,
     /// Also change lists and libraries
     Manage,
-    /// Everything, permissions included
+    /// Everything, permissions and the roles of other apps included
     FullControl,
 }
 

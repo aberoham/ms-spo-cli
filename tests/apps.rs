@@ -280,8 +280,10 @@ async fn doctor_does_not_guess_what_an_app_may_do() {
     assert!(all("read settings").1.contains("does hold"));
 
     let selected = judged(&["Sites.Selected"]).await;
-    assert_eq!(selected("site list").0, "unknown");
-    assert_eq!(selected("admin site list").0, "unknown");
+    assert_eq!(selected("site list").0, "missing");
+    assert_eq!(selected("admin site list").0, "missing");
+    // With full control of one site it can give other apps a role there.
+    assert_eq!(selected("admin app-grant list").0, "unknown");
     let (status, evidence) = selected("admin site get");
     assert_eq!(status, "missing");
     assert!(evidence.contains("Sites.FullControl.All"), "{evidence}");

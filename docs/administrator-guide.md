@@ -126,9 +126,18 @@ spo admin app-grant add /sites/finance \
 
 Valid roles are `read`, `write`, `manage`, and `full-control`. See the grants with `spo admin app-grant list /sites/finance`, and take one away with `spo admin app-grant remove /sites/finance --app …`.
 
-All three `app-grant` commands require Microsoft Graph's `Sites.FullControl.All`. A person's usual sign-in lacks this permission; an app signing in with a certificate can hold it. SharePoint does not check `--name`; the app id counts. To change a role, remove the grant and add it again.
+All three `app-grant` commands require Microsoft Graph's `Sites.FullControl.All`, or an app that already has `full-control` of the site. A person's usual sign-in lacks this permission; an app signing in with a certificate can hold it. SharePoint does not check `--name`; the app id counts. To change a role, remove the grant and add it again.
 
-Observed behaviour: with `read`, the app read the site, its files, and its lists. With `write`, it created and deleted a folder, and was refused the list of who has access.
+An app with `full-control` of a site can also give other apps a role on that site. Choose `write` or `manage` if it does not need that.
+
+What an app could do with each role, on a site made for tests:
+
+| Role | Files, lists and rows | Who has access, and groups | Roles of apps |
+|---|---|---|---|
+| `read` | read them | saw the groups and their members, not who has access | refused |
+| `write` | also made and deleted a folder, uploaded a file and made a sharing link | the same | refused |
+| `manage` | made and deleted a folder | the same | refused |
+| `full-control` | made and deleted a folder | saw and changed all of it | saw and changed them |
 
 ## Read and change tenant settings
 
