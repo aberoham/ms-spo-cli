@@ -49,7 +49,7 @@ It answers four kinds of question, in this order of priority:
 | **User** | Has access to some sites. Cannot consent to broad scopes in a tenant with managed consent |
 | **Site owner / site admin** | Full Control of one or more sites, none of the tenant |
 | **SharePoint Administrator** | Manages every site's *settings*, but has no automatic access to *content* (Docs) |
-| **Global Reader** | Can read tenant settings through Graph (Docs). Use on the `-admin` host is disputed (section 12, Q1) |
+| **Global Reader** | Can read tenant settings through Graph (Docs). Can read through the `-admin` host as well (Derived; section 12, Q1) |
 | **App, tenant-wide** | Certificate, with `Sites.*.All` |
 | **App, selected sites** | `Sites.Selected` with a grant on each site |
 
@@ -576,7 +576,7 @@ D is documented, I is inferred, C is community. Phase 1 to 4 live checks replace
 |---|---|---|---|---|---|---|
 | Files in sites they can reach | yes D | yes D | only with site access D | only with site access I | yes D | granted sites D |
 | List all sites, Graph | no D | no D | **no** D | no D | yes D | not documented |
-| List all sites, `-admin` | no I | no I | yes D | disputed (Q1) | certificate C | no I |
+| List all sites, `-admin` | no I | no I | yes D | yes I (Q1) | certificate C | no I |
 | Read tenant settings, Graph | no D | no D | yes D | yes D | with permission D | no D |
 | Site permissions, REST | limited I | yes D | after adding self D | no I | certificate I | with fullcontrol I |
 | Quota, lock, deleted sites | no D | no D | yes D | read only I | certificate C | no I |
@@ -857,7 +857,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **2.1** `list` commands. **2.2** `item` reads, filters, threshold guidance (R-27). Built.
   **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built.
   **2.5** `search`. Built. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
-  portal on sites with broken inheritance, links and a channel.
+  portal on sites with broken inheritance, links and a channel. Done for eight files of a OneDrive, with
+  people and links: the same people and roles. Not done: a team site, a channel.
 
 ### Phase 3: tenant administration (read-only)
 
@@ -927,7 +928,7 @@ worth starting **before** the code is ready.
 |---|---|
 | Ordinary user or site owner | Phases 2 and 5. Phase 3 can be built but not checked |
 | SharePoint Administrator | Phases 2 and 3 |
-| Global Reader | Phase 2, then Q1, which nobody seems to have answered |
+| Global Reader | Phase 2, and Q1, which is answered |
 | No delegated consent, but an app with a certificate | Bring phase 4 forward |
 
 ---
@@ -950,7 +951,7 @@ Settled by the maintainer on 27 December 2026.
 
 | | Question | PR |
 |---|---|---|
-| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no | 1.9 |
+| Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered: yes, for reading (`docs/api-notes.md`) | 1.9 |
 | Q2 | Which status does each surface give for: no access, missing, locked, archived, Restricted Access Control, Conditional Access? | 1.9 |
 | Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? | 1.9 |
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |

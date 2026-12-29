@@ -1092,7 +1092,7 @@ Needs:
 With --all it needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
-  role           SharePoint Administrator
+  role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin settings get --all"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
@@ -1114,7 +1114,7 @@ Examples:
 Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
-  role           SharePoint Administrator
+  role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin site get"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
@@ -1136,7 +1136,7 @@ Examples:
 Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
-  role           SharePoint Administrator
+  role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin site admins"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 
@@ -1162,7 +1162,7 @@ Examples:
 Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
-  role           SharePoint Administrator
+  role           SharePoint Administrator or Global Reader
 An app that signs in as itself needs:
   access level   read
   Graph          Sites.Read.All
@@ -1183,7 +1183,7 @@ Examples:
 Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
-  role           SharePoint Administrator
+  role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin deleted-site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 

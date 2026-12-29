@@ -215,12 +215,12 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access break-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
 | `access restore-inheritance` | `write` | `Sites.Read.All`, only for `--library`; `Files.Read.All`, only for a sharing link | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |
-| `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
-| `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin settings get --all` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site get` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site admins` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list`, for an app | `read` | `Sites.Read.All` | – | – | – |
-| `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 <!-- needs:end -->
 
 The permission named is the least that is enough. A target given by `--library`, by a sharing link or

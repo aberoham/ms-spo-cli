@@ -421,14 +421,15 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     }
 }
 
-/// An administrator, a Global Reader whom the admin host refuses, and an
-/// administrator of nothing, who only asked for the level.
+/// An administrator, somebody without a role whom the admin host lets in,
+/// a Global Reader whom it refuses, and an administrator of nothing.
 #[tokio::test]
 async fn doctor_tells_tenant_roles_apart() {
-    for (admin_host, settings, statuses) in [
-        (true, true, ("have", "have", "have")),
-        (false, true, ("missing", "have", "have")),
-        (false, false, ("missing", "missing", "missing")),
+    for (admin_host, settings, statuses, wanted) in [
+        (true, true, ("have", "have", "have"), "have"),
+        (true, false, ("have", "missing", "missing"), "missing"),
+        (false, true, ("missing", "have", "have"), "missing"),
+        (false, false, ("missing", "missing", "missing"), "missing"),
     ] {
         let harness = Harness::signed_in(Access::AdminRead).await;
         mount_hosts(&harness).await;
@@ -458,10 +459,8 @@ async fn doctor_tells_tenant_roles_apart() {
             check(&value, "Commands", "admin settings get").0,
             statuses.2
         );
-        // The settings open for a Global Reader too, so they do not prove the
-        // role that the `-admin` host may want.
+        // The roles that open the settings are the ones that these need.
         let (status, evidence) = check(&value, "Commands", "admin site get");
-        let wanted = if admin_host { "unknown" } else { "missing" };
         assert_eq!(status, wanted, "{evidence}");
         // A tenant role gives no access to a site's content.
         assert_eq!(check(&value, "Commands", "site get").0, "missing");
@@ -1997,7 +1996,8 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
              "expirationDateTime": "0001-01-01T00:00:00Z", "hasPassword": false,
              "inheritedFrom": false,
              "link": {"type": "view", "scope": "anonymous", "webUrl": address}},
-            {"id": "4", "link": {"type": "view", "scope": "users"}, "inheritedFrom": {}},
+            {"id": "4", "expirationDateTime": "2025-12-01T00:00:00Z",
+             "link": {"type": "view", "scope": "users"}, "inheritedFrom": {}},
             {"id": "3", "roles": ["write"], "expirationDateTime": "2026-03-01T00:00:00Z",
              "link": {"type": "edit", "scope": "users"},
              "grantedToIdentitiesV2": [
@@ -2061,6 +2061,8 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
         assert!(run.stdout().contains("anyone with the link"));
         assert!(run.stdout().contains("not named by Microsoft Graph"));
         assert!(run.stdout().contains("FROM ABOVE"));
+        assert!(run.stdout().contains("2025-12-01T00:00:00Z (expired)"));
+        assert_eq!(run.stdout().matches("(expired)").count(), 1);
     }
 }
 
@@ -2585,7 +2587,7 @@ async fn an_administrator_is_never_shown_another_site() {
     let run = harness.run(&["admin", "site", "get", SITE]).await.expect(1);
     assert!(run
         .stderr()
-        .contains("does not have the role SharePoint Administrator"));
+        .contains("does not have the role SharePoint Administrator or Global Reader"));
 }
 
 #[tokio::test]
@@ -2723,16 +2725,15 @@ async fn all_settings_have_a_need_of_their_own() {
     let harness = Harness::signed_in(Access::AdminRead).await;
     harness.on(ADMIN, "/_api/SPO.Tenant", denied()).await;
     let error = harness.run(&args).await.expect(1).stderr();
-    assert!(error.contains("SharePoint Administrator"), "{error}");
-    assert!(!error.contains("Global Reader"), "{error}");
+    assert!(error.contains("SharePoint Administrator or Global Reader"));
+    assert!(!error.contains("SharePointTenantSettings"), "{error}");
 
     let harness = Harness::signed_in(Access::Read).await;
     let error = harness.run(&args).await.expect(1).stderr();
     assert!(error.contains("admin settings get --all"), "{error}");
     assert!(harness.asked(ADMIN).await.is_empty());
 
-    // An open admin host does not prove the role, and Graph's settings do not
-    // either.
+    // Graph's settings open for the same roles.
     let harness = Harness::signed_in(Access::AdminRead).await;
     mount_hosts(&harness).await;
     harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
@@ -2741,12 +2742,30 @@ async fn all_settings_have_a_need_of_their_own() {
         .await;
     for (command, wanted) in [
         ("admin settings get", "have"),
-        ("admin settings get --all", "unknown"),
+        ("admin settings get --all", "have"),
     ] {
         let run = harness.run(&["doctor", "--for", command, "--json"]).await;
         let value = run.expect(0).json();
         assert_eq!(check(&value, "Commands", command).0, wanted);
     }
+}
+
+/// Without the permission for Graph's settings, their refusal says nothing about
+/// the role.
+#[tokio::test]
+async fn a_role_that_could_not_be_checked_is_unknown() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    harness.store_sign_in(Access::AdminRead, "Sites.Read.All Files.Read.All");
+    mount_hosts(&harness).await;
+    harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+    harness
+        .on(GRAPH, SETTINGS, graph_error(403, "accessDenied"))
+        .await;
+    let run = harness.run(&["doctor", "--json"]).await;
+    let value = run.expect(0).json();
+    let (status, evidence) = check(&value, "Commands", "admin site get");
+    assert_eq!(status, "unknown", "{evidence}");
+    assert!(evidence.contains("could not be checked"), "{evidence}");
 }
 
 #[tokio::test]

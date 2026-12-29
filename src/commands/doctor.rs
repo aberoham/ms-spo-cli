@@ -675,12 +675,16 @@ fn with_a_plain_target(
         };
     }
     if let Some(name) = need.role {
-        // What was tried also works for a Global Reader, so it does not
-        // prove the role that the `-admin` host may want.
-        if need.resources.contains(&Resource::Admin) {
+        // The settings are read through Graph. Without the permission for
+        // them, a refusal says nothing about the role.
+        let graph = credential.scope(Resource::Graph).unwrap_or_default();
+        if need.resources.contains(&Resource::Admin)
+            && role == Status::Missing
+            && scope_holds(graph, GRAPH_SETTINGS) != Some(true)
+        {
             return (
                 Status::Unknown,
-                format!("needs the role {name}, which doctor has no safe way to check"),
+                format!("needs the role {name}, which could not be checked"),
             );
         }
         if role != Status::Have {
