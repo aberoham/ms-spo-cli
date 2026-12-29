@@ -117,7 +117,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 **Sites and the tenant.** These commands have worked on a live tenant, for an app that signs in with a certificate.
-A person who is signed in has not tried them yet.
+A Global Administrator who was signed in did the same (Observed).
 
 - `admin site admin add` and `remove` change one administrator. SharePoint's newer interface can only replace them all, and
   drops everybody for a name that it does not know, so `spo` uses the older one, and looks afterwards whether anybody

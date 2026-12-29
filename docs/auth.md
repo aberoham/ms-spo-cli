@@ -234,7 +234,8 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin app-grant remove` | `admin` | `Sites.FullControl.All` | – | SharePoint Administrator | – |
 <!-- needs:end -->
 
-The permission named is the least that is enough. A permission "for" a kind of target is needed besides, when
+The permission named is the least that is enough. `admin app-grant` is an exception: an
+app that has full control of the one site can do it as well, and a person needs that control and not the permission. A permission "for" a kind of target is needed besides, when
 the target is given that way. A path that Graph does not take directly is looked up through both APIs, for
 every command that uses Graph, so sign in with all the read permissions above. That `Files.Read.All` alone is
 enough for a sharing link is an assumption: this lookup has been seen to work with both read permissions, for

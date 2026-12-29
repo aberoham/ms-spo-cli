@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+A Global Administrator who was signed in has now tried all the `admin` commands on a tenant made for tests, and they worked.
+
+- `search` without `--limit` could find nothing and say that this was everything: on a new tenant Microsoft Graph answers so
+  when it is asked for an order by date. `spo` now asks for the first 200 by best match, and by date only for a longer search.
+- `admin app-grant`: a person needs full control of the site besides the role in the tenant, and not the permission
+  `Sites.FullControl.All`. Help, `doctor` and the message for a refusal now say so. They said that the usual sign-in of a
+  person cannot do it.
+- `doctor` no longer sounds as if you were a Global Reader when it cannot tell which role you have.
+- When `doctor` says that a command needs another access level, it also names the role that the command needs, because a new
+  sign-in does not bring that.
+
 ## v0.1.0-rc.8 - 2026-12-29
 
 An administrator can now change sites and the tenant. Each of these has worked on a tenant made for tests, signed in as an

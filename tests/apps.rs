@@ -288,6 +288,10 @@ async fn doctor_does_not_guess_what_an_app_may_do() {
     assert_eq!(status, "missing");
     assert!(evidence.contains("Sites.FullControl.All"), "{evidence}");
 
+    // Neither every site nor selected ones, whatever the site says.
+    let reader = judged(&["Sites.Read.All"]).await;
+    assert_eq!(reader("admin app-grant list").0, "missing");
+
     // The token names no permission.
     let silent = judged(&[]).await;
     for command in ["site list", "admin site list", "admin site get"] {

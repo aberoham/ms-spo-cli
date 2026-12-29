@@ -168,9 +168,7 @@ selects columns, as for
 .It Cm search Ar kql Oo Fl Fl limit Ar n Oc
 Search files, folders, rows, lists and sites through Microsoft Graph with a Keyword Query Language (KQL) query.
 This is a search result, not an inventory: something that is missing may still exist.
-With
-.Fl Fl limit
-of up to 200, the best matches come first; otherwise the last changed come first.
+The best matches come first; what does not fit on one page of up to 200 has the last changed first.
 Unless
 .Fl Fl limit
 cuts it short, the command exits 4 when Microsoft Graph sends fewer results than it says it found.

@@ -2367,11 +2367,12 @@ async fn a_search_reads_every_page_and_counts() {
     let query = "budget path:\"https://contoso.sharepoint.com/sites/finance\"";
     for (last, code) in [(["b.txt", "c.txt"], 4), (["c.txt", "d.txt"], 0)] {
         let harness = Harness::signed_in(Access::Read).await;
-        for (from, answer) in [
-            (0, hits(&["a.txt", "b.txt"], 4, true)),
-            (2, hits(&last, 4, false)),
+        for (from, newest_first, answer) in [
+            (0, false, hits(&["b.txt", "a.txt"], 4, true)),
+            (0, true, hits(&["a.txt", "b.txt"], 4, true)),
+            (2, true, hits(&last, 4, false)),
         ] {
-            let body = search_body(query, from, 200, true);
+            let body = search_body(query, from, 200, newest_first);
             let answer = json_response(200, answer);
             harness.on_write(GRAPH, SEARCH, &body, answer).await;
         }
@@ -2427,19 +2428,116 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     assert_eq!(short["outcome"]["limited"], false);
 }
 
-/// The best matches come first only when one page is enough.
+/// A search that fits on one page is asked once, by best match, whatever the
+/// limit. By date, a new tenant found nothing (Observed).
 #[tokio::test]
-async fn a_search_of_one_page_has_the_best_matches_first() {
-    for (limit, newest_first) in [("200", false), ("201", true)] {
+async fn a_search_of_one_page_is_by_best_match() {
+    for limit in [&["--limit", "200"][..], &["--limit", "201"], &[]] {
         let harness = Harness::signed_in(Access::Read).await;
-        let body = search_body("budget", 0, 200, newest_first);
+        let body = search_body("budget", 0, 200, false);
         let answer = json_response(200, hits(&["a.txt"], 1, false));
         harness
             .on_write(GRAPH, "/v1.0/search/query", &body, answer)
             .await;
-        let args = ["search", "budget", "--limit", limit];
+        let args = [&["search", "budget"], limit].concat();
         harness.run(&args).await.expect(0);
     }
+}
+
+/// Two orders overlap. A limit that equals the number of results cuts
+/// nothing off, and one that is smaller does.
+#[tokio::test]
+async fn a_limit_counts_different_results_of_both_orders() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let names: Vec<String> = (1..=202).map(|number| format!("{number}.txt")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    for (total, last, limited) in [(201, Some(&names[..1]), false), (202, None, true)] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let mut pages = vec![
+            (0, false, hits(&names[..200], total, true)),
+            (0, true, hits(&names[1..201], total, true)),
+        ];
+        pages.extend(last.map(|last| (200, true, hits(last, total, false))));
+        for (from, newest_first, answer) in pages {
+            let body = search_body("budget", from, 200, newest_first);
+            let answer = json_response(200, answer);
+            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        }
+        let args = ["search", "budget", "--limit", "201", "--json"];
+        let answer = harness.run(&args).await.expect(0).json();
+        assert_eq!(answer["count"], 201);
+        assert_eq!(answer["outcome"]["limited"], limited);
+    }
+}
+
+/// Without a total, "there is more" still counts, and so does a result that
+/// could not be read.
+#[tokio::test]
+async fn more_results_are_not_forgotten_without_a_total() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let mut first = hits(&["a.txt", "b.txt"], 0, true);
+    let container = &mut first["value"][0]["hitsContainers"][0];
+    container.as_object_mut().unwrap().remove("total");
+    let readable = first.clone();
+    first["value"][0]["hitsContainers"][0]["hits"][1] = json!({"unreadable": true});
+    for (first, by_date, count, reason) in [
+        (&readable, &[][..], 2, "3 results and sent 2"),
+        (&first, &[], 1, "1 results could not be read"),
+        (
+            &first,
+            &["a.txt", "c.txt", "d.txt"],
+            3,
+            "1 results could not be read",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let second = hits(by_date, by_date.len(), false);
+        for (newest_first, answer) in [(false, first.clone()), (true, second)] {
+            let body = search_body("budget", 0, 200, newest_first);
+            let answer = json_response(200, answer);
+            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        }
+        let run = harness.run(&["search", "budget", "--json"]).await;
+        let answer = run.expect(4).json();
+        assert_eq!(answer["count"], count);
+        let reasons = answer["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(reason), "{reasons}");
+    }
+
+    // What comes twice on the first page is one result.
+    let mut twice = hits(&["a.txt", "a.txt", "b.txt"], 0, true);
+    let container = &mut twice["value"][0]["hitsContainers"][0];
+    container.as_object_mut().unwrap().remove("total");
+    let harness = Harness::signed_in(Access::Read).await;
+    let all = hits(&["a.txt", "b.txt", "c.txt"], 3, false);
+    for (newest_first, answer) in [(false, twice), (true, all)] {
+        let body = search_body("budget", 0, 200, newest_first);
+        let answer = json_response(200, answer);
+        harness.on_write(GRAPH, SEARCH, &body, answer).await;
+    }
+    let run = harness.run(&["search", "budget", "--json"]).await;
+    assert_eq!(run.expect(0).json()["count"], 3);
+}
+
+/// The order by date finds nothing. What was found before is kept, and that
+/// it is not all is said.
+#[tokio::test]
+async fn an_order_that_finds_nothing_does_not_hide_results() {
+    const SEARCH: &str = "/v1.0/search/query";
+    let harness = Harness::signed_in(Access::Read).await;
+    for (newest_first, answer) in [
+        (false, hits(&["a.txt", "b.txt"], 300, true)),
+        (true, hits(&[], 0, false)),
+    ] {
+        let body = search_body("budget", 0, 200, newest_first);
+        let answer = json_response(200, answer);
+        harness.on_write(GRAPH, SEARCH, &body, answer).await;
+    }
+    let run = harness.run(&["search", "budget", "--json"]).await;
+    let answer = run.expect(4).json();
+    assert_eq!(answer["count"], 2);
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("300 results and sent 2"), "{reasons}");
 }
 
 /// A server that sends the same page again and again, or a total that falls.
@@ -2452,14 +2550,19 @@ async fn a_search_that_gets_nowhere_stops() {
         (hits(&["c.txt"], 3, false), "4 results and sent 3"),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
-        for (from, answer) in [(0, first.clone()), (2, second)] {
-            let body = search_body("budget", from, 200, true);
+        let pages = [
+            (0, false, first.clone()),
+            (0, true, first.clone()),
+            (2, true, second),
+        ];
+        for (from, newest_first, answer) in pages {
+            let body = search_body("budget", from, 200, newest_first);
             let answer = json_response(200, answer);
             harness.on_write(GRAPH, SEARCH, &body, answer).await;
         }
         let run = harness.run(&["search", "budget"]).await.expect(4);
         assert!(run.stderr().contains(reason), "{}", run.stderr());
-        assert_eq!(harness.written(GRAPH).await, 2);
+        assert_eq!(harness.written(GRAPH).await, 3);
     }
 }
 
@@ -2468,7 +2571,7 @@ async fn a_search_that_gets_nowhere_stops() {
 async fn a_search_is_repeated_when_the_server_is_busy() {
     use wiremock::matchers::{body_json, method, path};
     let harness = Harness::signed_in(Access::Read).await;
-    let body = search_body("budget", 0, 200, true);
+    let body = search_body("budget", 0, 200, false);
     harness
         .on_write(
             GRAPH,

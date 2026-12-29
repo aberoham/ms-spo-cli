@@ -445,8 +445,9 @@ for almost four years (m365#7552).
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
   (m365#5710). This applies to REST search. Graph search has only a position (Docs), and loses
-  rows when it sorts by best match (Observed). `search` sorts by date when it needs more than one page,
-  drops what comes twice and compares the number with Graph's total.
+  rows when it sorts by best match (Observed). `search` asks for the first page by best match, and
+  starts again by date when there is more. It keeps what both gave, drops what comes twice and compares the number with
+  Graph's highest total.
 - Items are read by indexed column or ID above the 5,000-item threshold.
 
 ### 4.9 Transfer
@@ -902,7 +903,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 - **7.1** `admin site admin add` and `remove`. Built. **7.2** `admin site set`, `admin settings set`. Built.
   **7.3** `admin app-grant`. Built. **7.4** Site create, delete, restore (R-30). Built, without sites that belong to a
-  group. **7.5 live**, on a **test tenant only**. All of them have worked there for an app. A person has not tried them (Q28).
+  group. **7.5 live**, on a **test tenant only**. All of them have worked there for an app and for a Global Administrator (Q28).
 
 ### 11.1 First session on the live machine
 

@@ -635,7 +635,7 @@ Search files, folders, rows, lists and sites through Microsoft Graph, with a que
 
 This is a search result and not an inventory. Search shows only what the account can open, takes a while to notice a change, and leaves out what was hidden from it. Something that is missing here may still exist.
 
-With a --limit of up to 200, the best matches come first. Otherwise the last changed come first, because Microsoft Graph loses results between the pages of a long search by best match.
+The best matches come first. When they do not fit on one page of up to 200, the rest have the last changed first, because Microsoft Graph loses results between the pages of a long search by best match.
 
 Without a --limit that cuts it short, the command exits 4 when Microsoft Graph sends fewer results than it says it found. It also exits 4 when the search does not end within 50 pages, which hold up to 10,000 results.
 
@@ -1378,7 +1378,7 @@ Needs:
 
 List the apps that were given a role on one site. An app whose permission is Sites.Selected can use only the sites that it has a role on.
 
-Apps with a permission for every site are not in this list. It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it. An app with the role full-control on the site can do it too.
+Apps with a permission for every site are not in this list. A person needs the role SharePoint Administrator and full control of the site. An app needs the permission Sites.FullControl.All, or Sites.Selected and the role full-control on the site.
 
 | Option | |
 |---|---|
@@ -1391,8 +1391,10 @@ Examples:
 
 Needs:
   access level   admin-read
-  Graph          Sites.FullControl.All
+  Graph          Sites.FullControl.All, for an app
+                 or Sites.Selected and the role full-control
   role           SharePoint Administrator
+  and, for a person, full control of the site
 'spo doctor --for "admin app-grant list"' checks these for your sign-in.
 ```
 
@@ -1400,7 +1402,7 @@ Needs:
 
 Give an app with the permission Sites.Selected a role on one site. The permission itself is given in Microsoft Entra, and without this role it opens nothing. An app that has a role on the site already is refused: remove that one first.
 
-It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it. An app with the role full-control on the site can do it too: it can let other apps in.
+A person needs the role SharePoint Administrator and full control of the site. An app needs the permission Sites.FullControl.All, or Sites.Selected and the role full-control on the site. Such an app can let other apps in.
 
 | Option | |
 |---|---|
@@ -1416,8 +1418,10 @@ Examples:
 
 Needs:
   access level   admin
-  Graph          Sites.FullControl.All
+  Graph          Sites.FullControl.All, for an app
+                 or Sites.Selected and the role full-control
   role           SharePoint Administrator
+  and, for a person, full control of the site
 'spo doctor --for "admin app-grant add"' checks these for your sign-in.
 ```
 
@@ -1425,7 +1429,7 @@ Needs:
 
 Take away the role that an app has on one site. It then keeps only what other permissions give it.
 
-It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it. An app with the role full-control on the site can do it too.
+A person needs the role SharePoint Administrator and full control of the site. An app needs the permission Sites.FullControl.All, or Sites.Selected and the role full-control on the site.
 
 | Option | |
 |---|---|
@@ -1438,8 +1442,10 @@ Examples:
 
 Needs:
   access level   admin
-  Graph          Sites.FullControl.All
+  Graph          Sites.FullControl.All, for an app
+                 or Sites.Selected and the role full-control
   role           SharePoint Administrator
+  and, for a person, full control of the site
 'spo doctor --for "admin app-grant remove"' checks these for your sign-in.
 ```
 
