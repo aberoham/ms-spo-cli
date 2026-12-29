@@ -102,12 +102,12 @@ pub struct AdminSites {
     #[arg(
         long,
         value_name = "TEMPLATE",
-        help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0"
+        help = "Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0; not for an app"
     )]
     template: Option<String>,
     #[arg(
         long,
-        help = "Ask for OneDrive sites too; a template of OneDrive sites needs this. If the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4"
+        help = "Ask for OneDrive sites too; a template of OneDrive sites needs this. For a person, if the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4"
     )]
     with_onedrive: bool,
 }
@@ -167,8 +167,9 @@ their titles, addresses and ids, and whether each is a OneDrive. Graph says \
 nothing of templates, so --template does not work there.
 
 SharePoint does not say whether there are more sites than it sent, so \
-'complete' is null in the JSON. When it \
-says so after all, or the number looks like a full page, the command exits 4. \
+'complete' is null in the JSON. For a person, \
+when it says so after all, or the number looks like a full page, the command \
+exits 4. \
 For a person it uses the SharePoint admin center's own interface, which \
 Microsoft does not document.",
         after_help = "\
@@ -230,12 +231,6 @@ impl AdminCommand {
                         *template = template.trim().to_owned();
                         if template.is_empty() {
                             return Err(SpoError::message("--template is empty"));
-                        }
-                        // They are not asked for, so the answer would be none.
-                        if !which.with_onedrive && is_personal(template) {
-                            return Err(SpoError::message(
-                                "this is a template of OneDrive sites. Add --with-onedrive",
-                            ));
                         }
                     }
                     Ready::Sites(which)
@@ -347,7 +342,7 @@ async fn site_get(
 fn readable(
     sent: &[Value],
     short: Option<String>,
-    read: impl Fn(&Value) -> Option<(Value, Vec<&'static str>)>,
+    read: impl FnMut(&Value) -> Option<(Value, Vec<&'static str>)>,
 ) -> (Vec<Value>, Vec<String>) {
     let mut reasons: Vec<String> = short.into_iter().collect();
     let mut odd = std::collections::BTreeSet::new();
@@ -444,6 +439,12 @@ async fn site_list(
     ];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let template = which.template.as_deref();
+    // They are not asked for, so the answer would be none.
+    if !which.with_onedrive && template.is_some_and(is_personal) {
+        return Err(SpoError::message(
+            "this is a template of OneDrive sites. Add --with-onedrive",
+        ));
+    }
     // Another template leaves out every OneDrive site.
     let with_onedrive = which.with_onedrive && template.is_none_or(is_personal);
     let (mut sent, short) = admin::sites(&session.transport, false, &mut env.stderr).await?;
@@ -538,20 +539,35 @@ async fn sites_for_app(
              has. Leave out --template, or sign in as a person",
         ));
     }
-    let hosts = session.hosts()?;
     let listing = graph::all_sites(&session.transport, &mut env.stderr).await?;
+    let mut untold = 0;
     let read = |site: &Value| {
         let mut site = graph_site(site)?;
-        // Graph may leave the mark out, and the host tells it as well.
-        let there = text(&site, &["webUrl"]).and_then(|url| Place::from_address(&url, hosts));
-        if there.is_some_and(|place| place.resource == Resource::My) {
-            site["personal"] = true.into();
+        // Graph may leave the mark out, and the host tells it as well. Each
+        // region of a tenant has such a host (Docs).
+        let host = text(&site, &["webUrl"])
+            .and_then(|url| url::Url::parse(&url).ok())
+            .and_then(|url| url.host_str().map(str::to_owned));
+        match host {
+            Some(host) => {
+                let first = host.split('.').next().unwrap_or_default();
+                if first.to_lowercase().ends_with("-my") {
+                    site["personal"] = true.into();
+                }
+            }
+            None if site["personal"].is_null() => untold += 1,
+            None => {}
         }
         Some((site, Vec::new()))
     };
     let (mut sites, mut reasons) = readable(&listing.items, listing.stopped, read);
     if listing.items.is_empty() {
         reasons.push("Microsoft Graph sent no site at all, which is not expected".to_owned());
+    }
+    if untold > 0 {
+        reasons.push(format!(
+            "nothing shows whether {untold} of the sites are a OneDrive"
+        ));
     }
     if !which.with_onedrive {
         sites.retain(|site| site["personal"] != true);

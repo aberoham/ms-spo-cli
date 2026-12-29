@@ -1121,12 +1121,12 @@ List the sites of the tenant with their owner, storage, sharing and lock. It ask
 
 An app that signs in as itself gets the sites from Microsoft Graph instead: their titles, addresses and ids, and whether each is a OneDrive. Graph says nothing of templates, so --template does not work there.
 
-SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. When it says so after all, or the number looks like a full page, the command exits 4. For a person it uses the SharePoint admin center's own interface, which Microsoft does not document.
+SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. For a person, when it says so after all, or the number looks like a full page, the command exits 4. For a person it uses the SharePoint admin center's own interface, which Microsoft does not document.
 
 | Option | |
 |---|---|
-| `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0 |
-| `--with-onedrive` | Ask for OneDrive sites too; a template of OneDrive sites needs this. If the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4 |
+| `--template <TEMPLATE>` | Only sites with this template, such as GROUP#0 or SITEPAGEPUBLISHING#0; not for an app |
+| `--with-onedrive` | Ask for OneDrive sites too; a template of OneDrive sites needs this. For a person, if the answer lacks an ordinary site, OneDrive sites are probably missing too, and the command exits 4 |
 
 ```text
 Examples:

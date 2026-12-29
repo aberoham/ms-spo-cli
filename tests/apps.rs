@@ -348,28 +348,58 @@ async fn an_app_lists_the_sites_through_graph() {
 
     // Refused, and not answered with nothing.
     let asked = harness.asked(GRAPH).await.len();
-    let chosen = [&list[..], &["--template", "GROUP#0"]].concat();
-    let run = harness.run(&chosen);
-    let error = run.await.expect(1).json();
-    let message = error["error"]["message"].as_str().unwrap();
-    assert!(message.contains("--template"), "{message}");
+    for template in ["GROUP#0", "SPSPERS#10"] {
+        let chosen = [&list[..], &["--template", template]].concat();
+        let error = harness.run(&chosen).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("Leave out --template"), "{message}");
+    }
     assert_eq!(harness.asked(GRAPH).await.len(), asked);
 
     // What is not whole is not passed off as whole.
     let elsewhere = format!("https://{GRAPH}/v1.0/sites?$skiptoken=2");
-    for (first, next) in [
-        (first, Some(graph_error(403, "accessDenied"))),
+    let refused = graph_error(403, "accessDenied");
+    for (first, next, says) in [
+        (first, Some(refused), "403"),
         (
             json!({"value": [site(1)], "@odata.nextLink": elsewhere}),
             None,
+            "another list",
         ),
-        (json!({"value": [site(1), {"id": id(5)}]}), None),
-        (json!({"value": []}), None),
+        (
+            json!({"value": [site(1), {"id": id(5)}]}),
+            None,
+            "no address",
+        ),
+        (
+            json!({"value": [site(1), {"id": id(5), "webUrl": "sites/5"}]}),
+            None,
+            "are a OneDrive",
+        ),
+        (json!({"value": []}), None, "no site at all"),
     ] {
         let harness = ready(first, next).await;
         let value = harness.run(&list).await.expect(4).json();
         assert_eq!(value["outcome"]["complete"], false);
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(says), "{reasons}");
     }
+
+    // An app that may not read the root site knows no host, and needs none. A
+    // path that spo cannot read does not hide whose site it is.
+    let harness = Harness::new().await;
+    mount_tokens(&harness, &["Sites.Read.All"]).await;
+    harness
+        .on(GRAPH, ROOT_SITE, graph_error(403, "accessDenied"))
+        .await;
+    login(&harness, &[]).await.expect(0);
+    let odd = json!({"id": id(5), "webUrl": format!("https://{MY}/personal/%ff")});
+    harness
+        .json(GRAPH, all, json!({"value": [site(1), odd]}))
+        .await;
+    assert_eq!(harness.run(&list).await.expect(0).json()["count"], 1);
+    let run = harness.run(&with).await.expect(0);
+    assert_eq!(run.json()["results"][1]["personal"], true);
 
     // A refusal names what Graph wants, and nothing of the administration.
     let harness = Harness::new().await;

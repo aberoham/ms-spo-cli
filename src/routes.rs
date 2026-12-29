@@ -478,9 +478,6 @@ impl ReadRoute {
                                     && Uuid::parse_str(part).is_err()));
                         if opaque {
                             part.to_owned()
-                        } else if !sharepoint && part.eq_ignore_ascii_case("oneDrive.getAllSites") {
-                            // Graph's own links name it so (Docs).
-                            "getallsites".to_owned()
                         } else {
                             part.to_lowercase()
                         }
@@ -488,7 +485,14 @@ impl ReadRoute {
                     .collect(),
             )
         };
-        matches!((parts(own), parts(next)), (Some(own), Some(next)) if own == next)
+        // Graph's own links name this one list in another way (Docs).
+        let every_site = |parts: &[String]| {
+            !sharepoint
+                && matches!(parts, [version, sites, list] if version == "v1.0" && sites == "sites"
+                    && ["getallsites", "onedrive.getallsites"].contains(&list.as_str()))
+        };
+        matches!((parts(own), parts(next)), (Some(own), Some(next))
+            if own == next || every_site(&own) && every_site(&next))
     }
 }
 
@@ -870,6 +874,11 @@ mod tests {
             "sites/oneDrive.getAllSites?$skiptoken=x"
         ));
         assert!(!same("sites/getAllSites", "sites/oneDrive.other"));
+        for list in ["drives/ID/items/X/children", "sites/ID/drives"] {
+            let [own, next] =
+                ["getAllSites", "oneDrive.getAllSites"].map(|name| list.replace("ID", name));
+            assert!(!same(&own, &next), "{next}");
+        }
         for next in [
             "drives/b!abc/items/01ABC/children",
             "drives/b!AbC/items/01ABD/children",

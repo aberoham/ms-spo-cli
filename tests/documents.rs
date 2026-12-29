@@ -294,6 +294,20 @@ fn the_table_of_needs_matches_the_declarations() {
             if need.per_site { "yes" } else { "–" },
         )
         .unwrap();
+        let app = need.for_app();
+        if app != *need {
+            writeln!(
+                table,
+                "| `{}`, for an app | `{}` | {} | {} | {} | {} |",
+                app.command,
+                app.access.as_str(),
+                least(app.graph),
+                least(app.sharepoint),
+                app.role.unwrap_or("–"),
+                if app.per_site { "yes" } else { "–" },
+            )
+            .unwrap();
+        }
     }
     let text = read("docs/auth.md");
     let (before, rest) = text.split_once("<!-- needs:start -->\n").unwrap();
