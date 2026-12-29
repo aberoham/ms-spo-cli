@@ -596,9 +596,14 @@ and SharePoint
 As
 .Cm write ,
 plus Microsoft Graph
-.Li SharePointTenantSettings.ReadWrite.All
+.Li SharePointTenantSettings.Read.All
 and SharePoint
 .Li AllSites.FullControl .
+.Cm admin settings set
+also needs
+.Li SharePointTenantSettings.ReadWrite.All ,
+which the set\-up script adds only with
+.Li TENANT_SETTINGS=write .
 .El
 .Pp
 All levels also request

@@ -509,7 +509,7 @@ Delegated permissions, by `--access` level:
 | `read` (default) | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read`; `access show` needs `AllSites.FullControl` (Derived) |
 | `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write`; managing permissions needs `AllSites.FullControl` (Derived; group members: Community) |
 | `admin-read` | adds `SharePointTenantSettings.Read.All` | `AllSites.FullControl` for the `-admin` host (Docs). Whether less would do for a read is Q4 |
-| `admin` | adds `SharePointTenantSettings.ReadWrite.All` | as above |
+| `admin` | as `write`, and `SharePointTenantSettings.Read.All`. `admin settings set` also needs `SharePointTenantSettings.ReadWrite.All`, which the script adds only with `TENANT_SETTINGS=write` | as above |
 
 All levels add `openid`, `profile` and `offline_access`.
 

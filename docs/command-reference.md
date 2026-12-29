@@ -1440,6 +1440,8 @@ Change one or more of the settings that 'spo admin settings get' shows without -
 
 It is felt by the whole tenant. So you type the names of the settings to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
+The app needs Graph's SharePointTenantSettings.ReadWrite.All. The set-up script adds it only with ACCESS=admin TENANT_SETTINGS=write.
+
 | Option | |
 |---|---|
 | `--setting <NAME=VALUE>` | A setting as 'spo admin settings get' names it, and its new value; can be repeated |

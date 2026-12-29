@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
+use ms_spo_cli::hosts::Resource;
 use ms_spo_cli::redact::Redactor;
 use ms_spo_cli::token::{Access, Credential, SecretString};
 use serde_json::Value;
@@ -33,6 +34,8 @@ fn bytes(part: &Value) -> Vec<u8> {
 /// and absent where they were absent.
 const HEADERS: [&str; 4] = ["content-type", "if-match", "content-range", "x-http-method"];
 
+const IDENTITY: &str = "login.microsoftonline.com";
+
 /// The numbers of the exchanges that took place, in the order of all hosts.
 type Log = Arc<Mutex<Vec<usize>>>;
 
@@ -41,7 +44,7 @@ type Log = Arc<Mutex<Vec<usize>>>;
 async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
     let text = |name: &str| exchange[name].as_str().unwrap().to_owned();
     let (verb, host, target) = (text("method"), text("host"), text("target"));
-    if verb != "GET" {
+    if verb != "GET" && host != IDENTITY {
         harness
             .writes
             .lock()
@@ -68,6 +71,16 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
         .and(Exactly(target.clone()))
         .and(move |request: &Request| {
             let same_body = match &sent_body["json"] {
+                // The proof that the app sends is new each time.
+                Value::Null if sent_body["form"].is_object() => {
+                    let form = form_of(request);
+                    let fields = sent_body["form"].as_object().unwrap();
+                    form.iter().any(|(name, _)| name == "client_assertion")
+                        && form.len() == fields.len() + 1
+                        && fields.iter().all(|(name, value)| {
+                            form.iter().any(|(key, text)| key == name && text == value)
+                        })
+                }
                 Value::Null => request.body == bytes(&sent_body),
                 json => serde_json::from_slice::<Value>(&request.body).is_ok_and(|it| it == *json),
             };
@@ -83,7 +96,11 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
         })
         .up_to_n_times(1)
         .named(format!("{verb} {host}{target}"))
-        .mount(harness.server(&host))
+        .mount(if host == IDENTITY {
+            &harness.identity
+        } else {
+            harness.server(&host)
+        })
         .await;
 }
 
@@ -97,7 +114,7 @@ async fn in_order(harness: &Harness, all: &[Value], log: &Log, fewer: bool) -> V
         format!("{} {}{}", part("method"), part("host"), part("target"))
     };
     let took_place = log.lock().unwrap().clone();
-    let mut received = 0;
+    let mut received = harness.identity.received_requests().await.unwrap().len();
     for host in [GRAPH, TENANT, MY, ADMIN] {
         received += harness.asked(host).await.len();
     }
@@ -118,7 +135,9 @@ fn comparable(value: &Value) -> Value {
             .iter()
             .map(|(key, item)| {
                 let item = match item.as_str() {
-                    Some(_) if matches!(key.as_str(), "digest" | "version") => "text".into(),
+                    Some(_) if matches!(key.as_str(), "digest" | "version" | "expiresAt") => {
+                        "text".into()
+                    }
                     Some(text) if matches!(key.as_str(), "message" | "evidence") => {
                         let ends = ["correlation id: ", "date: "].map(|part| text.find(part));
                         let end = ends.into_iter().flatten().min().unwrap_or(text.len());
@@ -149,7 +168,18 @@ fn without_details(text: &str) -> String {
 }
 
 /// Signs in as an app with a certificate, and not as Alex.
-fn as_app(harness: &Harness, account: &str, scope: &str) {
+fn as_app(harness: &Harness, account: &str, scope: &str, graph_scope: &str) {
+    let made_up = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/auth/made-up-app.pem"
+    );
+    std::fs::copy(made_up, harness.file("app.pem")).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let private = std::fs::Permissions::from_mode(0o600);
+        std::fs::set_permissions(harness.file("app.pem"), private).unwrap();
+    }
     let store = harness.store.as_ref();
     let stored = Credential::load(store, ALEX, &Redactor::new()).unwrap();
     let mut credential = stored.unwrap();
@@ -158,8 +188,11 @@ fn as_app(harness: &Harness, account: &str, scope: &str) {
     credential.oid = account.to_owned();
     credential.refresh_token = SecretString::new("");
     credential.certificate = Some(harness.file("app.pem").to_str().unwrap().to_owned());
-    for token in credential.tokens.values_mut() {
-        token.scope = scope.to_owned();
+    for (resource, token) in &mut credential.tokens {
+        token.scope = match resource {
+            Resource::Graph => graph_scope.to_owned(),
+            _ => scope.to_owned(),
+        };
     }
     harness.store_credential(&credential);
 }
@@ -187,7 +220,8 @@ async fn play(name: &str) {
         let account = step["account"].as_str().unwrap();
         if account.starts_with("app-") {
             let scope = step["scope"].as_str().unwrap_or("Sites.FullControl.All");
-            as_app(&harness, account, scope);
+            let graph_scope = step["graphScope"].as_str().unwrap_or(scope);
+            as_app(&harness, account, scope, graph_scope);
         } else {
             assert_eq!(account, ALEX, "only Alex and apps can be played back");
         }
@@ -332,6 +366,11 @@ async fn an_administrator_whose_account_is_gone() {
 #[tokio::test]
 async fn old_versions_deleted_for_good() {
     play("version_trim").await;
+}
+
+#[tokio::test]
+async fn an_app_signs_in() {
+    play("sign_in").await;
 }
 
 #[tokio::test]

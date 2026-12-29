@@ -4,6 +4,8 @@ A step is a whole `spo` command with the exit code that it should have. What `sp
 with `call`, which is not recorded.
 """
 
+import csv
+import io
 import subprocess
 import time
 from urllib.parse import quote
@@ -651,6 +653,15 @@ def version_limit(spo):
     clear()
 
 
+def sign_in(spo):
+    """An app signs in with its certificate, and gets new tokens. Needs `--build`."""
+    spo.account = SETTINGS["app"]
+    spo("auth", "login", "--certificate", "{tmp}/app.pem", "--access", "admin")
+    spo("auth", "login", "--certificate", "{tmp}/app.pem")
+    spo("auth", "status")
+    spo("auth", "refresh")
+
+
 def version_report(spo):
     """A list of the old versions of a site, asked for, refused a second time, and followed to its end."""
     spo.account = SETTINGS["app"]
@@ -674,6 +685,17 @@ def version_report(spo):
     else:
         raise SystemExit("the report did not become finished")
     spo("admin", "version-report", "status", file)
+    # Not with `file download`: names of another length are put in, and it checks the size.
+    report = ok(call("GET", f"{SITE}/_api/web/GetFileByServerRelativePath(decodedUrl='{file.replace(' ', '%20')}')/$value"))
+    # Without who changed what, which `spo` does not read.
+    table = list(csv.reader(io.StringIO(report)))
+    who = [table[0].index(name) for name in ("ModifiedBy_UserId.Compact", "ModifiedBy_DisplayName.Compact")]
+    for row in table[1:]:
+        for column in who:
+            row[column] = ""
+    report = io.StringIO()
+    csv.writer(report).writerows(table)
+    spo("admin", "version-report", "show", "{tmp}/versions.csv", files={"versions.csv": report.getvalue()})
     ok(call("POST", path, X_HTTP_Method="DELETE", If_Match="*"))
 
 
@@ -907,4 +929,4 @@ ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
-NAMED = {"role": role, "gone_admin": gone_admin}
+NAMED = {"sign_in": sign_in, "role": role, "gone_admin": gone_admin}

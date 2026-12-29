@@ -139,7 +139,12 @@ pub fn sent(request: &Request) -> String {
 
 /// The scope that goes with each access level on Graph.
 pub fn graph_scope(access: Access) -> String {
-    ms_spo_cli::auth::graph_permissions(access).join(" ")
+    let scope = ms_spo_cli::auth::graph_permissions(access).join(" ");
+    // As in a tenant that let the app change its settings.
+    match access {
+        Access::Admin => scope.replace("Settings.Read.All", "Settings.ReadWrite.All"),
+        _ => scope,
+    }
 }
 
 /// One user's machine, and mock servers for every host it could reach.

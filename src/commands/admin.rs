@@ -428,7 +428,10 @@ them, and replaces the old list.
 
 It is felt by the whole tenant. So you type the names of the settings to \
 approve it, and --yes works only together with --expect-digest and the digest \
-of the plan.",
+of the plan.
+
+The app needs Graph's SharePointTenantSettings.ReadWrite.All. The set-up \
+script adds it only with ACCESS=admin TENANT_SETTINGS=write.",
         after_help = "\
 Examples:
   spo admin settings set --setting isLoopEnabled=false --dry-run

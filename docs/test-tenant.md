@@ -33,7 +33,7 @@ From a copy of the repository, preview the app registration plan with [create-sp
 ```sh
 TENANT_ID=00000000-0000-4000-8000-000000000002 \
   ASSIGN_USERS=admin@contoso.example \
-  ACCESS=admin \
+  ACCESS=admin TENANT_SETTINGS=write \
   ./contrib/create-spo-app.sh
 ```
 

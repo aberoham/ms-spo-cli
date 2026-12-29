@@ -79,6 +79,8 @@ can still change only what you can already change in a browser.
 Keep the Graph read permissions. Without them an ordinary sign-in, which only reads, can fail.
 
 If you also hold a SharePoint administration role, ask for `ACCESS=admin`, which covers both sections.
+It does not ask for the permission to change settings of the whole tenant, and leaves it if the app has it. Only if you want that, add `TENANT_SETTINGS=write`, and
+name the permission `SharePointTenantSettings.ReadWrite.All` in the request.
 The script replaces the list of permissions in the registration with those of the level that it is given.
 
 ## If you want to see or change who has access

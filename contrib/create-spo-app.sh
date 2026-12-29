@@ -61,11 +61,15 @@ set -f
 #                    SharePoint AllSites.Write
 #   admin-read       as read, and Graph SharePointTenantSettings.Read.All
 #                    SharePoint AllSites.FullControl
-#   admin            all of these, and SharePointTenantSettings.ReadWrite.All
+#   admin            all of these
 #                    SharePoint AllSites.FullControl
 # Every level adds offline_access, openid and profile. Existing words of a
 # grant are kept. Ask for read unless somebody will change things with spo,
 # or holds a SharePoint administration role.
+#   TENANT_SETTINGS=write
+#                    also ask for Graph SharePointTenantSettings.ReadWrite.All,
+#                    which `spo admin settings set` needs to change settings
+#                    for the whole tenant. Only with ACCESS=admin.
 #   CONSENT          principal (default): one grant per assigned user.
 #                    tenant: one grant for all users; assignment still decides
 #                    who may sign in.
@@ -124,7 +128,7 @@ Without --apply it is a dry run: it only reads, and prints the plan.
 
 Variables: TENANT_ID (required), CLIENT_ID, APP_NAME, ASSIGN_USERS,
 GROUP_OBJECT_ID, ACCESS=read|write|admin-read|admin, CONSENT=principal|tenant,
-ALLOW_ALL_TENANT_USERS=1. See the comments at the top of the script.
+TENANT_SETTINGS=write, ALLOW_ALL_TENANT_USERS=1. See the comments at the top of the script.
 EOF
 }
 
@@ -189,6 +193,7 @@ ASSIGN_USERS="${ASSIGN_USERS:-}"
 GROUP_OBJECT_ID="${GROUP_OBJECT_ID:-}"
 ACCESS="${ACCESS:-read}"
 CONSENT="${CONSENT:-principal}"
+TENANT_SETTINGS="${TENANT_SETTINGS:-}"
 ALLOW_ALL_TENANT_USERS="${ALLOW_ALL_TENANT_USERS:-}"
 
 [ -n "$TENANT_ID" ] || fail "TENANT_ID is required (the directory id of the tenant)."
@@ -267,10 +272,18 @@ case "$ACCESS" in
     sharepoint_scope=AllSites.FullControl
     ;;
   admin)
-    graph_scope_names="Sites.Read.All Files.Read.All Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.Read.All SharePointTenantSettings.ReadWrite.All"
+    graph_scope_names="Sites.Read.All Files.Read.All Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.Read.All"
     sharepoint_scope=AllSites.FullControl
     ;;
   *) fail "ACCESS must be read, write, admin-read or admin." ;;
+esac
+case "$TENANT_SETTINGS" in
+  "") ;;
+  write)
+    [ "$ACCESS" = admin ] || fail "TENANT_SETTINGS=write needs ACCESS=admin."
+    graph_scope_names="$graph_scope_names SharePointTenantSettings.ReadWrite.All"
+    ;;
+  *) fail "TENANT_SETTINGS must be write, or left out." ;;
 esac
 graph_scope_names="$graph_scope_names offline_access openid profile"
 
