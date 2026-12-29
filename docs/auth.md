@@ -108,6 +108,8 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 - The key must be RSA, in PKCS#8 form and without a password. For other files, the error names the
   `openssl` command that converts them.
 - There is no option for a client secret: SharePoint refuses tokens that were got with one (Docs).
+- For an app, `admin site list` asks Microsoft Graph. It needs the level `read` and `Sites.Read.All` there, and
+  neither the role nor the SharePoint permission in the table.
 - `search` does not work for an app. The table below names the permissions for a person. For an app, the
   SharePoint ones are `Sites.Read.All`, `Sites.ReadWrite.All` and `Sites.FullControl.All`.
 

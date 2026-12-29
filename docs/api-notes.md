@@ -9,6 +9,7 @@ labels are those of [the specification](SPEC.md).
 |---|---|---|
 | Find the SharePoint host | Graph `GET /sites/root` | Observed |
 | Search sites | Graph `GET /sites?search=…` | Observed |
+| Every site, for an app | Graph `GET /sites/getAllSites` | Docs: for an app alone, with `Sites.Read.All`. Not seen |
 | Search content | Graph `POST /search/query` | Observed |
 | One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
@@ -85,6 +86,11 @@ to leave out the metadata it otherwise adds to every object (Docs).
   the next page is not in the REST answer, so nothing can ask for the rest.
 - The list without OneDrive sites was the same in a repeat, and held every site that it held for each of six
   templates (Observed, in one tenant). That does not show that it is whole.
+- For an app, `admin site list` asks Graph's `getAllSites`, and all of this is from Docs. It is refused to a
+  person. The next page may be named `oneDrive.getAllSites`, which `spo` takes for the same list. A site comes
+  without template, owner, storage or lock. `isPersonalSite` marks a OneDrive, but Microsoft does not say
+  whether they are in the list, nor whether subsites are. So `complete` stays null, and `--template` is
+  refused. What `Sites.Selected` gets is not documented either (Q26).
 
 ## Search
 
@@ -238,3 +244,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q23 Do the group writes work as written above, and which permission do they need? What does SharePoint answer for a person who does not exist, and with which login name for a guest? | In a group made for tests: `spo group member add` and `remove` with `--verbose --json` | |
 | Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? Does what is below and has permissions of its own keep them? Does a row give its `GUID` when asked by path? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` |  Reading a file's `GUID` by its path works (Observed). An account without `ManagePermissions` got a 403 when it read who was given what, and nothing was sent (Observed). The least permission is still not known |
 | Q25 Does a link for named people work with one request? Under which address does Graph name them, is whoever made it among them, and does an equal link take on new people? | On a made-up file: `spo link create --scope people --to` your own address, with `--verbose --json` | |
+| Q26 Does `getAllSites` send OneDrive sites and subsites, how does it name the next page, and what does an app for `Sites.Selected` get? | Signed in as an app: `spo admin site list --with-onedrive --json --verbose` | |

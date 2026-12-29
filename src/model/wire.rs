@@ -66,6 +66,25 @@ impl Site {
     }
 }
 
+/// A site of Graph's whole list, with the ids that SharePoint has for it:
+/// Graph's own is `host,site,web`. `None` without an address.
+pub fn graph_site(value: &Value) -> Option<Value> {
+    let site = Site::read(value);
+    let ids: Vec<&str> = site.id.as_deref().unwrap_or_default().split(',').collect();
+    let (id, web) = match ids[..] {
+        [_, id, web] => (Some(id), Some(web)),
+        _ => (None, None),
+    };
+    Some(json!({
+        "id": id,
+        "webId": web,
+        "webUrl": site.web_url?,
+        "title": site.title,
+        "createdAt": site.created,
+        "personal": site.personal,
+    }))
+}
+
 /// A document library, which Graph calls a drive.
 #[derive(Debug, Clone, Default)]
 pub struct Drive {

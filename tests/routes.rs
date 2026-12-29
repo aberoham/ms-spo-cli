@@ -130,6 +130,7 @@ fn the_routes_are_exactly_these() {
     let routes = [
         ReadRoute::RootSite,
         ReadRoute::SiteSearch,
+        ReadRoute::AllSites,
         ReadRoute::SiteByPath(web()),
         ReadRoute::SiteDrives { site: "S".into() },
         ReadRoute::ItemByAddress {
@@ -235,6 +236,7 @@ fn the_routes_are_exactly_these() {
         match route {
             ReadRoute::RootSite
             | ReadRoute::SiteSearch
+            | ReadRoute::AllSites
             | ReadRoute::SiteByPath(_)
             | ReadRoute::SiteDrives { .. }
             | ReadRoute::ItemByAddress { .. }
@@ -283,6 +285,7 @@ fn the_routes_are_exactly_these() {
         [
             "graph /v1.0/sites/root",
             "graph /v1.0/sites",
+"graph /v1.0/sites/getAllSites",
             "graph /v1.0/sites/contoso.sharepoint.com:/sites/a",
             "graph /v1.0/sites/S/drives",
             "graph /v1.0/shares/u!YQ/driveItem",

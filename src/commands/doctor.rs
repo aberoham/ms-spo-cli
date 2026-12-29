@@ -497,6 +497,7 @@ fn command(
     role: Status,
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
+    let need = &need.for_sign_in(credential);
     if credential.is_app() && need.person_only() {
         return (
             Status::Missing,

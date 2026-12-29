@@ -137,6 +137,25 @@ impl Need {
         self.command == "search"
     }
 
+    /// The need for whoever signed in: an app takes another way for one
+    /// command.
+    pub fn for_sign_in(&self, credential: &Credential) -> Self {
+        if credential.is_app() {
+            self.for_app()
+        } else {
+            *self
+        }
+    }
+
+    pub fn for_app(&self) -> Self {
+        let own = commands::admin::LIST_FOR_APP;
+        if self.command == own.command {
+            own
+        } else {
+            *self
+        }
+    }
+
     /// The paragraph `--help` ends with.
     pub fn help(&self) -> String {
         let mut lines = vec![format!("Needs:\n  access level   {}", self.access.as_str())];
@@ -154,6 +173,14 @@ impl Need {
         }
         if self.person_only() {
             lines.push("  a person's sign-in, not an app's".to_owned());
+        }
+        let own = self.for_app();
+        if own != *self {
+            lines.push(format!(
+                "An app that signs in as itself needs:\n  access level   {}\n  Graph          {}",
+                own.access.as_str(),
+                own.graph.first().unwrap_or(&"-")
+            ));
         }
         // Neither the permission nor the role is known to be the least, and
         // `doctor` cannot check the role.

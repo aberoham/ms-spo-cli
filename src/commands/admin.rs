@@ -7,13 +7,13 @@ use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
-use crate::capability::{Need, GRAPH_SETTINGS, SHAREPOINT_ADMIN};
+use crate::capability::{Need, GRAPH_SETTINGS, GRAPH_SITES, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::admin::{deleted_site, listed_site, site_json, Administrator};
-use crate::model::wire::text;
+use crate::model::wire::{graph_site, text};
 use crate::output::OutputOptions;
 use crate::path::{Place, Typed};
 use crate::surface::{admin, graph};
@@ -31,6 +31,17 @@ const fn need(command: &'static str) -> Need {
         per_site: false,
     }
 }
+
+/// An app asks Graph for the sites, and not the administration.
+pub const LIST_FOR_APP: Need = Need {
+    command: "admin site list",
+    access: Access::Read,
+    resources: &[Resource::Graph],
+    graph: GRAPH_SITES,
+    sharepoint: &[],
+    role: None,
+    per_site: false,
+};
 
 pub const NEEDS: &[Need] = &[
     Need {
@@ -151,11 +162,15 @@ List the sites of the tenant with their owner, storage, sharing and lock. It \
 asks the administration, so it also shows sites that the signed-in account \
 cannot open. 'spo admin site get' has more about one site.
 
+An app that signs in as itself gets the sites from Microsoft Graph instead: \
+their titles, addresses and ids, and whether each is a OneDrive. Graph says \
+nothing of templates, so --template does not work there.
+
 SharePoint does not say whether there are more sites than it sent, so \
 'complete' is null in the JSON. When it \
 says so after all, or the number looks like a full page, the command exits 4. \
-It uses the SharePoint admin center's own interface, which Microsoft does not \
-document.",
+For a person it uses the SharePoint admin center's own interface, which \
+Microsoft does not document.",
         after_help = "\
 Examples:
   spo admin site list
@@ -421,6 +436,9 @@ async fn site_list(
     session: &Session,
     which: &AdminSites,
 ) -> Result<Outcome> {
+    if session.credential.is_app() {
+        return sites_for_app(env, options, session, which).await;
+    }
     const HEADERS: &[&str] = &[
         "TITLE", "TEMPLATE", "OWNER", "USED MB", "SHARING", "LOCK", "URL",
     ];
@@ -488,6 +506,80 @@ async fn site_list(
                 NO_END_WITH_ONEDRIVE
             } else {
                 NO_END
+            }),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: Vec::new(),
+            headers: HEADERS,
+            rows,
+        },
+    )
+}
+
+const NO_WORD: &str =
+    "Microsoft Graph sent its list to the end. Microsoft does not say whether that holds \
+                       every kind of site";
+const NO_WORD_WITH_ONEDRIVE: &str =
+    "Microsoft Graph sent its list to the end. Microsoft does not say whether that holds OneDrive sites";
+
+/// The same from Graph, which has the list for an app alone (Docs).
+async fn sites_for_app(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    which: &AdminSites,
+) -> Result<Outcome> {
+    const HEADERS: &[&str] = &["TITLE", "CREATED", "ONEDRIVE", "URL"];
+    crate::output::selected_indices(&options.select, HEADERS)?;
+    if which.template.is_some() {
+        return Err(SpoError::message(
+            "an app gets the sites from Microsoft Graph, which does not say which template a site \
+             has. Leave out --template, or sign in as a person",
+        ));
+    }
+    let hosts = session.hosts()?;
+    let listing = graph::all_sites(&session.transport, &mut env.stderr).await?;
+    let read = |site: &Value| {
+        let mut site = graph_site(site)?;
+        // Graph may leave the mark out, and the host tells it as well.
+        let there = text(&site, &["webUrl"]).and_then(|url| Place::from_address(&url, hosts));
+        if there.is_some_and(|place| place.resource == Resource::My) {
+            site["personal"] = true.into();
+        }
+        Some((site, Vec::new()))
+    };
+    let (mut sites, mut reasons) = readable(&listing.items, listing.stopped, read);
+    if listing.items.is_empty() {
+        reasons.push("Microsoft Graph sent no site at all, which is not expected".to_owned());
+    }
+    if !which.with_onedrive {
+        sites.retain(|site| site["personal"] != true);
+    }
+    let rows = sites
+        .iter()
+        .map(|site| {
+            let word = |key: &str| text(site, &[key]).unwrap_or_default();
+            vec![
+                word("title"),
+                word("createdAt"),
+                yes_no(site["personal"].as_bool()),
+                word("webUrl"),
+            ]
+        })
+        .collect();
+    let count = sites.len();
+    deliver(
+        env,
+        options,
+        Value::Array(sites),
+        count,
+        &Completeness {
+            reasons,
+            unknown: Some(if which.with_onedrive {
+                NO_WORD_WITH_ONEDRIVE
+            } else {
+                NO_WORD
             }),
             ..Completeness::default()
         },

@@ -931,6 +931,7 @@ async fn run(
     let need = capability::need(name)
         .ok_or_else(|| SpoError::message("this command does not declare what it needs"))?;
     let (account, credential) = commands::auth::signed_in(env, globals)?;
+    let need = &need.for_sign_in(&credential);
     if !credential.access.allows(need.access) {
         return Err(SpoError::AccessLevelTooLow {
             command: need.command,

@@ -1119,7 +1119,9 @@ Needs:
 
 List the sites of the tenant with their owner, storage, sharing and lock. It asks the administration, so it also shows sites that the signed-in account cannot open. 'spo admin site get' has more about one site.
 
-SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. When it says so after all, or the number looks like a full page, the command exits 4. It uses the SharePoint admin center's own interface, which Microsoft does not document.
+An app that signs in as itself gets the sites from Microsoft Graph instead: their titles, addresses and ids, and whether each is a OneDrive. Graph says nothing of templates, so --template does not work there.
+
+SharePoint does not say whether there are more sites than it sent, so 'complete' is null in the JSON. When it says so after all, or the number looks like a full page, the command exits 4. For a person it uses the SharePoint admin center's own interface, which Microsoft does not document.
 
 | Option | |
 |---|---|
@@ -1136,6 +1138,9 @@ Needs:
   access level   admin-read
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
+An app that signs in as itself needs:
+  access level   read
+  Graph          Sites.Read.All
 'spo doctor --for "admin site list"' checks these for your sign-in, apart from the role. Whether less would do is not known.
 ```
 

@@ -165,6 +165,8 @@ pub enum ReadRoute {
     RootSite,
     /// Sites found by search. Graph cannot list them all for a person.
     SiteSearch,
+    /// Every site, for an app alone (Docs).
+    AllSites,
     SiteByPath(Place),
     SiteDrives {
         site: String,
@@ -291,6 +293,7 @@ impl ReadRoute {
         match self {
             Self::RootSite
             | Self::SiteSearch
+            | Self::AllSites
             | Self::SiteByPath(_)
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
@@ -338,6 +341,7 @@ impl ReadRoute {
         Ok(match self {
             Self::RootSite => "v1.0/sites/root".to_owned(),
             Self::SiteSearch => "v1.0/sites".to_owned(),
+            Self::AllSites => "v1.0/sites/getAllSites".to_owned(),
             Self::SiteByPath(place) => {
                 let host = hosts.ok_or_else(hosts::unknown)?.host(place.resource);
                 if place.path.is_root() {
@@ -474,6 +478,9 @@ impl ReadRoute {
                                     && Uuid::parse_str(part).is_err()));
                         if opaque {
                             part.to_owned()
+                        } else if !sharepoint && part.eq_ignore_ascii_case("oneDrive.getAllSites") {
+                            // Graph's own links name it so (Docs).
+                            "getallsites".to_owned()
                         } else {
                             part.to_lowercase()
                         }
@@ -858,6 +865,11 @@ mod tests {
         ] {
             assert!(same(own, next), "{next}");
         }
+        assert!(same(
+            "sites/getAllSites",
+            "sites/oneDrive.getAllSites?$skiptoken=x"
+        ));
+        assert!(!same("sites/getAllSites", "sites/oneDrive.other"));
         for next in [
             "drives/b!abc/items/01ABC/children",
             "drives/b!AbC/items/01ABD/children",

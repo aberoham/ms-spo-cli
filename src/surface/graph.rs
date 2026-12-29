@@ -34,6 +34,12 @@ pub async fn search_sites(
         .await
 }
 
+/// Every site of the tenant, page by page. Graph refuses it to a person
+/// (Docs). No option is documented, so none is sent.
+pub async fn all_sites(transport: &Transport, log: Log<'_>) -> Result<Listing> {
+    transport.list(&ReadRoute::AllSites, &[], None, log).await
+}
+
 pub async fn site(transport: &Transport, place: &Place, log: Log<'_>) -> Result<Site> {
     transport
         .get(&ReadRoute::SiteByPath(place.clone()), &[], log)

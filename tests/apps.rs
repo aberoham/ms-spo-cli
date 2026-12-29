@@ -272,23 +272,116 @@ async fn doctor_does_not_guess_what_an_app_may_do() {
     let all = judged(&["Sites.FullControl.All", "SharePointTenantSettings.Read.All"]).await;
     assert_eq!(all("search").0, "missing");
     assert_eq!(all("site list").0, "have");
-    assert_eq!(all("admin site list").0, "unknown");
-    assert!(all("admin site list").1.contains("holds the permission"));
+    assert_eq!(all("admin site list").0, "have", "through Graph");
+    assert_eq!(all("admin site get").0, "unknown");
+    assert!(all("admin site get").1.contains("holds the permission"));
     assert!(all("read settings").1.contains("does hold"));
 
     let selected = judged(&["Sites.Selected"]).await;
     assert_eq!(selected("site list").0, "unknown");
-    let (status, evidence) = selected("admin site list");
+    assert_eq!(selected("admin site list").0, "unknown");
+    let (status, evidence) = selected("admin site get");
     assert_eq!(status, "missing");
     assert!(evidence.contains("Sites.FullControl.All"), "{evidence}");
 
     // The token names no permission.
     let silent = judged(&[]).await;
-    for command in ["site list", "admin site list"] {
+    for command in ["site list", "admin site list", "admin site get"] {
         let (status, evidence) = silent(command);
         assert_eq!(status, "unknown", "{command}");
         assert!(evidence.contains("does not show"), "{evidence}");
     }
+}
+
+#[tokio::test]
+async fn an_app_lists_the_sites_through_graph() {
+    let id = |number: usize| {
+        format!(
+            "{TENANT},00000000-0000-4000-8000-{number:012},00000000-0000-4000-8000-{:012}",
+            number + 10
+        )
+    };
+    let site = |number: usize| {
+        json!({"id": id(number), "name": "Finance", "isPersonalSite": false,
+               "webUrl": format!("https://{TENANT}/sites/{number}")})
+    };
+    let mut marked = site(3);
+    marked["isPersonalSite"] = true.into();
+    // Without the mark, its host tells what it is.
+    let unmarked = json!({"id": id(4), "webUrl": format!("https://{MY}/personal/sam")});
+    let all = "/v1.0/sites/getAllSites";
+    let second = "/v1.0/sites/oneDrive.getAllSites?$skiptoken=2";
+    let ready = async |first: Value, next: Option<wiremock::ResponseTemplate>| {
+        let harness = Harness::new().await;
+        mount_tokens(&harness, &["Sites.Read.All"]).await;
+        mount_root(&harness).await;
+        // The level for reading is enough.
+        login(&harness, &[]).await.expect(0);
+        harness.json(GRAPH, all, first).await;
+        if let Some(next) = next {
+            harness.on(GRAPH, second, next).await;
+        }
+        harness
+    };
+    let link = format!("https://{GRAPH}{second}");
+    let first = json!({"value": [site(1), marked], "@odata.nextLink": link});
+    let rest = || json_response(200, json!({"value": [site(2), unmarked]}));
+    let list = ["admin", "site", "list", "--json"];
+
+    let harness = ready(first.clone(), Some(rest())).await;
+    let value = harness.run(&list).await.expect(0).json();
+    assert_eq!(value["count"], 2);
+    let one = &value["results"][0];
+    assert_eq!(one["id"], "00000000-0000-4000-8000-000000000001");
+    assert_eq!(one["webId"], "00000000-0000-4000-8000-000000000011");
+    assert_eq!(one["title"], "Finance");
+    assert_eq!(value["outcome"]["complete"], Value::Null);
+    assert!(harness.asked(ADMIN).await.is_empty());
+
+    let with = [&list[..], &["--with-onedrive"]].concat();
+    let run = harness.run(&with);
+    let value = run.await.expect(0).json();
+    assert_eq!(value["count"], 4);
+    assert_eq!(value["results"][3]["personal"], true);
+    let note = value["outcome"]["note"].as_str().unwrap();
+    assert!(note.contains("OneDrive"), "{note}");
+
+    // Refused, and not answered with nothing.
+    let asked = harness.asked(GRAPH).await.len();
+    let chosen = [&list[..], &["--template", "GROUP#0"]].concat();
+    let run = harness.run(&chosen);
+    let error = run.await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("--template"), "{message}");
+    assert_eq!(harness.asked(GRAPH).await.len(), asked);
+
+    // What is not whole is not passed off as whole.
+    let elsewhere = format!("https://{GRAPH}/v1.0/sites?$skiptoken=2");
+    for (first, next) in [
+        (first, Some(graph_error(403, "accessDenied"))),
+        (
+            json!({"value": [site(1)], "@odata.nextLink": elsewhere}),
+            None,
+        ),
+        (json!({"value": [site(1), {"id": id(5)}]}), None),
+        (json!({"value": []}), None),
+    ] {
+        let harness = ready(first, next).await;
+        let value = harness.run(&list).await.expect(4).json();
+        assert_eq!(value["outcome"]["complete"], false);
+    }
+
+    // A refusal names what Graph wants, and nothing of the administration.
+    let harness = Harness::new().await;
+    mount_tokens(&harness, &["Files.Read.All"]).await;
+    mount_root(&harness).await;
+    login(&harness, &[]).await.expect(0);
+    harness
+        .on(GRAPH, all, graph_error(403, "accessDenied"))
+        .await;
+    let run = harness.run(&["admin", "site", "list"]).await.expect(1);
+    assert!(run.stderr().contains("Sites.Read.All"), "{}", run.stderr());
+    assert!(!run.stderr().contains("FullControl"), "{}", run.stderr());
 }
 
 #[tokio::test]
