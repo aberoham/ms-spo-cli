@@ -5,7 +5,7 @@
 
 It compares what `run.py` just recorded with the recordings in the repository, scenario by scenario: how each
 command ended, and for each kind of request the statuses, the error codes, and the names and types of the
-fields in the answers. Values are not compared. Exits 1 when something differs. A field that comes and goes
+fields in the answers. Values are not compared, and a request that was sent again counts once. Exits 1 when something differs. A field that comes and goes
 with the tenant's data shows up too, so read the list before you believe it.
 """
 
@@ -54,9 +54,23 @@ def shape(exchange):
     return {f"the error code {error.get('code')}"}
 
 
+def told(args):
+    """A command without its ids. The number of a row grows with each run."""
+    return ["ID" if args[0] == "item" and arg.isdigit() else IDS.sub("ID", arg) for arg in args]
+
+
+def answered(step):
+    """The requests of a step without those that `spo` sent again, because a server was busy or failed."""
+    sent = step["exchanges"]
+    again = [one["status"] in (429, 500, 502, 503, 504)
+             and all(one[part] == after[part] for part in ("method", "host", "target")) for one, after in zip(sent, sent[1:])]
+    return {**step, "exchanges": [one for one, repeated in zip(sent, [*again, False]) if not repeated]}
+
+
 def differences(old, new):
+    old, new = [answered(step) for step in old], [answered(step) for step in new]
     for number, (before, now) in enumerate(zip(old, new), 1):
-        if [IDS.sub("ID", arg) for arg in before["args"]] != [IDS.sub("ID", arg) for arg in now["args"]]:
+        if told(before["args"]) != told(now["args"]):
             yield f"step {number}: another command. Record this scenario again"
             return
         if before["exit"] != now["exit"]:
