@@ -229,8 +229,13 @@ impl On<'_> {
     }
 
     /// The values in the form that each column's type wants (R-24), and what
-    /// the plan has to say about them.
-    async fn cells(&self, env: &mut Env, values: &Typed) -> Result<(Vec<Cell>, Vec<String>)> {
+    /// the plan has to say about them. For a new row also what is left out.
+    async fn cells(
+        &self,
+        env: &mut Env,
+        values: &Typed,
+        new: bool,
+    ) -> Result<(Vec<Cell>, Vec<String>)> {
         let listing = rest::columns(
             &self.session.transport,
             &self.place,
@@ -292,6 +297,25 @@ impl On<'_> {
                 value,
             });
         }
+        if new {
+            let left_out: Vec<String> = columns
+                .iter()
+                .filter(|column| {
+                    column.required == Some(true)
+                        && column.read_only == Some(false)
+                        && column.hidden == Some(false)
+                })
+                .filter_map(|column| column.name.clone())
+                .filter(|name| !values.iter().any(|(typed, _)| typed.as_str() == name))
+                .collect();
+            if !left_out.is_empty() {
+                warnings.push(format!(
+                    "the list requires a value in {}, and none was given. SharePoint may store the \
+                     row all the same",
+                    left_out.join(", ")
+                ));
+            }
+        }
         Ok((cells, warnings))
     }
 
@@ -337,7 +361,7 @@ impl On<'_> {
 
     async fn create(&self, env: &mut Env, values: &Typed) -> Result<Outcome> {
         self.only_a_list("Use 'spo file upload' for a library")?;
-        let (cells, warnings) = self.cells(env, values).await?;
+        let (cells, warnings) = self.cells(env, values, true).await?;
         let mut effects = vec![format!(
             "Creates a row in the list \"{}\" of {}",
             self.title(),
@@ -398,7 +422,7 @@ impl On<'_> {
     }
 
     async fn set(&self, env: &mut Env, id: u32, values: &Typed) -> Result<Outcome> {
-        let (mut cells, warnings) = self.cells(env, values).await?;
+        let (mut cells, warnings) = self.cells(env, values, false).await?;
         let (row, e_tag) = self.current(env, id, &cells).await?;
         if self.list.base_type != Some(0) && !self.list.is_library() {
             return refuse("that is neither an ordinary list nor a library");

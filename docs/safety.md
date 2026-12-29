@@ -40,13 +40,15 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
   moment after that is not documented.** SharePoint makes the folder that held it again, if that was
   deleted too.
 
-**Rows of a list.** These commands have been tested against simulated servers, not yet on a real tenant.
+**Rows of a list.** These commands have worked on a live tenant, in one list.
 
 - `item set` sends only the columns that you name, and shows the old values in the plan. The request
   names the version in the plan, so that SharePoint can refuse it if the row has changed since. The old values can be brought back later only if the list keeps versions.
 - `item delete` moves the row to the recycle bin, and `spo` cannot bring a row back: the site's recycle bin
   page can. `spo` looks at the row again just before the request. **A change that somebody makes in the
   moment after that is not noticed.**
+- SharePoint takes a choice that a column does not offer, and a new row without a required column. The plan
+  warns of both.
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
   `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
 

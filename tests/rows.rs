@@ -32,8 +32,10 @@ async fn ready(base_type: u8) -> Harness {
             "Choices": (kind == "Choice").then(|| json!(["Open", "Paid"])),
         })
     };
+    let mut region = column("Region", "Text", false);
+    region["Required"] = true.into();
     let columns = json!({"value": [
-        column("Title", "Text", false), column("Amount", "Number", false),
+        region, column("Title", "Text", false), column("Amount", "Number", false),
         column("Status", "Choice", false), column("Paid", "Boolean", false),
         column("Owner", "User", false), column("Modified", "DateTime", true),
     ]});
@@ -106,6 +108,11 @@ async fn a_row_is_created_with_the_types_of_its_columns_and_read_back() {
         assert_eq!(value["results"]["result"]["id"], 7);
         let warnings = value["results"]["plan"]["warnings"].to_string();
         assert!(warnings.contains("not one of the choices"), "{warnings}");
+        // SharePoint takes such a row (Observed), so the plan has to say it.
+        assert!(
+            warnings.contains("a value in Region, and none"),
+            "{warnings}"
+        );
     }
 }
 
