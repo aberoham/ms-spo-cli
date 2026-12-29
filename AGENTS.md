@@ -63,7 +63,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 | `safety.rs` | plans, approval, and the report on what a write did |
 | `surface/`, `model/` | Graph and REST calls, and the shapes they return |
 | `transfer/` | download, and Microsoft's quickXorHash |
-| `man/spo.1` | the manual page, written by hand. It also covers commands that `docs/SPEC.md` plans |
+| `man/spo.1` | the manual page, written by hand. Commands that are only planned are named in one section, "Not built yet" |
 
 ## Tests
 

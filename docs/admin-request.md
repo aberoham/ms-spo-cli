@@ -24,11 +24,10 @@ already reach. These permissions do not give me access to any site.
 | Microsoft Graph | `Sites.Read.All` | find sites and read their properties |
 | Microsoft Graph | `Files.Read.All` | list and download files I can open |
 | Microsoft Graph | `offline_access`, `openid`, `profile` | stay signed in, and know which account it is |
-| SharePoint | `AllSites.Read` | read my own permissions on a site, which Graph does not show |
+| SharePoint | `AllSites.Read` | read lists, and who has access to a site, as far as I may see it |
 
 **What it does not ask for.** No application permissions, no client secret or certificate, and no
-write permission. The tool's commands that change anything, creating a folder and uploading a file,
-refuse to run with this sign-in.
+write permission. The tool's commands that change anything refuse to run with this sign-in.
 
 **Safeguards you can set.** Single tenant; assignment required, with only me assigned; and your
 Conditional Access policies apply to it as to any other app.
@@ -41,7 +40,8 @@ az login --tenant <tenant-id>
 TENANT_ID=<tenant-id> ASSIGN_USERS="<my sign-in name>" ./contrib/create-spo-app.sh
 ```
 
-or follow "In the Entra admin center" in `docs/auth.md`. Please send me the **application (client)
+or follow "In the Entra admin center" in
+<https://github.com/aberoham/ms-spo-cli/blob/main/docs/auth.md>. Please send me the **application (client)
 id** and the **directory (tenant) id** afterwards. Neither is a secret.
 
 Thank you.
@@ -61,7 +61,7 @@ say so in the request. The script grants them with `ACCESS=admin-read`.
 `AllSites.FullControl` is a broad permission to agree to, although it still gives you nothing beyond
 your own rights, and the tool refuses to change anything with this sign-in. Ask for it only if you need it.
 
-## If you want to create folders and upload files
+## If you want to change files, lists or sharing links
 
 Ask for these in place of the read permissions, and change the request to say so: its subject, and
 the paragraph on what it does not ask for. The script grants them with `ACCESS=write`. You can still
@@ -69,5 +69,8 @@ change only what you can already change in a browser.
 
 | API | Delegated permission | Why |
 |---|---|---|
-| Microsoft Graph | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | create folders and upload files where you may |
-| SharePoint | `AllSites.Write` | the level that goes with them |
+| Microsoft Graph | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | create, change and delete files and folders, and make sharing links, where you may |
+| SharePoint | `AllSites.Write` | change the rows of lists, and restore from the recycle bin |
+
+To change permissions or the members of SharePoint groups as well, `spo` asks for
+`AllSites.FullControl` (an Assumption: Q23 and Q24 in `docs/api-notes.md`).

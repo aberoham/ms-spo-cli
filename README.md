@@ -91,9 +91,9 @@ of your own, and stops if you have none; the first lines of `contrib/resign.sh` 
 Your organisation needs an app registration for `spo`, and in most tenants an administrator has to
 agree to it. This is the slow part, so start here.
 
-- **You are an administrator:** run [`contrib/create-spo-app.sh`](contrib/create-spo-app.sh). It
-  shows its plan and changes nothing until you add `--apply`. [docs/auth.md](docs/auth.md) has the
-  same steps for the portal.
+- **You are an administrator:** run [`contrib/create-spo-app.sh`](contrib/create-spo-app.sh) from a
+  checkout of this repository. It needs the Azure CLI, shows its plan, and changes nothing until you
+  add `--apply`. [docs/auth.md](docs/auth.md) has the same steps for the portal.
 - **You are not:** send your administrator [this request](docs/admin-request.md).
 
 Then:
@@ -102,6 +102,9 @@ Then:
 spo auth login --client-id <application-client-id> --tenant-id <tenant-id>
 spo doctor
 ```
+
+This sign-in can only read. [Access levels](docs/auth.md#access-levels) says how to get one that can
+change something, and what the app registration needs for it.
 
 ## Use
 
@@ -138,7 +141,7 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-Creating and deleting sites, and changing tenant settings. Every change is shown as a plan and approved before it is sent. [The specification](docs/SPEC.md#11-implementation-plan)
+Creating and deleting sites, and changing tenant settings. [The specification](docs/SPEC.md#11-implementation-plan)
 has the order.
 
 ## Documentation

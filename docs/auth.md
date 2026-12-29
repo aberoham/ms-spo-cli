@@ -16,9 +16,11 @@ do.
 ### With the script
 
 You need the Azure CLI, and Cloud Application Administrator, Application Administrator or a higher
-role.
+role. The script is in the repository, not in the Homebrew package or the release archives.
 
 ```bash
+git clone https://github.com/aberoham/ms-spo-cli
+cd ms-spo-cli
 az login --tenant <tenant-id>
 export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
 ./contrib/create-spo-app.sh            # prints the plan, changes nothing
@@ -32,8 +34,10 @@ export TENANT_ID=<tenant-id> ASSIGN_USERS="alex@contoso.example"
 | `CLIENT_ID` | Update this registration instead of creating one |
 | `CONSENT=tenant` | One consent for everyone, in place of one for each assigned person. Assignment still decides who may sign in |
 
-The comments at the top of the script describe the rest. The script has been tested against a
-stand-in for `az`, not yet against a real tenant, so read its plan before you add `--apply`.
+The comments at the top of the script describe the rest. The script has made a
+registration for `read`, and added a person with `admin-read` to it, in one real tenant (Observed).
+`write`, `admin` and `CONSENT=tenant` are tested only against a stand-in for `az`. Read the plan
+before you add `--apply`.
 
 ### In the Entra admin center
 
@@ -112,6 +116,17 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 - `search` does not work for an app. The table below names the permissions for a person. For an app, the
   SharePoint ones are `Sites.Read.All`, `Sites.ReadWrite.All` and `Sites.FullControl.All`.
 
+## More than one account
+
+Sign in once for each, for example an everyday account and an administrator's. The registration must
+have both assigned.
+
+```bash
+spo auth list                                  # * marks the default
+spo auth default alex@contoso.example
+spo --account admin@contoso.example doctor     # for one command
+```
+
 ## Access levels
 
 `--access` says what a sign-in may be used for. The default is `read`.
@@ -125,6 +140,9 @@ of the app: a mistake can reach every site it was given. It has been tested agai
 
 `group member add` and `remove`, and the `access` commands that write, also need `AllSites.FullControl`
 (Assumption, Q23 and Q24 in `docs/api-notes.md`). Add it to the app registration if you want to use them. The level stays `write`.
+
+To change the level, sign in again: `spo auth login --access write`. The app registration must have the
+permissions of that level, with consent. The script adds them with `ACCESS=write` and `CLIENT_ID`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`
 needs `AllSites.FullControl` is an Assumption (`docs/SPEC.md` Q4).
