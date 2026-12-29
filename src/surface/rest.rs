@@ -92,10 +92,20 @@ pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) ->
         )
         .await
         .and_then(|answer| {
-            if is_nobody(&answer) {
-                Ok(answer)
+            let known = |key: &str, right: fn(&Value) -> bool| {
+                answer.get(key).filter(|value| !value.is_null()).map(right)
+            };
+            let facts = [
+                known("Id", Value::is_u64),
+                known("LoginName", Value::is_string),
+                known("IsSiteAdmin", Value::is_boolean),
+            ];
+            // Either somebody or nobody, and nothing in between.
+            let somebody = facts.contains(&Some(true)) && !facts.contains(&Some(false));
+            if is_nobody(&answer) == says_something(&answer) || is_nobody(&answer) == somebody {
+                Err(unreadable("you"))
             } else {
-                filled(answer, "you")
+                Ok(answer)
             }
         })
 }

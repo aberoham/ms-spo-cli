@@ -185,7 +185,7 @@ The bin belongs to the whole site collection; if SharePoint refuses it, the comm
 .Ar site
 alone and exits 4, or fails with
 .Fl Fl stage Cm 2 .
-Unless the account is an administrator of the site, the command exits 4, because SharePoint may leave out what other people deleted.
+Unless SharePoint treats the sign-in as an administrator of the site, the command exits 4, because SharePoint may leave out what other people deleted.
 .El
 .Ss Who has access
 .Bl -tag -width Ds -compact
@@ -209,7 +209,9 @@ adds the hidden ones.
 .It Cm site admins Ar site
 List the site administrators of
 .Ar site .
-SharePoint hides them from an account that is not one itself; the command then exits 4.
+SharePoint hides them from a sign-in that it does not treat as one, which can happen to an administrator too when
+.Nm
+was granted less than full control; the command then exits 4.
 .It Cm group list Ar site
 List the SharePoint groups defined on
 .Ar site .

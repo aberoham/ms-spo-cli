@@ -32,8 +32,8 @@ error.
 What is deleted goes to the first stage. What is deleted from there goes to \
 the second.
 
-SharePoint may leave out what other people deleted unless you are an \
-administrator of the site, and does not say so. The command then prints what \
+SharePoint may leave out what other people deleted unless it treats the \
+sign-in as an administrator of the site, and does not say so. The command then prints what \
 it got, says so, and exits 4.",
         after_help = "\
 Examples:

@@ -50,7 +50,7 @@ labels are those of [the specification](SPEC.md).
 | Change a row | REST `PATCH …/items(<id>)` with `If-Match` | Observed: 204, and 412 `-1` if the row has changed |
 | Recycle a row | REST `POST …/items(<id>)/recycle()`, which answers the entry's id | Observed: 200. Nothing says that it obeys `If-Match`, so none is sent |
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
-| Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to somebody who is not one |
+| Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to a sign-in that SharePoint does not treat as one |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. That it answers 200: Assumption |
@@ -160,8 +160,9 @@ All Observed:
 
 - To a sign-in that SharePoint does not treat as an administrator of the site, `site/RecycleBin` answers 403,
   `-2147024891, System.UnauthorizedAccessException`, and `web/RecycleBin` answers 200 with entries of
-  the first stage (Observed). Whether it leaves any out is not known. An administrator's view: not
-  seen.
+  the first stage (Observed). Whether it leaves any out is not known.
+- An administrator in a browser got thousands of entries of one site collection at once, without a link to more
+  (Observed, on one site).
 - `ItemState` is 1 for the first stage and 2 for the second. The numbers of `ItemType` are in the CSOM
   reference too (Docs). `$filter=ItemState eq 1` works (Community).
 - `Size` comes as text in one published sample and as a number in one client's types. Both are read.
@@ -172,7 +173,8 @@ All Observed:
   method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
   sites in v1.0 (Docs).
 - Entries stay 93 days. If the folder that held a file is gone, a restore makes it again (Docs).
-- Assumption: without `$top`, SharePoint sends everything or a link to the rest. No source says so.
+- Without `$top`, SharePoint sent everything at once, as above. Assumption: if it ever does not, it sends a link
+  to the rest.
 
 ## Site users and SharePoint groups
 
@@ -186,7 +188,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - **A "no" is about the sign-in and not about the person.** The administration named an account as the
   administrator of its own OneDrive. With a token for `AllSites.Read`, the same account got `IsSiteAdmin: false`
   there, `EffectiveBasePermissions` without `ManagePermissions`, and a 403 for the recycle bin of the site
-  collection (Observed, on one site). Derived: SharePoint takes away what the app was not granted.
+  collection. In a browser it got `IsSiteAdmin: true`, full control and the whole bin (all Observed, on one
+  site). Derived: SharePoint takes away what the app was not granted.
 - On a read-only site where the account has no record, `/web/currentuser` answers 200 with
   `{"odata.null": true}` (Observed, on one site).
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
@@ -251,12 +254,12 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | |
-| Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | |
+| Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | `High` 2147483647 and `Low` 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks the bit 262144, `AddAndCustomizePages` |
 | Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it. OneDrive: not seen |
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
-| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one: not seen |
+| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one, to an administrator in a browser: thousands of entries at once and no link to more (Observed, on one site) |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
 | Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | In part. Opening a session leaves the ETag alone, and `--replace` works. An edit in between: not seen |
 | Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | It works for a member who does not administer the site, for a file and for a folder with what is in it. Adding a file leaves the folder's ETag alone |

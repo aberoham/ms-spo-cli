@@ -150,7 +150,7 @@ Examples:
         long_about = "\
 Show the administrators of a site. It asks the administration and not the \
 site, so it should need no permission on the site itself. 'spo site admins' \
-shows them to somebody who is one of them.
+asks the site, which can hide them.
 
 An administrator can be a group; the people in it are not shown. It uses the \
 SharePoint admin center's own interface, which Microsoft does not document.",

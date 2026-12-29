@@ -100,8 +100,8 @@ that. It does not look into subsites.
 
 SharePoint leaves out, without a word, what the account may not see. The \
 command exits 4 when a list holds more rows than SharePoint sent. It also \
-does so for a whole site unless you are an administrator of it, because \
-whole lists could be missing.",
+does so for a whole site unless SharePoint treats the sign-in as an \
+administrator of it, because whole lists could be missing.",
         after_help = "\
 Examples:
   spo access broken /sites/finance

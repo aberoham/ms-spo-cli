@@ -45,7 +45,7 @@ Hosts     graph                have     token, 60 min
 Hosts     tenant               have     token, 60 min
 Hosts     admin                unknown  not tried: access level read does not use it; ...
 Site      through SharePoint   have     https://contoso.sharepoint.com/sites/finance
-Site      site admin           missing  from SharePoint's record of you on the site
+Site      site admin           unknown  SharePoint says no to this sign-in, whose token does not hold ...
 Site      your permissions     have     read
 Site      write locked         have     no
 Commands  file list            have     on this site

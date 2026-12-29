@@ -527,8 +527,9 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
     }
     // Whatever stops the second way, the first refusal is the answer about
     // the target itself, unless the second way learnt something better.
-    let Ok(web) = rest::web_of(transport, &place, &mut env.stderr).await else {
-        return Err(first);
+    let web = match rest::web_of(transport, &place, &mut env.stderr).await {
+        Ok(web) => web,
+        Err(error) => return Err(clearer(first, error)),
     };
     let Some(below) = place.path.below(&web.path) else {
         return Err(first);
@@ -536,8 +537,9 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
     if below.is_empty() {
         return Err(name_a_library(env, session, &web).await);
     }
-    let Ok(drives) = libraries(env, session, &web).await else {
-        return Err(first);
+    let drives = match libraries(env, session, &web).await {
+        Ok(drives) => drives,
+        Err(error) => return Err(clearer(first, error)),
     };
     let found = drives
         .iter()
@@ -552,6 +554,18 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
     };
     let parts = rest.into_iter().map(str::to_owned).collect();
     graph::item_by_path(transport, drive, parts, &mut env.stderr).await
+}
+
+/// The first refusal, unless the second says that the whole site is locked.
+fn clearer(first: SpoError, second: SpoError) -> SpoError {
+    let locked = second
+        .api()
+        .is_some_and(|refusal| refusal.kind == ErrorKind::SiteLocked);
+    if locked {
+        second
+    } else {
+        first
+    }
 }
 
 /// `place` for a target that is not a link, without going round through

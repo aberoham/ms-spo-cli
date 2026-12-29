@@ -972,6 +972,7 @@ async fn r12_errors_are_classified_by_code_in_any_language() {
             "-1, Microsoft.SharePoint.Client.ClientServiceException",
             "Changed",
         ),
+        (423, "notAllowed", "SiteLocked"),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
         harness

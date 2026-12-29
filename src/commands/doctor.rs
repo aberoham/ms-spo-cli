@@ -429,22 +429,29 @@ async fn site(
             .and_then(|user| user.get("IsSiteAdmin"))
             .and_then(Value::as_bool);
         // SharePoint also says no to an administrator whose token lacks full
-        // control (Observed on one site).
-        let scope = session.credential.scope(place.resource).unwrap_or_default();
-        let told = scope_holds(scope, SHAREPOINT_ADMIN) == Some(true);
+        // control (Observed on one site). The token can be newer than the
+        // one that the command started with.
+        let credential = session.provider.credential().await;
+        let full = capability::named_for(SHAREPOINT_ADMIN[0], credential.is_app());
+        let scope = credential.scope(place.resource).unwrap_or_default();
+        let held = scope_holds(scope, SHAREPOINT_ADMIN);
         checks.push(Check::new(
             "Site",
             "site admin",
             match admin {
                 Some(true) => Status::Have,
-                Some(false) if told => Status::Missing,
+                Some(false) if held == Some(true) => Status::Missing,
                 _ => Status::Unknown,
             },
             match (&user, admin) {
-                (Ok(_), Some(false)) if !told => format!(
-                    "SharePoint says no to this sign-in, but it can say so to an administrator \
-                     too when the token does not hold {}",
-                    SHAREPOINT_ADMIN[0]
+                (Ok(_), Some(false)) if held != Some(true) => format!(
+                    "SharePoint says no to this sign-in, whose token {} {full}; it can say no to \
+                     an administrator then too",
+                    if held.is_some() {
+                        "does not hold"
+                    } else {
+                        "does not show whether it holds"
+                    }
                 ),
                 (Ok(user), None) if rest::is_nobody(user) => {
                     "SharePoint has no record of you on this site".to_owned()

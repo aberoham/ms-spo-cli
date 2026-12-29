@@ -77,8 +77,9 @@ An administrator can be a group. The owners of a connected Microsoft 365 \
 group usually are one. The people in it are not shown. SharePoint \
 administrators of the tenant do not show here unless they were added.
 
-SharePoint hides them from somebody who is not one. The command then prints \
-what it got, says so, and exits 4.",
+SharePoint hides them from a sign-in that it does not treat as one. That can \
+happen to an administrator too, when spo was granted less than full control. \
+The command then prints what it got, says so, and exits 4.",
         after_help = "\
 Examples:
   spo site admins /sites/finance
@@ -381,8 +382,8 @@ pub async fn administrators(
         ),
         Ok(Some(true)) => {}
         Ok(Some(false)) => reasons.push(
-            "SharePoint does not treat this sign-in as an administrator of the site, and then hides \
-             who is"
+            "SharePoint does not treat this sign-in as an administrator of the site, so some \
+             administrators may be missing"
                 .to_owned(),
         ),
         Ok(None) => reasons.push(

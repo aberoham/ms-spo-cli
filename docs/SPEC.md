@@ -402,7 +402,7 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 | `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4 |
 | `ListViewThreshold` | `-2147024860` | which column to index, or to filter on ID |
 | `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` | who holds it, if known; no bypass |
-| `SiteLocked` | 423 with Graph's code `notAllowed` | the site is archived or locked, not a file in it |
+| `SiteLocked` | 423 with Graph's code `notAllowed` | the site itself is locked, and may be archived; not a file in it. Derived from two archived sites |
 | `Changed` | 412 | the item changed since the plan; run it again |
 | `UnsupportedAppOnlyToken` | 401 on REST with a secret-based token | use a certificate |
 | `ClaimsChallenge` | 401 or 403 with a claims challenge | Conditional Access wants a new sign-in |

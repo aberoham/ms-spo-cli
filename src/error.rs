@@ -331,8 +331,8 @@ impl ErrorKind {
             Self::FileLocked => "the file is locked, probably because someone has it open",
             Self::CheckedOut => "the file is checked out",
             Self::SiteLocked => {
-                "the site is archived or locked, so nobody can open it; 'spo admin site get' shows \
-                 which to an administrator"
+                "the site itself is locked, and may be archived; a SharePoint administrator can look \
+                 with 'spo admin site get'"
             }
             Self::Changed => "the item changed since it was read; run the command again",
             Self::NameTaken => "something with that name is already there",
