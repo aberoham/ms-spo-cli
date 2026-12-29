@@ -19,6 +19,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+  # Enough for the file and line in a backtrace, and quicker to link.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
   ACTIONLINT_VERSION: "1.7.12"
   ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
   ZIZMOR_VERSION: "1.32.0"
@@ -59,10 +61,14 @@ jobs:
       # The app registration script, run against a fake az.
       - run: tests/scripts/create-spo-app-test.sh
 
+  # Two jobs for each system, side by side: the release build takes about as
+  # long as everything that the tests need.
   test:
-    name: Test (${{ matrix.os }})
+    name: ${{ matrix.work }} (${{ matrix.os }})
     strategy:
       matrix:
+        os: [ubuntu-latest, macos-intel, windows-latest]
+        work: [Test, Release build]
         include:
           - os: ubuntu-latest
             runner: ubuntu-latest
@@ -92,12 +98,18 @@ jobs:
           fi
           rustc --version
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: ${{ matrix.work }}
       # The tests of `cargo test --all-targets --locked`, several programs at once.
       - name: Test
+        if: matrix.work == 'Test'
         shell: bash
         run: python3 .github/scripts/run_tests.py
-      - run: cargo build --release --locked
+      - name: Release build
+        if: matrix.work == 'Release build'
+        run: cargo build --release --locked
       - name: Smoke-test the release build
+        if: matrix.work == 'Release build'
         shell: bash
         run: |
           set -euo pipefail
