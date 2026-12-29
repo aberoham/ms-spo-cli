@@ -54,6 +54,10 @@ pub struct Link {
     pub password: Option<bool>,
     pub prevents_download: Option<bool>,
     pub people: Vec<Person>,
+    /// Whether Graph says that it comes from a folder above. That it says so
+    /// for SharePoint is Observed, against the documentation, so silence
+    /// proves nothing.
+    pub from_above: bool,
 }
 
 impl Link {
@@ -118,6 +122,7 @@ impl Link {
             password: value.get("hasPassword").and_then(Value::as_bool),
             prevents_download: link.get("preventsDownload").and_then(Value::as_bool),
             people: list("grantedToIdentitiesV2").map(person).collect(),
+            from_above: value.get("inheritedFrom").is_some_and(Value::is_object),
         })
     }
 
@@ -154,6 +159,7 @@ impl Link {
             "expiresAt": self.expires,
             "hasPassword": self.password,
             "preventsDownload": self.prevents_download,
+            "fromAbove": self.from_above.then_some(true),
             "people": self.people.iter()
                 .map(|person| json!({
                     "displayName": person.name,
