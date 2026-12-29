@@ -67,7 +67,8 @@ your own rights, and the tool refuses to change anything with this sign-in. Ask 
 
 Ask for these in place of the read permissions, and change the request to say so: its subject, and
 the paragraph on what it does not ask for. Put `ACCESS=write` before the
-script's name in its command. You can still change only what you can already change in a browser.
+script's name in its command: the script keeps the read permissions beside these, so that a read-only
+sign-in goes on working. You can still change only what you can already change in a browser.
 
 | API | Delegated permission | Why |
 |---|---|---|
@@ -75,7 +76,8 @@ script's name in its command. You can still change only what you can already cha
 | SharePoint | `AllSites.Write` | change the rows of lists, and restore from the recycle bin |
 
 To change permissions or the members of SharePoint groups as well, `spo` asks for
-`AllSites.FullControl` (an Assumption: Q23 and Q24 in `docs/api-notes.md`).
+`AllSites.FullControl` (an Assumption: Q23 and Q24 in `docs/api-notes.md`). `ACCESS=write` does not
+add it: ask for it by name.
 
 ## If the app exists already
 

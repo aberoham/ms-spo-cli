@@ -8,7 +8,7 @@ each request without secrets. With `--json`, an error is
 ## Signing in
 
 The numbers are in the message. The JSON `code` is `ConsentRequired` for `AADSTS65001`, and otherwise
-Microsoft's own word for the error, such as `invalid_grant`, or `CommandFailed` after a sign-in in the browser.
+Microsoft's own word for the error, such as `invalid_grant`, or `CommandFailed` for any refusal that the browser brought back.
 
 | In the message | Meaning | What to do |
 |---|---|---|
@@ -44,7 +44,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `FileLocked`, `CheckedOut` | Someone has the file open or checked out. `FileLocked` can also mean that the whole site is locked | Wait, or ask them. Look at the site with `spo doctor --site <site>` |
 | `SiteLocked` | The site itself is locked, and may be archived | A SharePoint administrator can look with `spo admin site get <site>` |
 | `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |
-| `TokenRefused` | The token was refused. For a read, a new one was too | `spo auth login`, then `spo doctor` |
+| `TokenRefused` | The token was refused, and so was a new one if `spo` could get one. A change is not tried again | `spo auth login`, then `spo doctor` |
 | `ForeignOrigin` | An answer pointed to a host outside the tenant. It was not followed | Please report it, without the address |
 | `UnexpectedBody` | A web page came back in place of data | Usually a proxy or sign-in page. See below |
 | `DownloadMismatch` | The bytes do not match the size or hash that SharePoint gave, or it gave neither. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |

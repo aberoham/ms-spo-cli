@@ -142,7 +142,8 @@ and have a type of their own, so a command that reads cannot send a change. Five
 `POST`s: Microsoft Graph's search, and on the `-admin` host the list of sites, the list of deleted sites, and
 the properties and the administrators of a site. They have a type of their own as well, which makes their body, so nothing else can be sent that
 way. Microsoft does not document the four on the `-admin` host. That they change nothing is what their
-names, the service's own description and two other clients say. `tests/routes.rs` holds the
+names and the service's own description say, and for a site's properties and administrators two other
+clients as well. `tests/routes.rs` holds the
 same lists and fails if they differ. Only `src/http.rs` sends HTTP, and a test searches the source for
 anything else that does.
 

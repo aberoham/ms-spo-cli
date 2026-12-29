@@ -144,7 +144,7 @@ spo --account admin@contoso.example doctor     # for one command
 To move to a higher level:
 
 1. The app registration needs the permissions of that level, with consent. An administrator can add
-   them with the script, and then run it again with `--apply`:
+   them with the script. This prints the plan; the same command with `--apply` at the end carries it out:
 
    ```bash
    TENANT_ID=<tenant-id> CLIENT_ID=<application-client-id> ASSIGN_USERS="alex@contoso.example" \
