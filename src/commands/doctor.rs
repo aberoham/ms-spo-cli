@@ -7,7 +7,9 @@ use serde_json::{json, Value};
 
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
-use crate::capability::{self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS};
+use crate::capability::{
+    self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS, SHAREPOINT_ADMIN,
+};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -122,7 +124,7 @@ fn judge(error: &SpoError) -> (Status, bool) {
         || is_answer(error)
         || matches!(
             error.kind(),
-            Some(ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge)
+            Some(ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge | ErrorKind::SiteLocked)
         )
         // Any other refusal by the identity platform: a policy, an
         // unknown host, an app that is not assigned.
@@ -276,15 +278,20 @@ async fn host(env: &mut Env, session: &Session, resource: Resource) -> (Status, 
     match answer {
         Ok(_) => (Status::Have, format!("token, {minutes} min"), true),
         // Someone without a permission on the root site still has a working
-        // token. On the admin host the same answer means no role.
-        Err(error) if is_answer(&error) && resource != Resource::Admin => (
-            Status::Have,
-            format!(
-                "token, {minutes} min; its root site answered HTTP {}",
-                error.metadata().1
-            ),
-            true,
-        ),
+        // token, and so has everybody if it is locked. On the admin host the
+        // same answer means no role.
+        Err(error)
+            if (is_answer(&error) || error.metadata().1 == 423) && resource != Resource::Admin =>
+        {
+            (
+                Status::Have,
+                format!(
+                    "token, {minutes} min; its root site answered HTTP {}",
+                    error.metadata().1
+                ),
+                true,
+            )
+        }
         Err(error) => {
             let (status, asked) = judge(&error);
             (status, error.to_string(), asked)
@@ -373,6 +380,8 @@ struct SiteStatus {
     web: Status,
     /// Read-only or locked: nobody can change anything in it.
     locked: bool,
+    /// Locked as a whole, such as an archived site: nothing in it opens.
+    closed: bool,
 }
 
 /// What can be told about one site.
@@ -426,16 +435,34 @@ async fn site(
             .ok()
             .and_then(|user| user.get("IsSiteAdmin"))
             .and_then(Value::as_bool);
-        let flag = |status: Option<bool>| match status {
-            Some(true) => Status::Have,
-            Some(false) => Status::Missing,
-            None => Status::Unknown,
-        };
+        // SharePoint also says no to an administrator whose token lacks full
+        // control (Observed on one site). The token can be newer than the
+        // one that the command started with.
+        let credential = session.provider.credential().await;
+        let full = capability::named_for(SHAREPOINT_ADMIN[0], credential.is_app());
+        let scope = credential.scope(place.resource).unwrap_or_default();
+        let held = scope_holds(scope, SHAREPOINT_ADMIN);
         checks.push(Check::new(
             "Site",
             "site admin",
-            flag(admin),
+            match admin {
+                Some(true) => Status::Have,
+                Some(false) if held == Some(true) => Status::Missing,
+                _ => Status::Unknown,
+            },
             match (&user, admin) {
+                (Ok(_), Some(false)) if held != Some(true) => format!(
+                    "SharePoint says no to this sign-in, whose token {} {full}; it can say no to \
+                     an administrator then too",
+                    if held.is_some() {
+                        "does not hold"
+                    } else {
+                        "does not show whether it holds"
+                    }
+                ),
+                (Ok(user), None) if rest::is_nobody(user) => {
+                    "SharePoint has no record of you on this site".to_owned()
+                }
                 (Ok(_), Some(_)) => "from SharePoint's record of you on the site".to_owned(),
                 (Ok(_), None) => "SharePoint's answer did not say".to_owned(),
                 (Err(error), _) => error.to_string(),
@@ -484,6 +511,7 @@ async fn site(
         locked: ["readOnly", "writeLocked"]
             .iter()
             .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true)),
+        closed: seen.graph.as_ref().err().and_then(SpoError::kind) == Some(ErrorKind::SiteLocked),
     };
     Ok((checks, status, details))
 }
@@ -550,6 +578,10 @@ fn with_a_plain_target(
             Status::Missing,
             "works for a person only, not for an app".to_owned(),
         );
+    }
+    // Before the access level: a higher one would not help.
+    if need.per_site && site.is_some_and(|site| site.closed) {
+        return (Status::Missing, "the site itself is locked".to_owned());
     }
     if !credential.access.allows(need.access) {
         return (

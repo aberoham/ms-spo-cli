@@ -143,7 +143,7 @@ Show the administrators of a site. They belong to the whole site collection, so 
 
 An administrator can be a group. The owners of a connected Microsoft 365 group usually are one. The people in it are not shown. SharePoint administrators of the tenant do not show here unless they were added.
 
-SharePoint hides them from somebody who is not one. The command then prints what it got, says so, and exits 4.
+SharePoint may leave them out when it does not treat the sign-in as one. That can happen to an administrator too, when spo was granted less than full control. The command then prints what it got, says so, and exits 4.
 
 | Option | |
 |---|---|
@@ -650,7 +650,7 @@ List what is in the recycle bin of a site: files, folders, rows and lists, with 
 
 What is deleted goes to the first stage. What is deleted from there goes to the second.
 
-SharePoint may leave out what other people deleted unless you are an administrator of the site, and does not say so. The command then prints what it got, says so, and exits 4.
+SharePoint may leave out what other people deleted unless it treats the sign-in as an administrator of the site, and does not say so. The command then prints what it got, says so, and exits 4.
 
 | Option | |
 |---|---|
@@ -875,7 +875,7 @@ Show who can reach a site, library, folder, file or list: their rights, every wa
 
 A security group or Microsoft 365 group is shown as one entry; the people in it are not. A sharing link is an entry of its own, which says who can use it, beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, and hides who the administrators are from somebody who is not one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+SharePoint shows this only to somebody who may see permissions, and may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
 
 | Option | |
 |---|---|
@@ -901,7 +901,7 @@ Needs:
 
 ## `spo access mine`
 
-Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it.
+Show what SharePoint says the signed-in account may do on a site, library, folder, file or list, whichever way that permission reaches it. SharePoint answers for the sign-in: the account itself can be allowed more than spo was granted.
 
 A policy can still refuse what a permission allows: a locked site, Conditional Access, a sensitivity label or Restricted Access Control.
 
@@ -933,7 +933,7 @@ Find the lists, folders, files and rows of a site that have stopped following th
 
 The command reads every row of every list that is not hidden, 500 at a time, so a large site takes minutes. Name one list with --list to read only that. It does not look into subsites.
 
-SharePoint leaves out, without a word, what the account may not see. The command exits 4 when a list holds more rows than SharePoint sent. It also does so for a whole site unless you are an administrator of it, because whole lists could be missing.
+SharePoint leaves out, without a word, what the account may not see. The command exits 4 when a list holds more rows than SharePoint sent. It also does so for a whole site unless SharePoint treats the sign-in as an administrator of it, because whole lists could be missing.
 
 | Option | |
 |---|---|
@@ -1120,7 +1120,7 @@ Needs:
 
 ## `spo admin site admins`
 
-Show the administrators of a site. It asks the administration and not the site, so it should need no permission on the site itself. 'spo site admins' shows them to somebody who is one of them.
+Show the administrators of a site. It asks the administration and not the site, so it should need no permission on the site itself. 'spo site admins' asks the site, which can hide them.
 
 An administrator can be a group; the people in it are not shown. It uses the SharePoint admin center's own interface, which Microsoft does not document.
 

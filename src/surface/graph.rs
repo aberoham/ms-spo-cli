@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::http::{Listing, Log, Transport};
 use crate::model::hit::{Hit, Page};
 use crate::model::wire::{says_something, Drive, Item, Site, Version};
@@ -44,6 +44,14 @@ pub async fn site(transport: &Transport, place: &Place, log: Log<'_>) -> Result<
     transport
         .get(&ReadRoute::SiteByPath(place.clone()), &[], log)
         .await
+        .map_err(|mut error| {
+            if let Some(refusal) = error.api_mut() {
+                if refusal.status == 423 && refusal.code == "notAllowed" {
+                    refusal.kind = ErrorKind::SiteLocked;
+                }
+            }
+            error
+        })
         .map(|value| Site::read(&value))
         .and_then(|site| match site.id {
             Some(_) => Ok(site),

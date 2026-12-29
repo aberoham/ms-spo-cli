@@ -91,8 +91,8 @@ impl PermissionMask {
     }
 
     /// Whether every permission in `KINDS` is present. This is what the
-    /// tool can say; which exact number SharePoint sends for full control
-    /// is not yet observed (`docs/SPEC.md` Q6), so no value is compared.
+    /// tool can say; the number that SharePoint sends for full control has
+    /// been seen on one site only (`docs/SPEC.md` Q6), so no value is compared.
     pub fn holds_every_known_permission(self) -> bool {
         self.names().len() == KINDS.len()
     }

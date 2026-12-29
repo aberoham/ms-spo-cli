@@ -259,6 +259,9 @@ pub enum ErrorKind {
     ListViewThreshold,
     FileLocked,
     CheckedOut,
+    /// The answer to a question about a whole site, such as an archived one.
+    /// Set by `graph::site`: the code alone may be a file's too.
+    SiteLocked,
     Changed,
     NameTaken,
     ClaimsChallenge,
@@ -306,6 +309,7 @@ impl ErrorKind {
             Self::ListViewThreshold => "ListViewThreshold",
             Self::FileLocked => "FileLocked",
             Self::CheckedOut => "CheckedOut",
+            Self::SiteLocked => "SiteLocked",
             Self::Changed => "Changed",
             Self::NameTaken => "AlreadyExists",
             Self::ClaimsChallenge => "ClaimsChallenge",
@@ -324,8 +328,14 @@ impl ErrorKind {
                 "the list has more items than SharePoint will look through at once (5,000 by \
                  default); filter on an indexed column or on ID"
             }
-            Self::FileLocked => "the file is locked, probably because someone has it open",
+            Self::FileLocked => {
+                "it is locked: someone may have the file open, or its whole site may be locked"
+            },
             Self::CheckedOut => "the file is checked out",
+            Self::SiteLocked => {
+                "the site itself is locked, and may be archived; a SharePoint administrator can look \
+                 with 'spo admin site get'"
+            }
             Self::Changed => "the item changed since it was read; run the command again",
             Self::NameTaken => "something with that name is already there",
             Self::ClaimsChallenge => {

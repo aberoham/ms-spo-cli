@@ -84,6 +84,171 @@ async fn mount_site(harness: &Harness, admin: bool, high: &str, low: &str) {
         .await;
 }
 
+/// SharePoint says "no" to an administrator too when the token holds less than
+/// full control, and has no record at all of some.
+#[tokio::test]
+async fn doctor_does_not_take_a_no_about_an_administrator_for_certain() {
+    for (access, answer, status, why) in [
+        (
+            Access::Read,
+            json!({"IsSiteAdmin": false}),
+            "unknown",
+            "does not hold AllSites.FullControl",
+        ),
+        (
+            Access::AdminRead,
+            json!({"IsSiteAdmin": false}),
+            "missing",
+            "SharePoint's record of you",
+        ),
+        (
+            Access::Read,
+            json!({"odata.null": true}),
+            "unknown",
+            "has no record of you",
+        ),
+    ] {
+        let harness = Harness::signed_in(access).await;
+        let user = format!("{SITE}{CURRENT_USER}");
+        harness
+            .first(TENANT, &user, 9, json_response(200, answer))
+            .await;
+        mount_hosts(&harness).await;
+        if access == Access::AdminRead {
+            harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+            harness
+                .json(GRAPH, SETTINGS, json!({"sharingCapability": "disabled"}))
+                .await;
+        }
+        mount_site(&harness, false, "176", "138612833").await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        let (found, evidence) = check(&value, "Site", "site admin");
+        assert_eq!(found, status, "{evidence}");
+        assert!(evidence.contains(why), "{evidence}");
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(!reasons.contains("site admin"), "{reasons}");
+    }
+}
+
+/// An archived site: Graph says 423 with a code of its own, SharePoint 403.
+#[tokio::test]
+async fn doctor_says_that_a_whole_site_is_locked() {
+    for access in [Access::Read, Access::Write] {
+        let harness = Harness::signed_in(access).await;
+        mount_hosts(&harness).await;
+        let site = format!("/v1.0/sites/{TENANT}:{SITE}");
+        harness
+            .on(GRAPH, &site, graph_error(423, "notAllowed"))
+            .await;
+        let empty = ResponseTemplate::new(403);
+        harness.on(TENANT, &format!("{SITE}{WEB}"), empty).await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        let (status, evidence) = check(&value, "Site", "through Graph");
+        assert_eq!(status, "missing");
+        assert!(
+            evidence.contains("the site itself is locked, and may be archived"),
+            "{evidence}"
+        );
+        assert!(!evidence.contains("has it open"), "{evidence}");
+        for command in ["file upload", "file list", "item list", "access mine"] {
+            let (status, evidence) = check(&value, "Commands", command);
+            assert_eq!(status, "missing", "{command}: {evidence}");
+            assert!(evidence.contains("the site itself is locked"), "{evidence}");
+        }
+    }
+}
+
+/// A locked root site does not make the host refuse the token.
+#[tokio::test]
+async fn doctor_does_not_blame_the_token_for_a_locked_root_site() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let locked = graph_error(423, "notAllowed");
+    harness.first(GRAPH, ROOT_SITE, 9, locked).await;
+    mount_hosts(&harness).await;
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    let (status, evidence) = check(&value, "Hosts", "graph");
+    assert_eq!(status, "have", "{evidence}");
+}
+
+/// SharePoint did not say who asks, so the answer is not whole.
+#[tokio::test]
+async fn access_mine_says_when_the_site_does_not_know_you() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let target =
+        "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+                  sites%2Ffinance%27";
+    let answer = json!({"value": format!("https://{TENANT}{SITE}")});
+    harness.json(TENANT, target, answer).await;
+    let mask = json!({"EffectiveBasePermissions": {"High": "560", "Low": "134287360"}});
+    let target = format!("{SITE}/_api/web/EffectiveBasePermissions");
+    harness.json(TENANT, &target, mask).await;
+    let target = format!("{SITE}{CURRENT_USER}");
+    harness
+        .json(TENANT, &target, json!({"odata.null": true}))
+        .await;
+    let run = harness.run(&["access", "mine", SITE, "--json"]).await;
+    let value = run.expect(4).json();
+    assert_eq!(value["results"]["siteAdmin"], Value::Null);
+    let reasons = value["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("no record of you"), "{reasons}");
+}
+
+/// The token that was asked counts, and not the one that the command began with.
+#[tokio::test]
+async fn doctor_reads_the_scope_of_the_token_that_was_used() {
+    for (before, after, status) in [
+        ("AllSites.FullControl", "AllSites.Read", "unknown"),
+        ("AllSites.Read", "AllSites.FullControl", "missing"),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let mut credential = harness.stored(ALEX).unwrap();
+        let held = &mut credential["tokens"]["tenant"];
+        held["scope"] = before.into();
+        held["expires_at"] = "2020-01-01T00:00:00Z".into();
+        ms_spo_cli::secrets::store_value(
+            harness.store.as_ref(),
+            &format!("spo:token:{ALEX}"),
+            &credential.to_string(),
+        )
+        .unwrap();
+        let asked = format!("https://{TENANT}/.default offline_access");
+        let renewed = token("canary-tenant-access-0002", "canary-refresh-0002", after);
+        harness.redeem(&asked, json_response(200, renewed)).await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, false, "176", "138612833").await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        let (found, evidence) = check(&value, "Site", "site admin");
+        assert_eq!(found, status, "{evidence}");
+    }
+}
+
+/// Neither somebody nor nobody.
+#[tokio::test]
+async fn an_unclear_answer_about_you_is_not_believed() {
+    for answer in [
+        json!({"unexpected": 1}),
+        json!({"IsSiteAdmin": "false"}),
+        json!({"odata.null": true, "IsSiteAdmin": true}),
+        json!({"odata.null": false}),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let user = format!("{SITE}{CURRENT_USER}");
+        harness
+            .first(TENANT, &user, 9, json_response(200, answer))
+            .await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, true, "176", "138612833").await;
+        let args = ["doctor", "--site", SITE, "--json"];
+        let value = harness.run(&args).await.expect(4).json();
+        let (found, evidence) = check(&value, "Site", "site admin");
+        assert_eq!(found, "unknown");
+        assert!(evidence.contains("none of the forms"), "{evidence}");
+    }
+}
+
 async fn close_site(harness: &Harness) {
     harness
         .on(
@@ -144,7 +309,7 @@ async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
         let value = run.json();
         assert_eq!(
             check(&value, "Site", "site admin").0,
-            if admin { "have" } else { "missing" }
+            if admin { "have" } else { "unknown" }
         );
         assert_eq!(check(&value, "Site", "your permissions"), ("have", summary));
         assert_eq!(check(&value, "Site", "write locked"), ("have", "yes"));
@@ -532,6 +697,31 @@ async fn mount_file(harness: &Harness, name: &str, size: u64) {
 
 const FILE: &str = "/sites/finance/Docs/f";
 
+/// The second way to a file learns more than the first.
+#[tokio::test]
+async fn a_file_in_a_locked_site_is_not_called_refused() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let query = ms_spo_cli::model::wire::Item::SELECT;
+    let share = ms_spo_cli::path::share_id("https://contoso.sharepoint.com/sites/finance/Docs/f");
+    let target = format!("/v1.0/shares/{share}/driveItem?$select={query}");
+    harness
+        .on(GRAPH, &target, graph_error(403, "accessDenied"))
+        .await;
+    let web = "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+               sites%2Ffinance%2FDocs%2Ff%27";
+    let answer = json!({"value": format!("https://{TENANT}{SITE}")});
+    harness.json(TENANT, web, answer).await;
+    let site = format!("/v1.0/sites/{TENANT}:{SITE}");
+    harness
+        .on(GRAPH, &site, graph_error(423, "notAllowed"))
+        .await;
+    let run = harness
+        .run(&["file", "get", FILE, "--json"])
+        .await
+        .expect(1);
+    assert_eq!(run.json()["error"]["code"], "SiteLocked");
+}
+
 #[tokio::test]
 async fn a_local_file_is_replaced_only_with_force() {
     let harness = Harness::signed_in(Access::Read).await;
@@ -784,19 +974,24 @@ async fn a_site_is_not_a_folder_and_its_libraries_are_listed() {
 /// document's id.
 #[tokio::test]
 async fn my_permissions_are_found_on_whatever_the_target_is() {
-    let harness = Harness::signed_in(Access::Read).await;
-    let base = format!("{SITE}/_api/web");
-    harness
-        .json(
-            TENANT,
-            &format!(
-                "{base}/GetFileById('00000000-0000-4000-8000-000000000051')\
+    // A no counts only with full control in the token.
+    for (access, site_admin) in [
+        (Access::Read, Value::Null),
+        (Access::AdminRead, false.into()),
+    ] {
+        let harness = Harness::signed_in(access).await;
+        let base = format!("{SITE}/_api/web");
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{base}/GetFileById('00000000-0000-4000-8000-000000000051')\
                  ?$select=ServerRelativeUrl"
-            ),
-            json!({"ServerRelativeUrl": "/sites/finance/Lists/Tasks"}),
-        )
-        .await;
-    harness
+                ),
+                json!({"ServerRelativeUrl": "/sites/finance/Lists/Tasks"}),
+            )
+            .await;
+        harness
         .json(
             TENANT,
             "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
@@ -804,54 +999,61 @@ async fn my_permissions_are_found_on_whatever_the_target_is() {
             json!({"value": format!("https://{TENANT}{SITE}")}),
         )
         .await;
-    let at = "'%2Fsites%2Ffinance%2FLists%2FTasks'";
-    harness
-        .on(
-            TENANT,
-            &format!(
-                "{base}/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
+        let at = "'%2Fsites%2Ffinance%2FLists%2FTasks'";
+        harness
+            .on(
+                TENANT,
+                &format!(
+                    "{base}/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
                  EffectiveBasePermissions"
-            ),
-            sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!(
-                "{base}/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
+                ),
+                sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{base}/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
                  EffectiveBasePermissions"
-            ),
-            json!({"odata.null": true}),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!("{base}/GetList({at})/EffectiveBasePermissions"),
-            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!("{SITE}{CURRENT_USER}"),
-            json!({"IsSiteAdmin": false}),
-        )
-        .await;
-    for target in [
-        "/sites/finance/Lists/Tasks",
-        "https://contoso.sharepoint.com/sites/finance/_layouts/15/Doc.aspx\
+                ),
+                json!({"odata.null": true}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{base}/GetList({at})/EffectiveBasePermissions"),
+                json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{SITE}{CURRENT_USER}"),
+                json!({"IsSiteAdmin": false}),
+            )
+            .await;
+        for target in [
+            "/sites/finance/Lists/Tasks",
+            "https://contoso.sharepoint.com/sites/finance/_layouts/15/Doc.aspx\
          ?sourcedoc=%7B00000000-0000-4000-8000-000000000051%7D&file=x.docx",
-    ] {
-        let run = harness
-            .run(&["access", "mine", target, "--json"])
-            .await
-            .expect(0);
-        let results = &run.json()["results"];
-        assert_eq!(results["type"], "list");
-        assert_eq!(results["permissions"]["high"], "432");
-        assert_eq!(results["siteAdmin"], false);
+        ] {
+            let run = harness
+                .run(&["access", "mine", target, "--json"])
+                .await
+                .expect(0);
+            let results = &run.json()["results"];
+            assert_eq!(results["type"], "list");
+            assert_eq!(results["permissions"]["high"], "432");
+            assert_eq!(results["siteAdmin"], site_admin);
+            let note = run.json()["outcome"]["note"].to_string();
+            assert_eq!(
+                note.contains("allows this sign-in"),
+                site_admin.is_null(),
+                "{note}"
+            );
+        }
     }
 }
 
@@ -1556,8 +1758,14 @@ async fn site_admins_are_only_those_sharepoint_calls_so() {
         ),
         (&yes, json!([]), 0, 4, "listed none"),
         // What a live site answers an ordinary member, and a part of it.
-        (&no, json!([]), 0, 4, "hides who is"),
-        (&no, json!([user(1, 1, true)]), 1, 4, "hides who is"),
+        (&no, json!([]), 0, 4, "some administrators may be missing"),
+        (
+            &no,
+            json!([user(1, 1, true)]),
+            1,
+            4,
+            "some administrators may be missing",
+        ),
         (
             &json!({"Id": 1}),
             json!([user(1, 1, true)]),

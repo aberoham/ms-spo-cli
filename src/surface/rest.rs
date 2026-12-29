@@ -76,6 +76,13 @@ pub async fn site_collection(transport: &Transport, place: &Place, log: Log<'_>)
         .and_then(|answer| filled(answer, "the site collection"))
 }
 
+/// How SharePoint says that it has no record of you on a site, as on a
+/// read-only one where you have not been (Observed).
+pub fn is_nobody(user: &Value) -> bool {
+    user.get("odata.null").and_then(Value::as_bool) == Some(true)
+}
+
+/// You, as the site knows you. The answer can be `is_nobody`.
 pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) -> Result<Value> {
     transport
         .get(
@@ -84,7 +91,25 @@ pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) ->
             log,
         )
         .await
-        .and_then(|answer| filled(answer, "you"))
+        .and_then(|answer| {
+            let known = |key: &str, right: fn(&Value) -> bool| {
+                answer.get(key).filter(|value| !value.is_null()).map(right)
+            };
+            let facts = [
+                known("Id", Value::is_u64),
+                known("LoginName", |name| {
+                    name.as_str().is_some_and(|name| !name.is_empty())
+                }),
+                known("IsSiteAdmin", Value::is_boolean),
+            ];
+            // Either somebody or nobody, and nothing in between.
+            let somebody = facts.contains(&Some(true)) && !facts.contains(&Some(false));
+            if is_nobody(&answer) == says_something(&answer) || is_nobody(&answer) == somebody {
+                Err(unreadable("you"))
+            } else {
+                Ok(answer)
+            }
+        })
 }
 
 pub async fn document(transport: &Transport, web: &Place, id: Uuid, log: Log<'_>) -> Result<Place> {
