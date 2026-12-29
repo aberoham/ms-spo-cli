@@ -928,6 +928,13 @@ async fn run(
             let session = Session::open(env, globals, account, credential)?;
             return commands::doctor::run(env, options, &session, doctor).await;
         }
+        // It reads a file of this computer, and needs nobody to be signed in.
+        Command::Admin {
+            command:
+                commands::admin::AdminCommand::VersionReport {
+                    command: commands::version_report::VersionReportCommand::Show(show),
+                },
+        } => return commands::version_what_if::run(env, options, show),
         Command::Site { command } => (command.name(), Ready::Site(command.check()?)),
         Command::File { command } => (command.name(), Ready::File(command.check()?)),
         Command::Folder { command } => (command.name(), Ready::Folder(command.check()?)),

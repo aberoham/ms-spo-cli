@@ -313,6 +313,10 @@ impl ErrorKind {
             _ if code == LIBRARY_RULE => Self::RefusedByRule,
             // The administration says this with HTTP 500 (Observed).
             (500, _) if type_name_of(code) == NO_SUCH_SITE => Self::NotFoundOrHidden,
+            // A version report into a file that is there, or into a folder
+            // that is not (Observed).
+            (200, _) if type_name_of(code) == REPORT_EXISTS => Self::NameTaken,
+            (200, _) if type_name_of(code) == NO_SUCH_FOLDER => Self::NotFoundOrHidden,
             (404, _) | (_, Some(hresult::FILE_NOT_FOUND | hresult::PATH_NOT_FOUND)) => {
                 Self::NotFoundOrHidden
             }
@@ -394,6 +398,9 @@ impl ErrorKind {
 
 /// The number in a SharePoint error code, `-2147024891, System.…Exception`.
 /// What the `-admin` host says when it does not know a site.
+const REPORT_EXISTS: &str =
+    "Microsoft.SharePoint.Administration.SPFileVersionExpirationReportAlreadyExistException";
+const NO_SUCH_FOLDER: &str = "Microsoft.FileStore.Exceptions.PathNotFoundException";
 const NO_SUCH_SITE: &str = "Microsoft.Online.SharePoint.Common.SpoNoSiteException";
 
 /// The type name after the number in a SharePoint code.

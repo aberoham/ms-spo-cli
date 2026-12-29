@@ -384,6 +384,10 @@ fn the_reads_that_are_posts_are_exactly_these() {
             after: Some("Paged=TRUE&p_ID=5".into()),
         },
         ReadPost::SiteUseCount,
+        ReadPost::VersionReport {
+            site: "https://contoso.sharepoint.com/sites/a".into(),
+            file: "https://contoso.sharepoint.com/sites/a/Docs/r.csv".into(),
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -394,6 +398,7 @@ fn the_reads_that_are_posts_are_exactly_these() {
             | ReadPost::Sites { .. }
             | ReadPost::DeletedSites { .. }
             | ReadPost::SiteUse { .. }
+            | ReadPost::VersionReport { .. }
             | ReadPost::SiteUseCount => {}
         }
     }
@@ -478,6 +483,21 @@ fn the_reads_that_are_posts_are_exactly_these() {
             usage(""),
             usage("\"Paging\":\"Paged=TRUE&p_ID=5\","),
             format!("{admin}/GetSPListItemCount {{}}"),
+            format!(
+                "https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery {}",
+                serde_json::Value::String(
+                    "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+                     LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+                     xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+                     <Method Name=\"GetFileVersionExpirationReportJobProgress\" Id=\"3\" \
+                     ObjectPathId=\"1\"><Parameters><Parameter Type=\"String\">\
+                     https://contoso.sharepoint.com/sites/a</Parameter><Parameter Type=\"String\">\
+                     https://contoso.sharepoint.com/sites/a/Docs/r.csv</Parameter></Parameters>\
+                     </Method></Actions><ObjectPaths><Constructor Id=\"1\" \
+                     TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /></ObjectPaths></Request>"
+                        .to_owned()
+                )
+            ),
         ]
     );
 }
@@ -586,6 +606,7 @@ fn the_writes_are_exactly_these() {
             id: 7,
         },
         WriteRoute::SetSiteAdmin,
+        WriteRoute::StartVersionReport,
         WriteRoute::ChangeSite {
             site: uuid::Uuid::nil(),
         },
@@ -617,6 +638,7 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
             | WriteRoute::SetSiteAdmin
+            | WriteRoute::StartVersionReport
             | WriteRoute::ChangeSite { .. }
             | WriteRoute::CreateSite
             | WriteRoute::DeleteSite
@@ -652,6 +674,7 @@ fn the_writes_are_exactly_these() {
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
+            "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
             "PATCH https://contoso-admin.sharepoint.com/_api/SPO.Tenant/sites('00000000-0000-0000-0000-000000000000')",
             "POST https://contoso.sharepoint.com/_api/SPSiteManager/create",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/RemoveSite",
@@ -682,7 +705,8 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/relocate.rs",
             "commands/restore.rs",
             "commands/row_write.rs",
-            "commands/upload.rs"
+            "commands/upload.rs",
+            "commands/version_report.rs",
         ]
     );
     assert_eq!(files_with(".send(*write"), ["safety.rs"]);

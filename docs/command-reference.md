@@ -1483,6 +1483,71 @@ Needs:
 'spo doctor --for "admin app-grant remove"' checks these for your sign-in.
 ```
 
+## `spo admin version-report show`
+
+Read a version report that was downloaded to this computer, and show what different rules would delete, side by side: by age, by number, and by Microsoft's automatic limits. --by type and --by age show where the space is. Nothing is sent, and nothing is deleted.
+
+Age counts from the day on which a version became an old one. A rule by age also counts everything from before 2023, because SharePoint then deletes that whatever the number of days. The size is that of the whole versions; how much of it SharePoint gives back can differ.
+
+| Option | |
+|---|---|
+| `<PATH>` | The report, downloaded to this computer |
+| `--by <BY>` | Which table to show |
+| `--older-than-days <N>` | A rule: versions that have been old for more than N days [default: 90, 180, 365] |
+| `--keep <N>` | A rule: all but the newest N old versions of each file [default: 10, 50, 100] |
+
+```text
+Examples:
+  spo file download '/sites/finance/Private/versions.csv' --out versions.csv
+  spo admin version-report show versions.csv
+  spo admin version-report show versions.csv --keep 5 --keep 20 --older-than-days 400
+  spo admin version-report show versions.csv --by type
+```
+
+## `spo admin version-report start`
+
+Have SharePoint write a list of the old versions in a site into a new CSV file in that site: for each one its size, who made it and when, and when it would expire. Nothing is deleted.
+
+FILE says where: the address or path of a file that does not exist yet, in a library of the site. The report is about the whole site collection. The report holds the names of all files and of the people who changed them. In our tests SharePoint let only the administrators of the site open it, but Microsoft advises to choose a folder that few people can open.
+
+SharePoint makes the report in the background. That takes from minutes to days, and deleting the file stops it. 'spo admin version-report status' shows how far it is.
+
+| Option | |
+|---|---|
+| `<FILE>` | Address or path of the CSV file |
+
+```text
+Examples:
+  spo admin version-report start '/sites/finance/Private/versions.csv' --dry-run
+  spo admin version-report start '/sites/finance/Private/versions.csv' --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-report start"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin version-report status`
+
+Show how far SharePoint is with a report that 'spo admin version-report start' asked for. Until it is finished the file holds only a part of the versions, and the command exits 4.
+
+| Option | |
+|---|---|
+| `<FILE>` | Address or path of the CSV file |
+
+```text
+Examples:
+  spo admin version-report status '/sites/finance/Private/versions.csv'
+  spo admin version-report status '/sites/finance/Private/versions.csv' --json
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-report status"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## Options for every command
 
 | Option | |

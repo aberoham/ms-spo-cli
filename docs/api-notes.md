@@ -65,6 +65,7 @@ labels are those of [the specification](SPEC.md).
 | Make a site | REST `POST /_api/SPSiteManager/create` | Docs, Observed: 200, with `SiteStatus` 2 for made and 3 for not made |
 | Delete a site, or restore it | REST `POST -admin/_api/SPO.Tenant/RemoveSite` and `RestoreDeletedSite`, with `siteUrl` | Community, Observed: 200, with `IsComplete` |
 | Change settings of the tenant | Graph `PATCH /admin/sharepoint/settings` | Docs, Observed: 200 |
+| List the old versions of a site | CSOM `Tenant.NewFileVersionExpirationReportJob(site, file)` and `GetFileVersionExpirationReportJobProgress(site, file)`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200, with `ErrorInfo` |
 | Apps with a role on a site | Graph `GET`, `POST /sites/<id>/permissions` and `DELETE …/<permission>` | Docs, Observed: 200, 201, 204 |
 
 `tests/routes.rs` holds the exact addresses.
@@ -125,6 +126,17 @@ to leave out the metadata it otherwise adds to every object (Docs).
   after another was answered with 429 after some minutes, with a `Retry-After` between 5 seconds and more than two minutes
   (Observed).
 - **Writes, Observed in one tenant, by an app with full control:**
+  - **The list of old versions** (Observed, for an app and for a person). SharePoint makes the CSV file at once, with headings
+    alone, and fills it in the background: in minutes on a small site, and on a large one it was unfinished after half an hour,
+    with rows that can already be read. The state is JSON inside a text: `no_report_found`, `in_progress`, `completed`, or
+    `failed` with `error_message`. The site's own `StartFileVersionExpirationReport` refuses an app, so `spo` uses the one of
+    the administration. A second report into the same file is refused with `-2146232832`, a folder that is missing with
+    `PathNotFoundException`, and a file in another site with `SiteId mismatch`; none of them changed anything. The file gets
+    permissions of its own: only the administrators of the site were on it. Microsoft still advises a folder that few people can
+    open, and says that deleting the file ends the work (Docs).
+  - **The columns of that file** (Observed). `.Compact` in a heading means that an empty cell repeats the one above. The
+    current version of a file is not in it. `SnapshotDate` is when a version became an old one.
+    `AutomaticPolicyExpirationDate` is when Microsoft's automatic limits would delete it, and empty if never (Assumption).
   - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a
     person who does not exist, `-2147024684` on a read-only site, `-2147024894` if there is no such site. REST has no such function
     (404). It has `SetSiteSecondaryAdministrators`, which replaces everybody but the owner, and for a name that it does

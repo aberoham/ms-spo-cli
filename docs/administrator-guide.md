@@ -113,6 +113,26 @@ spo admin deleted-site restore /sites/finance
 
 A Microsoft 365 group does not return with its site. Restore the group in Microsoft Entra within 30 days.
 
+## Find out what old versions take
+
+`spo admin site list --sort versions` shows which sites hold the most old versions. To see what is in one of them, have SharePoint write a report into a library of that site:
+
+```sh
+spo admin version-report start '/sites/finance/Shared Documents/versions.csv'
+spo admin version-report status '/sites/finance/Shared Documents/versions.csv'
+```
+
+SharePoint works in the background, for minutes on a small site and for hours or days on a large one. `status` exits 4 until the report is finished. The report has the names of all files and of the people who changed them. In our tests only the administrators of the site could open it, but Microsoft advises to choose a folder that few people can open. Then download it and compare what different rules would delete:
+
+```sh
+spo file download '/sites/finance/Shared Documents/versions.csv' --out versions.csv
+spo admin version-report show versions.csv
+spo admin version-report show versions.csv --keep 5 --keep 20 --older-than-days 400
+spo admin version-report show versions.csv --by type
+```
+
+`show` reads the file on your computer and sends nothing. These commands delete no versions.
+
 ## Grant an app access to one site
 
 An app registered with `Sites.Selected` in Microsoft Entra has access to no sites until granted. Add a grant for one site:

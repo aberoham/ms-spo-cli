@@ -516,7 +516,7 @@ fn taken(answer: &WriteAnswer) -> String {
 }
 
 /// What a look afterwards says: `wrong` is what is not as it was asked for.
-fn judge(answer: &WriteAnswer, wrong: &[String]) -> Check {
+pub(super) fn judge(answer: &WriteAnswer, wrong: &[String]) -> Check {
     let sent = taken(answer);
     match (answer, wrong) {
         (WriteAnswer::Accepted(_), []) => Check::Verified,
@@ -534,7 +534,7 @@ fn judge(answer: &WriteAnswer, wrong: &[String]) -> Check {
     }
 }
 
-fn not_read(answer: &WriteAnswer, error: &SpoError) -> Check {
+pub(super) fn not_read(answer: &WriteAnswer, error: &SpoError) -> Check {
     Check::Unverified(format!(
         "{}, but it could not be read afterwards: {error}",
         taken(answer)

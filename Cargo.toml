@@ -19,6 +19,7 @@ path = "src/main.rs"
 async-trait = "0.1"
 base64 = "0.23"
 jiff = { version = "1", default-features = false, features = ["std"] }
+csv = "1.4"
 clap = { version = "4", features = ["derive", "env"] }
 dirs = "6"
 getrandom = "0.4"

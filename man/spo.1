@@ -284,6 +284,11 @@ List the apps that were given a role on one site, through Microsoft Graph.
 An app with the permission
 .Li Sites.Selected
 reaches only such sites.
+.It Cm admin version\-report status Ar file
+Show whether SharePoint has finished a list of old versions; exits 4 until then.
+.It Cm admin version\-report show Ar path Oo Fl Fl by Cm rule | type | age Oc Oo Fl Fl older\-than\-days Ar n Oc Op Fl Fl keep Ar n
+Read a downloaded list, and show what different rules would delete, or where the space is.
+Needs no sign-in, and sends nothing.
 .El
 .Ss Changing things
 Every command in this section modifies the tenant through the plan, approval, single-send and read-back steps in
@@ -415,6 +420,8 @@ or
 .Cm full\-control .
 .It Cm admin app\-grant remove Ar site Fl Fl app Ar id
 Take the role of an app on one site away.
+.It Cm admin version\-report start Ar file
+Have SharePoint list the old versions of the files in a site, in a new CSV file there.
 .El
 .Sh GLOBAL OPTIONS
 An explicit option overrides its environment variable, and passing an empty value to an option is an error rather than falling back to the variable or default.

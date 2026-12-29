@@ -141,6 +141,7 @@ class Cleaner:
 
         text = TOKEN.sub(lambda f: again(f[1], f[2]), text)
         text = CHANGE.sub(lambda f: f"{f[1]}639000000000000000{f[1]}1", text)
+        text = re.sub(r"(?<=Job\n)639\d{15}(?=\n)", "639000000000000000", text)
         text = LINK.sub(lambda f: f"{f[1]}made-up-sharing-link-{self.number('link', f[2]):02}", text)
         text = OPERATION.sub(lambda f: f"{f[1]}made-up-operation-{self.number('operation', f[0]):02}?tempauth=canary-tempauth-recorded", text)
         text = DRIVE.sub(lambda f: f"b{f[1]}made-up-drive-{self.number('drive', f[2]):02}", text)
@@ -159,6 +160,10 @@ class Cleaner:
         if isinstance(value, list):
             return [self.value(item) for item in value]
         if isinstance(value, dict):
+            whole = decoded(value["base64"]) if list(value) == ["base64"] else None
+            if whole is not None:
+                # Another length may need the padding that the body did not have.
+                return {"base64": base64.b64encode(self.text(whole).encode()).decode()}
             return {self.text(key): self.value(item) for key, item in value.items()}
         return value
 

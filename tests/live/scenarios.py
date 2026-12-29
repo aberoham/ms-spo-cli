@@ -470,6 +470,32 @@ def columns(spo):
     spo("file", "get", f"{here}/a.txt")
 
 
+def version_report(spo):
+    """A list of the old versions of a site, asked for, refused a second time, and followed to its end."""
+    spo.account = SETTINGS["app"]
+    here = f"{DOCS}/version-report"
+    path = f"{SITE}/_api/web/GetFolderByServerRelativePath(decodedUrl='{here.replace(' ', '%20')}')"
+    call("POST", path, X_HTTP_Method="DELETE", If_Match="*")
+    ok(call("POST", f"{SITE}/_api/web/folders/AddUsingPath(decodedUrl='{here.replace(' ', '%20')}')"))
+    file = f"{here}/versions.csv"
+    spo("admin", "version-report", "status", file, expect=1)
+    spo("admin", "version-report", "start", file, "--dry-run")
+    spo("admin", "version-report", "start", file, "--yes")
+    spo("admin", "version-report", "status", file, expect=None)
+    spo("admin", "version-report", "start", file, "--yes", expect=1)
+    spo("admin", "version-report", "start", f"{DOCS}/no such folder/versions.csv", "--yes", expect=1)
+    for _ in range(60):
+        time.sleep(15)
+        asked = ok(call("POST", f"{TENANT}/GetFileVersionExpirationReportJobProgress",
+                        {"siteUrl": f"https://{HOST}{SITE}", "reportUrl": f"https://{HOST}{file}"}))
+        if "completed" in asked["value"]:
+            break
+    else:
+        raise SystemExit("the report did not become finished")
+    spo("admin", "version-report", "status", file)
+    ok(call("POST", path, X_HTTP_Method="DELETE", If_Match="*"))
+
+
 def app(spo):
     """The same program signed in as an app with a certificate, that may do everything."""
     sites()
@@ -697,7 +723,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "app": app, "version_report": version_report, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
 NAMED = {"role": role}
