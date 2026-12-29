@@ -167,6 +167,9 @@ fn without_details(text: &str) -> String {
     format!("{}{}", &text[..start], without_details(&text[end..]))
 }
 
+/// A Global Reader in the recordings.
+const KIM: &str = "kim.akers@contoso.example";
+
 /// Signs in as an app with a certificate, and not as Alex.
 fn as_app(harness: &Harness, account: &str, scope: &str, graph_scope: &str) {
     let made_up = concat!(
@@ -216,14 +219,26 @@ async fn play(name: &str) {
     // ids, so it is not the recorded one.
     let mut digest = String::new();
     for (number, step) in steps.iter_mut().enumerate() {
-        let harness = Harness::signed_in(Access::Admin).await;
         let account = step["account"].as_str().unwrap();
+        // Kim is the one who may only look.
+        let reads = account == KIM;
+        let access = if reads {
+            Access::AdminRead
+        } else {
+            Access::Admin
+        };
+        let harness = Harness::signed_in(access).await;
         if account.starts_with("app-") {
             let scope = step["scope"].as_str().unwrap_or("Sites.FullControl.All");
             let graph_scope = step["graphScope"].as_str().unwrap_or(scope);
             as_app(&harness, account, scope, graph_scope);
+        } else if reads {
+            let stored = Credential::load(harness.store.as_ref(), ALEX, &Redactor::new());
+            let mut credential = stored.unwrap().unwrap();
+            credential.email = account.to_owned();
+            harness.store_credential(&credential);
         } else {
-            assert_eq!(account, ALEX, "only Alex and apps can be played back");
+            assert_eq!(account, ALEX, "only Alex, Kim and apps can be played back");
         }
         let exchanges = step["exchanges"].as_array().unwrap().clone();
         let log = Log::default();
@@ -373,6 +388,11 @@ async fn old_versions_deleted_for_good() {
 #[tokio::test]
 async fn what_people_outside_can_open() {
     play("outside").await;
+}
+
+#[tokio::test]
+async fn a_global_reader() {
+    play("reader").await;
 }
 
 #[tokio::test]
