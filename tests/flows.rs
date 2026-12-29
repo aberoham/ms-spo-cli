@@ -2798,6 +2798,9 @@ async fn a_failure_is_not_a_missing_role() {
         assert_eq!(status, settings, "{code}: {evidence}");
         let (status, evidence) = check(&value, "Commands", "admin site get");
         assert_eq!(status, "unknown", "{code}: {evidence}");
+        let (status, evidence) = check(&value, "Commands", "admin settings get");
+        assert_eq!(status, settings, "{code}: {evidence}");
+        assert!(!evidence.contains("needs the role"), "{code}: {evidence}");
     }
 
     // A token that does not say what it holds.

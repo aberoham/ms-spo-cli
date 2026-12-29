@@ -374,7 +374,9 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             .to_owned(),
         );
         if scope.to_ascii_lowercase().contains(".selected")
-            && need.is_held(scope, sufficient) != Some(true)
+            && (need.is_held(scope, sufficient) != Some(true)
+                || for_a_target
+                    .is_some_and(|some| need.is_held(scope, some.sufficient) != Some(true)))
         {
             causes.push("the app may use only selected sites, and this is not one".to_owned());
         }

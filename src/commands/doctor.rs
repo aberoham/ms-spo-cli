@@ -743,20 +743,18 @@ fn with_a_plain_target(
     }
     let administers = need.resources.contains(&Resource::Admin);
     if let Some(name) = need.role {
-        let status = if administers {
-            tenant.role
-        } else {
-            tenant.settings
-        };
-        match status {
-            Status::Have => {}
-            Status::Unknown if administers => {
+        match (tenant.role, tenant.settings) {
+            (Status::Missing, _) => return (Status::Missing, format!("needs the role {name}")),
+            (_, status) if !administers && status != Status::Have => {
+                return (status, "from the tenant's settings".to_owned())
+            }
+            (Status::Unknown, _) if administers => {
                 return (
-                    status,
+                    Status::Unknown,
                     format!("needs the role {name}, which could not be checked"),
                 )
             }
-            _ => return (status, format!("needs the role {name}")),
+            _ => {}
         }
     }
     if !need.per_site {
