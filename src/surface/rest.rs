@@ -97,7 +97,9 @@ pub async fn current_user(transport: &Transport, place: &Place, log: Log<'_>) ->
             };
             let facts = [
                 known("Id", Value::is_u64),
-                known("LoginName", Value::is_string),
+                known("LoginName", |name| {
+                    name.as_str().is_some_and(|name| !name.is_empty())
+                }),
                 known("IsSiteAdmin", Value::is_boolean),
             ];
             // Either somebody or nobody, and nothing in between.

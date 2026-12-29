@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- `doctor`, `access` and `recycle-bin list` no longer say that you are not an administrator of a site when
+- `doctor`, `access`, `site admins` and `recycle-bin list` no longer say that you are not an administrator of a site when
   SharePoint only says so of the sign-in. It can say so to an administrator whose token does not hold
-  `AllSites.FullControl`.
+  `AllSites.FullControl`. For such a sign-in `siteAdmin` in `access mine --json` is now `null` and not `false`.
 - A site that is locked because it is archived gets a message and a code of its own, `SiteLocked`. It was called
   a file that someone has open.
 - `doctor` understands SharePoint's answer on a read-only site that has no record of you.

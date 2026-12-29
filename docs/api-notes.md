@@ -49,7 +49,7 @@ labels are those of [the specification](SPEC.md).
 | Create a row | REST `POST …/lists(guid'…')/items` with the columns as JSON | Observed, without the type of the row in the body: 201 |
 | Change a row | REST `PATCH …/items(<id>)` with `If-Match` | Observed: 204, and 412 `-1` if the row has changed |
 | Recycle a row | REST `POST …/items(<id>)/recycle()`, which answers the entry's id | Observed: 200. Nothing says that it obeys `If-Match`, so none is sent |
-| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: only its refusal (Observed). The properties are in Microsoft's CSOM reference (Docs) |
+| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: refused to `spo` so far, and sent whole to an administrator in a browser (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, but only to a sign-in that SharePoint does not treat as one |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
@@ -236,7 +236,7 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
-| An account that is not an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
+| A sign-in that SharePoint does not treat as an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
 
 ## Recording a live session
 
@@ -259,7 +259,7 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |
 | Q14 Do size and hash match for Office files? | Download a `.docx`, an `.xlsx` and a `.pdf` | Yes, for one of each |
-| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. Not an administrator: 403 for the whole bin, and the first stage of the web's own. A long one, to an administrator in a browser: thousands of entries at once and no link to more (Observed, on one site) |
+| Q15 What does the recycle bin show to someone who is not an administrator of the site, and is a long one sent whole? | `spo recycle-bin list <site> --json --verbose`, as each | In part. A sign-in that SharePoint does not treat as one: 403 for the whole bin, and the first stage of the web's own. A long one, to an administrator in a browser: thousands of entries at once and no link to more (Observed, on one site) |
 | Q16 What does Graph answer when a new folder's name is taken? | On a site named for tests: two `folder create` runs at once, `--verbose` | |
 | Q17 What happens to a file that changes during an upload to it, and does opening a session change its ETag? | On a site named for tests: `file upload --replace --verbose`, and once with an edit in between | In part. Opening a session leaves the ETag alone, and `--replace` works. An edit in between: not seen |
 | Q18 Does a restore work with this request, for an ordinary member too, and does adding a file to a folder change the folder's ETag? | On a site named for tests: `file delete`, `recycle-bin restore --verbose`; `file get` on a folder before and after an upload to it | It works for a member who does not administer the site, for a file and for a folder with what is in it. Adding a file leaves the folder's ETag alone |

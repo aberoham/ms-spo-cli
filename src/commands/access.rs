@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::access_write::{self, GrantArgs, InheritanceArgs, RevokeArgs};
 use super::file::Target;
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
-use crate::capability::Need;
+use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
@@ -61,9 +61,9 @@ it are not. A sharing link is an entry of its own, which says who can use it, \
 beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, \
 is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, and hides who \
-the administrators are from somebody who is not one. When a part could not \
-be read, the command says which and exits 4. A policy can still refuse \
+SharePoint shows this only to somebody who may see permissions, and may \
+leave out administrators when it does not treat the sign-in as one. When a \
+part could not be read, the command says which and exits 4. A policy can still refuse \
 somebody who is shown here.",
         after_help = "\
 Examples:
@@ -75,7 +75,9 @@ Examples:
         about = "Show your own effective permissions on a site, library, folder, file or list",
         long_about = "\
 Show what SharePoint says the signed-in account may do on a site, library, \
-folder, file or list, whichever way that permission reaches it.
+folder, file or list, whichever way that permission reaches it. SharePoint \
+answers for the sign-in: the account itself can be allowed more than spo was \
+granted.
 
 A policy can still refuse what a permission allows: a locked site, \
 Conditional Access, a sensitivity label or Restricted Access Control.",
@@ -612,11 +614,19 @@ async fn mine(
         }
     };
     let hosts = session.hosts()?;
-    let site_admin = user.get("IsSiteAdmin").and_then(Value::as_bool);
-    if site_admin != Some(true) {
+    // SharePoint also says no to an administrator whose token lacks full
+    // control, so without it a no is not known to be one.
+    let credential = session.provider.credential().await;
+    let scope = credential.scope(web.resource).unwrap_or_default();
+    let full = scope_holds(scope, SHAREPOINT_ADMIN) == Some(true);
+    let site_admin = user
+        .get("IsSiteAdmin")
+        .and_then(Value::as_bool)
+        .filter(|admin| *admin || full);
+    if !full && site_admin != Some(true) {
         completeness.note = Some(
             "this is what SharePoint allows this sign-in; the account itself can be allowed more \
-             than spo was granted",
+             than spo was granted, and can be an administrator of the site",
         );
     }
     let kind = kind_name(kind);

@@ -77,7 +77,7 @@ An administrator can be a group. The owners of a connected Microsoft 365 \
 group usually are one. The people in it are not shown. SharePoint \
 administrators of the tenant do not show here unless they were added.
 
-SharePoint hides them from a sign-in that it does not treat as one. That can \
+SharePoint may leave them out when it does not treat the sign-in as one. That can \
 happen to an administrator too, when spo was granted less than full control. \
 The command then prints what it got, says so, and exits 4.",
         after_help = "\

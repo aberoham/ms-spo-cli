@@ -503,7 +503,8 @@ async fn site(
         web,
         locked: ["readOnly", "writeLocked"]
             .iter()
-            .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true)),
+            .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true))
+            || seen.graph.as_ref().err().and_then(SpoError::kind) == Some(ErrorKind::SiteLocked),
     };
     Ok((checks, status, details))
 }

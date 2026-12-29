@@ -122,7 +122,7 @@ async fn doctor_does_not_take_a_no_about_an_administrator_for_certain() {
         }
         mount_site(&harness, false, "176", "138612833").await;
         let args = ["doctor", "--site", SITE, "--json"];
-        let value = harness.run(&args).await.json();
+        let value = harness.run(&args).await.expect(0).json();
         let (found, evidence) = check(&value, "Site", "site admin");
         assert_eq!(found, status, "{evidence}");
         assert!(evidence.contains(why), "{evidence}");
@@ -134,7 +134,7 @@ async fn doctor_does_not_take_a_no_about_an_administrator_for_certain() {
 /// An archived site: Graph says 423 with a code of its own, SharePoint 403.
 #[tokio::test]
 async fn doctor_says_that_a_whole_site_is_locked() {
-    let harness = Harness::signed_in(Access::Read).await;
+    let harness = Harness::signed_in(Access::Write).await;
     mount_hosts(&harness).await;
     let site = format!("/v1.0/sites/{TENANT}:{SITE}");
     harness
@@ -151,6 +151,9 @@ async fn doctor_says_that_a_whole_site_is_locked() {
         "{evidence}"
     );
     assert!(!evidence.contains("has it open"), "{evidence}");
+    let (status, evidence) = check(&value, "Commands", "file upload");
+    assert_eq!(status, "missing", "{evidence}");
+    assert!(evidence.contains("locked against changes"), "{evidence}");
 }
 
 /// The token that was asked counts, and not the one that the command began with.
@@ -177,7 +180,7 @@ async fn doctor_reads_the_scope_of_the_token_that_was_used() {
         mount_hosts(&harness).await;
         mount_site(&harness, false, "176", "138612833").await;
         let args = ["doctor", "--site", SITE, "--json"];
-        let value = harness.run(&args).await.json();
+        let value = harness.run(&args).await.expect(0).json();
         let (found, evidence) = check(&value, "Site", "site admin");
         assert_eq!(found, status, "{evidence}");
     }
@@ -932,19 +935,24 @@ async fn a_site_is_not_a_folder_and_its_libraries_are_listed() {
 /// document's id.
 #[tokio::test]
 async fn my_permissions_are_found_on_whatever_the_target_is() {
-    let harness = Harness::signed_in(Access::Read).await;
-    let base = format!("{SITE}/_api/web");
-    harness
-        .json(
-            TENANT,
-            &format!(
-                "{base}/GetFileById('00000000-0000-4000-8000-000000000051')\
+    // A no counts only with full control in the token.
+    for (access, site_admin) in [
+        (Access::Read, Value::Null),
+        (Access::AdminRead, false.into()),
+    ] {
+        let harness = Harness::signed_in(access).await;
+        let base = format!("{SITE}/_api/web");
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{base}/GetFileById('00000000-0000-4000-8000-000000000051')\
                  ?$select=ServerRelativeUrl"
-            ),
-            json!({"ServerRelativeUrl": "/sites/finance/Lists/Tasks"}),
-        )
-        .await;
-    harness
+                ),
+                json!({"ServerRelativeUrl": "/sites/finance/Lists/Tasks"}),
+            )
+            .await;
+        harness
         .json(
             TENANT,
             "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
@@ -952,56 +960,61 @@ async fn my_permissions_are_found_on_whatever_the_target_is() {
             json!({"value": format!("https://{TENANT}{SITE}")}),
         )
         .await;
-    let at = "'%2Fsites%2Ffinance%2FLists%2FTasks'";
-    harness
-        .on(
-            TENANT,
-            &format!(
-                "{base}/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
+        let at = "'%2Fsites%2Ffinance%2FLists%2FTasks'";
+        harness
+            .on(
+                TENANT,
+                &format!(
+                    "{base}/GetFileByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
                  EffectiveBasePermissions"
-            ),
-            sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!(
-                "{base}/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
+                ),
+                sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!(
+                    "{base}/GetFolderByServerRelativePath(decodedUrl={at})/ListItemAllFields/\
                  EffectiveBasePermissions"
-            ),
-            json!({"odata.null": true}),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!("{base}/GetList({at})/EffectiveBasePermissions"),
-            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
-        )
-        .await;
-    harness
-        .json(
-            TENANT,
-            &format!("{SITE}{CURRENT_USER}"),
-            json!({"IsSiteAdmin": false}),
-        )
-        .await;
-    for target in [
-        "/sites/finance/Lists/Tasks",
-        "https://contoso.sharepoint.com/sites/finance/_layouts/15/Doc.aspx\
+                ),
+                json!({"odata.null": true}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{base}/GetList({at})/EffectiveBasePermissions"),
+                json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+            )
+            .await;
+        harness
+            .json(
+                TENANT,
+                &format!("{SITE}{CURRENT_USER}"),
+                json!({"IsSiteAdmin": false}),
+            )
+            .await;
+        for target in [
+            "/sites/finance/Lists/Tasks",
+            "https://contoso.sharepoint.com/sites/finance/_layouts/15/Doc.aspx\
          ?sourcedoc=%7B00000000-0000-4000-8000-000000000051%7D&file=x.docx",
-    ] {
-        let run = harness
-            .run(&["access", "mine", target, "--json"])
-            .await
-            .expect(0);
-        let results = &run.json()["results"];
-        assert_eq!(results["type"], "list");
-        assert_eq!(results["permissions"]["high"], "432");
-        assert_eq!(results["siteAdmin"], false);
-        let note = run.json()["outcome"]["note"].to_string();
-        assert!(note.contains("allows this sign-in"), "{note}");
+        ] {
+            let run = harness
+                .run(&["access", "mine", target, "--json"])
+                .await
+                .expect(0);
+            let results = &run.json()["results"];
+            assert_eq!(results["type"], "list");
+            assert_eq!(results["permissions"]["high"], "432");
+            assert_eq!(results["siteAdmin"], site_admin);
+            let note = run.json()["outcome"]["note"].to_string();
+            assert_eq!(
+                note.contains("allows this sign-in"),
+                site_admin.is_null(),
+                "{note}"
+            );
+        }
     }
 }
 

@@ -42,6 +42,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `LinkNeedsRedeeming` | A sharing link that has to be accepted first | Open it in a browser once, or use the file's own address |
 | `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault. Ask for a smaller folder |
 | `FileLocked`, `CheckedOut` | Someone has the file open or checked out | Wait, or ask them |
+| `SiteLocked` | The site itself is locked, and may be archived | A SharePoint administrator can look with `spo admin site get <site>` |
 | `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |
 | `TokenRefused` | A new token was refused too | `spo auth login`, then `spo doctor` |
 | `ForeignOrigin` | An answer pointed to a host outside the tenant. It was not followed | Please report it, without the address |
