@@ -198,6 +198,10 @@ pub enum ReadRoute {
         drive: String,
         item: String,
     },
+    /// The apps that have a role on a site.
+    AppGrants {
+        site: String,
+    },
     /// Who was given access to an item, sharing links included.
     ItemPermissions {
         drive: String,
@@ -310,6 +314,7 @@ impl ReadRoute {
             | Self::ChildByName { .. }
             | Self::Children { .. }
             | Self::Versions { .. }
+            | Self::AppGrants { .. }
             | Self::ItemPermissions { .. }
             | Self::ItemPermission { .. }
             | Self::Content { .. }
@@ -388,6 +393,7 @@ impl ReadRoute {
             ),
             Self::Children { drive, item: i } => item(drive, i, "children")?,
             Self::Versions { drive, item: i } => item(drive, i, "versions")?,
+            Self::AppGrants { site } => format!("v1.0/sites/{}/permissions", id(site)?),
             Self::ItemPermissions { drive, item: i } => item(drive, i, "permissions")?,
             Self::ItemPermission {
                 drive,
@@ -700,6 +706,26 @@ pub enum WriteRoute {
     ChangeRow { web: Place, list: ListRef, id: u32 },
     /// Moves a row to the recycle bin.
     RecycleRow { web: Place, list: ListRef, id: u32 },
+    /// Makes one person an administrator of a site, or no longer one. The
+    /// administration has no REST request for one person (Observed): the one
+    /// it has replaces all of them, and drops them for a name that it does
+    /// not know. So this is the older client protocol, in XML.
+    SetSiteAdmin,
+    /// Changes the properties of a site that its body names.
+    ChangeSite { site: Uuid },
+    /// Makes a site. An address that is taken gives the site that is there
+    /// (Observed).
+    CreateSite,
+    /// Moves a site to the deleted sites.
+    DeleteSite,
+    /// Brings a deleted site back.
+    RestoreSite,
+    /// Changes the tenant's settings that its body names.
+    ChangeSettings,
+    /// Gives an app a role on one site.
+    GrantApp { site: String },
+    /// Takes the role of an app on one site away.
+    RevokeApp { site: String, grant: String },
 }
 
 impl WriteRoute {
@@ -715,9 +741,19 @@ impl WriteRoute {
             | Self::AddMember { .. }
             | Self::RemoveMember { .. }
             | Self::ChangeSecurity { .. }
+            | Self::SetSiteAdmin
+            | Self::CreateSite
+            | Self::DeleteSite
+            | Self::RestoreSite
+            | Self::GrantApp { .. }
             | Self::CreateLink { .. } => "POST",
-            Self::UpdateItem { .. } | Self::ChangeRow { .. } => "PATCH",
-            Self::DeleteItem { .. } | Self::DeletePermission { .. } => "DELETE",
+            Self::UpdateItem { .. }
+            | Self::ChangeRow { .. }
+            | Self::ChangeSite { .. }
+            | Self::ChangeSettings => "PATCH",
+            Self::DeleteItem { .. } | Self::DeletePermission { .. } | Self::RevokeApp { .. } => {
+                "DELETE"
+            }
         }
     }
 
@@ -728,6 +764,7 @@ impl WriteRoute {
             Self::CreateChild { .. }
             | Self::CreateRow { .. }
             | Self::CreateLink { .. }
+            | Self::GrantApp { .. }
             | Self::AddMember { .. } => 201,
             Self::UploadNew { .. }
             | Self::UploadVersion { .. }
@@ -735,9 +772,18 @@ impl WriteRoute {
             | Self::Restore { .. }
             | Self::RemoveMember { .. }
             | Self::ChangeSecurity { .. }
+            | Self::SetSiteAdmin
+            | Self::CreateSite
+            | Self::DeleteSite
+            | Self::RestoreSite
+            | Self::ChangeSettings
             | Self::RecycleRow { .. } => 200,
             Self::CopyItem { .. } => 202,
-            Self::DeleteItem { .. } | Self::ChangeRow { .. } | Self::DeletePermission { .. } => 204,
+            Self::DeleteItem { .. }
+            | Self::ChangeRow { .. }
+            | Self::ChangeSite { .. }
+            | Self::RevokeApp { .. }
+            | Self::DeletePermission { .. } => 204,
         }
     }
 
@@ -757,6 +803,8 @@ impl WriteRoute {
                 | Self::ChangeRow { .. }
                 | Self::RemoveMember { .. }
                 | Self::ChangeSecurity { .. }
+                | Self::ChangeSite { .. }
+                | Self::RevokeApp { .. }
                 | Self::DeletePermission { .. }
         )
     }
@@ -772,9 +820,22 @@ impl WriteRoute {
         !matches!(self, Self::UploadNew { .. } | Self::UploadVersion { .. })
     }
 
+    /// Whether its body is XML, and its answer says with HTTP 200 that it
+    /// failed.
+    pub fn sends_xml(&self) -> bool {
+        matches!(self, Self::SetSiteAdmin)
+    }
+
     pub fn resource(&self) -> Resource {
         match self {
-            Self::CreateChild { .. }
+            Self::SetSiteAdmin | Self::ChangeSite { .. } | Self::DeleteSite | Self::RestoreSite => {
+                Resource::Admin
+            }
+            Self::CreateSite => Resource::Tenant,
+            Self::ChangeSettings
+            | Self::GrantApp { .. }
+            | Self::RevokeApp { .. }
+            | Self::CreateChild { .. }
             | Self::UploadNew { .. }
             | Self::UploadVersion { .. }
             | Self::UpdateItem { .. }
@@ -855,6 +916,16 @@ impl WriteRoute {
                 web,
                 &format!("web/{}/items({id})/recycle()", list.segment()),
             ),
+            Self::SetSiteAdmin => "_vti_bin/client.svc/ProcessQuery".to_owned(),
+            Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
+            Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
+            Self::DeleteSite => "_api/SPO.Tenant/RemoveSite".to_owned(),
+            Self::RestoreSite => "_api/SPO.Tenant/RestoreDeletedSite".to_owned(),
+            Self::ChangeSettings => "v1.0/admin/sharepoint/settings".to_owned(),
+            Self::GrantApp { site } => format!("v1.0/sites/{}/permissions", id(site)?),
+            Self::RevokeApp { site, grant } => {
+                format!("v1.0/sites/{}/permissions/{}", id(site)?, id(grant)?)
+            }
         };
         exact(&format!("{}{path}", hosts::base(self.resource(), hosts)?))
     }

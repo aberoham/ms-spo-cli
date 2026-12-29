@@ -7,13 +7,18 @@ do what their names say with one file, `file delete` and `folder delete` move
 one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete`
 create, change and delete the rows of a list, `link create` and `link revoke` make and end sharing links,
 `group member add` and `group member remove` change who is in a SharePoint group, and `access grant`,
-`access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. No other
-command changes anything in a tenant.
+`access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. For an administrator
+of the tenant, `admin site create`, `set`, `delete` and `admin deleted-site restore` do that to a whole site,
+`admin site admin add` and `remove` change who administers one, `admin app-grant add` and `remove` say which apps may
+use it, and `admin settings set` changes the settings of the tenant. No other command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
   `--dry-run` stops there.
 - **It needs your approval**: `y` at the prompt, or `--yes`, which skips the prompt. Without either,
   nothing is changed and the exit code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
+- **What everybody can feel needs more.** For `admin site set`, `admin site delete` and `admin settings set` you type
+  the address of the site, or the names of the settings. `--yes` works there only together with `--expect-digest`, so a
+  script has to name the plan that somebody has read.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself.
 - **It reads the result back**, unless SharePoint plainly refused. A new row whose id SharePoint did not
   give cannot be read back: `spo` says so and exits 4. Look with `item list` before you repeat it. Anything but `verified`, or
@@ -111,6 +116,31 @@ of a guest that they "could not be resolved" (`invalidRequest`).
 - The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
+**Sites and the tenant.** These commands have worked on a live tenant, for an app that signs in with a certificate.
+A person who is signed in has not tried them yet.
+
+- `admin site admin add` and `remove` change one administrator. SharePoint's newer interface can only replace them all, and
+  drops everybody for a name that it does not know, so `spo` uses the older one, and looks afterwards whether anybody
+  else has changed. The only administrator is never taken away.
+- `admin site set` sends only what you name. The plan has the command that gives the old values back. SharePoint accepts
+  a storage limit and takes no notice of it while the tenant manages storage by itself; `spo` then exits 4.
+- `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is
+  among the deleted sites. The digest covers when something in the site was last changed. If somebody works in it
+  after you read the plan, the command stops.
+- It refuses a site that belongs to a Microsoft 365 group or a team, because the group has a mailbox, a calendar and
+  people besides. It also refuses hubs, locked sites, OneDrive sites and the root site.
+- `admin deleted-site restore` does not bring a group back. If the site had one, it shows the group's id, and says that it
+  did not look whether the group is there.
+- `admin site create` stops if a site or a deleted site has the address. SharePoint gives the site that is there, and
+  calls it made, when an address is taken. So `spo` compares the title, the kind, the owner and the language afterwards. **Somebody who makes a site
+  with the same ones in the moment before is not noticed.**
+- `admin settings set` changes the settings that Microsoft documents for Graph, apart from `idleSessionSignOut`. A list is
+  replaced as a whole.
+- `admin app-grant add` gives an app that may use only selected sites a role on one. The app then works there without a
+  person. The name is what you type, and nothing checks it: the id is what counts.
+- None of these requests can name a version, so `spo` reads what the plan was made from again just before it sends one, and
+  stops if it has changed. **A change in the moment after that is not noticed.**
+
 **Renaming, moving and copying.** These work on one file, and the folder it goes to must exist.
 
 - A rename or a move names the version in the plan, and SharePoint refuses it if the file has changed. A copy
@@ -156,8 +186,6 @@ anything else that does.
 Two reads have side effects that you may care about. **A download can appear in the audit log** and
 in a file's activity, as it would from a browser. **Opening many files or sites counts towards
 throttling limits** that your other tools share.
-
-Other changes are planned, and will work the same way (`docs/SPEC.md` section 7).
 
 ## It never gives access without being asked
 

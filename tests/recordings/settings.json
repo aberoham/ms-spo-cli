@@ -1,0 +1,1163 @@
+[
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "get",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "allowedDomainGuidsForSyncApp": [],
+    "availableManagedPathsForSiteCreation": [
+     "/sites/",
+     "/teams/"
+    ],
+    "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+    "excludedFileExtensionsForSyncApp": [],
+    "idleSessionSignOut": {
+     "isEnabled": false,
+     "signOutAfterInSeconds": 0,
+     "warnAfterInSeconds": 0
+    },
+    "imageTaggingOption": "basic",
+    "isCommentingOnSitePagesEnabled": true,
+    "isFileActivityNotificationEnabled": true,
+    "isLegacyAuthProtocolsEnabled": true,
+    "isLoopEnabled": false,
+    "isMacSyncAppEnabled": true,
+    "isResharingByExternalUsersEnabled": true,
+    "isSharePointMobileNotificationEnabled": true,
+    "isSharePointNewsfeedEnabled": false,
+    "isSiteCreationEnabled": true,
+    "isSiteCreationUIEnabled": true,
+    "isSitePagesCreationEnabled": true,
+    "isSitesStorageLimitAutomatic": true,
+    "isSyncButtonHiddenOnPersonalSite": false,
+    "isUnmanagedSyncAppForTenantRestricted": false,
+    "personalSiteDefaultStorageLimitInMB": 1048576,
+    "sharingAllowedDomainList": [],
+    "sharingBlockedDomainList": [],
+    "sharingCapability": "externalUserAndGuestSharing",
+    "sharingDomainRestrictionMode": "none",
+    "siteCreationDefaultManagedPath": "/sites/",
+    "siteCreationDefaultStorageLimitInMB": 26214400,
+    "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=false",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 3,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "error": {
+    "code": "DigestRequired",
+    "message": "nothing was changed, because this can affect everybody on the site or in the tenant. --yes approves it only together with --expect-digest and the digest of the plan",
+    "status": 0
+   },
+   "results": {
+    "applied": false,
+    "check": null,
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": {
+      "isCommentingOnSitePagesEnabled": false
+     },
+     "command": "admin settings set",
+     "digest": "646a87ba8c887807dfc8f719133a25c7fc2c719a9562820a62b46cb5648fb378",
+     "effects": [
+      "Changes settings of the whole tenant",
+      "isCommentingOnSitePagesEnabled: true -> false",
+      "To undo it: spo admin settings set --setting 'isCommentingOnSitePagesEnabled=true'"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "PATCH",
+     "path": "/v1.0/admin/sharepoint/settings",
+     "preflight": [
+      "the settings of the tenant were read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "typeToApprove": "isCommentingOnSitePagesEnabled",
+     "version": "\"2a06afddc4af700267de2889004ab03592a503d088f14f0c2ebaf39b93632ebf\"",
+     "warnings": []
+    },
+    "result": null
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=false",
+   "--setting",
+   "excludedFileExtensionsForSyncApp=bak,tmp",
+   "--dry-run",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "results": {
+    "applied": false,
+    "check": null,
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": {
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "isCommentingOnSitePagesEnabled": false
+     },
+     "command": "admin settings set",
+     "digest": "26ac2d0ce477ec71f7b07bbe9614c74235af47eb62a58a7f37c34d8b771e35f0",
+     "effects": [
+      "Changes settings of the whole tenant",
+      "isCommentingOnSitePagesEnabled: true -> false",
+      "excludedFileExtensionsForSyncApp: an empty list -> bak, tmp",
+      "To undo it: spo admin settings set --setting 'isCommentingOnSitePagesEnabled=true' --setting 'excludedFileExtensionsForSyncApp='"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "PATCH",
+     "path": "/v1.0/admin/sharepoint/settings",
+     "preflight": [
+      "the settings of the tenant were read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "typeToApprove": "isCommentingOnSitePagesEnabled excludedFileExtensionsForSyncApp",
+     "version": "\"a60828335c5aa3678de7ff2c82de4d5c033c454b58744118b87dbff9ad8bd49e\"",
+     "warnings": []
+    },
+    "result": null
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=false",
+   "--setting",
+   "excludedFileExtensionsForSyncApp=bak,tmp",
+   "--yes",
+   "--expect-digest",
+   "{digest}",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "PATCH",
+    "request": {
+     "json": {
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "isCommentingOnSitePagesEnabled": false
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": false,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": false,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": {
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "isCommentingOnSitePagesEnabled": false
+     },
+     "command": "admin settings set",
+     "digest": "26ac2d0ce477ec71f7b07bbe9614c74235af47eb62a58a7f37c34d8b771e35f0",
+     "effects": [
+      "Changes settings of the whole tenant",
+      "isCommentingOnSitePagesEnabled: true -> false",
+      "excludedFileExtensionsForSyncApp: an empty list -> bak, tmp",
+      "To undo it: spo admin settings set --setting 'isCommentingOnSitePagesEnabled=true' --setting 'excludedFileExtensionsForSyncApp='"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "PATCH",
+     "path": "/v1.0/admin/sharepoint/settings",
+     "preflight": [
+      "the settings of the tenant were read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "typeToApprove": "isCommentingOnSitePagesEnabled excludedFileExtensionsForSyncApp",
+     "version": "\"a60828335c5aa3678de7ff2c82de4d5c033c454b58744118b87dbff9ad8bd49e\"",
+     "warnings": []
+    },
+    "result": {
+     "after": {
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "isCommentingOnSitePagesEnabled": false
+     },
+     "before": {
+      "excludedFileExtensionsForSyncApp": [],
+      "isCommentingOnSitePagesEnabled": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=true",
+   "--setting",
+   "excludedFileExtensionsForSyncApp=",
+   "--dry-run",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": false,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "results": {
+    "applied": false,
+    "check": null,
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": {
+      "excludedFileExtensionsForSyncApp": [],
+      "isCommentingOnSitePagesEnabled": true
+     },
+     "command": "admin settings set",
+     "digest": "e541c09eafbf83012e0a7deda572292251c1ed322cb195ccfdbd6655405d82e4",
+     "effects": [
+      "Changes settings of the whole tenant",
+      "isCommentingOnSitePagesEnabled: false -> true",
+      "excludedFileExtensionsForSyncApp: bak, tmp -> an empty list",
+      "To undo it: spo admin settings set --setting 'isCommentingOnSitePagesEnabled=false' --setting 'excludedFileExtensionsForSyncApp=bak,tmp'"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "PATCH",
+     "path": "/v1.0/admin/sharepoint/settings",
+     "preflight": [
+      "the settings of the tenant were read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "typeToApprove": "isCommentingOnSitePagesEnabled excludedFileExtensionsForSyncApp",
+     "version": "\"c95cadfb06f4476d1790b819c1208ccd0eb42e4902d853e71fc8f5aebf5a0894\"",
+     "warnings": []
+    },
+    "result": null
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=true",
+   "--setting",
+   "excludedFileExtensionsForSyncApp=",
+   "--yes",
+   "--expect-digest",
+   "{digest}",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": false,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": false,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "PATCH",
+    "request": {
+     "json": {
+      "excludedFileExtensionsForSyncApp": [],
+      "isCommentingOnSitePagesEnabled": true
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "applied": true,
+    "check": "verified",
+    "plan": {
+     "account": "app-00000000-0000-4000-8000-00000000000a",
+     "body": {
+      "excludedFileExtensionsForSyncApp": [],
+      "isCommentingOnSitePagesEnabled": true
+     },
+     "command": "admin settings set",
+     "digest": "e541c09eafbf83012e0a7deda572292251c1ed322cb195ccfdbd6655405d82e4",
+     "effects": [
+      "Changes settings of the whole tenant",
+      "isCommentingOnSitePagesEnabled: false -> true",
+      "excludedFileExtensionsForSyncApp: bak, tmp -> an empty list",
+      "To undo it: spo admin settings set --setting 'isCommentingOnSitePagesEnabled=false' --setting 'excludedFileExtensionsForSyncApp=bak,tmp'"
+     ],
+     "host": "graph.microsoft.com",
+     "method": "PATCH",
+     "path": "/v1.0/admin/sharepoint/settings",
+     "preflight": [
+      "the settings of the tenant were read"
+     ],
+     "tenant": "00000000-0000-4000-8000-000000000002",
+     "typeToApprove": "isCommentingOnSitePagesEnabled excludedFileExtensionsForSyncApp",
+     "version": "\"c95cadfb06f4476d1790b819c1208ccd0eb42e4902d853e71fc8f5aebf5a0894\"",
+     "warnings": []
+    },
+    "result": {
+     "after": {
+      "excludedFileExtensionsForSyncApp": [],
+      "isCommentingOnSitePagesEnabled": true
+     },
+     "before": {
+      "excludedFileExtensionsForSyncApp": [
+       "bak",
+       "tmp"
+      ],
+      "isCommentingOnSitePagesEnabled": false
+     }
+    }
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "set",
+   "--setting",
+   "isCommentingOnSitePagesEnabled=true",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "AlreadyExists",
+    "message": "nothing was sent, because the tenant is set like that already",
+    "status": 0
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "settings",
+   "get",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+      "allowedDomainGuidsForSyncApp": [],
+      "availableManagedPathsForSiteCreation": [
+       "/sites/",
+       "/teams/"
+      ],
+      "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+      "excludedFileExtensionsForSyncApp": [],
+      "idleSessionSignOut": {
+       "isEnabled": false,
+       "signOutAfterInSeconds": 0,
+       "warnAfterInSeconds": 0
+      },
+      "imageTaggingOption": "basic",
+      "isCommentingOnSitePagesEnabled": true,
+      "isFileActivityNotificationEnabled": true,
+      "isLegacyAuthProtocolsEnabled": true,
+      "isLoopEnabled": false,
+      "isMacSyncAppEnabled": true,
+      "isResharingByExternalUsersEnabled": true,
+      "isSharePointMobileNotificationEnabled": true,
+      "isSharePointNewsfeedEnabled": false,
+      "isSiteCreationEnabled": true,
+      "isSiteCreationUIEnabled": true,
+      "isSitePagesCreationEnabled": true,
+      "isSitesStorageLimitAutomatic": true,
+      "isSyncButtonHiddenOnPersonalSite": false,
+      "isUnmanagedSyncAppForTenantRestricted": false,
+      "personalSiteDefaultStorageLimitInMB": 1048576,
+      "sharingAllowedDomainList": [],
+      "sharingBlockedDomainList": [],
+      "sharingCapability": "externalUserAndGuestSharing",
+      "sharingDomainRestrictionMode": "none",
+      "siteCreationDefaultManagedPath": "/sites/",
+      "siteCreationDefaultStorageLimitInMB": 26214400,
+      "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+     }
+    },
+    "status": 200,
+    "target": "/v1.0/admin/sharepoint/settings"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 1,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "reasons": []
+   },
+   "results": {
+    "allowedDomainGuidsForSyncApp": [],
+    "availableManagedPathsForSiteCreation": [
+     "/sites/",
+     "/teams/"
+    ],
+    "deletedUserPersonalSiteRetentionPeriodInDays": 30,
+    "excludedFileExtensionsForSyncApp": [],
+    "idleSessionSignOut": {
+     "isEnabled": false,
+     "signOutAfterInSeconds": 0,
+     "warnAfterInSeconds": 0
+    },
+    "imageTaggingOption": "basic",
+    "isCommentingOnSitePagesEnabled": true,
+    "isFileActivityNotificationEnabled": true,
+    "isLegacyAuthProtocolsEnabled": true,
+    "isLoopEnabled": false,
+    "isMacSyncAppEnabled": true,
+    "isResharingByExternalUsersEnabled": true,
+    "isSharePointMobileNotificationEnabled": true,
+    "isSharePointNewsfeedEnabled": false,
+    "isSiteCreationEnabled": true,
+    "isSiteCreationUIEnabled": true,
+    "isSitePagesCreationEnabled": true,
+    "isSitesStorageLimitAutomatic": true,
+    "isSyncButtonHiddenOnPersonalSite": false,
+    "isUnmanagedSyncAppForTenantRestricted": false,
+    "personalSiteDefaultStorageLimitInMB": 1048576,
+    "sharingAllowedDomainList": [],
+    "sharingBlockedDomainList": [],
+    "sharingCapability": "externalUserAndGuestSharing",
+    "sharingDomainRestrictionMode": "none",
+    "siteCreationDefaultManagedPath": "/sites/",
+    "siteCreationDefaultStorageLimitInMB": 26214400,
+    "tenantDefaultTimezone": "(UTC-08:00) Pacific Time (US and Canada)"
+   }
+  }
+ }
+]

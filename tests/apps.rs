@@ -273,7 +273,9 @@ async fn doctor_does_not_guess_what_an_app_may_do() {
     assert_eq!(all("search").0, "missing");
     assert_eq!(all("site list").0, "have");
     assert_eq!(all("admin site list").0, "have", "through Graph");
-    assert_eq!(all("admin site get").0, "unknown");
+    // An app with this permission did all of it (Observed).
+    assert_eq!(all("admin site get").0, "have");
+    assert_eq!(all("admin app-grant list").0, "have");
     assert!(all("admin site get").1.contains("holds the permission"));
     assert!(all("read settings").1.contains("does hold"));
 

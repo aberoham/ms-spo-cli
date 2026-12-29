@@ -1143,7 +1143,7 @@
       "name": "app"
      },
      "command": "folder create",
-     "digest": "2b6d361106f7c5ce6fb4238a34839135ded371e673b565823c7053739a1ca460",
+     "digest": "5e93eae6373fbd3c806d8c5b7108636f5a59b9c65482787a293fc9a7393c6f2a",
      "effects": [
       "Creates the folder \"app\" in https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents",
       "To undo it, delete the folder, which moves it to the recycle bin"
@@ -1458,7 +1458,7 @@
       "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733",
       "size": 5
      },
-     "digest": "2c439444f059b8653089cbcdc27993c8f86bff1f3c3fa1a0781d5ea81ac366d4",
+     "digest": "12a7633711dbdb15127e757daa0ec1058c9aef7b148a8fe80b68bc73069ed8ec",
      "effects": [
       "Uploads \"{tmp}/a.txt\", 5 bytes, as \"a.txt\" to https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app",
       "To undo it, delete the file, which moves it to the recycle bin"
@@ -2013,7 +2013,7 @@
       "type": "view"
      },
      "command": "link create",
-     "digest": "f6bee5484dba607ab1be49af29b0197047a7b6464d8b650dc48a9a7bc34133a9",
+     "digest": "7ec5ad2be41dc864e65c15c731d1116712a49c953830fe653b58e97298216e8b",
      "effects": [
       "Makes a link that lets anyone signed in to your organisation who has the link read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app/a.txt",
       "The link has no end, unless your organisation sets one",
@@ -2713,7 +2713,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "95dd5c9e2865919f9f2ce67992d4c629de5077034e55f1f21ed61f4e36502c46",
+     "digest": "ee56a948c8571c0ddff285957685a6f888088b062da65dd19bf83c1add944661",
      "effects": [
       "Gives the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -3419,7 +3419,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "a7d7f718ebbe3ad3cd9db5e3fae142f14e2ac5be9ce9271e55552e3a800477be",
+     "digest": "f5bb11593599d1caeba0f5975092d03d66e95e4c62c17ceab516da702a239b6f",
      "effects": [
       "Makes the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -3838,7 +3838,7 @@
       "LoginName": "i:0#.f|membership|sam.green@contoso.example"
      },
      "command": "group member add",
-     "digest": "3dab7cfea36548fcf82efe4b2250ef501663eb49332c2870fa52fe11209f0416",
+     "digest": "ad49ad6e23ef8575c3181fd42ef3e2631fe2b1eeafe036704ea7253231ed595f",
      "effects": [
       "Adds i:0#.f|membership|sam.green@contoso.example to the SharePoint group \"Live Members\" of https://contoso.sharepoint.com/sites/spo-live",
       "They get all the access that the group has",
@@ -4205,7 +4205,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "group member remove",
-     "digest": "b5be47182e847752bb7f969a036dbdd5875f6e26c100d9348dc77ff1c4d8b69b",
+     "digest": "b045f98ec52556cdaff6d42b0038db567a37ecd063a05b00a1f8b93474ee4845",
      "effects": [
       "Removes \"Sam Green\" (i:0#.f|membership|sam.green@contoso.example) from the SharePoint group \"Live Members\" of https://contoso.sharepoint.com/sites/spo-live",
       "They lose the access that they have only through this group",
@@ -4353,7 +4353,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "folder delete",
-     "digest": "8941c24a822416c981b08b90a2c9f2c64ffec8fb2933909fd1b0ffb3abc9f0df",
+     "digest": "e47cc85f6c32cac5b629a3888fbb04a7e9a70c683e21554bc3d8b13fc5d654e6",
      "effects": [
       "Deletes the folder \"app\", https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app",
       "Everything in it is deleted too: 1 files and folders directly in it, and all that those folders hold",
@@ -5492,7 +5492,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold SharePointTenantSettings.Read.All, so an administrator has to consent to it; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Caller does not have required permissions for this API; correlation id: 00000000-0000-4000-8000-00000000007d; date: Tue, 29 Dec 2026 07:04:49 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold SharePointTenantSettings.Read.All, so an administrator has to consent to it; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Caller does not have required permissions for this API; correlation id: 00000000-0000-4000-8000-00000000007d; date: Tue, 29 Dec 2026 07:58:01 GMT)",
     "status": 403
    }
   }
@@ -6291,7 +6291,7 @@
   "stdout": {
    "error": {
     "code": "generalException",
-    "message": "graph.microsoft.com answered HTTP 500 (code: generalException; the server said: General exception while processing; correlation id: 00000000-0000-4000-8000-00000000007e; date: Tue, 29 Dec 2026 07:04:49 GMT)",
+    "message": "graph.microsoft.com answered HTTP 500 (code: generalException; the server said: General exception while processing; correlation id: 00000000-0000-4000-8000-00000000007e; date: Tue, 29 Dec 2026 07:58:01 GMT)",
     "status": 500
    }
   }
@@ -6537,7 +6537,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 59,
+   "count": 69,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -6873,21 +6873,21 @@
      },
      {
       "check": "admin settings get --all",
-      "evidence": "the app holds the permission; whether that is enough has not been seen",
+      "evidence": "the app holds the permission",
       "section": "Commands",
-      "status": "unknown"
+      "status": "have"
      },
      {
       "check": "admin site get",
-      "evidence": "the app holds the permission; whether that is enough has not been seen",
+      "evidence": "the app holds the permission",
       "section": "Commands",
-      "status": "unknown"
+      "status": "have"
      },
      {
       "check": "admin site admins",
-      "evidence": "the app holds the permission; whether that is enough has not been seen",
+      "evidence": "the app holds the permission",
       "section": "Commands",
-      "status": "unknown"
+      "status": "have"
      },
      {
       "check": "admin site list",
@@ -6897,9 +6897,69 @@
      },
      {
       "check": "admin deleted-site list",
-      "evidence": "the app holds the permission; whether that is enough has not been seen",
+      "evidence": "the app holds the permission",
       "section": "Commands",
-      "status": "unknown"
+      "status": "have"
+     },
+     {
+      "check": "admin site admin add",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site admin remove",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site set",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site create",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site delete",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin deleted-site restore",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin settings set",
+      "evidence": "the graph token does not hold SharePointTenantSettings.ReadWrite.All; an administrator has to consent to it",
+      "section": "Commands",
+      "status": "missing"
+     },
+     {
+      "check": "admin app-grant list",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin app-grant add",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin app-grant remove",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
      }
     ],
     "scopes": {

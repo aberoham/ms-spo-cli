@@ -68,6 +68,9 @@ pub const GRAPH_SETTINGS: &[&str] = &[
     "SharePointTenantSettings.Read.All",
     "SharePointTenantSettings.ReadWrite.All",
 ];
+pub const GRAPH_SETTINGS_WRITE: &[&str] = &["SharePointTenantSettings.ReadWrite.All"];
+/// Which apps may use a site is a matter of full control (Docs, Observed).
+pub const GRAPH_FULL_CONTROL: &[&str] = &["Sites.FullControl.All"];
 pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.Read",
     "AllSites.Write",
@@ -279,7 +282,13 @@ impl Status {
 /// kept because the answer named none.
 pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
     // Selected sites never include the tenant's administration.
-    let by_site = ![GRAPH_SETTINGS, SHAREPOINT_ADMIN].contains(&sufficient);
+    let by_site = ![
+        GRAPH_SETTINGS,
+        GRAPH_SETTINGS_WRITE,
+        GRAPH_FULL_CONTROL,
+        SHAREPOINT_ADMIN,
+    ]
+    .contains(&sufficient);
     held_by(scope, sufficient, by_site)
 }
 
@@ -389,6 +398,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             }
             .to_owned(),
         );
+        if credential.access == Access::Admin && !credential.is_app() {
+            causes.push(
+                "being an administrator of the tenant does not open a site. If you should be in \
+                 this one, 'spo admin site admin add <site> --me' makes you its administrator, \
+                 with a plan first"
+                    .to_owned(),
+            );
+        }
         if scope.to_ascii_lowercase().contains(".selected")
             && (need.is_held(scope, sufficient) != Some(true)
                 || for_a_target

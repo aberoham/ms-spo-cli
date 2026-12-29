@@ -54,6 +54,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `AlreadyExists` | Something in SharePoint has that name, or the person already has that membership or role. Nothing was changed | For a name, choose another. `file upload --replace` adds a version to a file |
 | `ConfirmationRequired`, `Declined` | Nobody approved the change. Nothing was changed | Answer `y`, or add `--yes` |
 | `DigestMismatch` | The plan is not the one that `--expect-digest` names. Nothing was changed | Compare it with the plan that was approved |
+| `DigestRequired` | The change can affect everybody on a site or in the tenant, and `--yes` alone is not enough. Nothing was changed | Look at the plan with `--dry-run`, then repeat the command with `--yes --expect-digest <digest>`, or run it in a terminal and type what it asks for |
 | `WriteRefused` | `--no-write` or `SPO_NO_WRITE` is set | Leave it out if you want the change |
 | `InterruptedWrite` | Ctrl-C after a change was sent | Look whether it was made before you repeat it |
 

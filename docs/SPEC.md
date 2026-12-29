@@ -657,7 +657,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 2. **Never overwrite by default.** `--replace` is explicit, and the plan names what is replaced.
 3. **A failed check is not a "no".** cli-microsoft365 treats *any* error from "does this file
    exist?" as "it does not", then uploads with overwrite on (`file-add.ts`). Only a 404 means
-   absent, and for an entry of a recycle bin also the 400 that SharePoint gives instead (Observed). Anything else stops the command.
+   absent, for an entry of a recycle bin also the 400 that SharePoint gives instead, and for a site in the administration the 500 with `SpoNoSiteException` (Observed). Anything else stops the command.
 4. **Deletes go to the recycle bin.** The plan says how long it can be undone.
 5. **No hidden side effects.** Never break inheritance, create folders, redeem links, check out
    files or change a group on the way to something else (m365#6555).
@@ -674,7 +674,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant | site delete, lock, tenant settings | type the site URL or setting name; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant | site delete; site sharing, lock and storage; tenant settings | type the site URL or setting name; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -685,9 +685,10 @@ A Microsoft 365 group and its site are separate objects with separate recycle bi
 are kept 93 days, but the group's other resources only 30 (Docs). Existing tools have deleted one
 and left the other (m365#3186, #5218, #5224, #3101, #6021).
 
-`admin site delete` and `admin deleted-site restore` therefore read both first, state what will
-happen to each, and report both afterwards. **Phase 7 refuses group-connected sites** until
-PR 7.4 has checked the behaviour live. Sites under retention cannot be deleted (Docs), and the
+`spo` has no permission to read or change a group. **`admin site delete` therefore refuses
+group-connected sites.** The list of deleted sites does not say whether a site had a group, so `admin deleted-site
+restore` says beforehand that a group is not brought back, and afterwards which group the site belongs
+to, and that it was not checked. Sites under retention cannot be deleted (Docs), and the
 plan says so when it can tell.
 
 ### 7.5 Untrusted content and secrets
@@ -899,9 +900,9 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 ### Phase 7: tenant writes
 
-- **7.1** `admin site admin add` and `remove`. **7.2** `admin site set`, `admin settings set`.
-  **7.3** `admin app-grant`. **7.4** Site create, delete, restore (R-30). **7.5 live**, on a **test
-  tenant only**.
+- **7.1** `admin site admin add` and `remove`. Built. **7.2** `admin site set`, `admin settings set`. Built.
+  **7.3** `admin app-grant`. Built. **7.4** Site create, delete, restore (R-30). Built, without sites that belong to a
+  group. **7.5 live**, on a **test tenant only**. All of them have worked there for an app. A person has not tried them (Q28).
 
 ### 11.1 First session on the live machine
 
@@ -946,7 +947,7 @@ Settled by the maintainer on 27 December 2026.
 | D1 | Name | Crate and repository `ms-spo-cli`, binary `spo` |
 | D2 | Is app-only access needed early? | No objection to the default: phase 4 |
 | D3 | How far should tenant writes go? | No objection to the default: settings and site lifecycle, last, never permanent deletion |
-| D4 | Is there a test tenant? | Not yet. Phase 7 does not ship without one |
+| D4 | Is there a test tenant? | Yes, since 28 December 2026. Phase 7 was tried there and nowhere else |
 | D5 | Report the defects of section 9.3 upstream? | No. If anything, pull requests later; the focus is this project |
 
 ### 12.2 Questions only a live tenant can answer

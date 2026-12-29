@@ -157,6 +157,7 @@ fn the_routes_are_exactly_these() {
             drive: drive(),
             item: id(),
         },
+        ReadRoute::AppGrants { site: "S/1".into() },
         ReadRoute::ItemPermissions {
             drive: drive(),
             item: id(),
@@ -248,6 +249,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::RecycleBinEntry { .. }
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
+            | ReadRoute::AppGrants { .. }
             | ReadRoute::ItemPermissions { .. }
             | ReadRoute::ItemPermission { .. }
             | ReadRoute::Content { .. }
@@ -298,6 +300,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I:/x%23y",
             "graph /v1.0/drives/D/items/I/children",
             "graph /v1.0/drives/D/items/I/versions",
+            "graph /v1.0/sites/S%2F1/permissions",
             "graph /v1.0/drives/D/items/I/permissions",
             "graph /v1.0/drives/D/items/I/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/content",
@@ -526,6 +529,19 @@ fn the_writes_are_exactly_these() {
             list: list(),
             id: 7,
         },
+        WriteRoute::SetSiteAdmin,
+        WriteRoute::ChangeSite {
+            site: uuid::Uuid::nil(),
+        },
+        WriteRoute::CreateSite,
+        WriteRoute::DeleteSite,
+        WriteRoute::RestoreSite,
+        WriteRoute::ChangeSettings,
+        WriteRoute::GrantApp { site: "S/1".into() },
+        WriteRoute::RevokeApp {
+            site: "S/1".into(),
+            grant: "G/1".into(),
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -544,6 +560,14 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::ChangeSecurity { .. }
             | WriteRoute::CreateRow { .. }
             | WriteRoute::ChangeRow { .. }
+            | WriteRoute::SetSiteAdmin
+            | WriteRoute::ChangeSite { .. }
+            | WriteRoute::CreateSite
+            | WriteRoute::DeleteSite
+            | WriteRoute::RestoreSite
+            | WriteRoute::ChangeSettings
+            | WriteRoute::GrantApp { .. }
+            | WriteRoute::RevokeApp { .. }
             | WriteRoute::RecycleRow { .. } => {}
         }
     }
@@ -571,6 +595,14 @@ fn the_writes_are_exactly_these() {
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
+            "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
+            "PATCH https://contoso-admin.sharepoint.com/_api/SPO.Tenant/sites('00000000-0000-0000-0000-000000000000')",
+            "POST https://contoso.sharepoint.com/_api/SPSiteManager/create",
+            "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/RemoveSite",
+            "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/RestoreDeletedSite",
+            "PATCH https://graph.microsoft.com/v1.0/admin/sharepoint/settings",
+            "POST https://graph.microsoft.com/v1.0/sites/S%2F1/permissions",
+            "DELETE https://graph.microsoft.com/v1.0/sites/S%2F1/permissions/G%2F1",
         ]
     );
 }
@@ -585,6 +617,8 @@ fn only_an_approved_plan_can_be_sent() {
         naming,
         [
             "commands/access_write.rs",
+            "commands/admin_write.rs",
+            "commands/app_grant.rs",
             "commands/delete.rs",
             "commands/folder.rs",
             "commands/group_write.rs",

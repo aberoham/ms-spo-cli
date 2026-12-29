@@ -8,7 +8,9 @@ description: Read SharePoint Online and OneDrive for work with the `spo` command
 `spo` reads SharePoint Online as the signed-in person, or as an app that signs in with a certificate.
 An app has permissions of its own, which can be wider than any person's, so do not take what it
 sees for what the person may see. `spo` can also change files, folders, rows, sharing links, groups and
-permissions. It cannot change sites or tenant settings: if the person asks for that, say so.
+permissions. For an administrator it can also make, change, delete and restore sites and change tenant settings.
+Do those only when the person names the site or the setting: show them the `--dry-run` plan, and use its digest with
+`--yes --expect-digest` only after they agreed to that plan.
 
 ## Start
 

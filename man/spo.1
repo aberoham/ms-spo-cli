@@ -20,10 +20,7 @@ is a command-line client for SharePoint Online and OneDrive through Microsoft 36
 It answers four questions in order: what the signed-in identity can do, what is in the tenant, who can reach it, and how to change it one planned and approved write at a time.
 .Pp
 .Nm
-is being built in stages.
-The section
-.Sx Not built yet
-names what is planned.
+is a pre\-release.
 Run
 .Nm
 .Fl Fl help
@@ -269,6 +266,11 @@ through the
 host.
 .It Cm admin deleted\-site list
 List deleted sites retained in the tenant recycle bin.
+.It Cm admin app\-grant list Ar site
+List the apps that were given a role on one site, through Microsoft Graph.
+An app with the permission
+.Li Sites.Selected
+reaches only such sites.
 .El
 .Ss Changing things
 Every command in this section modifies the tenant through the plan, approval, single-send and read-back steps in
@@ -366,21 +368,41 @@ Add a person or group to a SharePoint group through SharePoint REST.
 The person is named by the address that they sign in with, or by a login name.
 .It Cm group member remove Ar site Ar group Ar person
 Remove a person or group from a SharePoint group through SharePoint REST; they keep the access that they have in any other way.
+.It Cm admin site admin add Ar site Ar person | Fl Fl me
+Make one person or group an administrator of a site; the others stay as they are.
+.Fl Fl me
+names the account that is signed in.
+.It Cm admin site admin remove Ar site Ar person | Fl Fl me
+Take one person or group away from the administrators of a site.
+The last one is never taken away.
+.It Cm admin site set Ar site Oo Fl Fl sharing Ar who Oc Oo Fl Fl lock Ar lock Oc Oo Fl Fl storage\-limit\-mb Ar MB Oc Oo Fl Fl storage\-warning\-mb Ar MB Oc
+Change who outside the organisation can be given access
+.Pq Cm nobody , existing\-guests , guests No or Cm anyone ,
+the lock
+.Pq Cm none , read\-only No or Cm no\-access ,
+or the storage limit of a site.
+It is approved by typing the address of the site.
+.It Cm admin site create Ar site Fl Fl title Ar title Oo Fl Fl template Ar kind Oc Oo Fl Fl owner Ar person Oc Oo Fl Fl language Ar LCID Oc
+Make a communication site, or a team site without a Microsoft 365 group.
+An address that a site or a deleted site has is an error.
+.It Cm admin site delete Ar site
+Delete a site and everything in it.
+It is approved by typing the address of the site.
+The root site, OneDrive sites, hubs, locked sites and sites of a Microsoft 365 group or a team are refused.
+.It Cm admin deleted\-site restore Ar site
+Bring a deleted site back to its old address, within 93 days.
+A Microsoft 365 group is not brought back with it.
+.It Cm admin settings set Fl Fl setting Ar name Ns = Ns Ar value ...
+Change settings of the whole tenant through Microsoft Graph.
+It is approved by typing the names of the settings.
+.It Cm admin app\-grant add Ar site Fl Fl app Ar id Fl Fl name Ar name Fl Fl role Ar role
+Give an app a role on one site:
+.Cm read , write , manage
+or
+.Cm full\-control .
+.It Cm admin app\-grant remove Ar site Fl Fl app Ar id
+Take the role of an app on one site away.
 .El
-.Ss Not built yet
-These commands are planned, and no version has them:
-.Cm admin site admin add
-and
-.Cm remove ,
-.Cm admin site set , create
-and
-.Cm delete ,
-.Cm admin deleted\-site restore ,
-.Cm admin settings set ,
-and
-.Cm admin app\-grant list , add
-and
-.Cm remove .
 .Sh GLOBAL OPTIONS
 An explicit option overrides its environment variable, and passing an empty value to an option is an error rather than falling back to the variable or default.
 Give

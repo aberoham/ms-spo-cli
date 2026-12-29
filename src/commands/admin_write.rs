@@ -1,0 +1,1671 @@
+//! The `admin` commands that change a site or the tenant: `admin site admin`,
+//! `admin site set`, `create` and `delete`, `admin deleted-site restore` and
+//! `admin settings set`.
+
+use std::collections::BTreeSet;
+use std::io::Write;
+use std::time::Duration;
+
+use clap::{Args, Subcommand, ValueEnum};
+use serde_json::{json, Map, Value};
+use uuid::Uuid;
+
+use super::admin::look;
+use super::group_write::{refuse, stand_in, Who};
+use super::Session;
+use crate::capability::{Need, GRAPH_SETTINGS_WRITE, SHAREPOINT_ADMIN};
+use crate::cli::Outcome;
+use crate::env::Env;
+use crate::error::{Result, SpoError};
+use crate::hosts::Resource;
+use crate::http::WriteAnswer;
+use crate::model::admin::{deleted_site, site_json, Administrator};
+use crate::model::wire::text;
+use crate::output::{sanitize, OutputOptions};
+use crate::path::Typed;
+use crate::routes::WriteRoute;
+use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::surface::{admin, graph};
+use crate::token::Access;
+
+const fn need(command: &'static str, resources: &'static [Resource]) -> Need {
+    Need {
+        command,
+        access: Access::Admin,
+        resources,
+        graph: &[],
+        sharepoint: SHAREPOINT_ADMIN,
+        role: Some("SharePoint Administrator"),
+        per_site: false,
+    }
+}
+
+pub const ADMIN_ADD: Need = need("admin site admin add", &[Resource::Admin]);
+pub const ADMIN_REMOVE: Need = need("admin site admin remove", &[Resource::Admin]);
+pub const SITE_SET: Need = need("admin site set", &[Resource::Admin]);
+pub const SITE_CREATE: Need = need("admin site create", &[Resource::Admin, Resource::Tenant]);
+pub const SITE_DELETE: Need = need("admin site delete", &[Resource::Admin]);
+pub const SITE_RESTORE: Need = need("admin deleted-site restore", &[Resource::Admin]);
+pub const SETTINGS_SET: Need = Need {
+    command: "admin settings set",
+    access: Access::Admin,
+    resources: &[Resource::Graph],
+    graph: GRAPH_SETTINGS_WRITE,
+    sharepoint: &[],
+    role: Some("SharePoint Administrator"),
+    per_site: false,
+};
+
+const NOT_READY: &str = "SharePoint is not done with it yet. Look again with 'spo admin site get'";
+
+/// How long a site that is being made or brought back is looked for.
+const SITE_WAIT: Duration = Duration::from_secs(120);
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum SiteAdminCommand {
+    #[command(
+        about = "Make somebody an administrator of a site",
+        long_about = "\
+Make one person or group an administrator of a site. They then have full \
+control of everything in it. The others stay as they are.
+
+PERSON is the address that somebody signs in with, or a login name as \
+'spo admin site admins' shows it. --me names the account that you are signed \
+in with: it is how an administrator of the tenant gets into a site that they \
+cannot open. The plan has the command that undoes it.
+
+It uses the interface of Microsoft's older client libraries, because \
+SharePoint's newer one can only replace all the administrators at once.",
+        after_help = "\
+Examples:
+  spo admin site admin add /sites/finance sam@contoso.example --dry-run
+  spo admin site admin add /sites/finance --me --yes"
+    )]
+    Add(SiteAdminArgs),
+    #[command(
+        about = "Take somebody away from the administrators of a site",
+        long_about = "\
+Take one person or group away from the administrators of a site. The others \
+stay as they are. They keep the access that they have in any other way. The \
+last administrator of a site is never taken away.",
+        after_help = "\
+Examples:
+  spo admin site admin remove /sites/finance sam@contoso.example --dry-run
+  spo admin site admin remove /sites/finance --me --yes"
+    )]
+    Remove(SiteAdminArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct SiteAdminArgs {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of a site; not of a subsite"
+    )]
+    site: String,
+    #[arg(
+        value_name = "PERSON",
+        required_unless_present = "me",
+        conflicts_with = "me",
+        help = "The address that somebody signs in with, or a login name"
+    )]
+    person: Option<String>,
+    #[arg(long, help = "The account that you are signed in with")]
+    me: bool,
+}
+
+/// What people outside the organisation can be given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Sharing {
+    /// Nobody outside the organisation
+    Nobody,
+    /// Only guests that the organisation has already
+    ExistingGuests,
+    /// New guests too, who have to sign in
+    Guests,
+    /// Anyone who has a link, without signing in
+    Anyone,
+}
+
+impl Sharing {
+    /// The administration's number for it (Community; 0 and 2 Observed).
+    fn number(self) -> i64 {
+        match self {
+            Self::Nobody => 0,
+            Self::Guests => 1,
+            Self::Anyone => 2,
+            Self::ExistingGuests => 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Lock {
+    /// No lock
+    None,
+    /// Everybody can read and nobody can change anything
+    ReadOnly,
+    /// Nobody can open the site
+    NoAccess,
+}
+
+impl Lock {
+    fn state(self) -> &'static str {
+        match self {
+            Self::None => "Unlock",
+            Self::ReadOnly => "ReadOnly",
+            Self::NoAccess => "NoAccess",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Args)]
+#[group(required = true, multiple = true, args = ["sharing", "lock", "storage_limit_mb", "storage_warning_mb"])]
+pub struct SiteSetArgs {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of a site; not of a subsite"
+    )]
+    site: String,
+    #[arg(
+        long,
+        value_enum,
+        help = "Who outside the organisation can be given access"
+    )]
+    sharing: Option<Sharing>,
+    #[arg(
+        long,
+        value_enum,
+        help = "Close the site to changes or to everybody, or open it"
+    )]
+    lock: Option<Lock>,
+    #[arg(
+        long,
+        value_name = "MB",
+        value_parser = clap::value_parser!(i64).range(1..),
+        help = "The most that the site may hold, in megabytes"
+    )]
+    storage_limit_mb: Option<i64>,
+    #[arg(
+        long,
+        value_name = "MB",
+        value_parser = clap::value_parser!(i64).range(0..),
+        help = "When its administrators are warned, in megabytes"
+    )]
+    storage_warning_mb: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Template {
+    /// A communication site
+    Communication,
+    /// A team site without a Microsoft 365 group
+    Team,
+}
+
+impl Template {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Communication => "SITEPAGEPUBLISHING#0",
+            Self::Team => "STS#3",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct SiteCreateArgs {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of the new site, such as /sites/finance"
+    )]
+    site: String,
+    #[arg(long, value_name = "TITLE", help = "The name that people see")]
+    title: String,
+    #[arg(
+        long,
+        value_enum,
+        default_value = "communication",
+        help = "What kind of site"
+    )]
+    template: Template,
+    #[arg(
+        long,
+        value_name = "PERSON",
+        help = "Who owns it: an address that somebody signs in with. Without it, you do; an app has to name somebody"
+    )]
+    owner: Option<String>,
+    #[arg(
+        long,
+        value_name = "LCID",
+        default_value_t = 1033,
+        value_parser = clap::value_parser!(u32).range(1..=0xffff),
+        help = "Its language, by Microsoft's number: 1033 is English. It cannot be changed later"
+    )]
+    language: u32,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct OneSite {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of a site; not of a subsite"
+    )]
+    site: String,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct SettingsSetArgs {
+    #[arg(
+        long = "setting",
+        value_name = "NAME=VALUE",
+        required = true,
+        help = "A setting as 'spo admin settings get' names it, and its new value; can be repeated"
+    )]
+    settings: Vec<String>,
+}
+
+/// A command whose arguments have been read.
+pub enum Ready {
+    SiteAdmin {
+        site: Typed,
+        /// Nobody means whoever is signed in.
+        who: Option<Who>,
+        add: bool,
+    },
+    SiteSet(Typed, SiteSetArgs),
+    Create {
+        site: Typed,
+        owner: Option<String>,
+        args: SiteCreateArgs,
+    },
+    Delete(Typed),
+    Restore(Typed),
+    Settings(Vec<(&'static str, Value)>),
+}
+
+fn site(text: &str) -> Result<Typed> {
+    Typed::parse("SITE", text)?.site("SITE")
+}
+
+impl SiteAdminCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Add(_) => ADMIN_ADD.command,
+            Self::Remove(_) => ADMIN_REMOVE.command,
+        }
+    }
+
+    pub fn check(self) -> Result<Ready> {
+        let (args, add) = match self {
+            Self::Add(args) => (args, true),
+            Self::Remove(args) => (args, false),
+        };
+        Ok(Ready::SiteAdmin {
+            site: site(&args.site)?,
+            who: args.person.as_deref().map(Who::parse).transpose()?,
+            add,
+        })
+    }
+}
+
+impl SiteSetArgs {
+    pub fn check(self) -> Result<Ready> {
+        if let (Some(limit), Some(warning)) = (self.storage_limit_mb, self.storage_warning_mb) {
+            if warning > limit {
+                return Err(SpoError::message(
+                    "--storage-warning-mb is more than --storage-limit-mb",
+                ));
+            }
+        }
+        Ok(Ready::SiteSet(site(&self.site)?, self))
+    }
+}
+
+impl SiteCreateArgs {
+    pub fn check(mut self) -> Result<Ready> {
+        self.title = self.title.trim().to_owned();
+        if self.title.is_empty() {
+            return Err(SpoError::message("--title is empty"));
+        }
+        let owner = match self.owner.as_deref().map(str::trim) {
+            Some(owner) if owner.contains('|') => {
+                return Err(SpoError::message(
+                    "--owner takes the address that somebody signs in with",
+                ))
+            }
+            // For its check of the form.
+            Some(owner) => Who::parse(owner).map(|_| Some(owner.to_owned()))?,
+            None => None,
+        };
+        Ok(Ready::Create {
+            site: site(&self.site)?,
+            owner,
+            args: self,
+        })
+    }
+}
+
+impl OneSite {
+    pub fn to_delete(self) -> Result<Ready> {
+        Ok(Ready::Delete(site(&self.site)?))
+    }
+
+    pub fn to_restore(self) -> Result<Ready> {
+        Ok(Ready::Restore(site(&self.site)?))
+    }
+}
+
+/// What a setting holds, from Microsoft's reference (Docs).
+enum Kind {
+    Flag,
+    Number,
+    Text,
+    Words(&'static [&'static str]),
+    List,
+}
+
+const SHARING_WORDS: Kind = Kind::Words(&[
+    "disabled",
+    "existingExternalUserSharingOnly",
+    "externalUserSharingOnly",
+    "externalUserAndGuestSharing",
+]);
+
+/// The settings that Graph lets an administrator change (Docs), without
+/// `idleSessionSignOut`, which has parts of its own.
+const SETTINGS: &[(&str, Kind)] = &[
+    ("allowedDomainGuidsForSyncApp", Kind::List),
+    ("deletedUserPersonalSiteRetentionPeriodInDays", Kind::Number),
+    ("excludedFileExtensionsForSyncApp", Kind::List),
+    (
+        "imageTaggingOption",
+        Kind::Words(&["disabled", "basic", "enhanced"]),
+    ),
+    ("isCommentingOnSitePagesEnabled", Kind::Flag),
+    ("isFileActivityNotificationEnabled", Kind::Flag),
+    ("isLegacyAuthProtocolsEnabled", Kind::Flag),
+    ("isLoopEnabled", Kind::Flag),
+    ("isMacSyncAppEnabled", Kind::Flag),
+    (
+        "isRequireAcceptingUserToMatchInvitedUserEnabled",
+        Kind::Flag,
+    ),
+    ("isResharingByExternalUsersEnabled", Kind::Flag),
+    ("isSharePointMobileNotificationEnabled", Kind::Flag),
+    ("isSharePointNewsfeedEnabled", Kind::Flag),
+    ("isSiteCreationEnabled", Kind::Flag),
+    ("isSiteCreationUIEnabled", Kind::Flag),
+    ("isSitePagesCreationEnabled", Kind::Flag),
+    ("isSitesStorageLimitAutomatic", Kind::Flag),
+    ("isSyncButtonHiddenOnPersonalSite", Kind::Flag),
+    ("isUnmanagedSyncAppForTenantRestricted", Kind::Flag),
+    ("personalSiteDefaultStorageLimitInMB", Kind::Number),
+    ("sharingAllowedDomainList", Kind::List),
+    ("sharingBlockedDomainList", Kind::List),
+    ("sharingCapability", SHARING_WORDS),
+    (
+        "sharingDomainRestrictionMode",
+        Kind::Words(&["none", "allowList", "blockList"]),
+    ),
+    ("siteCreationDefaultManagedPath", Kind::Text),
+    ("siteCreationDefaultStorageLimitInMB", Kind::Number),
+    ("tenantDefaultTimezone", Kind::Text),
+];
+
+impl Kind {
+    fn read(&self, name: &str, value: &str) -> Result<Value> {
+        let wrong = |what: &str| Err(SpoError::message(format!("{name} takes {what}")));
+        match self {
+            Self::Flag => match value {
+                "true" => Ok(true.into()),
+                "false" => Ok(false.into()),
+                _ => wrong("true or false"),
+            },
+            Self::Number => match value.parse::<u32>() {
+                Ok(number) => Ok(number.into()),
+                Err(_) => wrong("a whole number"),
+            },
+            Self::Text if value.is_empty() => wrong("a value that is not empty"),
+            Self::Text => Ok(value.into()),
+            Self::Words(words) => match words.iter().find(|word| **word == value) {
+                Some(word) => Ok((*word).into()),
+                None => wrong(&format!("one of {}", words.join(", "))),
+            },
+            Self::List if value.is_empty() => Ok(json!([])),
+            Self::List => {
+                let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+                if parts.iter().any(|part| part.is_empty()) {
+                    return wrong("values with a comma between them, or nothing for an empty list");
+                }
+                Ok(json!(parts))
+            }
+        }
+    }
+}
+
+impl SettingsSetArgs {
+    pub fn check(self) -> Result<Ready> {
+        let mut settings: Vec<(&'static str, Value)> = Vec::new();
+        for setting in &self.settings {
+            let Some((name, value)) = setting.split_once('=') else {
+                return Err(SpoError::message("--setting takes NAME=VALUE"));
+            };
+            let name = name.trim();
+            if name == "idleSessionSignOut" {
+                return Err(SpoError::message(
+                    "spo cannot set idleSessionSignOut, because it has several parts. Use the \
+                     SharePoint admin center",
+                ));
+            }
+            let Some((name, kind)) = SETTINGS.iter().find(|(known, _)| *known == name) else {
+                return Err(SpoError::message(format!(
+                    "{} is not a setting that can be changed here. These are: {}",
+                    sanitize(name),
+                    SETTINGS
+                        .iter()
+                        .map(|(name, _)| *name)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
+            };
+            if settings.iter().any(|(given, _)| given == name) {
+                return Err(SpoError::message(format!("{name} is given twice")));
+            }
+            settings.push((name, kind.read(name, value.trim())?));
+        }
+        Ok(Ready::Settings(settings))
+    }
+}
+
+impl Ready {
+    pub async fn run(
+        self,
+        env: &mut Env,
+        options: &OutputOptions,
+        session: &Session,
+        approval: &Approval,
+    ) -> Result<Outcome> {
+        let run = Run {
+            options,
+            session,
+            approval,
+        };
+        match self {
+            Self::SiteAdmin { site, who, add } => run.site_admin(env, &site, who, add).await,
+            Self::SiteSet(site, args) => run.site_set(env, &site, &args).await,
+            Self::Create { site, owner, args } => run.create(env, &site, owner, &args).await,
+            Self::Delete(site) => run.delete_site(env, &site).await,
+            Self::Restore(site) => run.restore_site(env, &site).await,
+            Self::Settings(settings) => run.settings(env, &settings).await,
+        }
+    }
+}
+
+struct Run<'a> {
+    options: &'a OutputOptions,
+    session: &'a Session,
+    approval: &'a Approval,
+}
+
+/// How SharePoint took the request, to begin a sentence with.
+fn taken(answer: &WriteAnswer) -> String {
+    match answer {
+        WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
+        WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
+    }
+}
+
+/// What a look afterwards says: `wrong` is what is not as it was asked for.
+fn judge(answer: &WriteAnswer, wrong: &[String]) -> Check {
+    let sent = taken(answer);
+    match (answer, wrong) {
+        (WriteAnswer::Accepted(_), []) => Check::Verified,
+        (WriteAnswer::Accepted(_), wrong) => {
+            Check::Different(format!("{sent}, but {}", wrong.join("; ")))
+        }
+        (WriteAnswer::Unclear(_), []) => Check::Unverified(format!(
+            "{sent}. Everything is as it was asked for now. This request may have done it, or \
+             someone else"
+        )),
+        (WriteAnswer::Unclear(_), wrong) => Check::Unverified(format!(
+            "{sent}, and {}. Look again before you repeat the command",
+            wrong.join("; ")
+        )),
+    }
+}
+
+fn not_read(answer: &WriteAnswer, error: &SpoError) -> Check {
+    Check::Unverified(format!(
+        "{}, but it could not be read afterwards: {error}",
+        taken(answer)
+    ))
+}
+
+/// Text as XML has it. Control characters have no place there.
+fn xml(text: &str) -> Result<String> {
+    if text.chars().any(char::is_control) {
+        return Err(SpoError::message(
+            "an address or a login name holds a control character",
+        ));
+    }
+    Ok(text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;"))
+}
+
+/// The request that Microsoft's client libraries send for
+/// `Tenant.SetSiteAdmin` (Community; Observed).
+fn set_site_admin(address: &str, login: &str, add: bool) -> Result<String> {
+    Ok(format!(
+        "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+         LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+         xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+         <ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" />\
+         </Actions><ObjectPaths>\
+         <Constructor Id=\"1\" TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" />\
+         <Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters>\
+         <Parameter Type=\"String\">{}</Parameter><Parameter Type=\"String\">{}</Parameter>\
+         <Parameter Type=\"Boolean\">{add}</Parameter></Parameters></Method></ObjectPaths>\
+         </Request>",
+        xml(address)?,
+        xml(login)?
+    ))
+}
+
+/// The login names of a site's administrators, in lower case. A part of them
+/// is an error.
+async fn administrators(env: &mut Env, session: &Session, id: Uuid) -> Result<BTreeSet<String>> {
+    let (sent, short) = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
+    let read: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
+    if let Some(short) = short {
+        return Err(SpoError::message(short));
+    }
+    if read.is_empty() || read.len() < sent.len() {
+        return Err(SpoError::message(
+            "SharePoint did not send the administrators in the form this tool knows",
+        ));
+    }
+    Ok(read
+        .into_iter()
+        .map(|one| one.login.to_lowercase())
+        .collect())
+}
+
+/// A site in the administration, or `None` if it says that there is none.
+async fn find(env: &mut Env, session: &Session, address: &str) -> Result<Option<(Uuid, Value)>> {
+    match admin::site(&session.transport, address, &mut env.stderr).await {
+        Ok(found) => Ok(Some(found)),
+        Err(error) if error.is_no_site() => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn same_address(one: &str, other: &str) -> bool {
+    let plain = |text: &str| text.trim_end_matches('/').to_lowercase();
+    plain(one) == plain(other)
+}
+
+/// The deleted sites with this address, newest first as SharePoint sent them,
+/// and why there may be more.
+async fn deleted_at(
+    env: &mut Env,
+    session: &Session,
+    address: &str,
+) -> Result<(Vec<Value>, Option<String>)> {
+    let (all, short) = admin::deleted_sites(&session.transport, &mut env.stderr).await?;
+    let here = all
+        .iter()
+        .filter_map(deleted_site)
+        .map(|(site, _)| site)
+        .filter(|site| text(site, &["webUrl"]).is_some_and(|url| same_address(&url, address)))
+        .collect();
+    Ok((here, short))
+}
+
+/// Refuses a locked site for what SharePoint does not do there (Observed with
+/// both locks).
+fn unlocked(shown: &Value, rule: &str) -> Result<()> {
+    match text(shown, &["lockState"]) {
+        Some(lock) if lock != "Unlock" => refuse(&format!(
+            "the site is locked ({}), and SharePoint {rule}. Unlock it with 'spo admin site set'",
+            sanitize(&lock)
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// What a plan says when it stops because something moved under it.
+const CHANGED: &str =
+    "the site has changed since the plan was made. Look at it, then run the command again";
+
+fn nothing_sent(error: SpoError) -> SpoError {
+    error.context("nothing was sent, because the site could not be read again")
+}
+
+fn word(value: &Value) -> String {
+    match value {
+        Value::Null => "nothing".to_owned(),
+        Value::String(text) => text.clone(),
+        Value::Array(items) => match items.as_slice() {
+            [] => "an empty list".to_owned(),
+            items => items.iter().map(word).collect::<Vec<_>>().join(", "),
+        },
+        other => other.to_string(),
+    }
+}
+
+impl Run<'_> {
+    async fn site_admin(
+        &self,
+        env: &mut Env,
+        typed: &Typed,
+        who: Option<Who>,
+        add: bool,
+    ) -> Result<Outcome> {
+        let session = self.session;
+        let myself = who.is_none();
+        let who = match who {
+            Some(who) => who,
+            None if session.credential.is_app() => {
+                return refuse("--me is for a person, and an app is signed in")
+            }
+            None => Who::parse(&session.account.email)?,
+        };
+        let address = super::site::place(session, typed)?.address(session.hosts()?);
+        let (id, site) = look(env, session, typed).await?;
+        let (shown, _) = site_json(&site);
+        unlocked(&shown, "changes no administrators of a locked site")?;
+        let before = administrators(env, session, id)
+            .await
+            .map_err(|error| error.context("nothing was sent"))?;
+        let login = who.login.to_lowercase();
+        if add == before.contains(&login) {
+            if add {
+                return Err(SpoError::AlreadyExists(format!(
+                    "nothing was sent, because {} is an administrator of the site already",
+                    sanitize(&who.login)
+                )));
+            }
+            return refuse(
+                "that person or group is not among the administrators of the site. 'spo admin site \
+                 admins' shows their login names",
+            );
+        }
+        if !add && before.len() == 1 {
+            return refuse("it is the only administrator of the site. Add another one first");
+        }
+        let command = if add { ADMIN_ADD } else { ADMIN_REMOVE }.command;
+        let back = if add { "remove" } else { "add" };
+        let shell = who.login.replace('\'', "'\\''");
+        let effects = vec![
+            if add {
+                format!("Makes {} an administrator of {address}", who.login)
+            } else {
+                format!(
+                    "Takes {} away from the administrators of {address}",
+                    who.login
+                )
+            },
+            if add {
+                "They get full control of everything in the site".to_owned()
+            } else {
+                "They keep the access that they have in any other way".to_owned()
+            },
+            format!(
+                "Administrators now: {}",
+                before.iter().cloned().collect::<Vec<_>>().join(", ")
+            ),
+            format!("To undo it: spo admin site admin {back} {address} '{shell}'"),
+        ];
+        let mut warnings = Vec::new();
+        if !who.stands_for_a_person() {
+            warnings.push(
+                "this login name does not look like one person's. It counts for everybody it stands \
+                 for"
+                    .to_owned(),
+            );
+        }
+        if !add
+            && login
+                == Who::parse(&session.account.email)
+                    .map(|me| me.login)
+                    .unwrap_or_default()
+        {
+            warnings.push("this is the account that you are signed in with".to_owned());
+        }
+        if text(&site, &["OwnerLoginName"]).is_some_and(|owner| owner.to_lowercase() == login)
+            && !add
+        {
+            warnings.push("the administration names them as the owner of the site".to_owned());
+        }
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command,
+                route: WriteRoute::SetSiteAdmin,
+                body: set_site_admin(&address, &who.login, add)?.into(),
+                if_match: None,
+                version: Some(stand_in(&json!([id.to_string(), before]))),
+                content: None,
+                effects,
+                warnings,
+                preflight: vec![format!("the site has {} administrators", before.len())],
+            },
+        )?;
+        let again = async |env: &mut Env| {
+            let (now, _) = look(env, session, typed).await.map_err(nothing_sent)?;
+            let admins = administrators(env, session, now)
+                .await
+                .map_err(nothing_sent)?;
+            if now == id && admins == before {
+                Ok(())
+            } else {
+                refuse(CHANGED)
+            }
+        };
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let after = administrators(env, session, id).await;
+        let mut wanted = before.clone();
+        if add {
+            wanted.insert(login.clone());
+        } else {
+            wanted.remove(&login);
+        }
+        let check = match &after {
+            Err(error) => not_read(&sent.answer, error),
+            Ok(after) => {
+                let mut wrong = Vec::new();
+                if after.contains(&login) != add {
+                    let now = if add { "not among" } else { "still among" };
+                    wrong.push(format!("they are {now} the administrators"));
+                }
+                let mut others: Vec<String> = wanted
+                    .symmetric_difference(after)
+                    .filter(|other| **other != login)
+                    .cloned()
+                    .collect();
+                if !others.is_empty() {
+                    others.sort();
+                    wrong.push(format!(
+                        "other administrators have changed too: {}",
+                        others.join(", ")
+                    ));
+                }
+                judge(&sent.answer, &wrong)
+            }
+        };
+        let after: Vec<String> = after.map_or_else(|_| Vec::new(), |all| all.into_iter().collect());
+        let fields = vec![
+            ("Site", address.clone()),
+            (
+                if check != Check::Verified {
+                    "Target"
+                } else if add {
+                    "Added"
+                } else {
+                    "Removed"
+                },
+                who.login.clone(),
+            ),
+            ("Administrators", after.join(", ")),
+        ];
+        let result = json!({
+            "webUrl": address,
+            "loginName": who.login,
+            "signedInAccount": myself,
+            "administrators": after,
+        });
+        safety::report(env, self.options, sent, &check, Some(result), fields)
+    }
+
+    async fn site_set(&self, env: &mut Env, typed: &Typed, args: &SiteSetArgs) -> Result<Outcome> {
+        let session = self.session;
+        let address = super::site::place(session, typed)?.address(session.hosts()?);
+        let (id, site) = settled(env, session, typed).await?;
+        let (before, _) = site_json(&site);
+        if text(&before, &["status"]).as_deref() != Some("Active") {
+            return refuse(
+                "the site is not active: SharePoint may still be busy with an earlier change. Look \
+                 with 'spo admin site get' and try again",
+            );
+        }
+        // The name that is shown, the property, and its value.
+        let mut changes: Vec<(&'static str, &'static str, Value)> = Vec::new();
+        if let Some(sharing) = args.sharing {
+            changes.push(("sharing", "SharingCapability", sharing.number().into()));
+        }
+        if let Some(lock) = args.lock {
+            changes.push(("lockState", "LockState", lock.state().into()));
+        }
+        // As text: SharePoint refuses a number here (Observed).
+        for (name, property, megabytes) in [
+            (
+                "storageLimitMegabytes",
+                "StorageMaximumLevel",
+                args.storage_limit_mb,
+            ),
+            (
+                "storageWarningMegabytes",
+                "StorageWarningLevel",
+                args.storage_warning_mb,
+            ),
+        ] {
+            if let Some(megabytes) = megabytes {
+                changes.push((name, property, megabytes.to_string().into()));
+            }
+        }
+        let mut asked = Map::new();
+        for (_, property, value) in &changes {
+            asked.insert((*property).to_owned(), value.clone());
+        }
+        let (wanted, _) = site_json(&Value::Object(asked.clone()));
+        if let Some((name, _, _)) = changes.iter().find(|(name, _, _)| before[*name].is_null()) {
+            return refuse(&format!(
+                "SharePoint did not say what the site has now for {name}"
+            ));
+        }
+        changes.retain(|(name, _, _)| before[*name] != wanted[*name]);
+        if changes.is_empty() {
+            return Err(SpoError::AlreadyExists(
+                "nothing was sent, because the site is set like that already".to_owned(),
+            ));
+        }
+        let body: Map<String, Value> = changes
+            .iter()
+            .map(|(_, property, value)| ((*property).to_owned(), value.clone()))
+            .collect();
+        let mut effects = vec![format!("Changes {address} for everybody who uses it")];
+        let mut warnings = Vec::new();
+        for (name, _, value) in &changes {
+            effects.push(format!(
+                "{name}: {} -> {}",
+                word(&before[*name]),
+                word(&wanted[*name])
+            ));
+            match (*name, value.as_str(), value.as_i64()) {
+                ("lockState", Some("NoAccess"), _) => warnings.push(
+                    "nobody will be able to open the site, its administrators included".to_owned(),
+                ),
+                ("lockState", Some("ReadOnly"), _) => {
+                    warnings.push("nobody will be able to change anything in the site".to_owned());
+                }
+                ("sharing", _, Some(0)) => warnings.push(
+                    "people outside the organisation may lose the access that they have".to_owned(),
+                ),
+                ("sharing", _, Some(2)) => warnings.push(
+                    "links that open for anyone, without signing in, will be possible".to_owned(),
+                ),
+                _ => {}
+            }
+        }
+        effects.push(format!("To undo it: {}", undo(&address, &changes, &site)));
+        let seen = |site: &Value| -> Value {
+            let (site, _) = site_json(site);
+            changes
+                .iter()
+                .map(|(name, _, _)| site[*name].clone())
+                .collect()
+        };
+        let state = seen(&site);
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: SITE_SET.command,
+                route: WriteRoute::ChangeSite { site: id },
+                body: Value::Object(body),
+                if_match: None,
+                version: Some(stand_in(&json!([address, state]))),
+                content: None,
+                effects,
+                warnings,
+                preflight: vec!["the site is there and active".to_owned()],
+            },
+        )?
+        .affects_everyone(&address);
+        let again = async |env: &mut Env| {
+            let (now, site) = settled(env, session, typed).await.map_err(nothing_sent)?;
+            let active = text(&site, &["Status"]).as_deref() == Some("Active");
+            if now == id && active && seen(&site) == state {
+                Ok(())
+            } else {
+                refuse(CHANGED)
+            }
+        };
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let (check, after) = match look(env, session, typed).await {
+            Err(error) => (not_read(&sent.answer, &error), Value::Null),
+            Ok((now, _)) if now != id => (
+                Check::Unverified(format!(
+                    "{}, but another site has the address now",
+                    taken(&sent.answer)
+                )),
+                Value::Null,
+            ),
+            Ok((_, site)) => {
+                let (after, _) = site_json(&site);
+                let mut wrong: Vec<String> = changes
+                    .iter()
+                    .filter(|(name, _, _)| after[*name] != wanted[*name])
+                    .map(|(name, _, _)| format!("{name} is {}", word(&after[*name])))
+                    .collect();
+                if wrong.iter().any(|name| name.starts_with("storage")) {
+                    wrong.push(
+                        "SharePoint takes no notice of a limit while the tenant manages the storage \
+                         of its sites by itself (isSitesStorageLimitAutomatic in 'spo admin settings \
+                         get')"
+                            .to_owned(),
+                    );
+                }
+                (judge(&sent.answer, &wrong), after)
+            }
+        };
+        let now = |name: &str| {
+            if after.is_null() {
+                String::new()
+            } else {
+                word(&after[name])
+            }
+        };
+        let fields = vec![
+            ("Site", address),
+            ("Sharing outside", now("sharing")),
+            ("Lock", now("lockState")),
+            ("Storage limit", now("storageLimitMegabytes")),
+            ("Storage warning", now("storageWarningMegabytes")),
+        ];
+        let result = json!({"before": before, "after": after});
+        safety::report(env, self.options, sent, &check, Some(result), fields)
+    }
+
+    async fn create(
+        &self,
+        env: &mut Env,
+        typed: &Typed,
+        owner: Option<String>,
+        args: &SiteCreateArgs,
+    ) -> Result<Outcome> {
+        let session = self.session;
+        let place = super::site::place(session, typed)?;
+        let segments: Vec<&str> = place.path.segments().collect();
+        let known = matches!(segments.as_slice(), ["sites" | "teams", name] if !name.is_empty());
+        if place.resource != Resource::Tenant || !known {
+            return refuse(
+                "a new site is at /sites/<name> or /teams/<name> of the tenant's own host",
+            );
+        }
+        let owner = match owner {
+            Some(owner) => owner,
+            None if session.credential.is_app() => {
+                return refuse("an app cannot own a site. Name somebody with --owner")
+            }
+            None => session.account.email.clone(),
+        };
+        let address = place.address(session.hosts()?);
+        free(env, session, &address).await?;
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: SITE_CREATE.command,
+                route: WriteRoute::CreateSite,
+                body: json!({"request": {
+                    "Title": args.title,
+                    "Url": address,
+                    "Lcid": args.language,
+                    "ShareByEmailEnabled": false,
+                    "WebTemplate": args.template.name(),
+                    "Owner": owner,
+                }}),
+                if_match: None,
+                version: None,
+                content: None,
+                effects: vec![
+                    format!("Creates the site \"{}\" at {address}", args.title),
+                    format!("Its owner is {owner}"),
+                    "Its sharing starts as the tenant sets it for new sites".to_owned(),
+                    format!("To undo it: spo admin site delete {address}"),
+                ],
+                warnings: Vec::new(),
+                preflight: vec!["neither a site nor a deleted site has that address".to_owned()],
+            },
+        )?;
+        let again = async |env: &mut Env| free(env, session, &address).await;
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        // 3 is a failure (Docs), with HTTP 200 and no address (Observed).
+        let said = match &sent.answer {
+            WriteAnswer::Accepted(value) => value.clone(),
+            WriteAnswer::Unclear(_) => Value::Null,
+        };
+        let failed = said["SiteStatus"].as_i64() == Some(3);
+        let found = if failed {
+            find(env, session, &address).await
+        } else {
+            appear(env, session, &address).await
+        };
+        let check = match &found {
+            Err(error) => not_read(&sent.answer, error),
+            Ok(None) if failed => Check::Different(
+                "SharePoint answered that it could not make the site, and it is not there".into(),
+            ),
+            Ok(None) => judge(&sent.answer, &["the site is not there yet".to_owned()]),
+            Ok(Some((id, site))) => {
+                let owned = text(site, &["OwnerLoginName"]).is_some_and(|login| {
+                    let ending = format!("|{}", owner.to_lowercase());
+                    login.to_lowercase().ends_with(&ending)
+                });
+                let language = text(site, &["Lcid"])
+                    .or_else(|| site["Lcid"].as_u64().map(|number| number.to_string()))
+                    .is_some_and(|number| number == args.language.to_string());
+                let (site, _) = site_json(site);
+                let mut wrong = Vec::new();
+                if !owned {
+                    wrong.push(format!("its owner is {}", word(&site["owner"])));
+                }
+                if !language {
+                    wrong.push("it is in another language".to_owned());
+                }
+                if site["status"] != "Active" {
+                    wrong.push(NOT_READY.to_owned());
+                }
+                let same_id = text(&said, &["SiteId"])
+                    .and_then(|said| Uuid::parse_str(&said).ok())
+                    .is_some_and(|said| said == *id);
+                if !same_id && matches!(sent.answer, WriteAnswer::Accepted(_)) {
+                    wrong.push("the site there may be another one than it made".to_owned());
+                }
+                for (name, asked) in [
+                    ("title", args.title.as_str()),
+                    ("template", args.template.name()),
+                ] {
+                    if text(&site, &[name]).as_deref() != Some(asked) {
+                        wrong.push(format!("its {name} is {}", word(&site[name])));
+                    }
+                }
+                judge(&sent.answer, &wrong)
+            }
+        };
+        let shown = match &found {
+            Ok(Some((_, site))) => site_json(site).0,
+            _ => Value::Null,
+        };
+        let now = |name: &str| text(&shown, &[name]).unwrap_or_default();
+        let fields = vec![
+            ("Site", address),
+            ("Title", now("title")),
+            ("Id", now("id")),
+            ("Template", now("template")),
+            ("Owner", now("owner")),
+            ("Sharing outside", now("sharing")),
+        ];
+        safety::report(env, self.options, sent, &check, Some(shown), fields)
+    }
+
+    async fn delete_site(&self, env: &mut Env, typed: &Typed) -> Result<Outcome> {
+        let session = self.session;
+        let place = super::site::place(session, typed)?;
+        let address = place.address(session.hosts()?);
+        if place.resource != Resource::Tenant || place.path.is_root() {
+            return refuse("spo does not delete the root site or a OneDrive");
+        }
+        let (id, site) = look(env, session, typed).await?;
+        let (shown, _) = site_json(&site);
+        let plain = |site: &Value| -> Result<()> {
+            // Zeros mean "no group". Nothing at all does not.
+            let text_of_id = site["GroupId"].as_str().is_some_and(|id| !id.is_empty());
+            let (site, odd) = site_json(site);
+            // Nothing is taken for "no group" that could not be read.
+            let known = ["teamsConnected", "teamsChannelConnected", "isHubSite"];
+            let told = text_of_id && known.iter().all(|name| !site[*name].is_null());
+            if !odd.is_empty() || !told {
+                return refuse(
+                    "SharePoint did not say clearly whether the site belongs to a group, a team or \
+                     a hub",
+                );
+            }
+            if !site["groupId"].is_null()
+                || site["teamsConnected"] == true
+                || site["teamsChannelConnected"] == true
+            {
+                return refuse(
+                    "the site belongs to a Microsoft 365 group or a team, which has more than the \
+                     site: a mailbox, a calendar, its people. Delete the group where it is managed, \
+                     and its site goes with it",
+                );
+            }
+            if site["isHubSite"] == true {
+                return refuse(
+                    "the site is a hub, and other sites may depend on it. End the hub in the \
+                     SharePoint admin center first",
+                );
+            }
+            Ok(())
+        };
+        plain(&site)?;
+        unlocked(&shown, "deletes no locked site")?;
+        let title = text(&shown, &["title"]).unwrap_or_default();
+        let used = word(&shown["storageUsedMegabytes"]);
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: SITE_DELETE.command,
+                route: WriteRoute::DeleteSite,
+                body: json!({"siteUrl": address}),
+                if_match: None,
+                version: Some(stand_in(&json!([
+                    id.to_string(),
+                    shown["title"],
+                    shown["lastContentModified"]
+                ]))),
+                content: None,
+                effects: vec![
+                    format!("Deletes the site \"{title}\" at {address}, for everybody"),
+                    format!("With everything in it: {used} MB, and its subsites"),
+                    "It is not connected to a Microsoft 365 group, so no group is touched"
+                        .to_owned(),
+                    "Deleted sites are kept for 93 days".to_owned(),
+                    format!("To undo it: spo admin deleted-site restore {address}"),
+                ],
+                warnings: (site["HasHolds"] == true)
+                    .then(|| {
+                        "something holds the content of the site, such as a retention policy. \
+                         SharePoint should then refuse to delete it"
+                            .to_owned()
+                    })
+                    .into_iter()
+                    .collect(),
+                preflight: vec!["the site is there, and has no group, team or hub".to_owned()],
+            },
+        )?
+        .affects_everyone(&address);
+        let again = async |env: &mut Env| {
+            let (now, then) = look(env, session, typed).await.map_err(nothing_sent)?;
+            plain(&then)?;
+            let (then, _) = site_json(&then);
+            unlocked(&then, "deletes no locked site")?;
+            let same = ["title", "lastContentModified"]
+                .iter()
+                .all(|name| then[*name] == shown[*name]);
+            if now == id && same {
+                Ok(())
+            } else {
+                refuse(CHANGED)
+            }
+        };
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let there = find(env, session, &address).await;
+        let kept = deleted_at(env, session, &address).await;
+        let entry = kept.as_ref().ok().and_then(|(sites, _)| {
+            sites
+                .iter()
+                .find(|site| text(site, &["id"]).as_deref() == Some(&id.to_string()))
+                .cloned()
+        });
+        let check = match (&there, &kept) {
+            (Err(error), _) | (_, Err(error)) => not_read(&sent.answer, error),
+            (Ok(there), Ok(_)) => {
+                let mut wrong = Vec::new();
+                if there.is_some() {
+                    wrong.push("a site is still there".to_owned());
+                }
+                if entry.is_none() {
+                    wrong.push("it is not among the deleted sites".to_owned());
+                }
+                judge(&sent.answer, &wrong)
+            }
+        };
+        let entry = entry.unwrap_or_default();
+        let fields = vec![
+            ("Site", address.clone()),
+            ("Days left", word(&entry["daysRemaining"])),
+            ("Microsoft 365 group", "none".to_owned()),
+        ];
+        let result = json!({
+            "webUrl": address,
+            "id": id.to_string(),
+            "deletedSite": entry,
+            "group": {"id": null, "state": "none"},
+        });
+        safety::report(env, self.options, sent, &check, Some(result), fields)
+    }
+
+    async fn restore_site(&self, env: &mut Env, typed: &Typed) -> Result<Outcome> {
+        let session = self.session;
+        let address = super::site::place(session, typed)?.address(session.hosts()?);
+        let taken = |site: &Option<_>| -> Result<()> {
+            if site.is_some() {
+                return refuse("there is a site at that address now");
+            }
+            Ok(())
+        };
+        let (sites, short) = deleted_at(env, session, &address).await?;
+        let entry = match sites.as_slice() {
+            [one] => one.clone(),
+            [] => {
+                return refuse(&match short {
+                    Some(short) => {
+                        format!("no deleted site with that address was found, and {short}")
+                    }
+                    None => "there is no deleted site with that address. 'spo admin deleted-site \
+                             list' shows them"
+                        .to_owned(),
+                })
+            }
+            _ => return refuse(
+                "several deleted sites have that address, and spo cannot tell SharePoint which \
+                     one to bring back. Use the SharePoint admin center",
+            ),
+        };
+        let Some(id) = text(&entry, &["id"]) else {
+            return refuse("SharePoint did not give the id of the deleted site");
+        };
+        taken(&find(env, session, &address).await?)?;
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: SITE_RESTORE.command,
+                route: WriteRoute::RestoreSite,
+                body: json!({"siteUrl": address}),
+                if_match: None,
+                version: Some(stand_in(&json!([id, entry["deletedAt"]]))),
+                content: None,
+                effects: vec![
+                    format!("Brings back the site at {address}, with everything in it"),
+                    "Whoever had access when it was deleted has it again".to_owned(),
+                    "A Microsoft 365 group is not brought back with it".to_owned(),
+                    format!(
+                        "To undo it: spo admin site delete {address}. That refuses a site which \
+                         belongs to a group"
+                    ),
+                ],
+                // Only its address can be sent. Two should not be able to have
+                // the same: SharePoint makes no site where a deleted one was.
+                warnings: short
+                    .iter()
+                    .map(|short| format!("another deleted site may have that address: {short}"))
+                    .collect(),
+                preflight: vec![
+                    format!("it was deleted at {}", word(&entry["deletedAt"])),
+                    "no site has that address now".to_owned(),
+                ],
+            },
+        )?;
+        let again = async |env: &mut Env| {
+            let (sites, _) = deleted_at(env, session, &address)
+                .await
+                .map_err(nothing_sent)?;
+            taken(&find(env, session, &address).await.map_err(nothing_sent)?)?;
+            match sites.as_slice() {
+                [one] if one["id"] == entry["id"] && one["deletedAt"] == entry["deletedAt"] => {
+                    Ok(())
+                }
+                _ => refuse("the deleted site has changed since the plan was made"),
+            }
+        };
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let found = appear(env, session, &address).await;
+        let check = match &found {
+            Err(error) => not_read(&sent.answer, error),
+            Ok(None) => judge(&sent.answer, &["the site is not there yet".to_owned()]),
+            Ok(Some((now, _))) if now.to_string() != id => {
+                judge(&sent.answer, &["another site is there".to_owned()])
+            }
+            Ok(Some((_, site))) if text(site, &["Status"]).as_deref() != Some("Active") => {
+                judge(&sent.answer, &[NOT_READY.to_owned()])
+            }
+            Ok(Some(_)) => judge(&sent.answer, &[]),
+        };
+        let shown = match &found {
+            Ok(Some((_, site))) => site_json(site).0,
+            _ => Value::Null,
+        };
+        // The site and its group are two things (m365#3186).
+        let group = text(&shown, &["groupId"]);
+        let state = match (&group, shown.is_null()) {
+            (_, true) => "not known",
+            (None, _) => "none",
+            (Some(_), _) => "not checked",
+        };
+        let fields = vec![
+            ("Site", address),
+            ("Title", text(&shown, &["title"]).unwrap_or_default()),
+            ("Id", text(&shown, &["id"]).unwrap_or_default()),
+            (
+                "Microsoft 365 group",
+                match &group {
+                    Some(group) => format!(
+                        "{group}, not checked: a deleted group is restored in Microsoft Entra, \
+                         within 30 days"
+                    ),
+                    None => state.to_owned(),
+                },
+            ),
+        ];
+        let result = json!({"site": shown, "group": {"id": group, "state": state}});
+        safety::report(env, self.options, sent, &check, Some(result), fields)
+    }
+
+    async fn settings(&self, env: &mut Env, settings: &[(&'static str, Value)]) -> Result<Outcome> {
+        let session = self.session;
+        let before = graph::tenant_settings(&session.transport, &mut env.stderr).await?;
+        let changes: Vec<&(&'static str, Value)> = settings
+            .iter()
+            .filter(|(name, value)| !same_setting(&before[*name], value))
+            .collect();
+        if changes.is_empty() {
+            return Err(SpoError::AlreadyExists(
+                "nothing was sent, because the tenant is set like that already".to_owned(),
+            ));
+        }
+        let body: Map<String, Value> = changes
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), value.clone()))
+            .collect();
+        let mut effects = vec!["Changes settings of the whole tenant".to_owned()];
+        effects.extend(
+            changes.iter().map(|(name, value)| {
+                format!("{name}: {} -> {}", word(&before[*name]), word(value))
+            }),
+        );
+        if changes.iter().all(|(name, _)| !before[*name].is_null()) {
+            let old: Vec<String> = changes
+                .iter()
+                .map(|(name, _)| {
+                    let value = match &before[*name] {
+                        Value::Array(items) if items.is_empty() => String::new(),
+                        Value::Array(items) => items.iter().map(word).collect::<Vec<_>>().join(","),
+                        value => word(value),
+                    };
+                    format!("--setting '{name}={}'", value.replace('\'', "'\\''"))
+                })
+                .collect();
+            effects.push(format!(
+                "To undo it: spo admin settings set {}",
+                old.join(" ")
+            ));
+        }
+        let mut warnings = Vec::new();
+        if changes.iter().any(|(name, _)| before[*name].is_null()) {
+            warnings.push("Microsoft Graph did not say what a setting is now".to_owned());
+        }
+        if let Some((_, value)) = changes
+            .iter()
+            .find(|(name, _)| *name == "sharingCapability")
+        {
+            warnings.push(
+                if value == "externalUserAndGuestSharing" {
+                    "links that open for anyone, without signing in, will be possible on sites that \
+                     allow them"
+                } else {
+                    "a site cannot allow more than the tenant. People outside the organisation may \
+                     lose the access that they have"
+                }
+                .to_owned(),
+            );
+        }
+        let state: Vec<Value> = changes
+            .iter()
+            .map(|(name, _)| before[*name].clone())
+            .collect();
+        // With their names: the body has them in another order.
+        let version: Vec<Value> = changes
+            .iter()
+            .map(|(name, _)| json!([name, before[*name]]))
+            .collect();
+        let names: Vec<&str> = changes.iter().map(|(name, _)| *name).collect();
+        let plan = WritePlan::new(
+            session,
+            PlanInput {
+                command: SETTINGS_SET.command,
+                route: WriteRoute::ChangeSettings,
+                body: Value::Object(body),
+                if_match: None,
+                version: Some(stand_in(&json!(version))),
+                content: None,
+                effects,
+                warnings,
+                preflight: vec!["the settings of the tenant were read".to_owned()],
+            },
+        )?
+        .affects_everyone(&names.join(" "));
+        let again = async |env: &mut Env| {
+            let now = graph::tenant_settings(&session.transport, &mut env.stderr)
+                .await
+                .map_err(|error| {
+                    error.context("nothing was sent, because the settings could not be read again")
+                })?;
+            if names
+                .iter()
+                .zip(&state)
+                .all(|(name, old)| now[*name] == *old)
+            {
+                Ok(())
+            } else {
+                refuse("the settings have changed since the plan was made. Run the command again")
+            }
+        };
+        let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
+            .await?
+        {
+            Progress::Done(outcome) => return Ok(outcome),
+            Progress::Sent(sent) => sent,
+        };
+        let after = graph::tenant_settings(&session.transport, &mut env.stderr).await;
+        let check = match &after {
+            Err(error) => not_read(&sent.answer, error),
+            Ok(after) => {
+                let wrong: Vec<String> = changes
+                    .iter()
+                    .filter(|(name, value)| !same_setting(&after[*name], value))
+                    .map(|(name, _)| format!("{name} is {}", word(&after[*name])))
+                    .collect();
+                judge(&sent.answer, &wrong)
+            }
+        };
+        let pick = |all: &Value| -> Value {
+            names
+                .iter()
+                .map(|name| ((*name).to_owned(), all[*name].clone()))
+                .collect::<Map<_, _>>()
+                .into()
+        };
+        let after = after.map_or(Value::Null, |after| pick(&after));
+        let mut fields = Vec::new();
+        for name in &names {
+            if !after.is_null() {
+                fields.push((*name, word(&after[*name])));
+            }
+        }
+        let result = json!({"before": pick(&before), "after": after});
+        safety::report(env, self.options, sent, &check, Some(result), fields)
+    }
+}
+
+/// Whether a setting has a value. SharePoint may give a list in another
+/// order (Assumption).
+fn same_setting(now: &Value, wanted: &Value) -> bool {
+    match (now, wanted) {
+        (Value::Array(now), Value::Array(wanted)) => {
+            let set = |all: &[Value]| all.iter().map(word).collect::<BTreeSet<_>>();
+            now.len() == wanted.len() && set(now) == set(wanted)
+        }
+        (now, wanted) => now == wanted,
+    }
+}
+
+/// The command that gives a site the values it had.
+fn undo(address: &str, changes: &[(&'static str, &'static str, Value)], site: &Value) -> String {
+    let mut command = format!("spo admin site set {address}");
+    for (name, property, _) in changes {
+        let old = &site[*property];
+        let number = old.as_i64().or_else(|| old.as_str()?.parse().ok());
+        let word = |options: &[(&'static str, bool)]| {
+            options
+                .iter()
+                .find(|(_, is)| *is)
+                .map(|(word, _)| (*word).to_owned())
+        };
+        let (option, value) = match *name {
+            "sharing" => (
+                "--sharing",
+                word(&[
+                    ("nobody", number == Some(0)),
+                    ("guests", number == Some(1)),
+                    ("anyone", number == Some(2)),
+                    ("existing-guests", number == Some(3)),
+                ]),
+            ),
+            "lockState" => (
+                "--lock",
+                word(&[
+                    ("none", old == "Unlock"),
+                    ("read-only", old == "ReadOnly"),
+                    ("no-access", old == "NoAccess"),
+                ]),
+            ),
+            "storageLimitMegabytes" => ("--storage-limit-mb", number.map(|n| n.to_string())),
+            _ => ("--storage-warning-mb", number.map(|n| n.to_string())),
+        };
+        match value {
+            Some(value) => command.push_str(&format!(" {option} {value}")),
+            None => return "in the SharePoint admin center".to_owned(),
+        }
+    }
+    command
+}
+
+/// Refuses an address that a site or a deleted site has.
+async fn free(env: &mut Env, session: &Session, address: &str) -> Result<()> {
+    if find(env, session, address).await?.is_some() {
+        return Err(SpoError::AlreadyExists(
+            "nothing was sent, because a site has that address already".to_owned(),
+        ));
+    }
+    let (deleted, short) = deleted_at(env, session, address).await?;
+    if !deleted.is_empty() {
+        return refuse(
+            "a deleted site still has that address. Bring it back with 'spo admin deleted-site \
+             restore', or choose another address",
+        );
+    }
+    // SharePoint refuses it by itself then (Observed), so this is no danger.
+    if let Some(short) = short {
+        let line = format!("note: {short}, so a deleted site may have that address\n");
+        env.stderr.write_all(line.as_bytes())?;
+    }
+    Ok(())
+}
+
+/// A site, once SharePoint is done with an earlier change to it. It answers
+/// 503 to another change until then, for a few seconds (Observed).
+async fn settled(env: &mut Env, session: &Session, typed: &Typed) -> Result<(Uuid, Value)> {
+    let mut pause = Duration::from_secs(1);
+    loop {
+        let (id, site) = look(env, session, typed).await?;
+        let busy = text(&site, &["Status"]).as_deref() == Some("Updating");
+        if !busy || pause > Duration::from_secs(16) {
+            return Ok((id, site));
+        }
+        env.clock.sleep(pause).await;
+        pause *= 2;
+    }
+}
+
+/// Waits for a site to be there and active.
+async fn appear(env: &mut Env, session: &Session, address: &str) -> Result<Option<(Uuid, Value)>> {
+    let started = env.clock.elapsed();
+    let mut pause = Duration::from_secs(2);
+    loop {
+        let found = find(env, session, address).await?;
+        let active = found
+            .as_ref()
+            .is_some_and(|(_, site)| text(site, &["Status"]).as_deref() == Some("Active"));
+        let waited = env.clock.elapsed().saturating_sub(started);
+        if active || waited + pause > SITE_WAIT {
+            return Ok(found);
+        }
+        env.clock.sleep(pause).await;
+        pause = (pause * 2).min(Duration::from_secs(15));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_setting_takes_only_what_microsoft_names() {
+        let read = |setting: &str| {
+            SettingsSetArgs {
+                settings: vec![setting.to_owned()],
+            }
+            .check()
+            .map(|ready| match ready {
+                Ready::Settings(all) => all[0].1.clone(),
+                _ => Value::Null,
+            })
+        };
+        for (setting, value) in [
+            ("isLoopEnabled=true", json!(true)),
+            ("personalSiteDefaultStorageLimitInMB=1024", json!(1024)),
+            ("sharingCapability=disabled", json!("disabled")),
+            ("sharingAllowedDomainList=", json!([])),
+            (
+                "sharingAllowedDomainList=contoso.example, fabrikam.example",
+                json!(["contoso.example", "fabrikam.example"]),
+            ),
+        ] {
+            assert_eq!(read(setting).unwrap(), value, "{setting}");
+        }
+        for bad in [
+            "isLoopEnabled=yes",
+            "isLoopEnabled",
+            "personalSiteDefaultStorageLimitInMB=-1",
+            "sharingCapability=Disabled",
+            "sharingAllowedDomainList=a,,b",
+            "siteCreationDefaultManagedPath=",
+            "availableManagedPathsForSiteCreation=x",
+            "idleSessionSignOut=x",
+        ] {
+            assert!(read(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn what_goes_into_the_xml_cannot_leave_its_place() {
+        let body = set_site_admin(
+            "https://contoso.sharepoint.com/sites/a&b",
+            "x</Parameter>",
+            true,
+        );
+        let body = body.unwrap();
+        assert!(body.contains(">https://contoso.sharepoint.com/sites/a&amp;b</Parameter>"));
+        assert!(body.contains(">x&lt;/Parameter&gt;</Parameter>"));
+        assert!(set_site_admin("x", "a\nb", true).is_err());
+    }
+}

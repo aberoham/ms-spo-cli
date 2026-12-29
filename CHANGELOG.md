@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+An administrator can now change sites and the tenant. Each of these has worked on a tenant made for tests, signed in as an
+app with a certificate. None has been tried yet by a person who is signed in.
+
+- `admin site admin add` and `remove` change one administrator of a site and leave the others alone. `--me` is for an
+  administrator of the tenant who cannot open a site, and a refusal now names it.
+- `admin site set` changes who outside can be given access, the lock, and the storage limit of a site.
+- `admin site create` makes a communication site or a team site without a group, `admin site delete` deletes a site, and
+  `admin deleted-site restore` brings it back within 93 days. Sites of a Microsoft 365 group or a team, hubs, locked
+  sites, OneDrive sites and the root site are not deleted.
+- `admin settings set` changes settings of the tenant.
+- `admin app-grant add`, `list` and `remove` say which apps with the permission `Sites.Selected` may use a site.
+- What everybody on a site or in the tenant can feel, that is `admin site set`, `admin site delete` and `admin settings
+  set`, is approved by typing the address of the site or the names of the settings. `--yes` alone is refused with
+  `DigestRequired`: add `--expect-digest`.
+- `doctor --site` no longer says that a lock on that site stops a command which does not work in it.
+
 Tried on a tenant made for tests, and it worked: `access show` on a team site, `access grant`, `access revoke`,
 `access break-inheritance` and `access restore-inheritance`, `group member add` and `remove`, links for anyone,
 for somebody else and for several people, signing in with a certificate, `file copy` to another site, currency

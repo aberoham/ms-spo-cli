@@ -62,12 +62,13 @@ const SCANNED_FILES: &[&str] = &[
     "SECURITY.md",
 ];
 
-/// Microsoft constants that may appear: the zero role id, and the ids of
-/// the Microsoft Graph and SharePoint Online applications.
+/// Microsoft constants that may appear: the zero role id, the ids of the
+/// Microsoft Graph and SharePoint Online applications, and a class.
 const ALLOWED_GUIDS: &[&str] = &[
     "00000000-0000-0000-0000-000000000000", // default application role
     "00000003-0000-0000-c000-000000000000", // Microsoft Graph application
     "00000003-0000-0ff1-ce00-000000000000", // Office 365 SharePoint Online application
+    "268004ae-ef6b-4e9b-8425-127220d84719", // The class `Tenant` in SharePoint's client protocol
 ];
 
 /// Domains of Teams thread identifiers, which look like addresses but name
@@ -822,6 +823,8 @@ fn url_allowed(url: &str) -> bool {
                 || (segments.len() == 1 && is_scope_segment(&segments[0]))
         }
         "login.microsoftonline.com" | "learn.microsoft.com" | "aka.ms" => true,
+        // Names of XML formats.
+        "schemas.microsoft.com" => true,
         "github.com" => {
             first("aberoham")
                 || CITED_REPOSITORIES

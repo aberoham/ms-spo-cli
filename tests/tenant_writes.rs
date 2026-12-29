@@ -1,0 +1,714 @@
+//! The `admin` commands that change a site or the tenant, whole, against mock
+//! hosts. `tests/recordings/tenant.json` has what a real tenant answered;
+//! here is what it does not do when asked.
+
+mod support;
+
+use std::sync::Arc;
+
+use ms_spo_cli::env::ScriptedInput;
+use ms_spo_cli::token::Access;
+use serde_json::{json, Value};
+use support::*;
+use wiremock::matchers::{body_json, body_string_contains, method};
+use wiremock::{Mock, ResponseTemplate};
+
+const SITE: &str = "/sites/finance";
+const ID: &str = "00000000-0000-4000-8000-000000000021";
+const GROUP: &str = "00000000-0000-4000-8000-000000000022";
+const NO_ID: &str = "00000000-0000-0000-0000-000000000000";
+const SAM: &str = "i:0#.f|membership|sam@contoso.example";
+const XML: &str = "/_vti_bin/client.svc/ProcessQuery";
+const SETTINGS: &str = "/v1.0/admin/sharepoint/settings";
+
+fn address() -> String {
+    format!("https://{TENANT}{SITE}")
+}
+
+fn function(name: &str) -> String {
+    format!("/_api/SPO.Tenant/{name}")
+}
+
+/// The site, with some properties changed.
+fn site(changes: &Value) -> ResponseTemplate {
+    let mut site = json!({
+        "SiteId": ID, "Url": address(), "Lcid": "1033", "Title": "Finance", "Template": "STS#3", "Status": "Active",
+        "LockState": "Unlock", "SharingCapability": 1, "StorageMaximumLevel": "1024",
+        "StorageWarningLevel": "900", "StorageUsage": "12", "GroupId": NO_ID, "HubSiteId": NO_ID,
+        "IsHubSite": false, "IsTeamsConnected": false, "IsTeamsChannelConnected": false,
+        "OwnerLoginName": format!("i:0#.f|membership|{ALEX}"),
+        "LastContentModifiedDate": "2026-01-01T00:00:00Z",
+    });
+    for (name, value) in changes.as_object().unwrap() {
+        site[name] = value.clone();
+    }
+    json_response(200, site)
+}
+
+fn no_site() -> ResponseTemplate {
+    sharepoint_error(
+        500,
+        "-1, Microsoft.Online.SharePoint.Common.SpoNoSiteException",
+    )
+}
+
+fn list(items: &[Value]) -> ResponseTemplate {
+    json_response(200, json!({ "value": items }))
+}
+
+fn admin(login: &str) -> Value {
+    json!({"loginName": login, "name": "Somebody", "email": "", "userPrincipalName": ""})
+}
+
+fn alex() -> String {
+    format!("i:0#.f|membership|{ALEX}")
+}
+
+fn deleted(id: &str) -> Value {
+    json!({"SiteId": id, "Url": address(), "Status": "Recycled", "DaysRemaining": 92,
+           "DeletionTime": "2026-01-02T00:00:00"})
+}
+
+/// Lets a run send `verb` to `target`, with this body, and answers in turn.
+/// The last answer is given for good.
+async fn answers(
+    harness: &Harness,
+    verb: &str,
+    host: &str,
+    target: &str,
+    body: &Value,
+    all: Vec<ResponseTemplate>,
+) {
+    harness
+        .writes
+        .lock()
+        .unwrap()
+        .push((host.to_owned(), target.to_owned()));
+    let last = all.len() - 1;
+    for (number, answer) in all.into_iter().enumerate() {
+        let mock = Mock::given(method(verb)).and(Exactly(target.to_owned()));
+        let mock = if body.is_null() {
+            mock
+        } else {
+            mock.and(body_json(body))
+        };
+        let mock = mock.respond_with(answer);
+        let server = harness.server(host);
+        if number == last {
+            mock.mount(server).await;
+        } else {
+            mock.up_to_n_times(1).mount(server).await;
+        }
+    }
+}
+
+async fn sites(harness: &Harness, all: Vec<ResponseTemplate>) {
+    let body = json!({"url": address(), "includeDetail": true});
+    let target = function("GetSitePropertiesByUrl");
+    answers(harness, "POST", ADMIN, &target, &body, all).await;
+}
+
+async fn bin(harness: &Harness, all: Vec<ResponseTemplate>) {
+    let target = function("GetDeletedSitePropertiesFromSharePoint");
+    answers(
+        harness,
+        "POST",
+        ADMIN,
+        &target,
+        &json!({"startIndex": "0"}),
+        all,
+    )
+    .await;
+}
+
+/// How often this was sent.
+async fn times(harness: &Harness, host: &str, verb: &str, target: &str) -> usize {
+    let all = harness.server(host).received_requests().await.unwrap();
+    all.iter()
+        .filter(|one| one.method.as_str() == verb && sent(one) == target)
+        .count()
+}
+
+/// The digest of the plan, as a dry run shows it.
+async fn digest(harness: &Harness, args: &[&str]) -> String {
+    let run = harness
+        .run(&[args, &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let plan = run.json()["results"]["plan"].clone();
+    assert!(plan["typeToApprove"].is_string(), "{plan:#}");
+    plan["digest"].as_str().unwrap().to_owned()
+}
+
+fn client_answer(error: &Value) -> ResponseTemplate {
+    json_response(
+        200,
+        json!([{"SchemaVersion": "15.0.0.0", "ErrorInfo": error}, 2, {"IsNull": false}]),
+    )
+}
+
+#[tokio::test]
+async fn an_administrator_is_added_alone_and_the_others_are_looked_at() {
+    let fine = || client_answer(&Value::Null);
+    let error = |code: i64| {
+        client_answer(
+            &json!({"ErrorCode": code, "ErrorTypeName": "Microsoft.SharePoint.SPException",
+                              "ErrorMessage": "No."}),
+        )
+    };
+    let both = [admin(&alex()), admin(SAM)];
+    for (answer, after, exit, check) in [
+        (fine(), &both[..], 0, "verified"),
+        (fine(), &both[..1], 4, "different"),
+        // Sam is there, and Alex is gone.
+        (fine(), &both[1..], 4, "different"),
+        // An error that nobody has seen: it may have been done.
+        (error(-1), &both[..], 4, "unverified"),
+        // Known, but nobody knows that it comes before the change.
+        (error(-2147024860), &both[..], 4, "unverified"),
+        (ResponseTemplate::new(503), &both[..1], 4, "unverified"),
+        (json_response(200, json!({})), &both[..], 4, "unverified"),
+        (error(-2130575276), &both[..1], 1, "PersonNotFound"),
+        (error(-2147024684), &both[..1], 1, "SiteLocked"),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({}))]).await;
+        let before = || list(&both[..1]);
+        let target = function("GetSiteAdministrators");
+        let body = json!({"siteId": ID});
+        let all = vec![before(), before(), list(after)];
+        answers(&harness, "POST", ADMIN, &target, &body, all).await;
+        let expected = format!(
+            "<Parameter Type=\"String\">{}</Parameter><Parameter Type=\"String\">{SAM}</Parameter>\
+             <Parameter Type=\"Boolean\">true</Parameter>",
+            address()
+        );
+        harness
+            .writes
+            .lock()
+            .unwrap()
+            .push((ADMIN.to_owned(), XML.to_owned()));
+        Mock::given(method("POST"))
+            .and(Exactly(XML.to_owned()))
+            .and(body_string_contains(expected))
+            .respond_with(answer)
+            .expect(1)
+            .mount(harness.server(ADMIN))
+            .await;
+        let args = [
+            "admin",
+            "site",
+            "admin",
+            "add",
+            SITE,
+            "sam@contoso.example",
+            "--yes",
+            "--json",
+        ];
+        let run = harness.run(&args).await.expect(exit).json();
+        if exit == 1 {
+            assert_eq!(run["error"]["code"], check);
+        } else {
+            assert_eq!(run["results"]["check"], check, "{run:#}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_last_administrator_stays_and_me_is_whoever_is_signed_in() {
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let target = function("GetSiteAdministrators");
+    let all = vec![list(&[admin(&alex())]), list(&[admin(SAM)])];
+    answers(
+        &harness,
+        "POST",
+        ADMIN,
+        &target,
+        &json!({"siteId": ID}),
+        all,
+    )
+    .await;
+    let run = harness
+        .run(&["admin", "site", "admin", "remove", SITE, "--me", "--yes"])
+        .await
+        .expect(1);
+    assert!(run.stderr().contains("only administrator"));
+    let args = [
+        "admin",
+        "site",
+        "admin",
+        "add",
+        SITE,
+        "--me",
+        "--dry-run",
+        "--json",
+    ];
+    let plan = harness.run(&args).await.expect(0).json()["results"]["plan"].clone();
+    assert!(plan["body"].as_str().unwrap().contains(&alex()));
+    let effects = plan["effects"].to_string();
+    let undo = format!("spo admin site admin remove {} '{}'", address(), alex());
+    assert!(effects.contains(&undo), "{effects}");
+}
+
+/// What everybody can feel needs more than `y` or `--yes`.
+#[tokio::test]
+async fn what_affects_a_whole_site_needs_its_address_or_the_digest() {
+    let args = ["admin", "site", "set", SITE, "--lock", "read-only"];
+    let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+    let locked = || site(&json!({"LockState": "ReadOnly"}));
+    let ready = async || {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let body = json!({"LockState": "ReadOnly"});
+        let done = vec![ResponseTemplate::new(204)];
+        answers(&harness, "PATCH", ADMIN, &target, &body, done).await;
+        harness
+    };
+
+    let harness = ready().await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let run = harness
+        .run(&[&args[..], &["--yes", "--json"]].concat())
+        .await
+        .expect(3);
+    assert_eq!(run.json()["error"]["code"], "DigestRequired");
+    for typed in ["y", "yes", "/sites/finance", ""] {
+        let input = Arc::new(ScriptedInput::new(&[typed]));
+        let run = harness
+            .run_with(&args, |env, _| {
+                env.input = input;
+                env.stdin_is_terminal = true;
+                env.stderr_is_terminal = true;
+            })
+            .await
+            .expect(3);
+        assert!(run
+            .stderr()
+            .contains(&format!("Type {} to apply", address())));
+    }
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+
+    // The address, or the digest with --yes. The site is read for the plan,
+    // again before the request, and after it.
+    let known = digest(&harness, &args).await;
+    for typed in [true, false] {
+        let harness = ready().await;
+        let now = || site(&json!({}));
+        sites(&harness, vec![now(), now(), locked()]).await;
+        let input = Arc::new(ScriptedInput::new(&[address().as_str()]));
+        let with = ["--yes", "--expect-digest", known.as_str()];
+        let all = if typed {
+            args.to_vec()
+        } else {
+            [&args[..], &with].concat()
+        };
+        harness
+            .run_with(&all, |env, _| {
+                env.input = input;
+                env.stdin_is_terminal = typed;
+                env.stderr_is_terminal = typed;
+            })
+            .await
+            .expect(0);
+        assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 1);
+    }
+
+    // Somebody changed it between the plan and the request.
+    let harness = ready().await;
+    let moved = site(&json!({"LockState": "NoAccess"}));
+    sites(&harness, vec![site(&json!({})), moved]).await;
+    let with = ["--yes", "--expect-digest", known.as_str()];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(1);
+    assert!(run.stderr().contains("changed since the plan"));
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+}
+
+#[tokio::test]
+async fn a_busy_site_is_waited_for_and_an_ignored_limit_is_reported() {
+    let args = ["admin", "site", "set", SITE, "--storage-limit-mb", "2048"];
+    let harness = Harness::signed_in(Access::Admin).await;
+    let busy = || site(&json!({"Status": "Updating"}));
+    let all = vec![busy(), busy(), site(&json!({}))];
+    sites(&harness, all).await;
+    let known = digest(&harness, &args).await;
+    // As text, because SharePoint refuses a number there.
+    let body = json!({"StorageMaximumLevel": "2048"});
+    let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+    let done = vec![ResponseTemplate::new(204)];
+    answers(&harness, "PATCH", ADMIN, &target, &body, done).await;
+    let with = ["--yes", "--json", "--expect-digest", known.as_str()];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "different");
+    assert!(run.stdout().contains("isSitesStorageLimitAutomatic"));
+
+    let same = ["admin", "site", "set", SITE, "--sharing", "guests", "--yes"];
+    let run = harness.run(&same).await.expect(1);
+    assert!(run.stderr().contains("already"));
+}
+
+#[tokio::test]
+async fn a_new_site_is_the_one_that_was_made() {
+    let made = |id: &str, status: u32| {
+        json_response(
+            200,
+            json!({"SiteId": id, "SiteStatus": status, "SiteUrl": address()}),
+        )
+    };
+    let there = || site(&json!({}));
+    let empty = || vec![list(&[])];
+    for (answer, before, after, bin_has, exit, check) in [
+        (
+            made(ID, 2),
+            no_site(),
+            vec![no_site(), there()],
+            empty(),
+            0,
+            "verified",
+        ),
+        // SharePoint gives the site that is there if the address is taken.
+        (
+            made(GROUP, 2),
+            no_site(),
+            vec![there()],
+            empty(),
+            4,
+            "different",
+        ),
+        // Somebody else's, in another language, or never ready.
+        (
+            made(ID, 2),
+            no_site(),
+            vec![site(&json!({"OwnerLoginName": SAM}))],
+            empty(),
+            4,
+            "different",
+        ),
+        (
+            made(ID, 2),
+            no_site(),
+            vec![site(&json!({"Lcid": "1031"}))],
+            empty(),
+            4,
+            "different",
+        ),
+        (
+            made(ID, 2),
+            no_site(),
+            vec![site(&json!({"Status": "Creating"}))],
+            empty(),
+            4,
+            "different",
+        ),
+        (
+            made("", 3),
+            no_site(),
+            vec![no_site()],
+            empty(),
+            4,
+            "different",
+        ),
+        (
+            ResponseTemplate::new(500),
+            no_site(),
+            vec![there()],
+            empty(),
+            4,
+            "unverified",
+        ),
+        (
+            made(ID, 2),
+            there(),
+            vec![there()],
+            empty(),
+            1,
+            "AlreadyExists",
+        ),
+        (
+            made(ID, 2),
+            no_site(),
+            vec![no_site()],
+            vec![list(&[deleted(ID)])],
+            1,
+            "",
+        ),
+        // Whether it is taken could not be told.
+        (
+            made(ID, 2),
+            sharepoint_error(403, "-1, X"),
+            vec![there()],
+            empty(),
+            1,
+            "AccessDenied",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let sent = usize::from(exit != 1);
+        if exit == 1 {
+            sites(&harness, vec![before]).await;
+        } else {
+            sites(&harness, [vec![before, no_site()], after].concat()).await;
+        }
+        bin(&harness, bin_has).await;
+        let body = json!({"request": {
+            "Title": "Finance", "Url": address(), "Lcid": 1033, "ShareByEmailEnabled": false,
+            "WebTemplate": "STS#3", "Owner": ALEX}});
+        let target = "/_api/SPSiteManager/create";
+        answers(&harness, "POST", TENANT, target, &body, vec![answer]).await;
+        let args = [
+            "admin",
+            "site",
+            "create",
+            SITE,
+            "--title",
+            "Finance",
+            "--template",
+            "team",
+            "--yes",
+            "--json",
+        ];
+        let run = harness.run(&args).await.expect(exit).json();
+        if exit != 1 {
+            assert_eq!(run["results"]["check"], check, "{run:#}");
+        } else if !check.is_empty() {
+            assert_eq!(run["error"]["code"], check);
+        }
+        assert_eq!(times(&harness, TENANT, "POST", target).await, sent);
+    }
+    for path in ["/", "/finance", "/sites/a/b"] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let args = ["admin", "site", "create", path, "--title", "x", "--yes"];
+        harness.run(&args).await.expect(1);
+    }
+}
+
+#[tokio::test]
+async fn only_a_plain_site_is_deleted_and_it_has_to_be_among_the_deleted_ones() {
+    let args = ["admin", "site", "delete", SITE];
+    for (property, value) in [
+        ("GroupId", json!(GROUP)),
+        ("IsTeamsConnected", json!(true)),
+        ("IsTeamsChannelConnected", json!(true)),
+        ("IsHubSite", json!(true)),
+        ("LockState", json!("ReadOnly")),
+        // Not said clearly.
+        ("GroupId", json!(7)),
+        ("GroupId", Value::Null),
+        ("IsHubSite", Value::Null),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({ property: value }))]).await;
+        let run = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+        assert!(run.expect(1).stderr().contains("nothing was sent"));
+    }
+
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let known = digest(&harness, &args).await;
+    for (after, bin_has, exit, check) in [
+        (no_site(), deleted(ID), 0, "verified"),
+        (no_site(), deleted(GROUP), 4, "different"),
+        (site(&json!({})), deleted(ID), 4, "different"),
+        (sharepoint_error(403, "-1, X"), deleted(ID), 4, "unverified"),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let now = || site(&json!({}));
+        sites(&harness, vec![now(), now(), after]).await;
+        bin(&harness, vec![list(&[bin_has])]).await;
+        let done = json_response(200, json!({"IsComplete": true, "HasTimedout": false}));
+        let target = function("RemoveSite");
+        let body = json!({"siteUrl": address()});
+        answers(&harness, "POST", ADMIN, &target, &body, vec![done]).await;
+        let with = ["--yes", "--json", "--expect-digest", known.as_str()];
+        let run = harness.run(&[&args[..], &with].concat()).await;
+        let run = run.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(run["results"]["result"]["group"]["state"], "none");
+        assert_eq!(times(&harness, ADMIN, "POST", &target).await, 1);
+    }
+}
+
+#[tokio::test]
+async fn a_restore_brings_back_the_site_that_was_deleted() {
+    for (back, exit, check) in [
+        (site(&json!({})), 0, "verified"),
+        (site(&json!({"SiteId": GROUP})), 4, "different"),
+        (site(&json!({"Status": "Updating"})), 4, "different"),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![no_site(), no_site(), no_site(), back]).await;
+        bin(&harness, vec![list(&[deleted(ID)])]).await;
+        let target = function("RestoreDeletedSite");
+        let body = json!({"siteUrl": address()});
+        let begun = json_response(200, json!({"IsComplete": false, "HasTimedout": false}));
+        answers(&harness, "POST", ADMIN, &target, &body, vec![begun]).await;
+        let args = ["admin", "deleted-site", "restore", SITE, "--yes", "--json"];
+        let run = harness.run(&args).await.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(times(&harness, ADMIN, "POST", &target).await, 1);
+    }
+    // None, two, or a site that took the address: nothing is sent.
+    for (bin_has, now) in [
+        (vec![], no_site()),
+        (vec![deleted(ID), deleted(GROUP)], no_site()),
+        (vec![deleted(ID)], site(&json!({}))),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![now]).await;
+        bin(&harness, vec![list(&bin_has)]).await;
+        let args = ["admin", "deleted-site", "restore", SITE, "--yes"];
+        harness.run(&args).await.expect(1);
+    }
+}
+
+#[tokio::test]
+async fn settings_of_the_tenant_are_changed_one_by_one() {
+    let args = [
+        "admin",
+        "settings",
+        "set",
+        "--setting",
+        "isLoopEnabled=false",
+        "--setting",
+        "sharingAllowedDomainList=contoso.example,fabrikam.example",
+        "--setting",
+        "sharingCapability=disabled",
+    ];
+    // The last one is so already, and is left out.
+    let settings = |on: bool, domains: &[&str]| {
+        json_response(
+            200,
+            json!({"isLoopEnabled": on, "sharingAllowedDomainList": domains,
+                   "sharingCapability": "disabled", "isMacSyncAppEnabled": true}),
+        )
+    };
+    let harness = Harness::signed_in(Access::Admin).await;
+    harness.on(GRAPH, SETTINGS, settings(true, &[])).await;
+    let run = harness
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await;
+    let plan = run.expect(0).json()["results"]["plan"].clone();
+    assert_eq!(
+        plan["typeToApprove"],
+        "isLoopEnabled sharingAllowedDomainList"
+    );
+    let undo = "--setting 'isLoopEnabled=true' --setting 'sharingAllowedDomainList='";
+    assert!(plan["effects"].to_string().contains(undo), "{plan:#}");
+    let known = plan["digest"].as_str().unwrap();
+    let domains = ["fabrikam.example", "contoso.example"];
+    for (after, exit, check) in [
+        // SharePoint may sort them.
+        (settings(false, &domains), 0, "verified"),
+        (settings(true, &domains), 4, "different"),
+        (graph_error(503, "serviceNotAvailable"), 4, "unverified"),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        harness.first(GRAPH, SETTINGS, 2, settings(true, &[])).await;
+        harness.on(GRAPH, SETTINGS, after).await;
+        let body = json!({"isLoopEnabled": false,
+                          "sharingAllowedDomainList": ["contoso.example", "fabrikam.example"]});
+        let done = vec![settings(false, &domains)];
+        answers(&harness, "PATCH", GRAPH, SETTINGS, &body, done).await;
+        let with = ["--yes", "--json", "--expect-digest", known];
+        let run = harness.run(&[&args[..], &with].concat()).await;
+        let run = run.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(times(&harness, GRAPH, "PATCH", SETTINGS).await, 1);
+    }
+}
+
+/// The digest covers which setting had which value, and not the values alone.
+#[tokio::test]
+async fn two_settings_that_swap_their_values_need_another_approval() {
+    let mut digests = Vec::new();
+    let (days, limit) = (
+        "deletedUserPersonalSiteRetentionPeriodInDays",
+        "siteCreationDefaultStorageLimitInMB",
+    );
+    for (first, second, old) in [(days, limit, [30, 60]), (limit, days, [60, 30])] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let now = json!({(days): old[0], (limit): old[1]});
+        harness.json(GRAPH, SETTINGS, now).await;
+        let (first, second) = (format!("{first}=90"), format!("{second}=90"));
+        let args = [
+            "admin",
+            "settings",
+            "set",
+            "--setting",
+            &first,
+            "--setting",
+            &second,
+        ];
+        digests.push(digest(&harness, &args).await);
+    }
+    assert_ne!(digests[0], digests[1]);
+}
+
+#[tokio::test]
+async fn an_app_gets_the_role_that_was_asked_for() {
+    let place = format!("/v1.0/sites/{TENANT}:{SITE}");
+    let grants = "/v1.0/sites/S1/permissions";
+    let grant = |role: &str| {
+        json!({"id": "P1", "roles": [role], "grantedToIdentitiesV2":
+               [{"application": {"id": GROUP, "displayName": "Reader"}}]})
+    };
+    let odd = json!({"id": "P2", "roles": ["read"], "grantedToIdentitiesV2": [{"user": {}}]});
+    let args = [
+        "admin",
+        "app-grant",
+        "add",
+        SITE,
+        "--app",
+        GROUP,
+        "--name",
+        "Reader",
+        "--role",
+        "read",
+        "--yes",
+        "--json",
+    ];
+    for (before, after, exit, check) in [
+        (vec![], vec![grant("read")], 0, "verified"),
+        (vec![], vec![grant("write")], 4, "different"),
+        (vec![], vec![], 4, "different"),
+        (vec![], vec![grant("read"), odd.clone()], 4, "unverified"),
+        (vec![grant("write")], vec![], 1, ""),
+        (vec![odd.clone()], vec![], 1, ""),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        harness
+            .json(GRAPH, &place, json!({"id": "S1", "webUrl": address()}))
+            .await;
+        harness.first(GRAPH, grants, 2, list(&before)).await;
+        harness.on(GRAPH, grants, list(&after)).await;
+        let body = json!({"roles": ["read"], "grantedToIdentities":
+                          [{"application": {"id": GROUP, "displayName": "Reader"}}]});
+        let done = vec![json_response(201, grant("read"))];
+        answers(&harness, "POST", GRAPH, grants, &body, done).await;
+        let run = harness.run(&args).await.expect(exit).json();
+        if exit != 1 {
+            assert_eq!(run["results"]["check"], check, "{run:#}");
+        }
+        let sent = usize::from(exit != 1);
+        assert_eq!(times(&harness, GRAPH, "POST", grants).await, sent);
+    }
+}
+
+/// R-30: a site and its group are two things, and both are told of.
+#[tokio::test]
+async fn r30_a_group_is_never_taken_for_a_part_of_its_site() {
+    let harness = Harness::signed_in(Access::Admin).await;
+    let back = site(&json!({"GroupId": GROUP}));
+    sites(&harness, vec![no_site(), no_site(), back]).await;
+    bin(&harness, vec![list(&[deleted(ID)])]).await;
+    let target = function("RestoreDeletedSite");
+    let body = json!({"siteUrl": address()});
+    let done = json_response(200, json!({"IsComplete": true}));
+    answers(&harness, "POST", ADMIN, &target, &body, vec![done]).await;
+    let args = ["admin", "deleted-site", "restore", SITE, "--yes", "--json"];
+    let result = harness.run(&args).await.expect(0).json()["results"]["result"].clone();
+    assert_eq!(result["site"]["id"], ID);
+    assert_eq!(
+        result["group"],
+        json!({"id": GROUP, "state": "not checked"})
+    );
+}

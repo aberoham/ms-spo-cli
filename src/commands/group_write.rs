@@ -128,6 +128,10 @@ impl Who {
         same_text(&member.login, &self.login)
     }
 
+    pub fn stands_for_a_person(&self) -> bool {
+        Self::is_person(&self.login)
+    }
+
     /// Whether it is one person: other claims stand for groups.
     fn is_person(login: &str) -> bool {
         login.to_lowercase().starts_with("i:")

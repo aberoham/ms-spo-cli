@@ -1084,35 +1084,6 @@ Needs:
 'spo doctor --for "access restore-inheritance"' checks these for your sign-in.
 ```
 
-## `spo admin settings get`
-
-Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention.
-
-With --all, show the settings that the SharePoint admin center's own interface sends instead, which are many more. SharePoint does not say whether they are all. Microsoft does not document that interface. Names and values are shown as SharePoint sends them, and they differ from Graph's: many choices are numbers there.
-
-| Option | |
-|---|---|
-| `--all` | Show the settings that the SharePoint admin center's own interface sends, and not Graph's few |
-
-```text
-Examples:
-  spo admin settings get
-  spo admin settings get --json --results-only
-  spo admin settings get --all
-
-Needs:
-  access level   admin-read
-  Graph          SharePointTenantSettings.Read.All
-  role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin settings get"' checks these for your sign-in.
-
-With --all it needs:
-  access level   admin-read
-  SharePoint     AllSites.FullControl
-  role           SharePoint Administrator or Global Reader
-'spo doctor --for "admin settings get --all"' checks these for your sign-in. Whether less would do is not known.
-```
-
 ## `spo admin site get`
 
 Show what the tenant administration keeps about a site: its owner, storage, sharing with people outside, lock, sensitivity label, group and hub. It asks the administration and not the site, so it should need no permission on the site itself.
@@ -1186,6 +1157,131 @@ An app that signs in as itself needs:
 'spo doctor --for "admin site list"' checks these for your sign-in. Whether less would do is not known.
 ```
 
+## `spo admin site admin add`
+
+Make one person or group an administrator of a site. They then have full control of everything in it. The others stay as they are.
+
+PERSON is the address that somebody signs in with, or a login name as 'spo admin site admins' shows it. --me names the account that you are signed in with: it is how an administrator of the tenant gets into a site that they cannot open. The plan has the command that undoes it.
+
+It uses the interface of Microsoft's older client libraries, because SharePoint's newer one can only replace all the administrators at once.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `<PERSON>` | The address that somebody signs in with, or a login name |
+| `--me` | The account that you are signed in with |
+
+```text
+Examples:
+  spo admin site admin add /sites/finance sam@contoso.example --dry-run
+  spo admin site admin add /sites/finance --me --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site admin add"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin site admin remove`
+
+Take one person or group away from the administrators of a site. The others stay as they are. They keep the access that they have in any other way. The last administrator of a site is never taken away.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `<PERSON>` | The address that somebody signs in with, or a login name |
+| `--me` | The account that you are signed in with |
+
+```text
+Examples:
+  spo admin site admin remove /sites/finance sam@contoso.example --dry-run
+  spo admin site admin remove /sites/finance --me --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site admin remove"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin site set`
+
+Change who outside the organisation can be given access to a site, close it to changes or to everybody, or limit its storage. Only what you name is changed, and the plan has the command that gives the old values back.
+
+It is felt by everybody who uses the site. So you type the address of the site to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
+A site cannot share more than the tenant allows. SharePoint takes no notice of a storage limit while the tenant manages storage by itself; the command then exits 4.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--sharing <SHARING>` | Who outside the organisation can be given access |
+| `--lock <LOCK>` | Close the site to changes or to everybody, or open it |
+| `--storage-limit-mb <MB>` | The most that the site may hold, in megabytes |
+| `--storage-warning-mb <MB>` | When its administrators are warned, in megabytes |
+
+```text
+Examples:
+  spo admin site set /sites/finance --sharing nobody --dry-run
+  spo admin site set /sites/finance --lock read-only
+  spo admin site set /sites/finance --lock none
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site set"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin site create`
+
+Make a communication site, or a team site without a Microsoft 365 group. The command waits for up to two minutes until the site is there.
+
+It stops if a site or a deleted site has the address already. Sites with a group are made by making the group, in Microsoft Teams or Microsoft Entra.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of the new site, such as /sites/finance |
+| `--title <TITLE>` | The name that people see |
+| `--template <TEMPLATE>` | What kind of site |
+| `--owner <PERSON>` | Who owns it: an address that somebody signs in with. Without it, you do; an app has to name somebody |
+| `--language <LCID>` | Its language, by Microsoft's number: 1033 is English. It cannot be changed later |
+
+```text
+Examples:
+  spo admin site create /sites/finance --title Finance --dry-run
+  spo admin site create /sites/finance --title Finance --template team --owner sam@contoso.example --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site create"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin site delete`
+
+Delete a site, with its files, lists and subsites. SharePoint keeps it for 93 days, and 'spo admin deleted-site restore' brings it back.
+
+You type the address of the site to approve it, and --yes works only together with --expect-digest and the digest of the plan. The root site, OneDrive sites, hubs, and sites that belong to a Microsoft 365 group or a team are refused.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+
+```text
+Examples:
+  spo admin site delete /sites/finance --dry-run
+  spo admin site delete /sites/finance
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site delete"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## `spo admin deleted-site list`
 
 List the deleted sites of the tenant that can still be restored, and for how many days. SharePoint sends no title and no owner for them.
@@ -1202,6 +1298,149 @@ Needs:
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator or Global Reader
 'spo doctor --for "admin deleted-site list"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin deleted-site restore`
+
+Bring a deleted site back to its old address, with everything in it. SharePoint keeps deleted sites for 93 days. No other site may have the address.
+
+A Microsoft 365 group is a separate thing and is not brought back with its site. If the site had one, the command shows the id of the group, which is restored in Microsoft Entra, within 30 days.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+
+```text
+Examples:
+  spo admin deleted-site restore /sites/finance --dry-run
+  spo admin deleted-site restore /sites/finance --yes
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin deleted-site restore"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin settings get`
+
+Show the tenant-wide SharePoint and OneDrive settings that Microsoft Graph offers: sharing, site creation, storage limits, sync and retention.
+
+With --all, show the settings that the SharePoint admin center's own interface sends instead, which are many more. SharePoint does not say whether they are all. Microsoft does not document that interface. Names and values are shown as SharePoint sends them, and they differ from Graph's: many choices are numbers there.
+
+| Option | |
+|---|---|
+| `--all` | Show the settings that the SharePoint admin center's own interface sends, and not Graph's few |
+
+```text
+Examples:
+  spo admin settings get
+  spo admin settings get --json --results-only
+  spo admin settings get --all
+
+Needs:
+  access level   admin-read
+  Graph          SharePointTenantSettings.Read.All
+  role           SharePoint Administrator or Global Reader
+'spo doctor --for "admin settings get"' checks these for your sign-in.
+
+With --all it needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator or Global Reader
+'spo doctor --for "admin settings get --all"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin settings set`
+
+Change one or more of the settings that 'spo admin settings get' shows without --all. Only what you name is changed, and the plan has the command that gives the old values back. A list takes its values with commas between them, and replaces the old list.
+
+It is felt by the whole tenant. So you type the names of the settings to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
+| Option | |
+|---|---|
+| `--setting <NAME=VALUE>` | A setting as 'spo admin settings get' names it, and its new value; can be repeated |
+
+```text
+Examples:
+  spo admin settings set --setting isLoopEnabled=false --dry-run
+  spo admin settings set --setting sharingDomainRestrictionMode=allowList \
+      --setting sharingAllowedDomainList=contoso.example,fabrikam.example
+
+Needs:
+  access level   admin
+  Graph          SharePointTenantSettings.ReadWrite.All
+  role           SharePoint Administrator
+'spo doctor --for "admin settings set"' checks these for your sign-in.
+```
+
+## `spo admin app-grant list`
+
+List the apps that were given a role on one site. An app whose permission is Sites.Selected can use only the sites that it has a role on.
+
+Apps with a permission for every site are not in this list. It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site |
+
+```text
+Examples:
+  spo admin app-grant list /sites/finance
+  spo admin app-grant list /sites/finance --json
+
+Needs:
+  access level   admin-read
+  Graph          Sites.FullControl.All
+  role           SharePoint Administrator
+'spo doctor --for "admin app-grant list"' checks these for your sign-in.
+```
+
+## `spo admin app-grant add`
+
+Give an app with the permission Sites.Selected a role on one site. The permission itself is given in Microsoft Entra, and without this role it opens nothing. An app that has a role on the site already is refused: remove that one first.
+
+It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site |
+| `--app <ID>` | The app's application (client) id |
+| `--name <NAME>` | The app's name, which the list will show. Nothing checks it |
+| `--role <ROLE>` | What the app may do on the site |
+
+```text
+Examples:
+  spo admin app-grant add /sites/finance --app 00000000-0000-4000-8000-000000000007 \
+      --name "Invoice reader" --role read --dry-run
+
+Needs:
+  access level   admin
+  Graph          Sites.FullControl.All
+  role           SharePoint Administrator
+'spo doctor --for "admin app-grant add"' checks these for your sign-in.
+```
+
+## `spo admin app-grant remove`
+
+Take away the role that an app has on one site. It then keeps only what other permissions give it.
+
+It needs Sites.FullControl.All, which the usual sign-in of a person does not have; an app that signs in with a certificate can have it.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site |
+| `--app <ID>` | The app's application (client) id |
+
+```text
+Examples:
+  spo admin app-grant remove /sites/finance --app 00000000-0000-4000-8000-000000000007 --yes
+
+Needs:
+  access level   admin
+  Graph          Sites.FullControl.All
+  role           SharePoint Administrator
+'spo doctor --for "admin app-grant remove"' checks these for your sign-in.
 ```
 
 ## Options for every command

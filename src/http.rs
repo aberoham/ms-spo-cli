@@ -35,7 +35,7 @@ use reqwest::header::{
     LOCATION, RETRY_AFTER,
 };
 use reqwest::Method;
-use serde_json::Value;
+use serde_json::{json, Value};
 use url::Url;
 
 use crate::env::Clock;
@@ -621,6 +621,9 @@ impl Transport {
         // A delete and a restore have none.
         let body: Option<Value> = match plan.body() {
             [] => None,
+            bytes if route.sends_xml() => {
+                Some(Value::String(String::from_utf8_lossy(bytes).into_owned()))
+            }
             bytes => Some(serde_json::from_slice(bytes)?),
         };
         let method = route.method();
@@ -639,7 +642,9 @@ impl Transport {
             .header(ACCEPT, accept_for(&url))
             .bearer_auth(token.expose())
             .body(plan.body().to_vec());
-        if body.is_some() {
+        if route.sends_xml() {
+            request = request.header(CONTENT_TYPE, "text/xml");
+        } else if body.is_some() {
             request = request.header(CONTENT_TYPE, "application/json");
         } else if method == "POST" {
             // SharePoint answers 411 to a `POST` without it (Observed).
@@ -710,6 +715,10 @@ impl Transport {
             400..=499 => return Err(SpoError::Api(Box::new(self.refusal(&host, &reply)))),
             200..=299 => {
                 let expected = route.success();
+                if route.sends_xml() && status == expected && cut.is_none() {
+                    let answer = self.client_answer(&host, reply)?;
+                    return Ok((plan, answer, None));
+                }
                 let monitor = if route.is_a_start() && status == expected {
                     self.monitor(&reply.headers, log)
                 } else {
@@ -744,6 +753,42 @@ impl Transport {
                 .await;
         }
         Ok((plan, WriteAnswer::Unclear(reason), None))
+    }
+
+    /// What the older client protocol says with HTTP 200: a list that starts
+    /// with an object, whose `ErrorInfo` is null if everything was done
+    /// (Observed). Only a code that is known to come before any change is a
+    /// refusal.
+    fn client_answer(&self, host: &str, reply: Reply) -> Result<WriteAnswer> {
+        let answer: Value = serde_json::from_slice(&reply.body).unwrap_or_default();
+        let Some(info) = answer.get(0).and_then(|first| first.get("ErrorInfo")) else {
+            return Ok(WriteAnswer::Unclear(format!(
+                "{host} answered in a form that this tool does not know"
+            )));
+        };
+        if info.is_null() {
+            return Ok(WriteAnswer::Accepted(answer));
+        }
+        let code = info["ErrorCode"].as_i64().unwrap_or_default();
+        let kind = info["ErrorTypeName"].as_str().unwrap_or_default();
+        let body = json!({"error": {
+            "code": format!("{code}, {kind}"),
+            "message": info["ErrorMessage"],
+        }});
+        let refusal = self.refusal(
+            host,
+            &Reply {
+                body: serde_json::to_vec(&body)?,
+                ..reply
+            },
+        );
+        match refusal.kind {
+            ErrorKind::PersonNotFound
+            | ErrorKind::SiteLocked
+            | ErrorKind::NotFoundOrHidden
+            | ErrorKind::AccessDenied => Err(SpoError::Api(Box::new(refusal))),
+            _ => Ok(WriteAnswer::Unclear(refusal.to_string())),
+        }
     }
 
     /// Where to ask how far a copy is, if that is on one of the tenant's own

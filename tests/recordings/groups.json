@@ -1203,7 +1203,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "contoso.sharepoint.com answered HTTP 404: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 07:04:48 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 404: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 07:57:59 GMT)",
     "status": 404
    }
   }
@@ -1247,7 +1247,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2146232832, Microsoft.SharePoint.SPException; the server said: Group cannot be found.; date: Tue, 29 Dec 2026 07:04:48 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2146232832, Microsoft.SharePoint.SPException; the server said: Group cannot be found.; date: Tue, 29 Dec 2026 07:57:59 GMT)",
     "status": 404
    }
   }

@@ -222,6 +222,16 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
 | `admin site list`, for an app | `read` | `Sites.Read.All` | – | – | – |
 | `admin deleted-site list` | `admin-read` | – | `AllSites.FullControl` | SharePoint Administrator or Global Reader | – |
+| `admin site admin add` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site admin remove` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site set` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site create` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site delete` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin deleted-site restore` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin settings set` | `admin` | `SharePointTenantSettings.ReadWrite.All` | – | SharePoint Administrator | – |
+| `admin app-grant list` | `admin-read` | `Sites.FullControl.All` | – | SharePoint Administrator | – |
+| `admin app-grant add` | `admin` | `Sites.FullControl.All` | – | SharePoint Administrator | – |
+| `admin app-grant remove` | `admin` | `Sites.FullControl.All` | – | SharePoint Administrator | – |
 <!-- needs:end -->
 
 The permission named is the least that is enough. A permission "for" a kind of target is needed besides, when
