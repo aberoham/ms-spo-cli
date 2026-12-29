@@ -4,7 +4,7 @@
 
 `folder create` creates a folder, `file upload` uploads a file, `file rename`, `file move` and `file copy`
 do what their names say with one file, `file delete` and `folder delete` move
-one to the recycle bin, and `recycle-bin restore` puts one back. `item create`, `item set` and `item delete`
+one to the recycle bin, `recycle-bin restore` puts one back, and `recycle-bin empty` deletes what is in the bin for good. `item create`, `item set` and `item delete`
 create, change and delete the rows of a list, `link create` and `link revoke` make and end sharing links,
 `group member add` and `group member remove` change who is in a SharePoint group, and `access grant`,
 `access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. For an administrator
@@ -14,13 +14,15 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
 `admin version-trim start` and `cancel` have it delete old versions, or stop. No other command changes anything in a tenant.
 
 - **It has a plan**, which you see when it asks, with `--dry-run`, and in `--json`: the account, the exact request, what it will do and what was checked before.
+  For `recycle-bin empty`, which can name thousands of entries, a person sees the beginning of the ids, and `--json` shows all.
   `--dry-run` stops there.
 - **It needs your approval**: `y` at the prompt, or `--yes`, which skips the prompt. Without either,
   nothing is changed and the exit code is 3. `--expect-digest` sends the change only if the plan is the one with that digest.
 - **What everybody can feel needs more.** For `admin site set`, `admin site delete` and `admin settings set` you type
   the address of the site, or the names of the settings. `--yes` works there only together with `--expect-digest`, so a
   script has to name the plan that somebody has read.
-- **It makes the change once**, whatever the answer. It never repeats a change by itself.
+- **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` sends more
+  than one request for one plan, each about other entries.
 - **It reads the result back**, unless SharePoint plainly refused. A new row whose id SharePoint did not
   give cannot be read back: `spo` says so and exits 4. Look with `item list` before you repeat it. Anything but `verified`, or
   `rewritten-by-service` for an Office file, exits 4 and
@@ -36,7 +38,14 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
 If you press Ctrl-C after the request was sent, `spo` says that the change may have been made.
 
 **Deleting.** What `spo` deletes goes to the recycle bin of the site, where it stays for 93 days unless
-somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a library.
+somebody empties the bin. `spo` cannot delete a library, or a file for good without the way through the bin.
+
+- **`recycle-bin empty` deletes for good**, and nobody can bring that back. The request names each entry that the plan
+  counted, so what somebody deletes in the meantime stays in the bin. If one of the entries has left the bin, SharePoint
+  refuses the whole request (Observed). It wants the address of the site and not of a subsite, because the bin is one for
+  all, and an administrator of the site, because for others SharePoint may leave entries out. It reads the bin of the whole site collection first, and sends nothing if it gets
+  only a part. More than 1,000 entries take several requests under one approval. Each is sent once, and after the first that
+  gets no clear yes the rest is not sent. The bin is then read again, and the report says how many entries are gone.
 
 - A delete names the version in the plan, and SharePoint refuses it if the file or folder has changed.
   **What is added to a folder in the meantime may not count as such a change**, and is then deleted with

@@ -51,7 +51,8 @@ labels are those of [the specification](SPEC.md).
 | Create a row | REST `POST …/lists(guid'…')/items` with the columns as JSON | Observed, without the type of the row in the body: 201 |
 | Change a row | REST `PATCH …/items(<id>)` with `If-Match` | Observed: 204, and 412 `-1` if the row has changed |
 | Recycle a row | REST `POST …/items(<id>)/recycle()`, which answers the entry's id | Observed: 200. Nothing says that it obeys `If-Match`, so none is sent |
-| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for the web. The site collection's: refused to `spo` so far, and sent whole to an administrator in a browser (Observed). The properties are in Microsoft's CSOM reference (Docs) |
+| Delete entries of a recycle bin for good | REST `POST {web}/_api/site/RecycleBin/DeleteByIds` with `{"ids":[…]}` | Observed: 200, `{"odata.null":true}`, for an app with full control. See "Recycle bin" |
+| Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for both. The site collection's: refused to a sign-in that is not an administrator, and sent whole to an app with full control and to an administrator (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, for an app too |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. That it answers 201: Assumption |
@@ -276,6 +277,15 @@ All Observed:
   collection's bin or the web's. A client library sends this (Community), and Microsoft documents the
   method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
   sites in v1.0 (Docs).
+- `DeleteByIds` deletes entries of both stages in one request, and one from the first stage is then in neither (Observed, for
+  an app). In the browser what somebody deletes from the first stage goes to the second (Docs). That the request does the same
+  for a signed-in person as for an app is an Assumption: the command looks afterwards, and says if entries are in the second.
+  With an id that the bin does not have, it answers 400, `-2147024809, System.ArgumentException`, and deletes none of the
+  others. An empty list is a 200. A thousand ids took 7 seconds; the most that it takes is not known. `web/RecycleBin` has
+  the same function (Observed). `DeleteAllSecondStageItems` is there too, and `DeleteAll` (Community), which name nothing.
+- The first stage counts toward the storage of the site, and the second does not, except deleted subsites (Docs).
+- 2,300 entries came in one answer (Observed). A deleted folder is one entry whose size includes what was in it, and a file
+  that was deleted before it has an entry of its own (Observed).
 - Entries stay 93 days. If the folder that held a file is gone, a restore makes it again (Docs).
 - Without `$top`, SharePoint sent everything at once, as above. Assumption: if it ever does not, it sends a link
   to the rest.
@@ -331,7 +341,7 @@ sources before you plan a live test.
 | Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
 | The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
-| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore | The Python client (Community). `spo` also looks through Graph at the place that the item had |
+| Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore. To empty it: `AllSites.Write` is an Assumption | The Python client (Community). `spo` also looks through Graph at the place that the item had |
 | A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
 | The libraries of a site whose id is known, and what is in them, through Graph | `Files.Read.All` | Docs |
 | `/shares`, read | `Files.ReadWrite` | Docs. Seen to work with `Files.Read.All` and `Sites.Read.All` together (Observed, Q13). That `Files.Read.All` alone is enough is an Assumption |

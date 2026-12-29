@@ -622,6 +622,7 @@ fn the_writes_are_exactly_these() {
             list: list(),
             id: 7,
         },
+        WriteRoute::EmptyBin { web: web() },
         WriteRoute::SetSiteAdmin,
         WriteRoute::ChangeUser {
             web: web(),
@@ -655,6 +656,7 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::CopyItem { .. }
             | WriteRoute::DeleteItem { .. }
             | WriteRoute::Restore { .. }
+            | WriteRoute::EmptyBin { .. }
             | WriteRoute::CreateLink { .. }
             | WriteRoute::DeletePermission { .. }
             | WriteRoute::AddMember { .. }
@@ -701,6 +703,7 @@ fn the_writes_are_exactly_these() {
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)",
             "POST https://contoso.sharepoint.com/sites/a%20b/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/items(7)/recycle()",
+            "POST https://contoso.sharepoint.com/sites/a%20b/_api/site/RecycleBin/DeleteByIds",
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
             "PATCH https://contoso.sharepoint.com/sites/a%20b/_api/web/siteusers/getbyid(11)",
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
@@ -732,6 +735,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/admin_write.rs",
             "commands/app_grant.rs",
             "commands/delete.rs",
+            "commands/empty_bin.rs",
             "commands/folder.rs",
             "commands/group_write.rs",
             "commands/link_write.rs",

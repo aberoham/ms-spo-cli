@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-rc.14 - 2026-12-29
 
+- `recycle-bin empty` deletes what is in the recycle bin of a site, **for good**. The plan shows how many entries there are, how
+  much space they take and which are the largest, and only those are deleted. `--older-than-days 30` leaves what was deleted in
+  the last 30 days, and `--stage` takes one stage. It needs the digest of its plan, or a person who types the address.
+- `recycle-bin list` shows the number of entries and their size for each stage.
 - `admin site admin remove --gone` takes away an administrator whose account was deleted. SharePoint refuses the usual way for
   such an account; the message now says so, and names the option.
 - `admin version-report show --by type` counts the end of a name such as `Plan 5.3 final copy` as no type, and the warning

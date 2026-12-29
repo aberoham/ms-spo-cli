@@ -9,6 +9,7 @@ pub mod app_grant;
 pub mod auth;
 pub mod delete;
 pub mod doctor;
+pub mod empty_bin;
 pub mod file;
 pub mod folder;
 pub mod group;

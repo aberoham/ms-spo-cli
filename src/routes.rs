@@ -807,6 +807,9 @@ pub enum WriteRoute {
     DeleteItem { drive: String, item: String },
     /// Puts an entry of a recycle bin back where it was.
     Restore { web: Place, whole: bool, id: Uuid },
+    /// Deletes entries of the recycle bin of a site collection for good. The
+    /// body names them.
+    EmptyBin { web: Place },
     /// Makes a sharing link, or gives an equal one that exists.
     CreateLink { drive: String, item: String },
     /// Takes one permission away from an item. Only used for links.
@@ -872,6 +875,7 @@ impl WriteRoute {
             | Self::UploadVersion { .. }
             | Self::CopyItem { .. }
             | Self::Restore { .. }
+            | Self::EmptyBin { .. }
             | Self::CreateRow { .. }
             | Self::RecycleRow { .. }
             | Self::AddMember { .. }
@@ -910,6 +914,7 @@ impl WriteRoute {
             | Self::UploadVersion { .. }
             | Self::UpdateItem { .. }
             | Self::Restore { .. }
+            | Self::EmptyBin { .. }
             | Self::RemoveMember { .. }
             | Self::ChangeSecurity { .. }
             | Self::SetSiteAdmin
@@ -999,6 +1004,7 @@ impl WriteRoute {
             | Self::CreateLink { .. }
             | Self::DeletePermission { .. } => Resource::Graph,
             Self::Restore { web, .. }
+            | Self::EmptyBin { web }
             | Self::CreateRow { web, .. }
             | Self::ChangeRow { web, .. }
             | Self::AddMember { web, .. }
@@ -1037,6 +1043,7 @@ impl WriteRoute {
             Self::UpdateItem { drive, item } | Self::DeleteItem { drive, item } => {
                 format!("v1.0/drives/{}/items/{}", id(drive)?, id(item)?)
             }
+            Self::EmptyBin { web } => api(web, "site/RecycleBin/DeleteByIds"),
             Self::Restore { web, whole, id } => {
                 api(web, &format!("{}/restore()", bin_entry(*whole, *id)))
             }

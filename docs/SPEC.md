@@ -250,6 +250,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `file rename <path> <name>`, `file move <path> <new path>`, `file copy <path> <new path>` | G | reverse move, or delete the copy | 5 |
 | `file delete`, `folder delete` | G | recycle bin | 5 |
 | `recycle-bin restore` | R | delete again | 5 |
+| `recycle-bin empty <site> [--stage 1\|2] [--older-than-days N]` | R | never. Digest or typed site needed | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
 | `link create`, `link revoke` | G | a revoked link cannot be brought back | 6 |
 | `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state | 6 |
@@ -277,8 +278,11 @@ them; and a name that is taken is an error, with no `--replace`. A copy is waite
 takes the site and an id from `recycle-bin list`. It restores files and folders only, because only for
 those can it look in the old place before and after.
 
-**Not offered in v1:** permanent delete, emptying a recycle bin, purging a deleted site, version
-trimming, and checking in or discarding someone else's check-out.
+`recycle-bin empty` was not planned for v1; the maintainer asked for it. It names each entry with `DeleteByIds`, never
+`DeleteAll`, which would take what arrives after the plan.
+
+**Not offered in v1:** permanent delete of something that is not in the bin, purging a deleted site, and checking in or
+discarding someone else's check-out.
 
 ---
 
@@ -378,7 +382,8 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   `Retry-After` in both forms up to 60 s, otherwise exponential back-off with jitter. A 500 is
   retried only when its error code is not a known permanent one: the list-view threshold arrives
   as a 500 (R-15).
-- **Writes** are sent once. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
+- **Writes** are sent once. Work that is too much for one request can be several under one plan, no two alike, and stops
+  at the first without a clear yes. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
   because someone else may have made the same change. The one exception is a copy whose own status address
   says that it finished. A row that the list refuses by its own rule comes as a 500 and is
@@ -664,7 +669,8 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 3. **A failed check is not a "no".** cli-microsoft365 treats *any* error from "does this file
    exist?" as "it does not", then uploads with overwrite on (`file-add.ts`). Only a 404 means
    absent, for an entry of a recycle bin also the 400 that SharePoint gives instead, and for a site in the administration the 500 with `SpoNoSiteException` (Observed). Anything else stops the command.
-4. **Deletes go to the recycle bin.** The plan says how long it can be undone.
+4. **Deletes go to the recycle bin.** The plan says how long it can be undone. Only `recycle-bin empty` and
+   `admin version-trim start` delete for good, and both need the digest or the typed address.
 5. **No hidden side effects.** Never break inheritance, create folders, redeem links, check out
    files or change a group on the way to something else (m365#6555).
 6. **Values are strings until the field's type is known.** `007`, `1.0` and `true` arrive as typed

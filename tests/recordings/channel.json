@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 77,
+   "count": 78,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2394,6 +2394,12 @@
      },
      {
       "check": "recycle-bin restore",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "recycle-bin empty",
       "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
       "section": "Commands",
       "status": "unknown"

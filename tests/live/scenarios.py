@@ -471,6 +471,32 @@ def columns(spo):
     spo("file", "get", f"{here}/a.txt")
 
 
+def empty_bin(spo):
+    """Deletes for good all that is in the recycle bin of the second site, for which there is no way back."""
+    spo.account = SETTINGS["app"]
+    sites()
+    empty = ["recycle-bin", "empty", OTHER]
+    folder = f"{OTHER_DOCS}/bin"
+    gone(folder, OTHER)
+    spo("folder", "create", folder, "--yes")
+    for name in ("one", "two", "three"):
+        spo("file", "upload", "{tmp}/a.txt", f"{folder}/{name}.txt", "--yes", files={"a.txt": f"{name}\n" * 500})
+    spo("file", "delete", f"{folder}/one.txt", "--yes")
+    spo("file", "delete", f"{folder}/two.txt", "--yes")
+    spo("folder", "delete", folder, "--yes")
+    spo("recycle-bin", "list", OTHER)
+    spo(*empty, "--older-than-days", "93", "--yes", expect=1)
+    spo(*empty, "--stage", "2", "--yes", expect=1)
+    spo(*empty, "--yes", expect=3)
+    first = spo("recycle-bin", "list", OTHER)["results"][0]["id"]
+    ok(call("POST", f"{OTHER}/_api/site/RecycleBin/MoveToSecondStageByIds", {"ids": [first]}))
+    spo(*empty, "--stage", "2", "--dry-run")
+    spo(*empty, "--dry-run")
+    spo(*empty, "--yes", "--expect-digest", "{digest}")
+    spo("recycle-bin", "list", OTHER)
+    spo(*empty, "--yes", expect=1)
+
+
 def gone_admin(spo):
     """A group that administers a site and is then deleted. `az` has to be signed in to the test tenant."""
     spo.account = SETTINGS["app"]
@@ -800,7 +826,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "version_report": version_report, "version_trim": version_trim, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
+       "app": app, "version_report": version_report, "version_trim": version_trim, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
 NAMED = {"role": role, "gone_admin": gone_admin}

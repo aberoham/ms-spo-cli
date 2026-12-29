@@ -31,7 +31,7 @@ to a command for its options.
 .Nm
 does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing, bulk writes or file synchronization.
 It sends no telemetry.
-It does not offer permanent deletion, emptying a recycle bin, purging a deleted site, version trimming, or checking in or discarding another user's check-out.
+It does not offer permanent deletion of what is not in a recycle bin, purging a deleted site, or checking in or discarding another user's check-out.
 .Sh COMMANDS
 .Ss Identity and sign-in
 .Bl -tag -width Ds -compact
@@ -331,6 +331,9 @@ Move a file to the site recycle bin through Microsoft Graph.
 Move a folder to the site recycle bin through Microsoft Graph.
 .It Cm recycle\-bin restore Ar site id
 Restore a file or folder from a site recycle bin through SharePoint REST; rows and other kinds are refused.
+.It Cm recycle\-bin empty Ar site Oo Fl Fl stage Cm 1 | 2 Oc Op Fl Fl older\-than\-days Ar N
+Delete what is in the recycle bin of the whole site collection, for good.
+The plan shows the number of entries and their size, and only those are deleted.
 .It Cm item create Ar site Ar list Fl Fl field Ar name=value
 Create a row in a list through SharePoint REST.
 Repeat

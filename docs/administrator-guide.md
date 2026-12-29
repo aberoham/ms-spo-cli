@@ -134,6 +134,20 @@ spo admin version-report show versions.csv --by type
 
 `show` reads the file on your computer and sends nothing. These commands delete no versions.
 
+## Empty a recycle bin
+
+What is in the first stage of a recycle bin counts toward the storage of the site. What is in the second stage does not, except deleted subsites. See how much is there, then delete it:
+
+```sh
+spo recycle-bin list /sites/finance
+spo recycle-bin empty /sites/finance --older-than-days 30 --dry-run
+spo recycle-bin empty /sites/finance --older-than-days 30
+```
+
+**This cannot be undone.** The plan shows the number of entries, their size and the largest ones. Only those are deleted: what somebody deletes later stays in the bin. The bin belongs to the site with all its subsites, so give the address of the site, not of a subsite. You approve the plan by typing the address of the site, or in a script with `--yes` and `--expect-digest`.
+
+`--older-than-days 30` leaves what was deleted in the last 30 days, and `--stage 2` takes only the second stage. You must be an administrator of the site.
+
 ## Delete old versions for good
 
 **This cannot be undone.** Old versions that SharePoint trims go to no recycle bin. The current version of each file stays.
