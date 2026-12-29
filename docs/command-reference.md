@@ -921,6 +921,31 @@ Needs:
 'spo doctor --for "link revoke"' checks these for your sign-in.
 ```
 
+## `spo link revoke-listed`
+
+Revoke several sharing links under one plan. FILE is the output of 'spo access outside --json', cut down to the links that shall go, or a list of objects with path and linkId. Access that is not a link stays. A revoked link cannot be brought back.
+
+The plan names every link. In a terminal you type 'revoke' and their number to approve it; --yes also needs --expect-digest, with the digest that --dry-run shows. Links are revoked one after the other. It stops at the first that is not clearly accepted, exits 4 and says which are still open. Run it again to go on: links that are gone already are left out. One plan holds 200 links at most.
+
+| Option | |
+|---|---|
+| `<FILE>` | JSON file with the links: the output of 'spo access outside --json', or a list of objects with path and linkId |
+
+```text
+Examples:
+  spo access outside /sites/finance --json > outside.json
+  jq '[.results.access[] | select(.linkId and .audience == "anyone with the link")]' outside.json > links.json
+  spo link revoke-listed links.json --dry-run
+  spo link revoke-listed links.json --yes --expect-digest <DIGEST>
+
+Needs:
+  access level   write
+  Graph          Files.ReadWrite.All
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "link revoke-listed"' checks these for your sign-in.
+```
+
 ## `spo access show`
 
 Show who can reach a site, library, folder, file or list: their rights, every way by which those reach them (given directly, through a SharePoint group, through a sharing link, or as an administrator of the site), and where the permissions are defined.
@@ -1012,7 +1037,7 @@ Show what of a site is open to people outside the organisation, and how: the sit
 
 With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
 
-SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
+SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 

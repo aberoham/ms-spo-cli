@@ -5,7 +5,7 @@
 `folder create` creates a folder, `file upload` uploads a file, `file rename`, `file move` and `file copy`
 do what their names say with one file, `file delete` and `folder delete` move
 one to the recycle bin, `recycle-bin restore` puts one back, and `recycle-bin empty` deletes what is in the bin for good. `item create`, `item set` and `item delete`
-create, change and delete the rows of a list, `link create` and `link revoke` make and end sharing links,
+create, change and delete the rows of a list, `link create` makes sharing links, `link revoke` and `link revoke-listed` end them,
 `group member add` and `group member remove` change who is in a SharePoint group, and `access grant`,
 `access revoke`, `access break-inheritance` and `access restore-inheritance` change permissions. For an administrator
 of the tenant, `admin site create`, `set`, `delete` and `admin deleted-site restore` do that to a whole site,
@@ -22,8 +22,9 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
 - **What everybody can feel needs more.** For `admin site set`, `admin site delete` and `admin settings set` you type
   the address of the site, or the names of the settings. `--yes` works there only together with `--expect-digest`, so a
   script has to name the plan that somebody has read.
-- **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` sends more
-  than one request for one plan, each about other entries.
+- **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
+  revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
+  that is not clearly accepted.
 - **It reads the result back**, unless SharePoint plainly refused. A new row whose id SharePoint did not
   give cannot be read back: `spo` says so and exits 4. Look with `item list` before you repeat it. Anything but `verified`, or
   `rewritten-by-service` for an Office file, exits 4 and
@@ -97,6 +98,10 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   again. A link for anyone still opened its file after that (Observed). Links of the other kinds were not tried.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above.
+- `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
+  each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and
+  the plan says so. One that cannot be revoked where the file names it stops the whole list before anything is sent. `spo`
+  reads every link again before the first request, and each one after the last, and says which are still open.
 
 **SharePoint groups.** These commands have worked on a live tenant, with people of the organisation and with a guest.
 

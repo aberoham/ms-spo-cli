@@ -58,6 +58,9 @@ pub struct WritePlan {
     bodies: Vec<Vec<u8>>,
     /// Which of them is next.
     at: usize,
+    /// Where the requests after the first go, if not to the same place: each
+    /// has a route and the path in it.
+    more: Vec<(WriteRoute, String)>,
     /// Whether a person sees only the beginning of the bodies, because the
     /// effects say what they mean.
     brief: bool,
@@ -127,6 +130,7 @@ impl WritePlan {
             route: input.route,
             bodies: vec![body],
             at: 0,
+            more: Vec::new(),
             brief: false,
             if_match: input.if_match,
             version: input.version,
@@ -164,6 +168,40 @@ impl WritePlan {
         Ok(self)
     }
 
+    /// The same change to several things: one request without a body to each of
+    /// these routes, after the first and under one approval. It stops at the
+    /// first that is not clearly accepted. `details` is what the plan was made
+    /// from, where the routes do not show it: the digest covers it.
+    pub fn and_to(
+        mut self,
+        session: &Session,
+        routes: Vec<WriteRoute>,
+        details: &Value,
+    ) -> Result<Self> {
+        let mut seen = std::collections::HashSet::from([self.path.clone()]);
+        for route in routes {
+            let url = route.url(session.transport.hosts())?;
+            let same = url.host_str() == Some(self.host.as_str())
+                && route.method() == self.route.method()
+                && url.query().is_none()
+                && self.bodies.iter().all(Vec::is_empty);
+            let path = url.path().to_owned();
+            if !same || !seen.insert(path.clone()) {
+                return Err(SpoError::message(
+                    "one plan cannot hold these changes, because two are the same or they differ in \
+                     kind",
+                ));
+            }
+            self.bodies.push(Vec::new());
+            self.more.push((route, path));
+        }
+        let details = serde_json::to_vec(details)?;
+        let mut fields = vec![self.digest.as_bytes(), b"and to".as_slice(), &details];
+        fields.extend(self.more.iter().map(|(_, path)| path.as_bytes()));
+        self.digest = digest(&fields);
+        Ok(self)
+    }
+
     /// The body as it can be shown: XML is text. All of them, if there are more.
     fn shown_body(&self) -> Value {
         let shown = |body: &[u8]| {
@@ -174,6 +212,7 @@ impl WritePlan {
         };
         match self.bodies.as_slice() {
             [body] => shown(body),
+            _ if !self.more.is_empty() => Value::Null,
             all => all.iter().map(|body| shown(body)).collect(),
         }
     }
@@ -204,8 +243,12 @@ impl WritePlan {
         ))
     }
 
+    /// Of the request that is next.
     pub fn route(&self) -> &WriteRoute {
-        &self.route
+        match self.at.checked_sub(1).and_then(|at| self.more.get(at)) {
+            Some((route, _)) => route,
+            None => &self.route,
+        }
     }
 
     pub fn body(&self) -> &[u8] {
@@ -230,6 +273,10 @@ impl WritePlan {
             "warnings": self.warnings,
             "preflight": self.preflight,
         });
+        if !self.more.is_empty() {
+            let more = self.more.iter().map(|(_, path)| path);
+            plan["paths"] = std::iter::once(&self.path).chain(more).cloned().collect();
+        }
         if let Some(e_tag) = &self.if_match {
             plan["ifMatch"] = e_tag.as_str().into();
         }
@@ -261,12 +308,13 @@ impl WritePlan {
             ("tenant", Some(self.tenant.clone())),
             (
                 "request",
-                Some(format!(
-                    "{} https://{}{}",
-                    self.route.method(),
-                    self.host,
-                    self.path
-                )),
+                Some(
+                    format!("{} https://{}{}", self.route.method(), self.host, self.path)
+                        + &match self.more.len() {
+                            0 => String::new(),
+                            more => format!(" and {more} more like it; --json shows all"),
+                        },
+                ),
             ),
             ("body", self.body_text()),
             ("version", self.if_match.clone().or(self.version.clone())),
@@ -483,6 +531,14 @@ pub struct Sent {
     pub answer: WriteAnswer,
     /// Where to ask how far a copy is.
     pub monitor: Option<Monitor>,
+}
+
+impl Sent {
+    /// Which request `answer` is about, counted from 0. Those before it were
+    /// accepted, and those after it never sent.
+    pub fn last(&self) -> usize {
+        self.plan.at
+    }
 }
 
 /// Decides about the plan and, once it is approved, sends it. An error means
@@ -791,6 +847,7 @@ mod tests {
             },
             bodies: vec![b"{}".to_vec()],
             at: 0,
+            more: Vec::new(),
             brief: false,
             if_match: None,
             version: None,

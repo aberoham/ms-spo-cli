@@ -681,3 +681,186 @@ async fn the_safety_options_hold_for_links() {
         assert!(run.stdout().contains(says), "{}", run.stdout());
     }
 }
+
+/// A file with what `access outside --json` would say about these links.
+fn report(harness: &Harness, ids: &[&str]) -> String {
+    let mut access: Vec<Value> = ids
+        .iter()
+        .map(|id| json!({"path": FILE, "linkId": id, "via": "link"}))
+        .collect();
+    access.push(json!({"path": "/sites/finance", "linkId": null, "via": "group"}));
+    let path = harness.file("links.json");
+    let report = json!({"results": {"access": access}, "outcome": {"complete": false}});
+    std::fs::write(&path, report.to_string()).unwrap();
+    path.to_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn listed_links_are_revoked_under_one_plan_with_its_digest() {
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    for id in ["L1", "L2"] {
+        let there = json_response(200, link(id, "view", "anonymous"));
+        // For two plans, a refusal, the plan that is sent, and the look before it.
+        harness.first(GRAPH, &one(id), 4, there).await;
+        harness
+            .on_change("DELETE", GRAPH, &one(id), None, ResponseTemplate::new(204))
+            .await;
+        harness
+            .on(GRAPH, &one(id), graph_error(404, "itemNotFound"))
+            .await;
+    }
+    harness
+        .on(GRAPH, &one("L3"), graph_error(404, "itemNotFound"))
+        .await;
+    let file = report(&harness, &["L1", "L2", "L3"]);
+    let args = ["link", "revoke-listed", &file, "--json"];
+    let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+    let plan = plan.expect(0).json()["results"]["plan"].clone();
+    assert_eq!(plan["paths"], json!([one("L1"), one("L2")]));
+    let warnings = plan["warnings"].to_string();
+    assert!(warnings.contains("1 of 3 links"), "{warnings}");
+    assert!(warnings.contains("not complete"), "{warnings}");
+    // `--yes` alone is not enough for so much.
+    let refused = harness.run(&[&args[..], &["--yes"]].concat()).await;
+    assert_eq!(refused.expect(3).json()["error"]["code"], "DigestRequired");
+    assert_eq!(harness.written(GRAPH).await, 0);
+    let digest = plan["digest"].as_str().unwrap();
+    let approve = ["--yes", "--expect-digest", digest];
+    let value = harness.run(&[&args[..], &approve].concat()).await;
+    let value = value.expect(0).json();
+    assert_eq!(value["results"]["check"], "verified");
+    assert_eq!(value["results"]["result"].as_array().unwrap().len(), 2);
+    assert_eq!(harness.written(GRAPH).await, 2);
+    // Fewer links are another plan.
+    let other = harness.run(&[&args[..], &approve].concat()).await;
+    assert_eq!(other.expect(1).json()["results"], Value::Null);
+}
+
+#[tokio::test]
+async fn revoking_listed_links_stops_at_the_first_unclear_answer() {
+    for (answer, after, check) in [
+        (
+            ResponseTemplate::new(503),
+            json_response(200, link("L2", "view", "anonymous")),
+            "unverified",
+        ),
+        (
+            graph_error(403, "accessDenied"),
+            json_response(200, link("L2", "view", "anonymous")),
+            "unverified",
+        ),
+        (
+            ResponseTemplate::new(503),
+            graph_error(404, "itemNotFound"),
+            "unverified",
+        ),
+    ] {
+        let harness = ready(false).await;
+        owns(&harness, true.into()).await;
+        for id in ["L1", "L2", "L3"] {
+            let there = json_response(200, link(id, "view", "anonymous"));
+            harness.first(GRAPH, &one(id), 3, there).await;
+        }
+        let done = ResponseTemplate::new(204);
+        harness
+            .on_change("DELETE", GRAPH, &one("L1"), None, done)
+            .await;
+        harness
+            .on(GRAPH, &one("L1"), graph_error(404, "itemNotFound"))
+            .await;
+        harness
+            .on_change("DELETE", GRAPH, &one("L2"), None, answer)
+            .await;
+        harness.on(GRAPH, &one("L2"), after).await;
+        let file = report(&harness, &["L1", "L2", "L3"]);
+        let args = ["link", "revoke-listed", &file, "--json"];
+        let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+        let plan = plan.expect(0).json();
+        let digest = plan["results"]["plan"]["digest"].as_str().unwrap();
+        let approve = ["--yes", "--expect-digest", digest];
+        let value = harness.run(&[&args[..], &approve].concat()).await;
+        let value = value.expect(4).json();
+        assert_eq!(value["results"]["check"], check);
+        assert_eq!(value["results"]["applied"], Value::Null);
+        let reasons = value["outcome"]["reasons"].to_string();
+        assert!(reasons.contains("1 of 3 links are revoked"), "{reasons}");
+        assert!(reasons.contains("nothing was sent for 1"), "{reasons}");
+        assert!(reasons.contains("(link L3)"), "{reasons}");
+        let sent: Vec<&Value> = value["results"]["result"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| &one["sent"])
+            .collect();
+        assert_eq!(sent, [&json!(true), &Value::Null, &json!(false)]);
+        // The third is never asked for, and nothing twice.
+        assert_eq!(harness.written(GRAPH).await, 2);
+    }
+}
+
+/// The digest that was approved is about whom each link is for, too.
+#[tokio::test]
+async fn a_listed_link_that_changed_is_another_plan() {
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    // Two people of one name.
+    let made_for = |id: &str| {
+        let mut link = link("L1", "view", "users");
+        link["grantedToIdentitiesV2"] = json!([{"user": {"displayName": "Sam", "id": id}}]);
+        link
+    };
+    let first = json_response(200, made_for("P1"));
+    harness.first(GRAPH, &one("L1"), 1, first).await;
+    harness.json(GRAPH, &one("L1"), made_for("P2")).await;
+    let file = report(&harness, &["L1"]);
+    let args = ["link", "revoke-listed", &file, "--json"];
+    let plan = harness.run(&[&args[..], &["--dry-run"]].concat()).await;
+    let plan = plan.expect(0).json();
+    let digest = plan["results"]["plan"]["digest"].as_str().unwrap();
+    let approve = ["--yes", "--expect-digest", digest];
+    let refused = harness.run(&[&args[..], &approve].concat()).await;
+    assert_eq!(refused.expect(3).json()["error"]["code"], "DigestMismatch");
+}
+
+/// No write is mounted: sending one would fail the test.
+#[tokio::test]
+async fn one_link_that_cannot_be_revoked_there_stops_the_whole_list() {
+    let mut inherited = link("L2", "view", "users");
+    inherited["inheritedFrom"] = json!({});
+    for (second, says) in [
+        (json_response(200, inherited), "1 of 2 links"),
+        (graph_error(403, "accessDenied"), "could not be read"),
+    ] {
+        let harness = ready(false).await;
+        owns(&harness, true.into()).await;
+        harness
+            .json(GRAPH, &one("L1"), link("L1", "view", "users"))
+            .await;
+        harness.on(GRAPH, &one("L2"), second).await;
+        let file = report(&harness, &["L1", "L2"]);
+        let run = harness
+            .run(&["link", "revoke-listed", &file, "--dry-run", "--json"])
+            .await
+            .expect(1);
+        assert!(run.stdout().contains(says), "{}", run.stdout());
+    }
+}
+
+/// Graph has just shown the link, so SharePoint's 404 does not make it one that
+/// can be left out.
+#[tokio::test]
+async fn a_listed_link_is_gone_only_when_graph_says_so() {
+    let harness = ready(false).await;
+    let hidden = sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException");
+    harness.on(TENANT, OWN, hidden).await;
+    harness
+        .json(GRAPH, &one("L1"), link("L1", "view", "users"))
+        .await;
+    let file = report(&harness, &["L1"]);
+    let run = harness
+        .run(&["link", "revoke-listed", &file, "--dry-run", "--json"])
+        .await
+        .expect(1);
+    assert!(run.stdout().contains("1 of 1 links"), "{}", run.stdout());
+}

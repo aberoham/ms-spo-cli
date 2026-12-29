@@ -366,6 +366,11 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - The login of a guest account holds `#ext#` (Observed). `urn:spo:guest#` and `live.com#` are older forms (Community).
 - `…/items?$expand=RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings` gives who has which role on many rows in
   one request, and `Id eq 1 or Id eq 2 …` picks them (Observed). `access outside` asks for 50 at a time.
+- `web/sitegroups?$expand=Users` with `Id eq 1 or Id eq 2 …` gives several groups with their members in one request: the same
+  members as `sitegroups(id)/users` for every group of three sites (Observed). On a site with 59 links for a
+  guest, `access outside` found the same with 19 requests as before with 76 (Observed). An id that is not there is left out. Whether a
+  large group comes whole is not known, so `access outside` reads one of 100 members or more by itself.
+- The group of an expired link is still there, while its file has no role for it any more (Observed).
 - The library of site pages is not a drive. Graph answers 400 `invalidRequest` to its address
   (Observed), so `link list` and `file list` cannot read it.
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share

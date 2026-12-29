@@ -214,6 +214,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `link list` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
+| `link revoke-listed` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
 | `access show` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access mine` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |

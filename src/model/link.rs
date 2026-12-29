@@ -126,6 +126,15 @@ impl Link {
         })
     }
 
+    /// What it lets them do with the item.
+    pub fn may(&self) -> &'static str {
+        match self.kind.as_deref() {
+            Some("view") => "read",
+            Some("edit") => "read and change",
+            _ => "use",
+        }
+    }
+
     /// Who can use it, in plain words.
     pub fn who(&self) -> String {
         match self.scope.as_deref() {

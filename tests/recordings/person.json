@@ -2187,7 +2187,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 20:58:35 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 22:40:35 GMT)",
     "status": 200
    }
   }
@@ -11347,7 +11347,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 75,
+   "count": 76,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -11389,13 +11389,13 @@
      },
      {
       "check": "through Graph",
-      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 20:58:38 GMT)",
+      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 22:40:38 GMT)",
       "section": "Site",
       "status": "missing"
      },
      {
       "check": "through SharePoint",
-      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Tue, 29 Dec 2026 20:58:38 GMT)",
+      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Tue, 29 Dec 2026 22:40:38 GMT)",
       "section": "Site",
       "status": "missing"
      },
@@ -11593,6 +11593,12 @@
      },
      {
       "check": "link revoke",
+      "evidence": "this site is closed to the account; single files in it may be shared",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link revoke-listed",
       "evidence": "this site is closed to the account; single files in it may be shared",
       "section": "Commands",
       "status": "unknown"
@@ -11890,7 +11896,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003e; date: Tue, 29 Dec 2026 20:58:38 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003e; date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 403
    }
   }
@@ -11933,7 +11939,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account does not have the role SharePoint Administrator; the account does not have full control of this site; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003f; date: Tue, 29 Dec 2026 20:58:38 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account does not have the role SharePoint Administrator; the account does not have full control of this site; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003f; date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 403
    }
   }
@@ -12980,7 +12986,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 82,
+   "count": 83,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13268,6 +13274,12 @@
      },
      {
       "check": "link revoke",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link revoke-listed",
       "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
       "section": "Commands",
       "status": "unknown"
@@ -14126,7 +14138,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000004d; date: Tue, 29 Dec 2026 20:58:38 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000004d; date: Tue, 29 Dec 2026 22:40:39 GMT)",
     "status": 403
    }
   }

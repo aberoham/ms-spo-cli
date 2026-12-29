@@ -1,6 +1,8 @@
 //! `access outside`: what of a site is open to people outside the company.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+use std::time::{Duration, Instant};
 
 use clap::Args;
 use serde_json::{json, Value};
@@ -35,7 +37,8 @@ organisation: such links, and roles given to everyone except guests.
 
 SharePoint does not show who is in a security group or a Microsoft 365 group, \
 such as that of a team, and a guest can be in one. The command names \
-those that have access. It shows what was given: a link may have expired, \
+those that have access. Above the table, it counts for each guest the places \
+listed, not what is below them. It shows what was given: a link may have expired, \
 and the settings of the site or the tenant may forbid sharing by now.
 
 Like 'spo access broken', it reads every row of every list that is not \
@@ -65,8 +68,13 @@ impl OutsideArgs {
     }
 }
 
-/// How many rows to ask about at once.
+/// How many rows, or groups, to ask about at once.
 const BATCH: usize = 50;
+/// A group with as many members is read by itself, page by page: nobody has
+/// seen whether SharePoint sends them all beside those of other groups.
+const MANY: usize = 100;
+/// How long to read without a word about it.
+const QUIET: Duration = Duration::from_secs(30);
 const HEADERS: &[&str] = &["WHO", "AUDIENCE", "RIGHTS", "HOW", "TYPE", "PATH"];
 
 /// One way in, for one audience.
@@ -81,11 +89,30 @@ struct Opening {
     place: usize,
 }
 
+/// The members that came with a group, unless some may be missing.
+fn whole(group: &Value) -> Option<Vec<Member>> {
+    let mut fields = group.as_object()?.keys();
+    // Such as a link to the rest of them.
+    if fields.any(|name| name.starts_with("Users@")) {
+        return None;
+    }
+    let people: Vec<Member> = group
+        .get("Users")?
+        .as_array()?
+        .iter()
+        .map(Member::read)
+        .collect();
+    let sound = people.len() < MANY && people.iter().all(|person| person.id.is_some());
+    sound.then_some(people)
+}
+
 struct Search<'a> {
     session: &'a Session,
     web: &'a Place,
     organization: bool,
     users: BTreeMap<u32, Member>,
+    /// Everybody in a SharePoint group that was read ahead, until it is needed.
+    ahead: BTreeMap<u32, Vec<Member>>,
     /// Those in a SharePoint group that matter here, once asked.
     members: BTreeMap<u32, Vec<Member>>,
     openings: Vec<Opening>,
@@ -95,6 +122,11 @@ struct Search<'a> {
     /// Links that were met on something.
     met: BTreeSet<u32>,
     unread: usize,
+    /// How many of the files, folders and rows are done, of how many, and when
+    /// that was last told.
+    looked_at: usize,
+    to_look_at: usize,
+    told: Instant,
     /// Nothing more is asked after a failure that would only happen again.
     halted: bool,
 }
@@ -151,6 +183,45 @@ impl Search<'_> {
         }
     }
 
+    /// Reads the groups that `values` name in few requests. What does not come
+    /// is asked for one by one later, and a failure is told then.
+    async fn read_ahead(&mut self, env: &mut Env, values: &[&Value]) {
+        let ids: BTreeSet<u32> = values
+            .iter()
+            .filter_map(|value| Assignment::read(value))
+            .filter(|given| given.roles.iter().any(|role| !role.limited))
+            .map(|given| self.known(&given.member))
+            .filter(|member| member.principal_type == Some(8) && audience(member).is_none())
+            .filter_map(|member| member.id)
+            .filter(|id| !self.members.contains_key(id) && !self.ahead.contains_key(id))
+            .collect();
+        let ids: Vec<u32> = ids.into_iter().collect();
+        if ids.len() < 2 {
+            return;
+        }
+        for batch in ids.chunks(BATCH) {
+            let transport = &self.session.transport;
+            let read = rest::groups_with_members(transport, self.web, batch, &mut env.stderr);
+            let Ok(listing) = read.await else { return };
+            let (mut seen, mut twice) = (BTreeSet::new(), BTreeSet::new());
+            for group in &listing.items {
+                let id = group.get("Id").and_then(Value::as_u64);
+                let id = id.and_then(|id| u32::try_from(id).ok());
+                let Some(id) = id.filter(|id| batch.contains(id)) else {
+                    continue;
+                };
+                if !seen.insert(id) {
+                    twice.insert(id);
+                }
+                if let Some(people) = whole(group) {
+                    self.ahead.insert(id, people);
+                }
+            }
+            // Which of the two is right, only the group itself can say.
+            self.ahead.retain(|id, _| !twice.contains(id));
+        }
+    }
+
     /// Those in a group who are not simply people of the organisation.
     async fn members(&mut self, env: &mut Env, group: &Member) -> Vec<Member> {
         let Some(id) = group.id else {
@@ -160,36 +231,40 @@ impl Search<'_> {
         if let Some(known) = self.members.get(&id) {
             return known.clone();
         }
-        if self.halted {
-            return Vec::new();
-        }
-        let title = cell(&group.title);
-        let read = rest::members(&self.session.transport, self.web, id, &mut env.stderr).await;
-        let people: Vec<Member> = match read {
+        let everybody = match self.ahead.remove(&id) {
+            Some(people) => people,
+            None if self.halted => return Vec::new(),
+            None => self.read_group(env, id, &cell(&group.title)).await,
+        };
+        let people: Vec<Member> = everybody
+            .iter()
+            .map(|person| self.known(person))
+            .filter(|person| {
+                person.login.is_none()
+                    || person.principal_type != Some(1)
+                    || audience(person).is_some()
+            })
+            .collect();
+        // The rest is noted once.
+        let again = people.iter().filter(|person| audience(person).is_some());
+        self.members.insert(id, again.cloned().collect());
+        people
+    }
+
+    async fn read_group(&mut self, env: &mut Env, id: u32, title: &str) -> Vec<Member> {
+        let transport = &self.session.transport;
+        match rest::members(transport, self.web, id, &mut env.stderr).await {
             Ok(listing) => {
                 self.reasons.extend(listing.stopped.map(|stopped| {
                     format!("the group \"{title}\" was not read to the end: {stopped}")
                 }));
-                listing
-                    .items
-                    .iter()
-                    .map(|person| self.known(&Member::read(person)))
-                    .filter(|person| {
-                        person.login.is_none()
-                            || person.principal_type != Some(1)
-                            || audience(person).is_some()
-                    })
-                    .collect()
+                listing.items.iter().map(Member::read).collect()
             }
             Err(error) => {
                 self.failed(&format!("who is in the group \"{title}\""), &error);
                 Vec::new()
             }
-        };
-        // The rest is noted once.
-        let again = people.iter().filter(|person| audience(person).is_some());
-        self.members.insert(id, again.cloned().collect());
-        people
+        }
     }
 
     /// Reads the roles that were given on one thing.
@@ -290,6 +365,13 @@ impl Search<'_> {
                 }
             };
             self.reasons.extend(listing.stopped);
+            let given: Vec<&Value> = listing
+                .items
+                .iter()
+                .filter_map(|row| row.get("RoleAssignments")?.as_array())
+                .flatten()
+                .collect();
+            self.read_ahead(env, &given).await;
             for (place, id) in batch {
                 let row = listing
                     .items
@@ -303,7 +385,34 @@ impl Search<'_> {
                     None => self.unread += 1,
                 }
             }
+            self.looked_at += batch.len();
+            if self.told.elapsed() >= QUIET {
+                self.told = Instant::now();
+                let note = format!(
+                    "note: looked at who has access to {} of {} files, folders and rows",
+                    self.looked_at, self.to_look_at
+                );
+                // The report matters more than this.
+                let _ = writeln!(env.stderr, "{note}");
+            }
         }
+    }
+
+    /// Each guest once, with the places they can open, the most first.
+    fn guests(&self) -> Vec<(&Member, BTreeSet<usize>)> {
+        let mut guests: BTreeMap<String, (&Member, BTreeSet<usize>)> = BTreeMap::new();
+        for one in &self.openings {
+            if one.audience == Audience::Guest {
+                let login = one.who.login.as_deref().unwrap_or_default().to_lowercase();
+                let guest = guests
+                    .entry(login)
+                    .or_insert_with(|| (&one.who, BTreeSet::new()));
+                guest.1.insert(one.place);
+            }
+        }
+        let mut guests: Vec<_> = guests.into_values().collect();
+        guests.sort_by_key(|(_, places)| std::cmp::Reverse(places.len()));
+        guests
     }
 
     /// The administrators of the site, who can open all of it.
@@ -359,12 +468,16 @@ impl Ready {
                 .map(Member::read)
                 .filter_map(|user| Some((user.id?, user)))
                 .collect(),
+            ahead: BTreeMap::new(),
             members: BTreeMap::new(),
             openings: Vec::new(),
             unknown: BTreeMap::new(),
             reasons: scan.reasons,
             met: BTreeSet::new(),
             unread: 0,
+            looked_at: 0,
+            to_look_at: 0,
+            told: Instant::now(),
             halted: scan.halted,
         };
         search.reasons.extend(of_the_site.stopped);
@@ -414,6 +527,7 @@ impl Ready {
                 }
             }
         }
+        search.to_look_at = rows.iter().map(|(_, ids)| ids.len()).sum();
         for (list, ids) in &rows {
             let title = cell(&places[ids[0].0].list);
             search.rows(env, list, &title, ids).await;
@@ -462,13 +576,22 @@ impl Ready {
         let mut about = vec![("Site", address.clone())];
         if !elsewhere.is_empty() {
             about.push((
-                "Links to nothing found",
+                "Links not seen in use",
                 format!(
-                    "{}, probably to something deleted, or in what was not read",
+                    "{}, expired, to something deleted, or in what was not read",
                     elsewhere.len()
                 ),
             ));
         }
+        let guests = search.guests();
+        about.extend(guests.iter().map(|(guest, places)| {
+            let name = guest.email.as_ref().map_or(&guest.title, |_| &guest.email);
+            let places = match places.len() {
+                1 => "1 place".to_owned(),
+                many => format!("{many} places"),
+            };
+            ("Guest", format!("{}, {places}", cell(name)))
+        }));
         if !search.unknown.is_empty() {
             let names: Vec<String> = search
                 .unknown
@@ -522,7 +645,13 @@ impl Ready {
                     "id": place.id,
                 })
             }).collect::<Vec<_>>(),
-            "linksToNothingFound": elsewhere,
+            "guests": guests.iter().map(|(guest, places)| json!({
+                "title": guest.title,
+                "email": guest.email,
+                "loginName": guest.login,
+                "places": places.len(),
+            })).collect::<Vec<_>>(),
+            "linksNotSeenInUse": elsewhere,
             "groupsNotLookedInto": search.unknown.values().map(|group| json!({
                 "title": group.title,
                 "loginName": group.login,

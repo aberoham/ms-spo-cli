@@ -6,6 +6,7 @@ with `call`, which is not recorded.
 
 import csv
 import io
+import json
 import subprocess
 import time
 from urllib.parse import quote
@@ -54,6 +55,18 @@ def gone(path, web=SITE):
 def follow(web=SITE):
     """Lets the library follow the site again: a sharing link ends that."""
     ok(call("POST", f"{web}/_api/web/lists/getbytitle('Documents')/resetroleinheritance()"))
+
+
+def link_groups(web):
+    """The groups of sharing links. They stay when the file is gone, and each run would add more."""
+    groups = ok(call("GET", f"{web}/_api/web/sitegroups?$select=Id,Title"))["value"]
+    return {group["Id"] for group in groups if group["Title"].startswith("SharingLinks.")}
+
+
+def forget_links(web, before):
+    """Removes the groups of the links that were made since `before`."""
+    for group in link_groups(web) - before:
+        ok(call("POST", f"{web}/_api/web/sitegroups/removebyid({group})"))
 
 
 def files(spo):
@@ -480,6 +493,7 @@ def outside(spo):
     here, pat = "/Shared Documents/spo-live-outside", SETTINGS["guest"]
     gone(here, "")
     follow("")
+    before = link_groups("")
     spo("access", "outside", "/")
     spo("folder", "create", here, "--yes")
     for name in ("anyone", "guest", "company", "deleted"):
@@ -493,6 +507,49 @@ def outside(spo):
     spo("access", "outside", "/", "--include-organization")
     gone(here, "")
     follow("")
+    forget_links("", before)
+
+
+def outside_people(spo):
+    """Two links for a guest, which are read in one request."""
+    spo.account = SETTINGS["app"]
+    here, pat = "/Shared Documents/spo-live-guests", SETTINGS["guest"]
+    gone(here, "")
+    follow("")
+    before = link_groups("")
+    spo("folder", "create", here, "--yes")
+    for name in ("one", "two"):
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/{name}.txt", "--yes", files={"a.txt": "text\n"})
+        spo("link", "create", f"{here}/{name}.txt", "--scope", "people", "--to", pat, "--yes")
+    spo("access", "outside", "/")
+    gone(here, "")
+    follow("")
+    forget_links("", before)
+
+
+def listed_links(spo):
+    """Several links that end under one plan, from what `access outside` says. One is that of a folder."""
+    spo.account = SETTINGS["app"]
+    here = "/Shared Documents/spo-live-listed"
+    gone(here, "")
+    follow("")
+    before = link_groups("")
+    spo("folder", "create", here, "--yes")
+    spo("link", "create", here, "--scope", "anyone", "--yes")
+    for name in ("one", "two"):
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/{name}.txt", "--yes", files={"a.txt": "text\n"})
+        spo("link", "create", f"{here}/{name}.txt", "--scope", "anyone", "--yes")
+    found = spo("access", "outside", "/")["results"]["access"]
+    links = [{"path": each["path"], "linkId": each["linkId"]} for each in found
+             if each["linkId"] and f"{each['path']}/".startswith(f"{here}/")]
+    listed = {"links.json": json.dumps(links)}
+    spo("link", "revoke-listed", "{tmp}/links.json", "--dry-run", files=listed)
+    spo("link", "revoke-listed", "{tmp}/links.json", "--yes", "--expect-digest", "{digest}", files=listed)
+    spo("link", "revoke-listed", "{tmp}/links.json", "--yes", files=listed, expect=1)
+    spo("access", "outside", "/")
+    gone(here, "")
+    follow("")
+    forget_links("", before)
 
 
 def columns(spo):
@@ -948,7 +1005,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "outside": outside,
+       "outside": outside, "outside_people": outside_people, "listed_links": listed_links,
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.

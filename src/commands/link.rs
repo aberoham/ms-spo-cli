@@ -4,6 +4,7 @@ use clap::{Args, Subcommand};
 use jiff::Timestamp;
 
 use super::file::{ids, locate, Target, TargetArgs};
+use super::link_revoke_listed::{self, Listed, RevokeListed};
 use super::link_write::{self, LinkCreate, LinkRevoke};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{Need, GRAPH_FILES, SHAREPOINT_READ};
@@ -31,6 +32,7 @@ pub const NEEDS: &[Need] = &[
     },
     link_write::CREATE,
     link_write::REVOKE,
+    link_revoke_listed::NEED,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -84,6 +86,28 @@ Examples:
   spo link revoke /sites/finance/Docs/a.pdf --id 00000000-0000-4000-8000-000000000061"
     )]
     Revoke(LinkRevoke),
+    #[command(
+        about = "Revoke the sharing links that a file names, for good",
+        long_about = "\
+Revoke several sharing links under one plan. FILE is the output of 'spo access \
+outside --json', cut down to the links that shall go, or a list of objects \
+with path and linkId. Access that is not a link stays. A revoked link cannot \
+be brought back.
+
+The plan names every link. In a terminal you type 'revoke' and their number to \
+approve it; --yes also needs --expect-digest, with the digest that --dry-run \
+shows. Links are revoked one after the other. It stops at the first \
+that is not clearly accepted, exits 4 and says which are still open. Run it \
+again to go on: links that are gone already are left out. One plan holds 200 \
+links at most.",
+        after_help = "\
+Examples:
+  spo access outside /sites/finance --json > outside.json
+  jq '[.results.access[] | select(.linkId and .audience == \"anyone with the link\")]' outside.json > links.json
+  spo link revoke-listed links.json --dry-run
+  spo link revoke-listed links.json --yes --expect-digest <DIGEST>"
+    )]
+    RevokeListed(RevokeListed),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -95,6 +119,7 @@ pub struct LinkList {
 pub enum Ready {
     List(Target),
     Write(link_write::Ready),
+    RevokeListed(Listed),
 }
 
 impl LinkCommand {
@@ -103,6 +128,7 @@ impl LinkCommand {
             Self::List(_) => "link list",
             Self::Create(_) => link_write::CREATE.command,
             Self::Revoke(_) => link_write::REVOKE.command,
+            Self::RevokeListed(_) => link_revoke_listed::NEED.command,
         }
     }
 
@@ -111,6 +137,7 @@ impl LinkCommand {
             Self::List(list) => Ready::List(list.target.check()?),
             Self::Create(args) => Ready::Write(args.check()?),
             Self::Revoke(args) => Ready::Write(args.check()?),
+            Self::RevokeListed(args) => Ready::RevokeListed(args.check()?),
         })
     }
 }
@@ -126,6 +153,7 @@ impl Ready {
         match self {
             Self::List(target) => list(env, options, session, &target).await,
             Self::Write(ready) => ready.run(env, options, session, approval).await,
+            Self::RevokeListed(listed) => listed.run(env, options, session, approval).await,
         }
     }
 }

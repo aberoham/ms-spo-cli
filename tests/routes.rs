@@ -750,6 +750,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/empty_bin.rs",
             "commands/folder.rs",
             "commands/group_write.rs",
+            "commands/link_revoke_listed.rs",
             "commands/link_write.rs",
             "commands/relocate.rs",
             "commands/restore.rs",
