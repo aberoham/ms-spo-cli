@@ -135,7 +135,7 @@ fn comparable(value: &Value) -> Value {
 }
 
 /// Signs in as an app with a certificate, and not as Alex.
-fn as_app(harness: &Harness, account: &str) {
+fn as_app(harness: &Harness, account: &str, scope: &str) {
     let store = harness.store.as_ref();
     let stored = Credential::load(store, ALEX, &Redactor::new()).unwrap();
     let mut credential = stored.unwrap();
@@ -145,7 +145,7 @@ fn as_app(harness: &Harness, account: &str) {
     credential.refresh_token = SecretString::new("");
     credential.certificate = Some(harness.file("app.pem").to_str().unwrap().to_owned());
     for token in credential.tokens.values_mut() {
-        token.scope = "Sites.FullControl.All".to_owned();
+        token.scope = scope.to_owned();
     }
     harness.store_credential(&credential);
 }
@@ -172,7 +172,8 @@ async fn play(name: &str) {
         let harness = Harness::signed_in(Access::Admin).await;
         let account = step["account"].as_str().unwrap();
         if account.starts_with("app-") {
-            as_app(&harness, account);
+            let scope = step["scope"].as_str().unwrap_or("Sites.FullControl.All");
+            as_app(&harness, account, scope);
         } else {
             assert_eq!(account, ALEX, "only Alex and apps can be played back");
         }
@@ -307,6 +308,11 @@ async fn what_an_administrator_changes() {
 #[tokio::test]
 async fn settings_of_the_tenant() {
     play("settings").await;
+}
+
+#[tokio::test]
+async fn an_app_for_selected_sites() {
+    play("limited").await;
 }
 
 #[tokio::test]

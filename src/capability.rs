@@ -137,13 +137,12 @@ impl Need {
     }
 
     /// As `scope_holds`, for this command. An app may have full control of
-    /// selected sites, which is enough for what a command does on a site.
+    /// selected sites, which is enough for what a command does on a site,
+    /// and for giving other apps a role there. It is refused where a command
+    /// needs all sites (Observed).
     pub fn is_held(&self, scope: &str, sufficient: &[&str]) -> Option<bool> {
-        if self.per_site && sufficient == SHAREPOINT_ADMIN {
-            held_by(scope, sufficient, true)
-        } else {
-            scope_holds(scope, sufficient)
-        }
+        let on_a_site = self.per_site || sufficient == GRAPH_FULL_CONTROL;
+        held_by(scope, sufficient, on_a_site)
     }
 
     /// Whether it works only for a person. Graph's search wants the region of
@@ -386,7 +385,14 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         && scope.to_ascii_lowercase().contains(".selected")
         && need.is_held(scope, sufficient) != Some(true)
     {
-        causes.push("the app may use only selected sites, and this needs all of them".to_owned());
+        causes.push(
+            if sufficient == GRAPH_FULL_CONTROL {
+                "the app may use only selected sites, and does not have full control of this one"
+            } else {
+                "the app may use only selected sites, and this needs all of them"
+            }
+            .to_owned(),
+        );
     }
     if need.per_site {
         causes.push(
@@ -454,6 +460,10 @@ mod tests {
         assert_eq!(scope_holds("Sites.Selected", GRAPH_SETTINGS), Some(false));
         let on_a_site = need("group member add").unwrap();
         let of_the_tenant = need("admin site get").unwrap();
+        let grants = need("admin app-grant list").unwrap();
+        assert_eq!(grants.is_held("Sites.Selected", grants.graph), None);
+        let sites = need("site list").unwrap();
+        assert_eq!(sites.is_held("Sites.Selected", sites.graph), Some(false));
         for (need, held) in [(on_a_site, None), (of_the_tenant, Some(false))] {
             assert_eq!(need.is_held("Sites.Selected", need.sharepoint), held);
             assert_eq!(need.is_held("AllSites.Write", need.sharepoint), Some(false));

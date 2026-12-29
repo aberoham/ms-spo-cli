@@ -530,8 +530,59 @@ def settings(spo):
         raise SystemExit("the settings of the tenant are not as they were")
 
 
+def limited(spo):
+    """An app that may use only selected sites, with each role in turn on one of them. Needs the list that `rows` makes."""
+    library = f"{SITE}/Shared Documents"
+    here = f"{library}/limited"
+    site_id = ok(call("GET", f"https://graph.microsoft.com/v1.0/sites/{HOST}:{SITE}?$select=id"))["id"]
+    grants = f"https://graph.microsoft.com/v1.0/sites/{site_id}/permissions"
+    app = {"id": SETTINGS["selected"].removeprefix("app-"), "displayName": "Limited"}
+
+    def grant(role):
+        """Gives the app this role alone, or none, and waits until SharePoint agrees."""
+        for one in ok(call("GET", grants))["value"]:
+            if any(given["application"]["id"] == app["id"] for given in one["grantedToIdentitiesV2"]):
+                ok(call("DELETE", f"{grants}/{one['id']}"))
+        if role:
+            ok(call("POST", grants, {"roles": [role], "grantedToIdentities": [{"application": app}]}))
+        time.sleep(5)
+
+    gone(here)
+    follow()
+    grant(None)
+    spo.account = SETTINGS["selected"]
+    try:
+        spo("site", "get", SITE, expect=1)
+        for role in ("read", "write", "manage", "fullcontrol"):
+            grant(role)
+            full, changes = role == "fullcontrol", role != "read"
+            spo("doctor", "--site", SITE)
+            spo("site", "get", SITE)
+            spo("access", "mine", SITE)
+            spo("item", "list", SITE, "Live")
+            spo("group", "list", SITE)
+            spo("access", "show", SITE, expect=0 if full else 1)
+            spo("folder", "create", here, "--yes", expect=0 if changes else 1)
+            spo("access", "break-inheritance", here, "--yes", expect=0 if full else 1)
+            if changes:
+                spo("folder", "delete", here, "--yes")
+            spo("group", "member", "add", SITE, "Live Members", SAM, "--yes", expect=0 if full else 1)
+            if full:
+                spo("group", "member", "remove", SITE, "Live Members", SAM, "--yes")
+            spo("admin", "app-grant", "list", SITE, expect=0 if full else 1)
+        # With full control of the site it can let another app in.
+        other = SETTINGS["app"].removeprefix("app-")
+        spo("admin", "app-grant", "add", SITE, "--app", other, "--name", "Another", "--role", "read", "--yes")
+        spo("admin", "app-grant", "remove", SITE, "--app", other, "--yes")
+        spo("site", "get", OTHER, expect=1)
+        spo("site", "list", expect=1)
+        spo("admin", "site", "list", expect=1)
+    finally:
+        grant(None)
+
+
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "tenant": tenant, "settings": settings}
+       "app": app, "tenant": tenant, "settings": settings, "limited": limited}
 # Has to be named to be run, until the test tenant's search works.
 NAMED = {"search": search}

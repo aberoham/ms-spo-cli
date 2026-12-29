@@ -117,10 +117,10 @@ cargo test --test recordings --test fixture_lint
 
 The scenario `settings` puts the settings of the tenant back at its end. Note them beforehand with `spo admin settings get --all --json`, and compare them after a run that failed or was interrupted, before you run it again.
 
-To test an unreleased build without using the credential store, pass `--build`. It always signs in as the app, so name scenarios that run as the app from their first step:
+To test an unreleased build without using the credential store, pass `--build`. It always signs in as an app, so name scenarios that run as one from their first step. `limited` needs a list that a full run has made:
 
 ```sh
-python3 tests/live/run.py --build tenant settings
+python3 tests/live/run.py --build tenant settings limited
 ```
 
 Check [api-notes.md](api-notes.md) and [troubleshooting.md](troubleshooting.md) when a scenario fails.

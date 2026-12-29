@@ -40,10 +40,12 @@ After each build the system's credential store asks for a password, so a build o
 tokens then stay in memory:
 
 ```bash
-python3 tests/live/run.py --build tenant settings
+python3 tests/live/run.py --build tenant settings limited
 ```
 
-It only works for scenarios that run as the app from their first step. For the settings of the tenant, the app also needs
+`limited` uses the site and the list of the scenario `rows`, so run all scenarios once before it.
+
+`--build` only works for scenarios that run as an app from their first step. For the settings of the tenant, the app also needs
 Graph's application permission `SharePointTenantSettings.ReadWrite.All`. The scenario `settings` changes two of them for some seconds
 and gives them back their values. The scenario `tenant` makes the site `/sites/spo-live-made` and removes it for
 good at its end. It stops if a deleted site has that address, because nothing shows whose that is.

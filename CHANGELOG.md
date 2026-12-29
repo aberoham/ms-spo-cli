@@ -16,6 +16,8 @@ app with a certificate. None has been tried yet by a person who is signed in.
 - What everybody on a site or in the tenant can feel, that is `admin site set`, `admin site delete` and `admin settings
   set`, is approved by typing the address of the site or the names of the settings. `--yes` alone is refused with
   `DigestRequired`: add `--expect-digest`.
+- `doctor` says that an app for selected sites cannot list all sites, and no longer says that it can never manage the roles
+  of other apps: with full control of a site it can.
 - `doctor --site` no longer says that a lock on that site stops a command which does not work in it.
 
 Tried on a tenant made for tests, and it worked: `access show` on a team site, `access grant`, `access revoke`,
