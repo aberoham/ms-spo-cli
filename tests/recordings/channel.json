@@ -2554,21 +2554,21 @@
      },
      {
       "check": "admin app-grant list",
-      "evidence": "the graph token does not hold Sites.FullControl.All; an administrator has to consent to it",
+      "evidence": "you control this site; it needs the role SharePoint Administrator besides",
       "section": "Commands",
-      "status": "missing"
+      "status": "unknown"
      },
      {
       "check": "admin app-grant add",
-      "evidence": "the graph token does not hold Sites.FullControl.All; an administrator has to consent to it",
+      "evidence": "you control this site; it needs the role SharePoint Administrator besides",
       "section": "Commands",
-      "status": "missing"
+      "status": "unknown"
      },
      {
       "check": "admin app-grant remove",
-      "evidence": "the graph token does not hold Sites.FullControl.All; an administrator has to consent to it",
+      "evidence": "you control this site; it needs the role SharePoint Administrator besides",
       "section": "Commands",
-      "status": "missing"
+      "status": "unknown"
      }
     ],
     "scopes": {

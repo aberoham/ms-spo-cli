@@ -902,7 +902,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 
 - **7.1** `admin site admin add` and `remove`. Built. **7.2** `admin site set`, `admin settings set`. Built.
   **7.3** `admin app-grant`. Built. **7.4** Site create, delete, restore (R-30). Built, without sites that belong to a
-  group. **7.5 live**, on a **test tenant only**. All of them have worked there for an app. A person has not tried them (Q28).
+  group. **7.5 live**, on a **test tenant only**. All of them have worked there for an app and for a Global Administrator (Q28).
 
 ### 11.1 First session on the live machine
 

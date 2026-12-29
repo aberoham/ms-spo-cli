@@ -69,7 +69,10 @@ pub const GRAPH_SETTINGS: &[&str] = &[
     "SharePointTenantSettings.ReadWrite.All",
 ];
 pub const GRAPH_SETTINGS_WRITE: &[&str] = &["SharePointTenantSettings.ReadWrite.All"];
-/// Which apps may use a site is a matter of full control (Docs, Observed).
+/// Which apps may use a site. An app can have this permission for every site,
+/// or full control of one (Docs, Observed). A person needs a role in the tenant
+/// and has to belong to the site (Docs): a Global Administrator did it on a
+/// site of their own without this permission, and got 403 elsewhere (Observed).
 pub const GRAPH_FULL_CONTROL: &[&str] = &["Sites.FullControl.All"];
 pub const SHAREPOINT_READ: &[&str] = &[
     "AllSites.Read",
@@ -141,8 +144,14 @@ impl Need {
     /// and for giving other apps a role there. It is refused where a command
     /// needs all sites (Observed).
     pub fn is_held(&self, scope: &str, sufficient: &[&str]) -> Option<bool> {
-        let on_a_site = self.per_site || sufficient == GRAPH_FULL_CONTROL;
+        let on_a_site = self.per_site || self.controls_a_site();
         held_by(scope, sufficient, on_a_site)
+    }
+
+    /// Whether it needs full control of the site that it names. A lock of the
+    /// site does not stop it (Observed).
+    pub fn controls_a_site(&self) -> bool {
+        self.graph == GRAPH_FULL_CONTROL
     }
 
     /// Whether it works only for a person. Graph's search wants the region of
@@ -213,7 +222,10 @@ impl Need {
             "{title}:\n  access level   {}",
             self.access.as_str()
         )];
-        if let Some(least) = self.graph.first() {
+        if self.controls_a_site() {
+            lines.push(format!("  Graph          {}, for an app", self.graph[0]));
+            lines.push("                 or Sites.Selected and the role full-control".to_owned());
+        } else if let Some(least) = self.graph.first() {
             lines.push(format!("  Graph          {least}"));
         }
         let some = self.for_some_targets();
@@ -235,6 +247,9 @@ impl Need {
         }
         if self.per_site {
             lines.push("  and permission on the site or file itself".to_owned());
+        }
+        if self.controls_a_site() {
+            lines.push("  and, for a person, full control of the site".to_owned());
         }
         if self.person_only() {
             lines.push("  a person's sign-in, not an app's".to_owned());
@@ -361,7 +376,9 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         Resource::Graph => need.graph,
         _ => need.sharepoint,
     };
-    if let Some(least) = always.first().filter(|_| lacks(always)) {
+    // What a person needs instead is named below.
+    let own_way = need.controls_a_site() && !credential.is_app();
+    if let Some(least) = always.first().filter(|_| lacks(always) && !own_way) {
         causes.push(format!(
             "the token for this host does not hold {}, so an administrator has to consent \
              to it",
@@ -386,13 +403,17 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         && need.is_held(scope, sufficient) != Some(true)
     {
         causes.push(
-            if sufficient == GRAPH_FULL_CONTROL {
+            if need.controls_a_site() {
                 "the app may use only selected sites, and does not have full control of this one"
             } else {
                 "the app may use only selected sites, and this needs all of them"
             }
             .to_owned(),
         );
+    }
+    if own_way {
+        causes.push("the account does not have full control of this site".to_owned());
+        causes.extend(own_way_in(credential));
     }
     if need.per_site {
         causes.push(
@@ -404,14 +425,7 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
             }
             .to_owned(),
         );
-        if credential.access == Access::Admin && !credential.is_app() {
-            causes.push(
-                "being an administrator of the tenant does not open a site. If you should be in \
-                 this one, 'spo admin site admin add <site> --me' makes you its administrator, \
-                 with a plan first"
-                    .to_owned(),
-            );
-        }
+        causes.extend(own_way_in(credential));
         if scope.to_ascii_lowercase().contains(".selected")
             && (need.is_held(scope, sufficient) != Some(true)
                 || for_a_target
@@ -431,6 +445,16 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         .to_owned(),
     );
     refusal.causes = causes;
+}
+
+/// What an administrator of the tenant can do about a site that is closed to
+/// them (`docs/SPEC.md` section 6.5).
+fn own_way_in(credential: &Credential) -> Option<String> {
+    (credential.access == Access::Admin && !credential.is_app()).then(|| {
+        "being an administrator of the tenant does not open a site. If you should be in this one, \
+         'spo admin site admin add <site> --me' makes you its administrator, with a plan first"
+            .to_owned()
+    })
 }
 
 /// What to add to `spo auth login` to sign in as this account is.

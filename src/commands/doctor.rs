@@ -416,6 +416,8 @@ struct SiteStatus {
     closed: bool,
     /// Whether this sign-in may see who has access to the site itself.
     sees_access: Option<bool>,
+    /// Whether it may change who has access, and the site itself.
+    controls: Option<bool>,
 }
 
 /// What can be told about one site.
@@ -552,6 +554,12 @@ async fn site(
             .ok()
             .and_then(rest::mask)
             .map(|mask| mask.has("EnumeratePermissions")),
+        controls: seen
+            .web
+            .as_ref()
+            .ok()
+            .and_then(rest::mask)
+            .map(|mask| mask.has("ManagePermissions") && mask.has("ManageWeb")),
     };
     Ok((checks, status, details))
 }
@@ -639,6 +647,53 @@ fn command(
     (status, evidence)
 }
 
+/// For what needs full control of the site. An app can have a permission that
+/// gives it that everywhere. A person needs a role in the tenant besides.
+fn with_control_of_the_site(
+    need: &Need,
+    credential: &Credential,
+    role: Status,
+    site: Option<&SiteStatus>,
+) -> (Status, String) {
+    let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    let held = need.is_held(scope, need.graph);
+    let app = credential.is_app();
+    let selected = scope.to_ascii_lowercase().contains("sites.selected");
+    let (status, evidence) = match site {
+        // Neither every site nor selected ones.
+        _ if app && held == Some(false) => (
+            Status::Missing,
+            "the graph token holds neither Sites.FullControl.All nor Sites.Selected",
+        ),
+        Some(site) if site.graph == Status::Missing => {
+            (Status::Missing, "the site does not open for this sign-in")
+        }
+        _ if !app && role == Status::Missing => {
+            (Status::Missing, "needs the role SharePoint Administrator")
+        }
+        _ if app && held == Some(true) => (Status::Have, "the app holds the permission"),
+        None => (Status::Unknown, "depends on the site: doctor --site <site>"),
+        Some(site) => match site.controls {
+            Some(false) => (Status::Missing, "needs full control of the site"),
+            Some(true) if app && selected => (Status::Have, "the app controls this site"),
+            Some(true) if app => (
+                Status::Unknown,
+                "the app controls this site; the graph token does not show whether it holds \
+                 Sites.Selected",
+            ),
+            Some(true) => (
+                Status::Unknown,
+                "you control this site; it needs the role SharePoint Administrator besides",
+            ),
+            None => (
+                Status::Unknown,
+                "needs full control of the site, which could not be checked",
+            ),
+        },
+    };
+    (status, evidence.to_owned())
+}
+
 /// The same for a target that needs nothing besides, from the declared needs
 /// and the answers so far.
 fn with_a_plain_target(
@@ -660,10 +715,22 @@ fn with_a_plain_target(
         return (Status::Missing, "the site itself is locked".to_owned());
     }
     if !credential.access.allows(need.access) {
+        // What a new sign-in alone would not bring.
+        let besides = match need.role {
+            Some(role) if !credential.is_app() => {
+                let site = if need.controls_a_site() {
+                    " and full control of the site"
+                } else {
+                    ""
+                };
+                format!(", and the role {role}{site}")
+            }
+            _ => String::new(),
+        };
         return (
             Status::Missing,
             format!(
-                "needs access level {level}: 'spo auth login --access {level}{}'",
+                "needs access level {level}: 'spo auth login --access {level}{}'{besides}",
                 login_with(credential),
                 level = need.access.as_str()
             ),
@@ -708,7 +775,7 @@ fn with_a_plain_target(
     // The host whose token does not say whether it holds the permission.
     let mut untold = None;
     for (resource, sufficient) in scopes {
-        let Some(least) = sufficient.first() else {
+        let Some(least) = sufficient.first().filter(|_| !need.controls_a_site()) else {
             continue;
         };
         let holds = need.is_held(credential.scope(resource).unwrap_or_default(), sufficient);
@@ -729,6 +796,9 @@ fn with_a_plain_target(
                 ),
             );
         }
+    }
+    if need.controls_a_site() {
+        return with_control_of_the_site(need, credential, tenant.role, site);
     }
     // An app has no role. Its permission stands for one.
     let settings = [GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE].contains(&need.graph);

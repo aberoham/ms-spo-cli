@@ -1,6 +1,6 @@
 # Look after sites with spo
 
-Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests when run by an app signing in with a certificate. A signed-in person has not tried the changing `admin` commands yet.
+Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for a signed-in Global Administrator and for an app with a certificate. The role SharePoint Administrator alone has not been tried.
 
 ## Sign in and check what you can do
 
@@ -126,7 +126,7 @@ spo admin app-grant add /sites/finance \
 
 Valid roles are `read`, `write`, `manage`, and `full-control`. See the grants with `spo admin app-grant list /sites/finance`, and take one away with `spo admin app-grant remove /sites/finance --app …`.
 
-All three `app-grant` commands require Microsoft Graph's `Sites.FullControl.All`, or an app that already has `full-control` of the site. A person's usual sign-in lacks this permission; an app signing in with a certificate can hold it. SharePoint does not check `--name`; the app id counts. To change a role, remove the grant and add it again.
+For all three `app-grant` commands you need the role and full control of the site, such as its administrators have. The role alone is not enough: use `--me` first. An app needs the permission `Sites.FullControl.All`, or the role `full-control` on that site. SharePoint does not check `--name`; the app id counts. To change a role, remove the grant and add it again.
 
 An app with `full-control` of a site can also give other apps a role on that site. Choose `write` or `manage` if it does not need that.
 

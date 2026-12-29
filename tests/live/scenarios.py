@@ -435,9 +435,10 @@ def app(spo):
     spo("doctor", "--site", SITE)
 
 
-def tenant(spo):
+def tenant(spo, person=False):
     """What an administrator changes: a site of its own, its administrators, apps, and settings of the tenant."""
-    spo.account = SETTINGS["app"]
+    if not person:
+        spo.account = SETTINGS["app"]
     here, address = "/sites/spo-live-made", f"https://{HOST}/sites/spo-live-made"
     apps = SETTINGS["selected"].removeprefix("app-")
     def deleted():
@@ -477,6 +478,9 @@ def tenant(spo):
     spo("admin", "site", "admin", "add", here, NOBODY, "--yes", expect=1)
     spo("admin", "site", "admin", "remove", here, KIM, "--yes")
     spo("admin", "site", "admin", "remove", here, KIM, "--yes", expect=1)
+    if person:
+        # Whoever runs this owns the site, so `--me` finds nothing to do there.
+        spo("admin", "site", "admin", "add", here, "--me", "--yes", expect=1)
     spo("admin", "app-grant", "list", here)
     grant = ("admin", "app-grant", "add", here, "--app", apps, "--name", "Made for a test", "--role")
     spo(*grant, "read", "--yes")
@@ -502,9 +506,10 @@ def tenant(spo):
     remove()
 
 
-def settings(spo):
+def settings(spo, person=False):
     """Settings of the whole tenant. It gives them back their values."""
-    spo.account = SETTINGS["app"]
+    if not person:
+        spo.account = SETTINGS["app"]
     before = spo("admin", "settings", "get")["results"]
     word = {True: "true", False: "false"}
     comments, kinds = before["isCommentingOnSitePagesEnabled"], before["excludedFileExtensionsForSyncApp"]
@@ -528,6 +533,30 @@ def settings(spo):
     spo("admin", "settings", "set", "--setting", f"isCommentingOnSitePagesEnabled={word[comments]}", "--yes", expect=1)
     if spo("admin", "settings", "get")["results"] != before:
         raise SystemExit("the settings of the tenant are not as they were")
+
+
+def person(spo):
+    """The same as `tenant` and `settings`, by an administrator who is signed in."""
+    tenant(spo, person=True)
+    settings(spo, person=True)
+    # A site of somebody else, which being an administrator of the tenant does not open.
+    closed = "/sites/spo-closed"
+    if call("GET", f"{closed}/_api/web?$select=Id")[0] != 200:
+        ok(call("POST", "/_api/SPSiteManager/create", {"request": {
+            "Title": "Sam only", "Url": f"https://{HOST}{closed}", "Lcid": 1033, "ShareByEmailEnabled": False,
+            "WebTemplate": "SITEPAGEPUBLISHING#0", "Owner": SAM}}))
+        time.sleep(20)
+    spo("doctor", "--site", closed, expect=None)
+    spo("site", "get", closed, expect=1)
+    spo("admin", "app-grant", "list", closed, expect=1)
+    spo("admin", "site", "admin", "add", closed, "--me", "--yes")
+    time.sleep(5)
+    spo("site", "get", closed)
+    spo("admin", "app-grant", "list", closed)
+    spo("doctor", "--site", closed)
+    spo("admin", "site", "admin", "remove", closed, "--me", "--yes")
+    time.sleep(5)
+    spo("site", "get", closed, expect=1)
 
 
 def limited(spo):
@@ -583,6 +612,6 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "app": app, "tenant": tenant, "settings": settings, "limited": limited}
+       "app": app, "tenant": tenant, "settings": settings, "limited": limited, "person": person}
 # Has to be named to be run, until the test tenant's search works.
 NAMED = {"search": search}

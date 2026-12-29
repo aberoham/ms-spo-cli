@@ -319,3 +319,9 @@ async fn an_app_for_selected_sites() {
 async fn an_app_with_a_certificate() {
     play("app").await;
 }
+
+/// The same, and a site that opens only once `--me` has been used.
+#[tokio::test]
+async fn an_administrator_who_is_signed_in() {
+    play("person").await;
+}
