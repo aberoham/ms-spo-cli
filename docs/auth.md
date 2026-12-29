@@ -153,6 +153,10 @@ To move to a higher level:
      ACCESS=write ./contrib/create-spo-app.sh
    ```
 
+   Name everybody who needs the new level. If the app was set up with `CONSENT`, `GROUP_OBJECT_ID` or
+   `ALLOW_ALL_TENANT_USERS`, give the same ones again, or the script plans for the named people only. For
+   an app that is also used with `admin-read`, use `ACCESS=admin`: the script replaces the list of permissions.
+
 2. Sign in again: `spo auth login --access write`.
 
 Only the commands that change something need `write`, and no command needs `admin` yet. That `-admin`

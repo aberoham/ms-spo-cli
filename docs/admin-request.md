@@ -1,6 +1,6 @@
 # Request to an administrator
 
-Copy the text below, fill in the gaps, and send it to whoever manages Microsoft Entra ID in
+Copy the text below, fill in the gaps, also the one in the command, and send it to whoever manages Microsoft Entra ID in
 your organisation. A Cloud Application Administrator, Application Administrator or Global
 Administrator can do it.
 
@@ -39,7 +39,7 @@ is given `--apply`:
 git clone https://github.com/aberoham/ms-spo-cli
 cd ms-spo-cli
 az login --tenant <tenant-id>
-TENANT_ID=<tenant-id> ASSIGN_USERS="<your sign-in name>" ./contrib/create-spo-app.sh
+TENANT_ID=<tenant-id> ASSIGN_USERS="<my sign-in name>" ./contrib/create-spo-app.sh
 ```
 
 or follow "In the Entra admin center" in
@@ -76,7 +76,10 @@ can still change only what you can already change in a browser.
 | Microsoft Graph | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | create, change and delete files and folders, and make sharing links, where you may |
 | SharePoint | `AllSites.Write`, in place of `AllSites.Read` | change the rows of lists, and restore from the recycle bin |
 
-Keep the Graph read permissions. Without them an ordinary sign-in, which only reads, fails.
+Keep the Graph read permissions. Without them an ordinary sign-in, which only reads, can fail.
+
+If you also hold a SharePoint administration role, ask for `ACCESS=admin`, which covers both sections.
+The script replaces the list of permissions in the registration with those of the level that it is given.
 
 To change permissions or the members of SharePoint groups as well, `spo` asks for the SharePoint
 delegated permission `AllSites.FullControl` in place of `AllSites.Write` (an Assumption: Q23 and Q24 in

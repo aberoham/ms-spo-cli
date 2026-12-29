@@ -47,7 +47,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `TokenRefused` | The token was refused, and so was a new one if `spo` could get one. A change is not tried again | `spo auth login`, then `spo doctor` |
 | `ForeignOrigin` | An answer pointed to a host outside the tenant. It was not followed | Please report it, without the address |
 | `UnexpectedBody` | A web page came back in place of data | Usually a proxy or sign-in page. See below |
-| `DownloadMismatch` | The bytes do not match the size or hash that SharePoint gave, or it gave neither. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
+| `DownloadMismatch` | The bytes do not match the size, hash or length that SharePoint gave, or it gave none of them. Nothing was kept | Try again. If the same file keeps failing, please report its type and size: it is one of [our open questions](SPEC.md#122-questions-only-a-live-tenant-can-answer) |
 | `Ambiguous` | Several things have that name. The message lists them | Use the address instead |
 | `TargetExists` | The local file exists | `--force` replaces it |
 | `AlreadyExists` | Something in SharePoint has that name, or the person already has that membership or role. Nothing was changed | For a name, choose another. `file upload --replace` adds a version to a file |
