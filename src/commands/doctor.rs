@@ -382,6 +382,8 @@ struct SiteStatus {
     locked: bool,
     /// Locked as a whole, such as an archived site: nothing in it opens.
     closed: bool,
+    /// Whether this sign-in may see who has access to the site itself.
+    sees_access: Option<bool>,
 }
 
 /// What can be told about one site.
@@ -512,6 +514,12 @@ async fn site(
             .iter()
             .any(|key| details.get(*key).and_then(Value::as_bool) == Some(true)),
         closed: seen.graph.as_ref().err().and_then(SpoError::kind) == Some(ErrorKind::SiteLocked),
+        sees_access: seen
+            .web
+            .as_ref()
+            .ok()
+            .and_then(rest::mask)
+            .map(|mask| mask.has("EnumeratePermissions")),
     };
     Ok((checks, status, details))
 }
@@ -710,6 +718,18 @@ fn with_a_plain_target(
              <folder>'"
                 .to_owned(),
         )
+    } else if need.command == "access show" && site.web == Status::Have {
+        match site.sees_access {
+            Some(true) => (Status::Have, "on this site".to_owned()),
+            Some(false) => (
+                Status::Missing,
+                "SharePoint does not let this sign-in see who has access to this site".to_owned(),
+            ),
+            None => (
+                Status::Unknown,
+                "SharePoint did not say whether you may see who has access to this site".to_owned(),
+            ),
+        }
     } else if !any(Status::Missing) && !any(Status::Unknown) {
         (Status::Have, "on this site".to_owned())
     } else if need.command == "site get" && any(Status::Have) {

@@ -288,6 +288,38 @@ async fn doctor_as_an_ordinary_user() {
     );
 }
 
+/// To see who has access takes full control in the token, and the right on
+/// the site as well.
+#[tokio::test]
+async fn doctor_knows_what_access_show_needs() {
+    let full = ("2147483647", "4294967295");
+    for (access, (high, low), expected, why) in [
+        (Access::Read, full, "missing", "AllSites.FullControl"),
+        (
+            Access::AdminRead,
+            ("176", "138612833"),
+            "missing",
+            "does not let this sign-in see who has access",
+        ),
+        (Access::AdminRead, full, "have", "on this site"),
+    ] {
+        let harness = Harness::signed_in(access).await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, true, high, low).await;
+        if access == Access::AdminRead {
+            harness.json(ADMIN, CURRENT_USER, json!({"Id": 1})).await;
+            let settings = json!({"sharingCapability": "disabled"});
+            harness.json(GRAPH, SETTINGS, settings).await;
+        }
+        let run = harness.run(&["doctor", "--site", SITE, "--json"]).await;
+        let value = run.expect(0).json();
+        let (status, evidence) = check(&value, "Commands", "access show");
+        assert_eq!(status, expected, "{evidence}");
+        assert!(evidence.contains(why), "{evidence}");
+        assert_eq!(check(&value, "Commands", "access mine").0, "have");
+    }
+}
+
 #[tokio::test]
 async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     for (admin, high, low, summary) in [

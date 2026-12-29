@@ -81,10 +81,17 @@ Keep the Graph read permissions. Without them an ordinary sign-in, which only re
 If you also hold a SharePoint administration role, ask for `ACCESS=admin`, which covers both sections.
 The script replaces the list of permissions in the registration with those of the level that it is given.
 
-To see who has access to a site, or to change permissions or the members of SharePoint groups, `spo` asks
-for the SharePoint delegated permission `AllSites.FullControl` in place of `AllSites.Read` or
-`AllSites.Write` ([sources](api-notes.md#which-permission-is-enough)). `ACCESS=write` does not add it. An administrator adds it in the Entra admin center
-and grants consent. If the script is run again with `ACCESS=write` later, add it again.
+## If you want to see or change who has access
+
+`spo access show`, and the commands that change permissions or the members of SharePoint groups, need the
+SharePoint delegated permission `AllSites.FullControl`, in place of `AllSites.Read` or `AllSites.Write`
+([sources](api-notes.md#which-permission-is-enough)). To see who has access you need no other write
+permission.
+
+Replace "no write permission" in the request: `AllSites.FullControl` allows writing where you may write
+yourself, and it is `spo` that refuses to write with a sign-in for `read`. `ACCESS=read` and `ACCESS=write` do
+not add this permission. An administrator adds it in the Entra admin center and grants consent. If the script
+is run again with one of them later, add it again.
 
 ## If the app exists already
 

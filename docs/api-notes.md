@@ -222,7 +222,7 @@ sources before you plan a live test.
 | What is asked | Permission of the app | Evidence |
 |---|---|---|
 | Who was given what (`RoleAssignments`) | `AllSites.FullControl` | Derived; cli-microsoft365 for a file and a row (Community). Observed: 403 with `AllSites.Read`, on a site where the same account has full control in a browser. That full control is enough has not been seen |
-| `HasUniqueRoleAssignments`, one's own `EffectiveBasePermissions` | `AllSites.Read` | Observed |
+| `HasUniqueRoleAssignments`, one's own `EffectiveBasePermissions` | `AllSites.Read` | One's own permissions, and the flag of a row: Observed. The flag of a list or site: Community |
 | Groups and their members, read | `AllSites.Read` | cli-microsoft365 (Community). The groups: Observed |
 | Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |

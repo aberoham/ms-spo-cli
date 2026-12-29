@@ -492,9 +492,9 @@ Delegated permissions, by `--access` level:
 
 | Level | Graph | SharePoint resource |
 |---|---|---|
-| `read` (default) | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read` |
-| `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write`; managing permissions needs `AllSites.FullControl` (Assumption, Q4) |
-| `admin-read` | adds `SharePointTenantSettings.Read.All` | `AllSites.FullControl` for the `-admin` host (Assumption, Q4) |
+| `read` (default) | `Sites.Read.All`, `Files.Read.All` | `AllSites.Read`; `access show` needs `AllSites.FullControl` (Derived) |
+| `write` | `Sites.ReadWrite.All`, `Files.ReadWrite.All` | `AllSites.Write`; managing permissions needs `AllSites.FullControl` (Derived; group members: Community) |
+| `admin-read` | adds `SharePointTenantSettings.Read.All` | `AllSites.FullControl` for the `-admin` host (Docs). Whether less would do for a read is Q4 |
 | `admin` | adds `SharePointTenantSettings.ReadWrite.All` | as above |
 
 All levels add `openid`, `profile` and `offline_access`.

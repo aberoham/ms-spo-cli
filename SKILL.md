@@ -36,7 +36,7 @@ permissions. It cannot change sites or tenant settings: if the person asks for t
 | Find what has permissions of its own | `spo access broken <site> [--list <list>] --json`. It reads every row, so prefer `--list` on a large site |
 | See a site's owner, storage, sharing and lock, with a tenant role | `spo admin site get <site> --json` |
 | Search for content | `spo search '<KQL>' --json`. What is missing may still exist |
-| See who can reach something, and how | `spo access show <target> --json`. It needs `AllSites.FullControl` and an owner's rights on the site |
+| See who can reach something, and how | `spo access show <target> --json`. It needs `AllSites.FullControl` (an app: `Sites.FullControl.All`, or full control of the selected site) and the right to see permissions, which owners have |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get --json` |
 | Change a file, a folder, a row, a link, a group or permissions | See "Changing things" |

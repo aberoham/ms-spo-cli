@@ -142,7 +142,8 @@ D = documented; I = inferred from the rules above, not tested. 403 v 404 for una
 | Discover sites by search | Trimmed results (D) | Trimmed (D) | Trimmed, not tenant-wide (I) | Trimmed (I) | Read.All sees all content (D) | Unknown |
 | Read tenant settings, Graph | No (D) | No (D) | Yes (D) | Yes (D) | SharePointTenantSettings.Read.All (D) | No (D) |
 | Write tenant settings | No (D) | No (D) | Yes (D) | No (D) | ReadWrite.All (D) | No (D) |
-| SharePoint groups, role assignments (REST). For role assignments the app needs `AllSites.FullControl` (Community) | Limited read (I) | Yes (D) | After adding self as site admin (D) | No (I) | Cert + FullControl (I) | Cert + fullcontrol grant (I) |
+| SharePoint groups (REST) | Limited read (I) | Yes (D) | After adding self as site admin (D) | No (I) | Cert + FullControl (I) | Cert + fullcontrol grant (I) |
+| Role assignments (REST); the app needs `AllSites.FullControl` | No (I) | Yes (D) | After adding self as site admin (D) | No (I) | Cert + FullControl (I) | Cert + fullcontrol grant (I) |
 | Quota, lock, site sharing, deleted sites (-admin) | No (D) | No (D) | Yes (D) | Read only (I) | Cert + FullControl (Community) | No (I) |
 | Grant app to site | No (D) | No unless also admin (D) | Yes, and must be a site member (D) | No (I) | FullControl.All (D) | No at site level (D); yes for lists/items if owner/fullcontrol (D) |
 | SharePoint REST using a client secret | n/a | n/a | n/a | n/a | Rejected (D) | Rejected (D) |
