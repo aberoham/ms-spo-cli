@@ -1306,7 +1306,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "nothing was changed: the upload could not be started: graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001d; date: Tue, 29 Dec 2026 20:58:36 GMT)",
+    "message": "nothing was changed: the upload could not be started: graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001d; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
   }
@@ -1436,7 +1436,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001e; date: Tue, 29 Dec 2026 20:58:36 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001e; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
   }
@@ -1546,7 +1546,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001f; date: Tue, 29 Dec 2026 20:58:36 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001f; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
   }
@@ -1785,7 +1785,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Attempted to perform an unauthorized operation.; correlation id: 00000000-0000-4000-8000-00000000002a; date: Tue, 29 Dec 2026 20:58:36 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Attempted to perform an unauthorized operation.; correlation id: 00000000-0000-4000-8000-00000000002a; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
   }
@@ -2097,7 +2097,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
   }
@@ -2370,7 +2370,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 82,
+   "count": 83,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2658,6 +2658,12 @@
      },
      {
       "check": "link revoke",
+      "evidence": "this site is locked against changes",
+      "section": "Commands",
+      "status": "missing"
+     },
+     {
+      "check": "link revoke-listed",
       "evidence": "this site is locked against changes",
       "section": "Commands",
       "status": "missing"
@@ -3181,7 +3187,7 @@
   "stdout": {
    "error": {
     "code": "SiteLocked",
-    "message": "graph.microsoft.com answered HTTP 423: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "graph.microsoft.com answered HTTP 423: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 423
    }
   }
@@ -3221,7 +3227,7 @@
   "stdout": {
    "error": {
     "code": "SiteLocked",
-    "message": "finding the site that holds the target: contoso.sharepoint.com answered HTTP 500: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: -2130575247, Microsoft.SharePoint.SPException; the server said: Access to this Web site has been blocked.  Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "finding the site that holds the target: contoso.sharepoint.com answered HTTP 500: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: -2130575247, Microsoft.SharePoint.SPException; the server said: Access to this Web site has been blocked.  Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 500
    }
   }
@@ -3261,7 +3267,7 @@
   "stdout": {
    "error": {
     "code": "FileLocked",
-    "message": "graph.microsoft.com answered HTTP 423: it is locked: someone may have the file open, or its whole site may be locked (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "graph.microsoft.com answered HTTP 423: it is locked: someone may have the file open, or its whole site may be locked (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 423
    }
   }
@@ -3287,7 +3293,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 403
    }
   }
@@ -3328,7 +3334,7 @@
   "stdout": {
    "error": {
     "code": "FileLocked",
-    "message": "graph.microsoft.com answered HTTP 423: it is locked: someone may have the file open, or its whole site may be locked (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 20:58:37 GMT)",
+    "message": "graph.microsoft.com answered HTTP 423: it is locked: someone may have the file open, or its whole site may be locked (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; date: Tue, 29 Dec 2026 22:40:38 GMT)",
     "status": 423
    }
   }
@@ -3497,7 +3503,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 75,
+   "count": 76,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -3539,13 +3545,13 @@
      },
      {
       "check": "through Graph",
-      "evidence": "graph.microsoft.com answered HTTP 423: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; correlation id: 00000000-0000-4000-8000-00000000003d; date: Tue, 29 Dec 2026 20:58:37 GMT)",
+      "evidence": "graph.microsoft.com answered HTTP 423: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; correlation id: 00000000-0000-4000-8000-00000000003d; date: Tue, 29 Dec 2026 22:40:38 GMT)",
       "section": "Site",
       "status": "missing"
      },
      {
       "check": "through SharePoint",
-      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (date: Tue, 29 Dec 2026 20:58:37 GMT)",
+      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (date: Tue, 29 Dec 2026 22:40:38 GMT)",
       "section": "Site",
       "status": "missing"
      },
@@ -3743,6 +3749,12 @@
      },
      {
       "check": "link revoke",
+      "evidence": "the site itself is locked",
+      "section": "Commands",
+      "status": "missing"
+     },
+     {
+      "check": "link revoke-listed",
       "evidence": "the site itself is locked",
       "section": "Commands",
       "status": "missing"

@@ -16,6 +16,7 @@ pub mod group;
 pub mod group_write;
 pub mod item;
 pub mod link;
+pub mod link_revoke_listed;
 pub mod link_write;
 pub mod list;
 pub mod new_place;

@@ -6,6 +6,7 @@ with `call`, which is not recorded.
 
 import csv
 import io
+import json
 import subprocess
 import time
 from urllib.parse import quote
@@ -526,6 +527,31 @@ def outside_people(spo):
     forget_links("", before)
 
 
+def listed_links(spo):
+    """Several links that end under one plan, from what `access outside` says. One is that of a folder."""
+    spo.account = SETTINGS["app"]
+    here = "/Shared Documents/spo-live-listed"
+    gone(here, "")
+    follow("")
+    before = link_groups("")
+    spo("folder", "create", here, "--yes")
+    spo("link", "create", here, "--scope", "anyone", "--yes")
+    for name in ("one", "two"):
+        spo("file", "upload", "{tmp}/a.txt", f"{here}/{name}.txt", "--yes", files={"a.txt": "text\n"})
+        spo("link", "create", f"{here}/{name}.txt", "--scope", "anyone", "--yes")
+    found = spo("access", "outside", "/")["results"]["access"]
+    links = [{"path": each["path"], "linkId": each["linkId"]} for each in found
+             if each["linkId"] and f"{each['path']}/".startswith(f"{here}/")]
+    listed = {"links.json": json.dumps(links)}
+    spo("link", "revoke-listed", "{tmp}/links.json", "--dry-run", files=listed)
+    spo("link", "revoke-listed", "{tmp}/links.json", "--yes", "--expect-digest", "{digest}", files=listed)
+    spo("link", "revoke-listed", "{tmp}/links.json", "--yes", files=listed, expect=1)
+    spo("access", "outside", "/")
+    gone(here, "")
+    follow("")
+    forget_links("", before)
+
+
 def columns(spo):
     """Columns that a library has beside the ones that every file has."""
     sites()
@@ -979,7 +1005,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "outside": outside, "outside_people": outside_people,
+       "outside": outside, "outside_people": outside_people, "listed_links": listed_links,
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.

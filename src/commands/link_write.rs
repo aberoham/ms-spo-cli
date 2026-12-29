@@ -243,7 +243,7 @@ fn address(item: &Item) -> &str {
     item.web_url.as_deref().unwrap_or("[no address given]")
 }
 
-fn unseen(item: &Item) -> Vec<String> {
+pub(super) fn unseen(item: &Item) -> Vec<String> {
     let hidden = item
         .web_url
         .as_deref()
@@ -796,11 +796,7 @@ async fn revoke(
     let mut effects = vec![format!(
         "Revokes a link that lets {} {} the {} {}",
         link.who(),
-        match link.kind.as_deref() {
-            Some("view") => "read",
-            Some("edit") => "read and change",
-            _ => "use",
-        },
+        link.may(),
         item.kind.as_str(),
         address(item)
     )];
@@ -865,7 +861,7 @@ async fn revoke(
 }
 
 /// The link with this id, if it belongs to the item itself.
-async fn current(
+pub(super) async fn current(
     env: &mut Env,
     session: &Session,
     drive: &str,
@@ -901,7 +897,12 @@ async fn current(
 /// Stops unless the item has permissions of its own. Graph has said
 /// that a link comes from above (Observed), but is documented not to for
 /// SharePoint, and an item without its own has only such ones.
-async fn has_its_own(env: &mut Env, session: &Session, target: &Target, item: &Item) -> Result<()> {
+pub(super) async fn has_its_own(
+    env: &mut Env,
+    session: &Session,
+    target: &Target,
+    item: &Item,
+) -> Result<()> {
     let on = match item.kind {
         ItemKind::File => Securable::File,
         ItemKind::Folder => Securable::Folder,
@@ -930,7 +931,7 @@ async fn has_its_own(env: &mut Env, session: &Session, target: &Target, item: &I
 
 /// What the read after a revocation says about it. Only a 404 counts as gone,
 /// and only the link itself as still there.
-fn gone(answer: &WriteAnswer, found: &Result<Value>, id: &str) -> Check {
+pub(super) fn gone(answer: &WriteAnswer, found: &Result<Value>, id: &str) -> Check {
     let sent = match answer {
         WriteAnswer::Accepted(_) => "Microsoft Graph accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),

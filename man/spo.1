@@ -388,6 +388,14 @@ Revoke a sharing link, by the id that
 .Cm link list
 .Fl Fl json
 shows, through Microsoft Graph; a revoked link cannot be restored.
+.It Cm link revoke\-listed Ar file
+Revoke the sharing links that a JSON file names, such as the output of
+.Cm access outside
+.Fl Fl json
+or a part of it, under one plan.
+.Fl Fl yes
+also needs
+.Fl Fl expect\-digest .
 .It Cm access grant Ar target Fl Fl person Ar person | Fl Fl group Ar group Fl Fl role Ar role
 Give a person or SharePoint group a role, through SharePoint REST.
 A target that follows the permissions of what holds it is refused; inheritance is never broken as a side effect.

@@ -376,6 +376,11 @@ async fn what_people_outside_can_open() {
 }
 
 #[tokio::test]
+async fn links_that_a_file_names() {
+    play("listed_links").await;
+}
+
+#[tokio::test]
 async fn links_for_guests_that_are_read_together() {
     play("outside_people").await;
 }

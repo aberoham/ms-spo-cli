@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `link revoke-listed` revokes the sharing links that a file names, such as a part of what `access outside --json` prints, under
+  one plan that names them all. It needs the digest of the plan, or a person who types their number.
 - `access outside` is much faster where many files have links: it reads who can use them for 50 links at a time. It counts the
   places for each guest above the table and in `guests` of `--json`, and says how far it is while it reads.
 - What `access outside` called "links to nothing found" is now "links not seen in use", and `linksNotSeenInUse` in `--json`. An

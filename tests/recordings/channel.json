@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 82,
+   "count": 83,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2442,6 +2442,12 @@
      },
      {
       "check": "link revoke",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link revoke-listed",
       "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
       "section": "Commands",
       "status": "unknown"

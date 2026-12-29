@@ -254,6 +254,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `recycle-bin empty <site> [--stage 1\|2] [--older-than-days N]` | R | never. Digest or typed site needed | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
 | `link create`, `link revoke` | G | a revoked link cannot be brought back | 6 |
+| `link revoke-listed <file>`: the links that a report names, 200 at most | G | never. Digest or typed number needed | 6 |
 | `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state | 6 |
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
@@ -690,7 +691,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant | site delete; site sharing, lock and storage; tenant settings | type the site URL or setting name; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -910,7 +911,7 @@ fails with "Microsoft may have changed this" plus the correlation id.
 - **6.1** `item` writes (R-24). Built, and worked on a live tenant. They send JSON to `items`, not `ValidateUpdateListItem`: that request
   can name the version (7.2, rule 1; Observed), and SharePoint does not read numbers and dates by the site's language. Columns for
   people, lookups, links and several choices have worked in one list on a live tenant. **6.2** `link create`, for the
-  organisation, anyone or named people, and `link revoke`. Built.
+  organisation, anyone or named people, `link revoke`, and `link revoke-listed`, whose plan holds one request for each link. Built.
   **6.3** `group member add` and
   `remove`. Built. `access` writes (R-28). Built. **6.4 live.** All of them have worked on a tenant made for tests.
 

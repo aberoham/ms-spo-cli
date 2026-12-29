@@ -239,7 +239,16 @@ Two things need a second look. **Groups not looked into** are security groups an
 
 Above the table is one line for each guest, with the number of places listed for them. A folder counts once, whatever is in it. A large site takes many minutes. While the command reads who has access to files, folders and rows, it says every half minute or so how far it is. Run it on one site at a time: SharePoint makes two at once wait.
 
-To close a link, take its `linkId` from `--json` and use `spo link revoke <file> --id <linkId>`.
+To close one link, take its `linkId` from `--json` and use `spo link revoke <file> --id <linkId>`. To close several, keep the ones you want gone in a file, look at the plan, and approve that plan by its digest:
+
+```sh
+spo access outside /sites/finance --json > outside.json
+jq '[.results.access[] | select(.linkId and .audience == "anyone with the link")]' outside.json > links.json
+spo link revoke-listed links.json --dry-run
+spo link revoke-listed links.json --yes --expect-digest <digest>
+```
+
+To choose by folder, use `select(.linkId and (.path | startswith("/sites/finance/Docs/2024/")))`; for one guest, `select(.linkId and .email == "pat@fabrikam.example")`. A link made for several people ends for all of them, and the plan names them. Access given to somebody directly, or through a group, is not a link: use `spo access revoke` or `spo group member remove`.
 
 ## Repair a library cut off by a sharing link
 
