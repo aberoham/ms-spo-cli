@@ -127,6 +127,14 @@ All Observed:
 - **Rows that the caller may not see are left out without a word.** A library with thousands of rows
   answered 200 with none. Only `ItemCount`, which counts them all, shows it.
 - A column that can hold several values, once expanded, is an array.
+- In one list, a person and a lookup were written as an id, under the column's name with `Id` after it, and
+  several as an array of ids. A link was `Url` and `Description`, and several choices an array of texts. All
+  were read back in the same form.
+- `null` emptied a person, a lookup and a link, and an empty array the columns of several values. Read back,
+  several people and several choices were then `null`, and several lookups an empty array.
+- Not tried: more than one person, a guest, a lookup to another list, and a required column of these types.
+- `LookupList` and `LookupField` of a lookup column come with `$select`, the list as an id in braces. A person
+  column has them too.
 - A column whose internal name starts with `_` has `OData_` before it in a row, in `$select` and in
   `$filter`: `_UIVersionString` is `OData__UIVersionString`. The other form gets 400.
   `EntityPropertyName` of the column is the name to use.
@@ -214,6 +222,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 | A finished copy can take a moment to show (Community) | Looks up to five times more, two seconds apart, while the answer is 404 | `--verbose` |
 | A copied Office file had the size and hash of the original, for two `.docx` and one `.xlsx` in one library (Observed). Whether SharePoint ever rewrites one is not known | Reports a difference as `rewritten-by-service` if it is the file that was made | `check` and `compared` in `--json` |
 | SharePoint stores a choice that the column does not offer, although it allows no others, and a new row without a required column (both Observed) | Warns of both in the plan, and sends what was typed | `warnings` in the plan |
+| Whether SharePoint refuses the id of a row that is not in the other list is not known | Reads that row first, and stops if it is not there. A lookup to a list in another site is refused for that reason (Assumption: not tried) | The message |
+| Which column is written when a list has a person or lookup column `Owner` and another column `OwnerId` is not known | Refuses to write either | The message |
 | No way to upload an empty file is documented | Refuses one | |
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host may need more than `AllSites.FullControl`, or a role | Reports what it said | `spo doctor --json` |
@@ -252,3 +262,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q24 Do the permission writes work as written above, on a library, a folder and a file, and which permission do they need? Does a break with a copy leave exactly the same roles? Does what is below and has permissions of its own keep them? Does a row give its `GUID` when asked by path? | On made-up files: `spo access break-inheritance`, `grant`, `revoke` and `restore-inheritance` with `--verbose --json` |  Reading a file's `GUID` by its path works (Observed). An account without `ManagePermissions` got a 403 when it read who was given what, and nothing was sent (Observed). The least permission is still not known |
 | Q25 Does a link for named people work with one request? Under which address does Graph name them, is whoever made it among them, and does an equal link take on new people? | On a made-up file: `spo link create --scope people --to` your own address, with `--verbose --json` | |
 | Q26 Does `getAllSites` send OneDrive sites and subsites, how does it name the next page, and what does an app for `Sites.Selected` get? | Signed in as an app: `spo admin site list --with-onedrive --json --verbose` | |
+| Q27 Are people, lookups, links and several choices written, read back and emptied as described above? | In a list made for tests, with such columns: `spo item create` and `item set`, with `--verbose --json` | Yes, in one list (Observed). More than one person and a lookup to another list were not tried |

@@ -305,8 +305,11 @@ Restore an item from a site recycle bin through SharePoint REST.
 Create a row in a list through SharePoint REST.
 Repeat
 .Fl Fl field
-for more columns.
+for more columns, or for more values of a column that holds several; they replace the values that are there.
 A value is sent as typed for the type of its column: text and choices as they are, a number such as 12.5, true or false for a yes/no column, and a date and time in UTC such as 2026\-01\-31T09:00:00Z.
+A link is its address, then a space and the text to show, which may be left out.
+A person is the address that they sign in with, and has to be known to the site already.
+A lookup is the id of the row in the other list.
 Nothing after the = empties any but a yes/no column, and columns of other types are refused.
 .It Cm item set Ar site Ar list Ar id Fl Fl field Ar name=value
 Update named columns on a list row through SharePoint REST, sending only those columns, with values as for

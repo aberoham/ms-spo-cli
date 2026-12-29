@@ -2,7 +2,8 @@
 
 mod support;
 
-use ms_spo_cli::model::list::{Column, List};
+use ms_spo_cli::model::group::Member;
+use ms_spo_cli::model::list::{Column, List, LookupSource};
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
@@ -29,7 +30,7 @@ async fn ready(base_type: u8) -> Harness {
         json!({
             "Id": name, "EntityPropertyName": name, "InternalName": name, "Title": name, "TypeAsString": kind,
             "Required": false, "ReadOnlyField": read_only, "Hidden": false,
-            "Choices": (kind == "Choice").then(|| json!(["Open", "Paid"])),
+            "Choices": kind.ends_with("Choice").then(|| json!(["Open", "Paid"])),
         })
     };
     let mut region = column("Region", "Text", false);
@@ -37,7 +38,10 @@ async fn ready(base_type: u8) -> Harness {
     let columns = json!({"value": [
         region, column("Title", "Text", false), column("Amount", "Number", false),
         column("Status", "Choice", false), column("Paid", "Boolean", false),
-        column("Owner", "User", false), column("Modified", "DateTime", true),
+        column("Owner", "User", false), column("Team", "UserMulti", false),
+        column("Project", "Lookup", false), column("Parts", "LookupMulti", false),
+        column("Site", "URL", false), column("Tags", "MultiChoice", false),
+        column("Term", "TaxonomyFieldType", false), column("Keeper", "User", false), column("KeeperId", "Number", false), column("Modified", "DateTime", true),
     ]});
     let target = format!("{}/fields?$select={}", list(), Column::SELECT);
     harness.json(TENANT, &target, columns).await;
@@ -233,7 +237,31 @@ async fn what_cannot_be_written_safely_is_refused_before_it_is_sent() {
     for (base_type, args, says) in [
         (0, run("create", &["--field", "Titel=x"]), "no column Titel"),
         (0, run("create", &["--field", "Modified=x"]), "may write"),
-        (0, run("create", &["--field", "Owner=x"]), "type User"),
+        (
+            0,
+            run("create", &["--field", "Term=x"]),
+            "type TaxonomyFieldType",
+        ),
+        (
+            0,
+            run("create", &["--field", "Owner=Sam Example"]),
+            "signs in with",
+        ),
+        (
+            0,
+            run("create", &["--field", "Site=contoso.example"]),
+            "a full web address",
+        ),
+        (
+            0,
+            run("create", &["--field", "Title=a", "--field", "Title=b"]),
+            "Title holds one value",
+        ),
+        (
+            0,
+            run("create", &["--field", "Tags=Open", "--field", "Tags="]),
+            "empties it as well",
+        ),
         (
             0,
             run("create", &["--field", "Amount=1,5"]),
@@ -296,7 +324,10 @@ async fn what_cannot_be_written_safely_is_refused_before_it_is_sent() {
     for (fields, says) in [
         (&["--field", "Title"][..], "NAME=VALUE"),
         (&["--field", "Author/Title=x"], "not a part of one"),
-        (&["--field", "Title=a", "--field", "title=b"], "twice"),
+        (
+            &["--field", "Title=a", "--field", "title=b"],
+            "as Title and as title",
+        ),
     ] {
         let run = harness.run(&run("create", fields)).await.expect(1);
         assert!(run.stdout().contains(says), "{}", run.stdout());
@@ -363,4 +394,337 @@ async fn only_what_changes_is_sent() {
         let message = error["error"]["message"].as_str().unwrap();
         assert!(message.contains(says), "{message}");
     }
+}
+
+const OTHER: &str = "00000000-0000-4000-8000-000000000072";
+
+/// Somebody whom the site knows, or nobody.
+async fn known(harness: &Harness, address: &str, id: Option<u32>) {
+    let login = format!("i:0#.f|membership|{address}");
+    let target = format!(
+        "/sites/finance/_api/web/siteusers?$select={}&$filter=LoginName%20eq%20%27{}%27",
+        Member::SELECT,
+        login
+            .replace('#', "%23")
+            .replace('|', "%7C")
+            .replace(':', "%3A")
+            .replace('@', "%40")
+    );
+    let found: Vec<Value> = id
+        .map(|id| json!({"Id": id, "Title": address.split('@').next(), "LoginName": login, "PrincipalType": 1}))
+        .into_iter()
+        .collect();
+    harness
+        .json(TENANT, &target, json!({ "value": found }))
+        .await;
+}
+
+/// Where the lookups point, and one row there.
+async fn other_list(harness: &Harness, id: u32, answer: ResponseTemplate) {
+    let source = |name: &str| {
+        json!({"Id": name, "EntityPropertyName": name, "InternalName": name,
+               "LookupList": format!("{{{OTHER}}}"), "LookupField": "Title"})
+    };
+    let columns = json!({"value": [{"Id": "Title", "InternalName": "Title"},
+                                   source("Project"), source("Parts")]});
+    let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
+    harness.json(TENANT, &target, columns).await;
+    let target =
+        format!("/sites/finance/_api/web/lists(guid'{OTHER}')/items({id})?$select=Id,Title");
+    harness.on(TENANT, &target, answer).await;
+}
+
+/// People and lookups are sent as ids under names of their own, and the plan
+/// says who and what they are.
+#[tokio::test]
+async fn people_lookups_links_and_several_choices_are_written() {
+    let sent = json!({
+        "OwnerId": 5, "TeamId": [5, 9], "ProjectId": 12, "PartsId": [12],
+        "Site": {"Url": "https://contoso.example/a", "Description": "The report"},
+        "Tags": ["Open", "Odd"],
+    });
+    let mut shown = sent.clone();
+    shown["TeamId"] = json!([9, 5]);
+    let mut other = sent.clone();
+    other["TeamId"] = json!([5]);
+    for (after, exit, check) in [(&shown, 0, "verified"), (&other, 4, "different")] {
+        let harness = ready(0).await;
+        known(&harness, "sam@contoso.example", Some(5)).await;
+        known(&harness, "alex@contoso.example", Some(9)).await;
+        let there = json_response(200, json!({"Id": 12, "Title": "Alpha"}));
+        other_list(&harness, 12, there).await;
+        let made = json_response(201, json!({"Id": 7}));
+        harness
+            .on_write(TENANT, &format!("{}/items", list()), &sent, made)
+            .await;
+        let read = format!(
+            "{}/items(7)?$select=Id,OwnerId,TeamId,ProjectId,PartsId,Site,Tags,FileSystemObjectType",
+            list()
+        );
+        harness.on(TENANT, &read, row(after, None)).await;
+        let args = run(
+            "create",
+            &[
+                "--field",
+                "Owner=sam@contoso.example",
+                "--field",
+                "Team=Sam@contoso.example",
+                "--field",
+                "Project=12",
+                "--field",
+                "Parts=12",
+                "--field",
+                "Site=https://contoso.example/a The report",
+                "--field",
+                "Tags=Open",
+                "--field",
+                "Tags=Odd",
+                "--field",
+                "Team=alex@contoso.example",
+            ],
+        );
+        let value = harness.run(&args).await.expect(exit).json();
+        assert_eq!(value["results"]["check"], check);
+        assert_eq!(harness.written(TENANT).await, 1);
+        let effects = value["results"]["plan"]["effects"].to_string();
+        for says in [
+            r#"Owner will be \"sam\" (i:0#.f|membership|sam@contoso.example)"#,
+            r#"Project will be \"Alpha\" (row 12)"#,
+            r#"Site will be \"https://contoso.example/a\" shown as \"The report\""#,
+            r#"Tags will be \"Open\", \"Odd\""#,
+        ] {
+            assert!(effects.contains(says), "{says}: {effects}");
+        }
+        let warnings = value["results"]["plan"]["warnings"].to_string();
+        assert!(warnings.contains(r#"\"Odd\" is not one"#), "{warnings}");
+        assert!(!warnings.contains(r#"\"Open\" is not one"#), "{warnings}");
+    }
+}
+
+/// The old values are shown by name too, and are emptied in the form that
+/// each type has.
+#[tokio::test]
+async fn people_and_lookups_are_changed_and_emptied() {
+    let harness = ready(0).await;
+    let item = format!("{}/items(7)", list());
+    let before = format!(
+        "{item}?$select=Id,OwnerId,TeamId,ProjectId,Site,Tags,Owner%2FId,Owner%2FTitle,\
+         Team%2FId,Team%2FTitle,Project%2FId,Project%2FTitle,FileSystemObjectType&$expand=Owner,Team,Project"
+    );
+    let old = json!({
+        "OwnerId": 5, "Owner": {"Id": 5, "Title": "Sam"}, "TeamId": [5, 9],
+        "Team": [{"Id": 9, "Title": "Alex"}, {"Id": 5, "Title": "Sam"}], "ProjectId": 12,
+        "Project": {"Id": 12, "Title": "Alpha"}, "Tags": ["Open"],
+        "Site": {"Url": "https://contoso.example/a", "Description": "A"},
+    });
+    harness
+        .first(TENANT, &before, 1, row(&old, Some(TAG)))
+        .await;
+    let source = json!({"value": [{"Id": "Project", "EntityPropertyName": "Project",
+                                   "LookupList": "Self", "LookupField": "Title"}]});
+    let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
+    harness.json(TENANT, &target, source).await;
+    let sent = json!({"OwnerId": null, "TeamId": [], "ProjectId": null, "Site": null, "Tags": []});
+    harness
+        .on_patch(TENANT, &item, TAG, &sent, ResponseTemplate::new(204))
+        .await;
+    let after =
+        format!("{item}?$select=Id,OwnerId,TeamId,ProjectId,Site,Tags,FileSystemObjectType");
+    let empty =
+        json!({"OwnerId": null, "TeamId": null, "ProjectId": null, "Site": null, "Tags": null});
+    harness.on(TENANT, &after, row(&empty, Some(NEWER))).await;
+    let args = run(
+        "set",
+        &[
+            "7", "--field", "Owner=", "--field", "Team=", "--field", "Project=", "--field",
+            "Site=", "--field", "Tags=",
+        ],
+    );
+    let value = harness.run(&args).await.expect(0).json();
+    assert_eq!(value["results"]["check"], "verified");
+    let effects = value["results"]["plan"]["effects"].to_string();
+    for says in [
+        r#"Owner: from \"Sam\" (id 5) to empty"#,
+        r#"Team: from \"Sam\" (id 5), \"Alex\" (id 9) to empty"#,
+        r#"Project: from \"Alpha\" (id 12) to empty"#,
+    ] {
+        assert!(effects.contains(says), "{says}: {effects}");
+    }
+}
+
+/// No write is mounted: sending one would fail the test.
+#[tokio::test]
+async fn a_person_or_row_that_is_not_there_is_not_written() {
+    let create = |field: &'static str| run("create", &["--field", field]);
+    let message = async |harness: &Harness, args: &[&str]| {
+        let error = harness.run(args).await.expect(1).json();
+        error["error"]["message"].as_str().unwrap().to_owned()
+    };
+    let harness = ready(0).await;
+    known(&harness, "sam@contoso.example", None).await;
+    let said = message(&harness, &create("Owner=sam@contoso.example")).await;
+    assert!(
+        said.contains("nobody on the site who signs in as sam@contoso.example"),
+        "{said}"
+    );
+
+    let harness = ready(0).await;
+    let missing = sharepoint_error(404, "-2130575338, System.ArgumentException");
+    other_list(&harness, 12, missing).await;
+    let said = message(&harness, &create("Project=12")).await;
+    assert!(said.contains("missing or hidden"), "{said}");
+    for bad in ["Project=Alpha", "Project=0", "Project=012"] {
+        let said = message(&harness, &create(bad)).await;
+        assert!(said.contains("a whole number"), "{said}");
+    }
+
+    let harness = ready(0).await;
+    let there = json_response(200, json!({"Id": 12, "Title": "Alpha"}));
+    other_list(&harness, 12, there).await;
+    let twice = run("create", &["--field", "Parts=12", "--field", "Parts=12"]);
+    let said = message(&harness, &twice).await;
+    assert!(said.contains("the same value twice"), "{said}");
+
+    let harness = ready(0).await;
+    let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
+    harness
+        .json(
+            TENANT,
+            &target,
+            json!({"value": [{"Id": "1", "EntityPropertyName": "Project"}]}),
+        )
+        .await;
+    let said = message(&harness, &create("Project=12")).await;
+    assert!(said.contains("which list Project"), "{said}");
+}
+
+/// Answers that contradict themselves or are not whole. No write is mounted.
+#[tokio::test]
+async fn an_unclear_answer_about_people_and_lookups_stops_the_write() {
+    let message = async |harness: &Harness, args: &[&str]| {
+        let error = harness.run(args).await.expect(1).json();
+        error["error"]["message"].as_str().unwrap().to_owned()
+    };
+    // `Keeper` is sent as `KeeperId`, which is a column too.
+    for fields in [
+        &["--field", "Keeper=sam@contoso.example"][..],
+        &["--field", "KeeperId=12"],
+        &["--field", "KeeperId=12", "--field", "Keeper="],
+    ] {
+        let harness = ready(0).await;
+        let said = message(&harness, &run("create", fields)).await;
+        assert!(said.contains("both KeeperId to SharePoint"), "{said}");
+        let set = [&["7"], fields].concat();
+        let said = message(&harness, &run("set", &set)).await;
+        assert!(said.contains("both KeeperId to SharePoint"), "{said}");
+    }
+    let harness = ready(0).await;
+    let group = "Owner=c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
+    let said = message(&harness, &run("create", &["--field", group])).await;
+    assert!(said.contains("signs in with"), "{said}");
+    let twice = [
+        "--field",
+        "Team=sam@contoso.example",
+        "--field",
+        "Team=Sam@contoso.example",
+    ];
+    let said = message(&harness, &run("create", &twice)).await;
+    assert!(said.contains("the same value twice"), "{said}");
+
+    let source = |id: &str| {
+        json!({"Id": id, "EntityPropertyName": "Project", "LookupList": format!("{{{OTHER}}}"),
+               "LookupField": "Title"})
+    };
+    let target = format!("{}/fields?$select={}", list(), LookupSource::SELECT);
+    for answer in [
+        json!({"value": [source("Project"), source("Project")]}),
+        json!({"value": [source("another")]}),
+        json!({"value": [source("Project"), 42]}),
+    ] {
+        let harness = ready(0).await;
+        harness.json(TENANT, &target, answer).await;
+        let said = message(&harness, &run("create", &["--field", "Project=12"])).await;
+        assert!(said.contains("nothing was sent"), "{said}");
+    }
+
+    let item = format!("{}/items(7)", list());
+    let owner = format!(
+        "{item}?$select=Id,OwnerId,Owner%2FId,Owner%2FTitle,FileSystemObjectType&$expand=Owner"
+    );
+    let plain = |name: &str| format!("{item}?$select=Id,{name},FileSystemObjectType");
+    for (target, old, field) in [
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": {"Id": 9, "Title": "Alex"}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": {"results": [5]}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": null, "Owner": {"Title": "Alex"}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": "Alex"}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": {"results": [{"Id": 5}]}}),
+            "Owner=",
+        ),
+        (
+            owner.clone(),
+            json!({"OwnerId": 5, "Owner": [{"Id": 5, "Title": "Sam"}]}),
+            "Owner=",
+        ),
+        (owner, json!({"OwnerId": ""}), "Owner="),
+        (
+            plain("Site"),
+            json!({"Site": "https://contoso.example/a, A"}),
+            "Site=",
+        ),
+        (plain("Tags"), json!({"Tags": "Open"}), "Tags="),
+    ] {
+        let harness = ready(0).await;
+        harness.on(TENANT, &target, row(&old, Some(TAG))).await;
+        let said = message(&harness, &run("set", &["7", "--field", field])).await;
+        assert!(said.contains("in a form that spo does not know"), "{said}");
+    }
+}
+
+/// An empty text is not how a person is shown to be gone.
+#[tokio::test]
+async fn an_emptied_person_has_to_be_null() {
+    let harness = ready(0).await;
+    let item = format!("{}/items(7)", list());
+    let before = format!(
+        "{item}?$select=Id,OwnerId,Owner%2FId,Owner%2FTitle,FileSystemObjectType&$expand=Owner"
+    );
+    // The name may be missing: the person can have been deleted.
+    let old = json!({"OwnerId": 5});
+    harness.on(TENANT, &before, row(&old, Some(TAG))).await;
+    harness
+        .on_patch(
+            TENANT,
+            &item,
+            TAG,
+            &json!({"OwnerId": null}),
+            ResponseTemplate::new(204),
+        )
+        .await;
+    let after = format!("{item}?$select=Id,OwnerId,FileSystemObjectType");
+    harness
+        .on(TENANT, &after, row(&json!({"OwnerId": ""}), Some(NEWER)))
+        .await;
+    let run = harness.run(&run("set", &["7", "--field", "Owner="])).await;
+    let value = run.expect(4).json();
+    assert_eq!(value["results"]["check"], "different");
+    let effects = value["results"]["plan"]["effects"].to_string();
+    assert!(effects.contains("Owner: from id 5 to empty"), "{effects}");
 }

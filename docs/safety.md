@@ -50,7 +50,12 @@ somebody empties the bin. `spo` cannot delete for good, empty a bin or delete a 
 - On the list that was tried, SharePoint took a choice that a column does not offer, and a new row without a
   required column. The plan warns of such a choice, and `item create` also of a required column left out.
 - A value is never guessed: `007` stays text in a text column and is refused in a number column. Types that
-  `spo` cannot write yet, such as people and lookups, are refused before anything is sent.
+  `spo` cannot write yet are refused before anything is sent.
+- Columns for people, lookups, links and several choices have worked too, but not with more than one person
+  or with a lookup to another list, which have not been tried. The plan
+  names the person that `spo` found, and shows the row that a lookup will point to. `spo` refuses somebody
+  whom SharePoint does not show on the site, because making it know them is a change of its own. Values given for a column
+  that holds several replace the ones that are there.
 
 **Sharing links.** Links for an organisation have been made and revoked on a live tenant, on one file. The rest is
 tested only against simulated servers.
