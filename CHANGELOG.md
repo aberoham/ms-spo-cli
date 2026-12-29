@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `admin version-trim` shows sizes as MB, GB or TB beside the bytes. Its help says how a large deletion goes on, and that
+  `--older-than-days` counts from when a newer version replaced one.
+- `admin site admin remove --gone` is for disabled accounts too, and the messages say so.
+
 ## v0.1.0-rc.15 - 2026-12-29
 
 - The address of one row, such as `…/DispForm.aspx?ID=91`, is refused. Until now it was taken for the whole list, so `access

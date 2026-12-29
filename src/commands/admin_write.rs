@@ -98,11 +98,12 @@ Take one person or group away from the administrators of a site. The others \
 stay as they are. They keep the access that they have in any other way. The \
 last administrator of a site is never taken away.
 
-SharePoint does not do it for an account that was deleted, and says that it \
-does not know the person. For that there is --gone, which changes the entry \
+SharePoint does not do it for an account that was deleted or disabled, and says \
+that it does not know the person. For that there is --gone, which changes the entry \
 that the site itself keeps. For that you have to be an administrator of the \
 site: add yourself first with 'spo admin site admin add SITE --me'. Somebody \
-whose account is gone cannot be added again.",
+whose account was deleted cannot be added again, and a disabled one only after \
+somebody enables it.",
         after_help = "\
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
@@ -119,7 +120,7 @@ pub struct RemoveAdminArgs {
     #[arg(
         long,
         conflicts_with = "me",
-        help = "Their account no longer exists. Changes the site's own entry, and needs you to be \
+        help = "Their account was deleted or disabled. Changes the site's own entry, and needs you to be \
                 an administrator of the site"
     )]
     gone: bool,
@@ -808,7 +809,7 @@ impl Run<'_> {
                 before.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
             if gone {
-                "This cannot be undone if the account is gone: SharePoint adds nobody whom it does \
+                "This cannot be undone while the account is deleted or disabled: SharePoint adds nobody whom it does \
                  not find"
                     .to_owned()
             } else {
@@ -880,8 +881,8 @@ impl Run<'_> {
                 if change == AdminChange::Remove && !myself && error.is_unknown_person() {
                     error.context(
                         "nothing was changed. They are an administrator of the site, but \
-                         SharePoint does not find their account, so it was probably deleted. Run \
-                         the command again with --gone",
+                         SharePoint does not find their account, so it was probably deleted or \
+                         disabled. Run the command again with --gone",
                     )
                 } else {
                     error

@@ -1259,14 +1259,14 @@ Needs:
 
 Take one person or group away from the administrators of a site. The others stay as they are. They keep the access that they have in any other way. The last administrator of a site is never taken away.
 
-SharePoint does not do it for an account that was deleted, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account is gone cannot be added again.
+SharePoint does not do it for an account that was deleted or disabled, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account was deleted cannot be added again, and a disabled one only after somebody enables it.
 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site; not of a subsite |
 | `<PERSON>` | The address that somebody signs in with, or a login name |
 | `--me` | The account that you are signed in with |
-| `--gone` | Their account no longer exists. Changes the site's own entry, and needs you to be an administrator of the site |
+| `--gone` | Their account was deleted or disabled. Changes the site's own entry, and needs you to be an administrator of the site |
 
 ```text
 Examples:
@@ -1601,7 +1601,7 @@ Needs:
 
 Have SharePoint delete old versions of the files in one site, or with --library in one library of it. THIS CANNOT BE UNDONE: the versions go to no recycle bin. The current version of a file always stays.
 
-Choose one rule. --keep N keeps the newest N old versions of each file; in a library with drafts it counts published versions, and keeps the drafts that were made since the last deleted one. --older-than-days N deletes versions older than that, and always every version from before 2023 as well; SharePoint takes no less than 30 days. --automatic applies Microsoft's automatic limits: it deletes what they have let expire, and sets a date for the rest.
+Choose one rule. --keep N keeps the newest N old versions of each file; in a library with drafts it counts published versions, and keeps the drafts that were made since the last deleted one. --older-than-days N deletes versions that a newer one replaced more than N days ago, and always every version from before 2023 as well; SharePoint takes no less than 30 days. --automatic applies Microsoft's automatic limits: it deletes what they have let expire, and sets a date for the rest.
 
 Look first: 'spo admin version-report' shows what each rule would delete. SharePoint does the work in the background, which can take days on a large site. 'spo admin version-trim status' follows it, and 'cancel' stops it.
 
@@ -1610,7 +1610,7 @@ Look first: 'spo admin version-report' shows what each rule would delete. ShareP
 | `<SITE>` | Address or path of a site; not of a subsite |
 | `--library <TITLE>` | One library of the site, by its title, instead of all of them |
 | `--keep <N>` | Delete all but the newest N old versions of each file |
-| `--older-than-days <N>` | Delete versions older than N days, and all from before 2023 |
+| `--older-than-days <N>` | Delete versions replaced more than N days ago, and all from before 2023 |
 | `--automatic` | Delete what Microsoft's automatic limits have let expire |
 
 ```text
@@ -1628,6 +1628,8 @@ Needs:
 ## `spo admin version-trim status`
 
 Show the last deletion of old versions that was asked for in a site, or with --library in one library: its rule, how many versions it has deleted, and how much storage that gave back. It exits 4 until everything is done.
+
+A large site takes hours. SharePoint can call it New for a quarter of an hour, then InProgress. The numbers rise in steps, and can stand still for ten minutes. 'spo admin site get' shows sooner how much storage the site uses now. The number for the whole tenant in 'spo admin storage' follows later.
 
 | Option | |
 |---|---|
