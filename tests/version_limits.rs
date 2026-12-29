@@ -10,6 +10,7 @@ use wiremock::matchers::{body_json, method};
 use wiremock::{Mock, ResponseTemplate};
 
 const SITE: &str = "/sites/finance";
+const ID: &str = "00000000-0000-4000-8000-000000000071";
 
 fn address() -> String {
     format!("https://{TENANT}{SITE}")
@@ -402,4 +403,102 @@ async fn approved_fails(harness: &Harness) {
     let said = harness.run(&args).await.expect(1).stderr();
     assert!(said.contains("changed since the plan"), "{said}");
     assert_eq!(changes(harness).await, 0);
+}
+
+/// One refusal does not end it, and does not pass unsaid.
+#[tokio::test]
+async fn every_library_of_a_site_is_told() {
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let list = |number: u32, title: &str, base: u8| {
+        json!({
+            "Id": format!("00000000-0000-4000-8000-0000000000{number}"), "Title": title,
+            "BaseType": base, "ItemCount": 1, "Hidden": false,
+        })
+    };
+    let lists = format!(
+        "{SITE}/_api/web/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+         LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder\
+         &$filter=Hidden%20eq%20false"
+    );
+    let all = json!({"value": [
+        list(71, "Documents", 1), list(72, "Tasks", 0), list(73, "Refused", 1), list(74, "Old", 1),
+    ]});
+    harness.json(TENANT, &lists, all).await;
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    let admin = |yes: bool| json!({"Id": 12, "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": yes});
+    harness.json(TENANT, &me, admin(true)).await;
+    let of = |title: &str| json!({"siteUrl": address(), "listParams": {"Title": title}});
+    let function = "GetFileVersionPolicyForLibrary";
+    let documents = vec![limits(false, 100, 60, 0)];
+    answers(&harness, function, &of("Documents"), documents).await;
+    let refused = json!({"odata.error": {
+        "code": "-1, System.InvalidOperationException",
+        "message": {"lang": "en-US", "value": "No"},
+    }});
+    let refused = vec![json_response(400, refused)];
+    answers(&harness, function, &of("Refused"), refused).await;
+    answers(
+        &harness,
+        function,
+        &of("Old"),
+        vec![limits(true, 500, 0, 0)],
+    )
+    .await;
+    let args = ["admin", "version-limit", "show", SITE, "--all"];
+    let run = harness.run(&args).await.expect(4);
+    let said = run.stdout();
+    for text in [
+        "each new one for 60 days",
+        "automatic",
+        "pst: the newest 30",
+    ] {
+        assert!(said.contains(text), "{text}: {said}");
+    }
+    let shown = harness.run(&[&args[..], &["--json"]].concat()).await;
+    let shown = shown.expect(4).json();
+    assert_eq!(shown["count"], 2, "{shown:#}");
+    assert!(shown["outcome"].to_string().contains("Refused"));
+    // Neither one nor all.
+    harness.run(&args[..4]).await.expect(1);
+}
+
+#[tokio::test]
+async fn all_the_libraries_are_not_claimed_and_a_refused_sign_in_ends_it() {
+    let lists = format!(
+        "{SITE}/_api/web/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+         LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder\
+         &$filter=Hidden%20eq%20false"
+    );
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    let args = ["admin", "version-limit", "show", SITE, "--all", "--json"];
+    for (admin, base, status, exit) in [
+        (true, json!(1), 200, 0),
+        (false, json!(1), 200, 4),
+        (true, json!(null), 200, 4),
+        (true, json!(1), 403, 1),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        let login = format!("i:0#.f|membership|{ALEX}");
+        let user = json!({"Id": 12, "LoginName": login, "IsSiteAdmin": admin});
+        harness.json(TENANT, &me, user).await;
+        let one = json!({"Id": ID, "Title": "Documents", "BaseType": base, "Hidden": false});
+        harness
+            .json(TENANT, &lists, json!({ "value": [one] }))
+            .await;
+        let answer = if status == 200 {
+            limits(false, 100, 0, 0)
+        } else {
+            let code = "-2147024891, System.UnauthorizedAccessException";
+            let refusal = json!({"odata.error": {"code": code, "message": {"value": "No"}}});
+            json_response(status, refusal)
+        };
+        answers(
+            &harness,
+            "GetFileVersionPolicyForLibrary",
+            &scope(),
+            vec![answer],
+        )
+        .await;
+        harness.run(&args).await.expect(exit);
+    }
 }

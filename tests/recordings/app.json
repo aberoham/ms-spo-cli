@@ -12628,7 +12628,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 80,
+   "count": 81,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13108,6 +13108,12 @@
      },
      {
       "check": "admin version-limit show",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin version-limit show --all",
       "evidence": "the app holds the permission",
       "section": "Commands",
       "status": "have"

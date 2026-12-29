@@ -3,6 +3,7 @@
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
+use super::access::{about_one_list, lists_left_out};
 use super::admin::look;
 use super::admin_write::{judge, not_read, unlocked};
 use super::group_write::{refuse, stand_in};
@@ -10,15 +11,17 @@ use super::{deliver, Completeness, Human, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::admin::site_json;
+use crate::model::list::List;
 use crate::output::OutputOptions;
-use crate::path::Typed;
+use crate::path::{Place, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{self, Approval, PlanInput, Progress, WritePlan};
-use crate::surface::admin::{self, LibraryLimits, VersionLimits};
+use crate::surface::admin::{self, LibraryLimits, TypeLimit, VersionLimits};
+use crate::surface::rest;
 use crate::token::Access;
 
 const fn need(command: &'static str, access: Access) -> Need {
@@ -34,17 +37,32 @@ const fn need(command: &'static str, access: Access) -> Need {
 }
 
 pub const SHOW: Need = need("admin version-limit show", Access::AdminRead);
+/// The site itself is asked for its libraries.
+pub const SHOW_ALL: Need = Need {
+    resources: &[Resource::Admin, Resource::Tenant],
+    per_site: true,
+    ..need("admin version-limit show --all", Access::AdminRead)
+};
 pub const SET: Need = need("admin version-limit set", Access::Admin);
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum VersionLimitCommand {
     #[command(
         about = "Show how many old versions a library keeps",
+        long_about = "\
+Show how many old versions of its files a library keeps, or with --all each \
+library of the site. Limits of the tenant or the site are for libraries that \
+are made later, so a library can have others than 'spo admin site get' shows.
+
+--all needs a sign-in that can open the site, and exits 4 unless SharePoint \
+treats it as an administrator of the site, because libraries could be missing. \
+It leaves out hidden libraries and those of subsites.",
         after_help = "\
 Examples:
-  spo admin version-limit show /sites/finance --library Documents"
+  spo admin version-limit show /sites/finance --library Documents
+  spo admin version-limit show /sites/finance --all"
     )]
-    Show(WhereArgs),
+    Show(ShowArgs),
     #[command(
         about = "Change how many old versions a library keeps",
         long_about = "\
@@ -82,6 +100,30 @@ pub struct WhereArgs {
         help = "The library, by its title"
     )]
     title: String,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct ShowArgs {
+    #[arg(
+        value_name = "SITE",
+        help = "Address or path of a site; not of a subsite"
+    )]
+    site: String,
+    #[command(flatten)]
+    which: WhichArgs,
+}
+
+#[derive(Debug, Clone, Args)]
+#[group(id = "which", required = true, multiple = false)]
+pub struct WhichArgs {
+    #[arg(
+        long = "library",
+        value_name = "TITLE",
+        help = "One library, by its title"
+    )]
+    title: Option<String>,
+    #[arg(long, help = "Every library of the site that is not hidden")]
+    all: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -137,6 +179,7 @@ pub enum Wanted {
 
 pub enum Ready {
     Show(On),
+    ShowAll(Typed),
     Set(On, Wanted),
 }
 
@@ -156,6 +199,7 @@ impl WhereArgs {
 impl VersionLimitCommand {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Show(args) if args.which.all => SHOW_ALL.command,
             Self::Show(_) => SHOW.command,
             Self::Set(_) => SET.command,
         }
@@ -163,7 +207,10 @@ impl VersionLimitCommand {
 
     pub fn check(self) -> Result<Ready> {
         Ok(match self {
-            Self::Show(on) => Ready::Show(on.check()?),
+            Self::Show(ShowArgs { site, which }) => match which.title {
+                Some(title) => Ready::Show(WhereArgs { site, title }.check()?),
+                None => Ready::ShowAll(Typed::parse("SITE", &site)?.site("SITE")?),
+            },
             Self::Set(args) => {
                 let wanted = args.keep.map_or(Wanted::Automatic, |keep| Wanted::Count {
                     keep,
@@ -176,12 +223,16 @@ impl VersionLimitCommand {
     }
 }
 
-fn address(session: &Session, on: &On) -> Result<String> {
-    let place = super::site::place(session, &on.site)?;
+fn whole_site(session: &Session, site: &Typed) -> Result<Place> {
+    let place = super::site::place(session, site)?;
     if !place.path.is_root() && place.path.site_collection().as_ref() != Some(&place.path) {
         return refuse("SITE must be a whole site, not a subsite or something in one");
     }
-    Ok(place.address(session.hosts()?))
+    Ok(place)
+}
+
+fn address(session: &Session, on: &On) -> Result<String> {
+    Ok(whole_site(session, &on.site)?.address(session.hosts()?))
 }
 
 fn result(address: &str, library: &str, limits: Option<&LibraryLimits>) -> Value {
@@ -222,6 +273,7 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::Show(on) => show(env, options, session, &on).await,
+            Self::ShowAll(site) => show_all(env, options, session, &site).await,
             Self::Set(on, wanted) => set(env, options, session, approval, &on, wanted).await,
         }
     }
@@ -243,6 +295,70 @@ async fn show(
         1,
         &Completeness::default(),
         Human::Fields(fields(&address, &on.library, Some(&limits))),
+    )
+}
+
+async fn show_all(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    site: &Typed,
+) -> Result<Outcome> {
+    let place = whole_site(session, site)?;
+    let address = place.address(session.hosts()?);
+    let transport = &session.transport;
+    let listing = rest::lists(transport, &place, false, &mut env.stderr).await?;
+    let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
+    reasons.extend(lists_left_out(env, session, &place).await);
+    let (mut results, mut rows) = (Vec::new(), Vec::new());
+    for library in listing.items.iter().map(List::read) {
+        if library.base_type.is_none() {
+            reasons.push("SharePoint did not say of a list whether it is a library".to_owned());
+        }
+        if !library.is_library() {
+            continue;
+        }
+        let Some(title) = library.title else {
+            reasons.push("a library came without its title".to_owned());
+            continue;
+        };
+        let limits = match admin::version_limits(transport, &address, &title, &mut env.stderr).await
+        {
+            Ok(limits) => limits,
+            Err(error)
+                if about_one_list(&error)
+                        // The administration refuses the sign-in, not a library.
+                        && error.api().is_some_and(|api| api.kind != ErrorKind::AccessDenied) =>
+            {
+                reasons.push(format!("library \"{title}\" could not be read: {error}"));
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        let types: Vec<String> = limits.types.iter().map(TypeLimit::in_words).collect();
+        rows.push(vec![
+            title.clone(),
+            limits.limits.in_words(),
+            types.join("; "),
+        ]);
+        results.push(result(&address, &title, Some(&limits)));
+    }
+    let count = results.len();
+    deliver(
+        env,
+        options,
+        results.into(),
+        count,
+        &Completeness {
+            reasons,
+            note: Some("hidden libraries and those of subsites are not looked at"),
+            ..Completeness::default()
+        },
+        Human::Table {
+            about: vec![("Site", address)],
+            headers: &["LIBRARY", "OLD VERSIONS KEPT", "SOME TYPES OF FILES"],
+            rows,
+        },
     )
 }
 

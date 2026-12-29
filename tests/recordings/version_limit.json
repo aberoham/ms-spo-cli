@@ -95,6 +95,474 @@
    "version-limit",
    "show",
    "/sites/spo-live",
+   "--all",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "BaseTemplate": 101,
+        "BaseType": 1,
+        "Created": "2026-12-25T03:00:33Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000000b",
+        "ItemCount": 11,
+        "LastItemModifiedDate": "2026-12-29T17:32:33Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
+        },
+        "Title": "Documents"
+       },
+       {
+        "BaseTemplate": 106,
+        "BaseType": 0,
+        "Created": "2026-12-25T03:00:37Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000000c",
+        "ItemCount": 0,
+        "LastItemModifiedDate": "2026-12-25T03:00:37Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/Lists/Events"
+        },
+        "Title": "Events"
+       },
+       {
+        "BaseTemplate": 101,
+        "BaseType": 1,
+        "Created": "2026-12-29T05:58:32Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000000d",
+        "ItemCount": 0,
+        "LastItemModifiedDate": "2026-12-29T05:58:33Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/FormServerTemplates"
+        },
+        "Title": "Form Templates"
+       },
+       {
+        "BaseTemplate": 100,
+        "BaseType": 0,
+        "Created": "2026-12-29T19:20:01Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000000e",
+        "ItemCount": 2,
+        "LastItemModifiedDate": "2026-12-29T19:20:32Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/Lists/Live"
+        },
+        "Title": "Live"
+       },
+       {
+        "BaseTemplate": 101,
+        "BaseType": 1,
+        "Created": "2026-12-29T20:26:52Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000000f",
+        "ItemCount": 1,
+        "LastItemModifiedDate": "2026-12-29T20:26:55Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/LiveLimit"
+        },
+        "Title": "LiveLimit"
+       },
+       {
+        "BaseTemplate": 100,
+        "BaseType": 0,
+        "Created": "2026-12-29T19:19:59Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000001a",
+        "ItemCount": 2,
+        "LastItemModifiedDate": "2026-12-29T19:20:00Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/Lists/LiveOther"
+        },
+        "Title": "LiveOther"
+       },
+       {
+        "BaseTemplate": 119,
+        "BaseType": 1,
+        "Created": "2026-12-25T03:00:34Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000001b",
+        "ItemCount": 1,
+        "LastItemModifiedDate": "2026-12-25T03:00:37Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/SitePages"
+        },
+        "Title": "Site Pages"
+       },
+       {
+        "BaseTemplate": 101,
+        "BaseType": 1,
+        "Created": "2026-12-25T03:00:27Z",
+        "Hidden": false,
+        "Id": "00000000-0000-4000-8000-00000000001c",
+        "ItemCount": 0,
+        "LastItemModifiedDate": "2026-12-25T03:00:27Z",
+        "RootFolder": {
+         "ServerRelativeUrl": "/sites/spo-live/Style Library"
+        },
+        "Title": "Style Library"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,LastItemModifiedDate,RootFolder%2FServerRelativeUrl&$expand=RootFolder&$filter=Hidden%20eq%20false"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "",
+      "Id": 1073741822,
+      "IsSiteAdmin": true,
+      "LoginName": "i:0i.t|00000003-0000-0ff1-ce00-000000000000|app@sharepoint",
+      "Title": "SharePoint App"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "listParams": {
+       "Title": "Documents"
+      },
+      "siteUrl": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "EnableAutoExpirationVersionTrim": false,
+      "ExpireVersionsAfterDays": 0,
+      "FileTypesForVersionExpiration": [],
+      "MajorVersionLimit": 500,
+      "MajorWithMinorVersionsLimit": 0,
+      "MinorVersionsEnabled": false,
+      "VersionPolicyFileTypeOverride": [
+       {
+        "EnableAutoExpirationVersionTrim": false,
+        "ExpireVersionsAfter": "PT0S",
+        "Extensions": [
+         "pst"
+        ],
+        "MajorVersionLimit": 30,
+        "MajorWithMinorVersionsLimit": 0,
+        "Name": "OutlookPST"
+       }
+      ],
+      "VersioningEnabled": true
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetFileVersionPolicyForLibrary"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "listParams": {
+       "Title": "Form Templates"
+      },
+      "siteUrl": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "EnableAutoExpirationVersionTrim": false,
+      "ExpireVersionsAfterDays": 0,
+      "FileTypesForVersionExpiration": [],
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MinorVersionsEnabled": false,
+      "VersionPolicyFileTypeOverride": [
+       {
+        "EnableAutoExpirationVersionTrim": false,
+        "ExpireVersionsAfter": "PT0S",
+        "Extensions": [
+         "pst"
+        ],
+        "MajorVersionLimit": 30,
+        "MajorWithMinorVersionsLimit": 0,
+        "Name": "OutlookPST"
+       }
+      ],
+      "VersioningEnabled": false
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetFileVersionPolicyForLibrary"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "listParams": {
+       "Title": "LiveLimit"
+      },
+      "siteUrl": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "EnableAutoExpirationVersionTrim": false,
+      "ExpireVersionsAfterDays": 0,
+      "FileTypesForVersionExpiration": [],
+      "MajorVersionLimit": 500,
+      "MajorWithMinorVersionsLimit": 0,
+      "MinorVersionsEnabled": false,
+      "VersionPolicyFileTypeOverride": [
+       {
+        "EnableAutoExpirationVersionTrim": false,
+        "ExpireVersionsAfter": "PT0S",
+        "Extensions": [
+         "pst"
+        ],
+        "MajorVersionLimit": 30,
+        "MajorWithMinorVersionsLimit": 0,
+        "Name": "OutlookPST"
+       }
+      ],
+      "VersioningEnabled": true
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetFileVersionPolicyForLibrary"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "listParams": {
+       "Title": "Site Pages"
+      },
+      "siteUrl": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "EnableAutoExpirationVersionTrim": false,
+      "ExpireVersionsAfterDays": 0,
+      "FileTypesForVersionExpiration": [],
+      "MajorVersionLimit": 0,
+      "MajorWithMinorVersionsLimit": 0,
+      "MinorVersionsEnabled": true,
+      "VersionPolicyFileTypeOverride": [],
+      "VersioningEnabled": true
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetFileVersionPolicyForLibrary"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso-admin.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "listParams": {
+       "Title": "Style Library"
+      },
+      "siteUrl": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "EnableAutoExpirationVersionTrim": false,
+      "ExpireVersionsAfterDays": 0,
+      "FileTypesForVersionExpiration": [],
+      "MajorVersionLimit": 500,
+      "MajorWithMinorVersionsLimit": 0,
+      "MinorVersionsEnabled": false,
+      "VersionPolicyFileTypeOverride": [
+       {
+        "EnableAutoExpirationVersionTrim": false,
+        "ExpireVersionsAfter": "PT0S",
+        "Extensions": [
+         "pst"
+        ],
+        "MajorVersionLimit": 30,
+        "MajorWithMinorVersionsLimit": 0,
+        "Name": "OutlookPST"
+       }
+      ],
+      "VersioningEnabled": true
+     }
+    },
+    "status": 200,
+    "target": "/_api/SPO.Tenant/GetFileVersionPolicyForLibrary"
+   }
+  ],
+  "exit": 0,
+  "files": {},
+  "stdout": {
+   "count": 5,
+   "outcome": {
+    "complete": true,
+    "limited": false,
+    "note": "hidden libraries and those of subsites are not looked at",
+    "reasons": []
+   },
+   "results": [
+    {
+     "library": "Documents",
+     "limits": {
+      "automatic": false,
+      "draftsOfVersions": null,
+      "expireAfterDays": null,
+      "fileTypes": [
+       {
+        "automatic": false,
+        "expireAfter": null,
+        "extensions": [
+         "pst"
+        ],
+        "keep": 30
+       }
+      ],
+      "hasDrafts": false,
+      "keep": 500,
+      "versioning": true
+     },
+     "site": "https://contoso.sharepoint.com/sites/spo-live"
+    },
+    {
+     "library": "Form Templates",
+     "limits": {
+      "automatic": false,
+      "draftsOfVersions": null,
+      "expireAfterDays": null,
+      "fileTypes": [
+       {
+        "automatic": false,
+        "expireAfter": null,
+        "extensions": [
+         "pst"
+        ],
+        "keep": 30
+       }
+      ],
+      "hasDrafts": false,
+      "keep": null,
+      "versioning": false
+     },
+     "site": "https://contoso.sharepoint.com/sites/spo-live"
+    },
+    {
+     "library": "LiveLimit",
+     "limits": {
+      "automatic": false,
+      "draftsOfVersions": null,
+      "expireAfterDays": null,
+      "fileTypes": [
+       {
+        "automatic": false,
+        "expireAfter": null,
+        "extensions": [
+         "pst"
+        ],
+        "keep": 30
+       }
+      ],
+      "hasDrafts": false,
+      "keep": 500,
+      "versioning": true
+     },
+     "site": "https://contoso.sharepoint.com/sites/spo-live"
+    },
+    {
+     "library": "Site Pages",
+     "limits": {
+      "automatic": false,
+      "draftsOfVersions": null,
+      "expireAfterDays": null,
+      "fileTypes": [],
+      "hasDrafts": true,
+      "keep": null,
+      "versioning": true
+     },
+     "site": "https://contoso.sharepoint.com/sites/spo-live"
+    },
+    {
+     "library": "Style Library",
+     "limits": {
+      "automatic": false,
+      "draftsOfVersions": null,
+      "expireAfterDays": null,
+      "fileTypes": [
+       {
+        "automatic": false,
+        "expireAfter": null,
+        "extensions": [
+         "pst"
+        ],
+        "keep": 30
+       }
+      ],
+      "hasDrafts": false,
+      "keep": 500,
+      "versioning": true
+     },
+     "site": "https://contoso.sharepoint.com/sites/spo-live"
+    }
+   ]
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "admin",
+   "version-limit",
+   "show",
+   "/sites/spo-live",
    "--library",
    "No such library",
    "--json"
@@ -137,7 +605,7 @@
   "stdout": {
    "error": {
     "code": "ServerError",
-    "message": "contoso-admin.sharepoint.com answered HTTP 400 (code: -1, System.InvalidOperationException; the server said: The document library No such library is not found.; date: Tue, 29 Dec 2026 19:47:06 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 400 (code: -1, System.InvalidOperationException; the server said: The document library No such library is not found.; date: Tue, 29 Dec 2026 20:28:32 GMT)",
     "status": 400
    }
   }
@@ -246,7 +714,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:44:54.807Z",
+      "LastContentModifiedDate": "2026-12-29T20:26:54.907Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -297,7 +765,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -437,7 +905,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "ee458084ee0ad13a2eb85d49fba4a12c6a5e8361e25929647804a2aba6c25918",
+     "digest": "d0fe7200783211419122ac6f4e657649a42367c50bf7604612be1cf3ff6ab3a2",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -455,7 +923,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"1962e0c232909c2075f847f901e539ecfdf60b0a28929a02d359e06121b709a2\"",
+     "version": "\"667c61981db1ae9e135e92a76e8868eb088919c0bddea4f45d7d213dfac0a5aa\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -568,7 +1036,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:44:54.807Z",
+      "LastContentModifiedDate": "2026-12-29T20:26:54.907Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -619,7 +1087,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -754,7 +1222,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "ee458084ee0ad13a2eb85d49fba4a12c6a5e8361e25929647804a2aba6c25918",
+     "digest": "d0fe7200783211419122ac6f4e657649a42367c50bf7604612be1cf3ff6ab3a2",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -772,7 +1240,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"1962e0c232909c2075f847f901e539ecfdf60b0a28929a02d359e06121b709a2\"",
+     "version": "\"667c61981db1ae9e135e92a76e8868eb088919c0bddea4f45d7d213dfac0a5aa\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -887,7 +1355,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:44:54.807Z",
+      "LastContentModifiedDate": "2026-12-29T20:26:54.907Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -938,7 +1406,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -1139,7 +1607,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:44:54.807Z",
+      "LastContentModifiedDate": "2026-12-29T20:26:54.907Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1190,7 +1658,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -1424,7 +1892,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:04.603Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:06.63Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1475,7 +1943,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -1615,7 +2083,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "ee458084ee0ad13a2eb85d49fba4a12c6a5e8361e25929647804a2aba6c25918",
+     "digest": "d0fe7200783211419122ac6f4e657649a42367c50bf7604612be1cf3ff6ab3a2",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -1633,7 +2101,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"1962e0c232909c2075f847f901e539ecfdf60b0a28929a02d359e06121b709a2\"",
+     "version": "\"667c61981db1ae9e135e92a76e8868eb088919c0bddea4f45d7d213dfac0a5aa\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -1767,7 +2235,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:04.603Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:06.63Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1818,7 +2286,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -1959,9 +2427,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000D},6\"",
-      "createdDateTime": "2026-12-29T19:44:53Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000000D},6\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000001F},6\"",
+      "createdDateTime": "2026-12-29T20:26:53Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000001F},6\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -1979,7 +2447,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T19:44:55Z",
+      "lastModifiedDateTime": "2026-12-29T20:26:55Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -1988,22 +2456,22 @@
        "name": "LiveLimit",
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
-        "listId": "00000000-0000-4000-8000-00000000000e",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000000f",
-        "siteId": "00000000-0000-4000-8000-00000000000c",
+        "listId": "00000000-0000-4000-8000-00000000000f",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000002a",
+        "siteId": "00000000-0000-4000-8000-00000000001e",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
-        "webId": "00000000-0000-4000-8000-00000000001a"
+        "webId": "00000000-0000-4000-8000-00000000002b"
        },
-       "siteId": "00000000-0000-4000-8000-00000000000c"
+       "siteId": "00000000-0000-4000-8000-00000000001e"
       },
       "sharepointIds": {
-       "listId": "00000000-0000-4000-8000-00000000000e",
+       "listId": "00000000-0000-4000-8000-00000000000f",
        "listItemId": "1",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000000d",
-       "siteId": "00000000-0000-4000-8000-00000000000c",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000001f",
+       "siteId": "00000000-0000-4000-8000-00000000001e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
-       "webId": "00000000-0000-4000-8000-00000000001a"
+       "webId": "00000000-0000-4000-8000-00000000002b"
       },
       "size": 21,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live/LiveLimit/a.txt"
@@ -2023,7 +2491,7 @@
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/versions",
       "value": [
        {
-        "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000000d&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
+        "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000001f&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
         "id": "6.0",
         "lastModifiedBy": {
          "application": {
@@ -2034,7 +2502,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:55Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:55Z",
         "size": 21
        },
        {
@@ -2049,7 +2517,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:54Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:54Z",
         "size": 21
        },
        {
@@ -2064,7 +2532,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:54Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:54Z",
         "size": 21
        },
        {
@@ -2079,7 +2547,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:54Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:54Z",
         "size": 21
        },
        {
@@ -2094,7 +2562,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:53Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:53Z",
         "size": 21
        },
        {
@@ -2109,7 +2577,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:53Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:53Z",
         "size": 21
        }
       ]
@@ -2131,37 +2599,37 @@
    "results": [
     {
      "id": "6.0",
-     "lastModifiedAt": "2026-12-29T19:44:55Z",
+     "lastModifiedAt": "2026-12-29T20:26:55Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "5.0",
-     "lastModifiedAt": "2026-12-29T19:44:54Z",
+     "lastModifiedAt": "2026-12-29T20:26:54Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "4.0",
-     "lastModifiedAt": "2026-12-29T19:44:54Z",
+     "lastModifiedAt": "2026-12-29T20:26:54Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "3.0",
-     "lastModifiedAt": "2026-12-29T19:44:54Z",
+     "lastModifiedAt": "2026-12-29T20:26:54Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "2.0",
-     "lastModifiedAt": "2026-12-29T19:44:53Z",
+     "lastModifiedAt": "2026-12-29T20:26:53Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "1.0",
-     "lastModifiedAt": "2026-12-29T19:44:53Z",
+     "lastModifiedAt": "2026-12-29T20:26:53Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     }
@@ -2186,9 +2654,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-00000000000D},7\"",
-      "createdDateTime": "2026-12-29T19:44:53Z",
-      "eTag": "\"{00000000-0000-4000-8000-00000000000D},7\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-00000000001F},7\"",
+      "createdDateTime": "2026-12-29T20:26:53Z",
+      "eTag": "\"{00000000-0000-4000-8000-00000000001F},7\"",
       "file": {
        "fileExtension": ".txt",
        "hashes": {
@@ -2206,7 +2674,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T19:45:09Z",
+      "lastModifiedDateTime": "2026-12-29T20:27:11Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -2215,22 +2683,22 @@
        "name": "LiveLimit",
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
-        "listId": "00000000-0000-4000-8000-00000000000e",
-        "listItemUniqueId": "00000000-0000-4000-8000-00000000000f",
-        "siteId": "00000000-0000-4000-8000-00000000000c",
+        "listId": "00000000-0000-4000-8000-00000000000f",
+        "listItemUniqueId": "00000000-0000-4000-8000-00000000002a",
+        "siteId": "00000000-0000-4000-8000-00000000001e",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
-        "webId": "00000000-0000-4000-8000-00000000001a"
+        "webId": "00000000-0000-4000-8000-00000000002b"
        },
-       "siteId": "00000000-0000-4000-8000-00000000000c"
+       "siteId": "00000000-0000-4000-8000-00000000001e"
       },
       "sharepointIds": {
-       "listId": "00000000-0000-4000-8000-00000000000e",
+       "listId": "00000000-0000-4000-8000-00000000000f",
        "listItemId": "1",
-       "listItemUniqueId": "00000000-0000-4000-8000-00000000000d",
-       "siteId": "00000000-0000-4000-8000-00000000000c",
+       "listItemUniqueId": "00000000-0000-4000-8000-00000000001f",
+       "siteId": "00000000-0000-4000-8000-00000000001e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
-       "webId": "00000000-0000-4000-8000-00000000001a"
+       "webId": "00000000-0000-4000-8000-00000000002b"
       },
       "size": 20,
       "webUrl": "https://contoso.sharepoint.com/sites/spo-live/LiveLimit/a.txt"
@@ -2250,7 +2718,7 @@
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/versions",
       "value": [
        {
-        "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000000d&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
+        "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/sites/spo-live/_layouts/15/download.aspx?UniqueId=00000000-0000-4000-8000-00000000001f&Translate=false&tempauth=canary-tempauth-recorded&ApiVersion=2.0",
         "id": "7.0",
         "lastModifiedBy": {
          "application": {
@@ -2261,7 +2729,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:45:09Z",
+        "lastModifiedDateTime": "2026-12-29T20:27:11Z",
         "size": 20
        },
        {
@@ -2276,7 +2744,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:55Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:55Z",
         "size": 21
        },
        {
@@ -2291,7 +2759,7 @@
           "displayName": "SharePoint App"
          }
         },
-        "lastModifiedDateTime": "2026-12-29T19:44:54Z",
+        "lastModifiedDateTime": "2026-12-29T20:26:54Z",
         "size": 21
        }
       ]
@@ -2313,19 +2781,19 @@
    "results": [
     {
      "id": "7.0",
-     "lastModifiedAt": "2026-12-29T19:45:09Z",
+     "lastModifiedAt": "2026-12-29T20:27:11Z",
      "lastModifiedBy": "SharePoint App",
      "size": 20
     },
     {
      "id": "6.0",
-     "lastModifiedAt": "2026-12-29T19:44:55Z",
+     "lastModifiedAt": "2026-12-29T20:26:55Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     },
     {
      "id": "5.0",
-     "lastModifiedAt": "2026-12-29T19:44:54Z",
+     "lastModifiedAt": "2026-12-29T20:26:54Z",
      "lastModifiedBy": "SharePoint App",
      "size": 21
     }
@@ -2438,7 +2906,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:09.257Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:11.473Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2489,7 +2957,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -2624,7 +3092,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "ded88629b85bf8f708ed4700bb1cec620de66ee547fef8fb9423382fbbdcb2f6",
+     "digest": "800fb3b17a1f555d81d8e47ce7963caf5b12284bf275b56ac90db6fa5f88e58f",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -2642,7 +3110,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"7302f6955c0848621b21c5746fa785f3e688d42ee58428404a1f5cd489711986\"",
+     "version": "\"a36d4a8099604e2b8a61164605168a9f036745efb1c9f5fb6e5b63a5385f09ec\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -2759,7 +3227,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:09.257Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:11.473Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2810,7 +3278,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -3011,7 +3479,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:09.257Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:11.473Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -3062,7 +3530,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -3296,7 +3764,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:15.933Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:18.377Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -3347,7 +3815,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -3487,7 +3955,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "ded88629b85bf8f708ed4700bb1cec620de66ee547fef8fb9423382fbbdcb2f6",
+     "digest": "800fb3b17a1f555d81d8e47ce7963caf5b12284bf275b56ac90db6fa5f88e58f",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -3505,7 +3973,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"7302f6955c0848621b21c5746fa785f3e688d42ee58428404a1f5cd489711986\"",
+     "version": "\"a36d4a8099604e2b8a61164605168a9f036745efb1c9f5fb6e5b63a5385f09ec\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -3638,7 +4106,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:15.933Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:18.377Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -3689,7 +4157,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -3821,7 +4289,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "a39160adea274d2f28e2e1d385698436303e3849caf395b669d8c42e74bf6e93",
+     "digest": "7276f014ae8dbb21c6295055045433677fc00c5e069064c736e5d430d6536bd3",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -3839,7 +4307,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"8b19dd42f88db908819eb945ca9854e973b68ccce4039ff41001376adeb8fd06\"",
+     "version": "\"51f51b7d140e52ee52aa90cef5b4c551247dd1a22c6f091a6f1b84fd17f0b8d2\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -3953,7 +4421,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:15.933Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:18.377Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4004,7 +4472,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -4205,7 +4673,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:15.933Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:18.377Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4256,7 +4724,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -4487,7 +4955,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:21.803Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:24.527Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4538,7 +5006,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -4675,7 +5143,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "a39160adea274d2f28e2e1d385698436303e3849caf395b669d8c42e74bf6e93",
+     "digest": "7276f014ae8dbb21c6295055045433677fc00c5e069064c736e5d430d6536bd3",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -4693,7 +5161,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"8b19dd42f88db908819eb945ca9854e973b68ccce4039ff41001376adeb8fd06\"",
+     "version": "\"51f51b7d140e52ee52aa90cef5b4c551247dd1a22c6f091a6f1b84fd17f0b8d2\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -4916,7 +5384,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:21.803Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:24.527Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4967,7 +5435,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -5102,7 +5570,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "bf2b48678bd88eb150c63345ce8f1f96b8e27fcfe15636c4d798812e997b4d24",
+     "digest": "2085e158fbcd2d4cad75aaa4c534a43f9d37fc4eb43e64e39481112459d278cb",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -5120,7 +5588,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"20fb07697056f384332d247d1d7513d99bc9bf8ddd03e4cc404893df3e994d3e\"",
+     "version": "\"2fe839c61553da16b62f524f04df2581571e34b6ae55e4dad51853aaefb7d794\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -5235,7 +5703,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:21.803Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:24.527Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5286,7 +5754,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -5487,7 +5955,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:21.803Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:24.527Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5538,7 +6006,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -5772,7 +6240,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:28.99Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:31.26Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5823,7 +6291,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -5963,7 +6431,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "bf2b48678bd88eb150c63345ce8f1f96b8e27fcfe15636c4d798812e997b4d24",
+     "digest": "2085e158fbcd2d4cad75aaa4c534a43f9d37fc4eb43e64e39481112459d278cb",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -5981,7 +6449,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"20fb07697056f384332d247d1d7513d99bc9bf8ddd03e4cc404893df3e994d3e\"",
+     "version": "\"2fe839c61553da16b62f524f04df2581571e34b6ae55e4dad51853aaefb7d794\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -6117,7 +6585,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:30.067Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:32.22Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6168,7 +6636,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -6303,7 +6771,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "25686b758530ccff5fdb62b6c4eaf77cbfa22c92bdee276c67be42e0dbd2d7c7",
+     "digest": "85e5d6f7914f4d29b5749039975f5b7303ca65498b12359be17519069c3645f3",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -6321,7 +6789,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"57e819a97ad51c8ee16a2688a767fe397fe84427beacee6c5c7506af10c5196c\"",
+     "version": "\"e8edd78c532ea10c648401502cd5830860d352dcc290152e07f5d549d524436d\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -6438,7 +6906,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:30.067Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:32.22Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6489,7 +6957,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -6690,7 +7158,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:30.067Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:32.22Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6741,7 +7209,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -6975,7 +7443,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:34.547Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:37.11Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7026,7 +7494,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -7166,7 +7634,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "25686b758530ccff5fdb62b6c4eaf77cbfa22c92bdee276c67be42e0dbd2d7c7",
+     "digest": "85e5d6f7914f4d29b5749039975f5b7303ca65498b12359be17519069c3645f3",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -7184,7 +7652,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"57e819a97ad51c8ee16a2688a767fe397fe84427beacee6c5c7506af10c5196c\"",
+     "version": "\"e8edd78c532ea10c648401502cd5830860d352dcc290152e07f5d549d524436d\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -7318,7 +7786,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:34.547Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:37.11Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7369,7 +7837,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -7504,7 +7972,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "d2de4f9e46c1cba1b9d35a86cab29a035c09d8dd49c7ed381bbe437157eb2c7a",
+     "digest": "48c394063387bd4d9efe5735a023c804217e0441cf572ffa8cf8565ac43da391",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -7522,7 +7990,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"31522cf091679cf5dbf60c9c734202cc596c0803d77980b63ae61399edcdf8b1\"",
+     "version": "\"935a9a6ebd6c957e2e711caf14f2170eafc5f9d388453b0b1c6ba1895e9f0e85\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -7637,7 +8105,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:34.547Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:37.11Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7688,7 +8156,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -7889,7 +8357,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:34.547Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:37.11Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7940,7 +8408,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -8174,7 +8642,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:42.097Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:42.827Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8225,7 +8693,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -8365,7 +8833,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "d2de4f9e46c1cba1b9d35a86cab29a035c09d8dd49c7ed381bbe437157eb2c7a",
+     "digest": "48c394063387bd4d9efe5735a023c804217e0441cf572ffa8cf8565ac43da391",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -8383,7 +8851,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"31522cf091679cf5dbf60c9c734202cc596c0803d77980b63ae61399edcdf8b1\"",
+     "version": "\"935a9a6ebd6c957e2e711caf14f2170eafc5f9d388453b0b1c6ba1895e9f0e85\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin"
      ]
@@ -8516,7 +8984,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:42.097Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:42.827Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8567,7 +9035,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -8699,7 +9167,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "170478733f2da9084a8e4e8cb67b39e4095de21f9c9c7775b4713efb99dd4671",
+     "digest": "2b7963cb8b2bec445bed2b0227d0e311cdba058dc2f9ba18b9ad83b841c9bf50",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -8717,7 +9185,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"d120b592d6d169694243b7b32806b7b2696a202b0c1d1d79116a82a19ecc2e6d\"",
+     "version": "\"e26bb8b16ed303a8f7aca2bb9745edf7bc71e52ef156490076f96578f2405183\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin",
       "the library's own limit for drafts, of 3 published versions, is lost"
@@ -8832,7 +9300,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:42.097Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:42.827Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8883,7 +9351,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -9084,7 +9552,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:42.097Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:42.827Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -9135,7 +9603,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -9366,7 +9834,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T19:45:47.81Z",
+      "LastContentModifiedDate": "2026-12-29T20:27:48.55Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -9417,7 +9885,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 0,
-      "SiteId": "00000000-0000-4000-8000-00000000000c",
+      "SiteId": "00000000-0000-4000-8000-00000000001e",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
@@ -9554,7 +10022,7 @@
       }
      },
      "command": "admin version-limit set",
-     "digest": "170478733f2da9084a8e4e8cb67b39e4095de21f9c9c7775b4713efb99dd4671",
+     "digest": "2b7963cb8b2bec445bed2b0227d0e311cdba058dc2f9ba18b9ad83b841c9bf50",
      "effects": [
       "Changes how many old versions of each file \"LiveLimit\" in https://contoso.sharepoint.com/sites/spo-live keeps",
       "That is the library at https://contoso.sharepoint.com/sites/spo-live/LiveLimit",
@@ -9572,7 +10040,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live",
-     "version": "\"d120b592d6d169694243b7b32806b7b2696a202b0c1d1d79116a82a19ecc2e6d\"",
+     "version": "\"e26bb8b16ed303a8f7aca2bb9745edf7bc71e52ef156490076f96578f2405183\"",
      "warnings": [
       "if this keeps fewer versions than before, SharePoint deletes the others of a file for good, about 20 each time somebody saves it. They go to no recycle bin",
       "the library's own limit for drafts, of 3 published versions, is lost"

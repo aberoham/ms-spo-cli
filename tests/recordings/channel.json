@@ -2154,7 +2154,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 80,
+   "count": 81,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2634,6 +2634,12 @@
      },
      {
       "check": "admin version-limit show",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin version-limit show --all",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"

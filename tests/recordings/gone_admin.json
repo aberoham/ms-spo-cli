@@ -962,7 +962,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
-    "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 18:47:08 GMT)",
+    "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted or disabled. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 20:28:32 GMT)",
     "status": 200
    }
   }
@@ -1230,7 +1230,7 @@
       "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
       "They keep the access that they have in any other way",
       "Administrators now: c:0t.c|tenant|00000000-0000-4000-8000-00000000000a, i:0#.f|membership|alex.wilber@contoso.example",
-      "This cannot be undone if the account is gone: SharePoint adds nobody whom it does not find"
+      "This cannot be undone while SharePoint does not find the account: it adds nobody whom it does not find"
      ],
      "host": "contoso.sharepoint.com",
      "method": "PATCH",
@@ -1789,7 +1789,7 @@
       "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
       "They keep the access that they have in any other way",
       "Administrators now: c:0t.c|tenant|00000000-0000-4000-8000-00000000000a, i:0#.f|membership|alex.wilber@contoso.example",
-      "This cannot be undone if the account is gone: SharePoint adds nobody whom it does not find"
+      "This cannot be undone while SharePoint does not find the account: it adds nobody whom it does not find"
      ],
      "host": "contoso.sharepoint.com",
      "method": "PATCH",

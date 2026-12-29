@@ -240,6 +240,11 @@ async fn a_deletion_is_followed_to_its_end() {
         assert_eq!(job["completedAt"], Value::Null);
     }
     let harness = Harness::signed_in(Access::AdminRead).await;
+    states(&harness, vec![job(ONE, "InProgress", 3)]).await;
+    let run = harness.run(&args[..args.len() - 1]).await.expect(4);
+    let said = run.stdout();
+    assert!(said.contains("11.7 KB (12000 bytes)"), "{said}");
+    let harness = Harness::signed_in(Access::AdminRead).await;
     states(&harness, vec![none()]).await;
     harness.run(&args).await.expect(1);
     // Neither a state nor "none".

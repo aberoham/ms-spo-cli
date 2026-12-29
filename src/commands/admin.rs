@@ -93,6 +93,7 @@ pub const NEEDS: &[Need] = &[
     version_trim::STATUS,
     version_trim::CANCEL,
     version_limit::SHOW,
+    version_limit::SHOW_ALL,
     version_limit::SET,
 ];
 
@@ -577,15 +578,24 @@ pub(super) async fn look(
 fn version_limits(limits: &Value) -> String {
     let number = |key: &str| limits[key].as_i64().filter(|number| *number > 0);
     if limits["fromTenant"] == true {
-        return "those of the tenant".to_owned();
+        return NEW_ONLY.replace("{}", "those of the tenant");
     }
     if limits["automatic"] == true {
-        return "automatic".to_owned();
+        return NEW_ONLY.replace("{}", "automatic");
     }
     let most = number("majorVersions").map(|number| format!("{number} major versions"));
     let days = number("expireAfterDays").map(|days| format!("{days} days"));
-    most.into_iter().chain(days).collect::<Vec<_>>().join(", ")
+    let limits = most.into_iter().chain(days).collect::<Vec<_>>().join(", ");
+    if limits.is_empty() {
+        return limits;
+    }
+    NEW_ONLY.replace("{}", &limits)
 }
+
+/// A library keeps what it had when it was made, whatever the site and the
+/// tenant say now (Docs; Observed for the tenant).
+const NEW_ONLY: &str =
+    "{}, for new libraries. For those that exist: spo admin version-limit show SITE --all";
 
 fn nearest_megabyte(bytes: i64) -> i64 {
     bytes.saturating_add(1 << 19) >> 20

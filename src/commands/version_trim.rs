@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::admin::look;
 use super::admin_write::{judge, not_read, unlocked, word};
+use super::empty_bin::amount;
 use super::group_write::{refuse, stand_in};
 use super::{deliver, Completeness, Human, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
@@ -50,7 +51,8 @@ Choose one rule. --keep N keeps the newest N old versions of each file; \
 in a library with drafts it counts published versions, and keeps the drafts that \
 were made since the last deleted one. \
 --older-than-days N deletes versions older than that, and always every version \
-from before 2023 as well; SharePoint takes no less than 30 days. --automatic \
+from before 2023 as well. SharePoint seems to count from when a newer version \
+replaced one; SharePoint takes no less than 30 days. --automatic \
 applies Microsoft's automatic limits: it deletes what they have let expire, and \
 sets a date for the rest.
 
@@ -68,7 +70,12 @@ Examples:
         long_about = "\
 Show the last deletion of old versions that was asked for in a site, or with \
 --library in one library: its rule, how many versions it has deleted, and how \
-much storage that gave back. It exits 4 until everything is done.",
+much storage that gave back. It exits 4 until everything is done, and also when \
+it ended with a failure: the state tells.
+
+A large site can take hours. SharePoint calls it New at first, then \
+InProgress. The numbers rise in steps, and can stand still for minutes. 'spo admin site get' can show sooner how much storage the site uses now. \
+The number for the whole tenant in 'spo admin storage' can be behind.",
         after_help = "\
 Examples:
   spo admin version-trim status /sites/finance --library Documents"
@@ -176,6 +183,14 @@ impl VersionTrimCommand {
     }
 }
 
+/// `4.2 TB (4578000000000 bytes)`.
+fn size(bytes: u64) -> String {
+    match amount(bytes) {
+        short if bytes < 1024 => short,
+        short => format!("{short} ({bytes} bytes)"),
+    }
+}
+
 /// The site, and what the deletion is about: its address, or a library.
 struct Scope {
     address: String,
@@ -258,10 +273,14 @@ impl Scope {
             ("Files looked at", "filesProcessed"),
             ("Versions deleted", "versionsDeleted"),
             ("Versions failed", "versionsFailed"),
-            ("Bytes given back", "bytesReleased"),
+            ("Storage given back", "bytesReleased"),
         ] {
             if !shown[key].is_null() {
-                fields.push((label, word(&shown[key])));
+                let text = match shown[key].as_u64() {
+                    Some(bytes) if key == "bytesReleased" => size(bytes),
+                    _ => word(&shown[key]),
+                };
+                fields.push((label, text));
             }
         }
         fields
@@ -363,11 +382,13 @@ async fn start(
         );
     }
     let extent = format!(
-        "How many go is not known before: 'spo admin version-report' can show it. SharePoint last \
-         counted {} old versions in the whole site, {} bytes together. That count can be old, and \
+        "How many go is not known before: 'spo admin version-report' can estimate it. SharePoint last \
+         counted {} old versions in the whole site, {} together. That count can be old, and \
          more can go",
         word(&shown["versionCount"]),
-        word(&shown["versionsBytes"]),
+        shown["versionsBytes"]
+            .as_u64()
+            .map_or_else(|| "[size not known]".to_owned(), size),
     );
     let mut effects = vec![
         format!("DELETES old versions for good in {}", scope.name()),
@@ -384,8 +405,8 @@ async fn start(
                 )
             }
             TrimRule::OlderThanDays(days) => format!(
-                "Versions older than {days} days, and every old version from before 2023. The \
-                 current version of a file stays"
+                "Versions older than {days} days, it seems counted from when a newer one \
+                 replaced them, and every old version from before 2023. The current version of a file stays"
             ),
             TrimRule::Automatic => "What Microsoft's automatic limits have let expire. The other \
                                     old versions get a date on which they expire"

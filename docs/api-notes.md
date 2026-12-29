@@ -61,7 +61,7 @@ labels are those of [the specification](SPEC.md).
 | Whether the site knows somebody | REST `GET …/web/siteusers?$filter=LoginName eq '…'` | Assumption |
 | Give a role, or take it away | REST `POST …/roleassignments/addroleassignment(principalid=…,roledefid=…)` and `removeroleassignment(…)` on a site, list, folder, file or row | Docs for a list, Community for the rest. Observed: 200, on two lists and on rows, for a Microsoft 365 group and a SharePoint group. A row is a file with a path such as `/sites/a/Lists/b/91_.000` |
 | Break inheritance, or restore it | REST `POST …/breakroleinheritance(copyroleassignments=true,clearsubscopes=false)` and `resetroleinheritance()` | Docs for a list, Community for the rest. That they answer 200: Assumption |
-| Take away an administrator whose account is gone | `PATCH {site}/_api/web/siteusers/getbyid({id})` with `{"IsSiteAdmin":false}`, no `If-Match` | Observed: 204 without a body, for an app and a deleted security group. A read of the same address then gave `IsSiteAdmin: false`. For a person who was deleted, from a browser: the same (Observed) |
+| Take away an administrator whose account is gone | `PATCH {site}/_api/web/siteusers/getbyid({id})` with `{"IsSiteAdmin":false}`, no `If-Match` | Observed: 204 without a body, for an app and a deleted security group. A read of the same address then gave `IsSiteAdmin: false`. For a person who was deleted, from a browser: the same (Observed). An account that is only disabled gets the same `PersonNotFound` from the administration, and can be taken away in the same way (Observed) |
 | Make somebody a site's administrator, or no longer one | CSOM `Tenant.SetSiteAdmin`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200. `ErrorInfo` in the answer is null, or has a code |
 | Change a site | REST `PATCH -admin/_api/SPO.Tenant/sites('<id>')` | Observed: 204 |
 | Make a site | REST `POST /_api/SPSiteManager/create` | Docs, Observed: 200, with `SiteStatus` 2 for made and 3 for not made |
@@ -150,7 +150,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
     made again with the same title and address is not noticed. A request without `MajorWithMinorVersionsLimit` sets it to 0,
     and so does a change to the automatic limits. The number goes from 1 to 50000, else HTTP 500; less than 30 days gives 400.
     So do a library without versioning, a title that no library has, and a list that is not a library. Both 0 for the number means
-    no limit (Assumption; seen in Site Pages). That an end in days is only for new versions is from Microsoft's documentation (Docs).
+    no limit (Assumption; seen in Site Pages). That a limit of the tenant or the site is only for libraries
+    made later is Docs too, and Observed: with other limits in the tenant, no existing library followed them. That an end in days is only for new versions is from Microsoft's documentation (Docs).
     `PATCH SPO.Tenant/sites('{id}')` with `MajorVersionLimit` and the like gave 204 and changed nothing, so `spo` has no command for
     the limits of a site.
   - **Deleting old versions** (Observed, for an app, on made-up files). `BatchDeleteMode` is 0 for age, 1 for a number and 2 for
@@ -162,7 +163,13 @@ to leave out the metadata it otherwise adds to every object (Docs).
     are apart: neither shows in the state of the other, and both can wait at once. The state is `NoRequestFound`, `New`, then
     `CompleteSuccess`; a small library took from half a minute to two and a half. A deletion that was cancelled before it began
     deleted nothing, and the state is `NoRequestFound` again. For a site the state is JSON inside a text, with all numbers as
-    texts and dates as `12/29/2026 17:34:39`. Not seen: other words for the state, and what a hold does.
+    texts and dates as `12/29/2026 17:34:39`. Not seen: a state for failure, and what a hold does.
+  - **A large deletion by age** (Observed, once, in another tenant). It took more than an hour: `New` for some minutes,
+    then `InProgress`, then `CompleteSuccess`. The numbers rose in steps of thousands, with pauses of up to ten minutes, and the
+    number of versions was final some minutes before the state was. The site's own storage fell sooner than the numbers rose. The
+    storage of the whole tenant had not changed five minutes after the end. The age counts from when a version was replaced, not
+    from when it was saved (Derived): a count of the report by `SnapshotDate` was very close to what was deleted, and one
+    by `LastModifiedDate` was further off. So a forecast from the report is close, but not exact.
   - Deleting by age also deletes every version from before 2023, whatever the number of days (Docs).
   - `SetSiteAdmin` changes one person. Doing it twice is a success both times. Codes in `ErrorInfo`: `-2130575276` for a
     person who does not exist, `-2147024684` on a read-only site, `-2147024894` if there is no such site. REST has no such function
