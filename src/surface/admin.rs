@@ -1,6 +1,7 @@
 //! The tenant's `-admin` host. Microsoft does not document this API, so
-//! what is asked here comes from the clients that use it (Community), and an
-//! answer in another form is an error that says so.
+//! what is asked here comes from the clients that use it (Community) or from
+//! what a tenant answered (Observed), and an answer in another form is an
+//! error that says so.
 
 use serde_json::Value;
 use uuid::Uuid;

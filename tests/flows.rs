@@ -2346,10 +2346,10 @@ async fn all_settings_come_from_the_administration() {
     let target = "/_api/SPO.Tenant";
     let args = ["admin", "settings", "get", "--all"];
     let as_json = ["admin", "settings", "get", "--all", "--json"];
-    let sent = json!({"odata.metadata": "x", "SharingCapability": 1, "StorageQuota": 2048,
+    let sent = json!({"odata.metadata": "x", "SharingCapability": 1, "StorageQuota": "2048",
         "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"],
         (["DisabledWebPartIds", "odata.type"].join("@")): "x"});
-    let shown = json!({"SharingCapability": 1, "StorageQuota": 2048,
+    let shown = json!({"SharingCapability": 1, "StorageQuota": "2048",
         "NoAccessRedirectUrl": null, "DisabledWebPartIds": ["a", "b"]});
     let harness = Harness::signed_in(Access::AdminRead).await;
     harness.json(ADMIN, target, sent.clone()).await;
