@@ -606,6 +606,8 @@ pub enum ReadPost {
         site: String,
         library: Option<String>,
     },
+    /// How many old versions the library with this title keeps.
+    VersionLimits { site: String, library: String },
 }
 
 impl ReadPost {
@@ -619,6 +621,7 @@ impl ReadPost {
             | Self::SiteUse { .. }
             | Self::SiteUseCount
             | Self::TrimState { .. }
+            | Self::VersionLimits { .. }
             | Self::VersionReport { .. } => Resource::Admin,
         }
     }
@@ -633,6 +636,7 @@ impl ReadPost {
             }
             Self::SiteUse { .. } => "_api/SPO.Tenant/RenderAdminListData",
             Self::SiteUseCount => "_api/SPO.Tenant/GetSPListItemCount",
+            Self::VersionLimits { .. } => "_api/SPO.Tenant/GetFileVersionPolicyForLibrary",
             Self::TrimState { library: None, .. } => {
                 "_api/SPO.Tenant/GetFileVersionBatchDeleteJobProgress"
             }
@@ -697,6 +701,9 @@ impl ReadPost {
                 json!({"parameters": asked})
             }
             Self::SiteUseCount => json!({}),
+            Self::VersionLimits { site, library } => {
+                crate::surface::admin::trim_scope(site, Some(library))
+            }
             Self::TrimState { site, library } => {
                 crate::surface::admin::trim_scope(site, library.as_deref())
             }
@@ -848,6 +855,8 @@ pub enum WriteRoute {
     /// Has SharePoint delete old versions for good, in a library or in a
     /// whole site.
     StartTrim { library: bool },
+    /// Changes how many old versions a library keeps. The body names it.
+    SetVersionLimits,
     /// Stops that.
     CancelTrim { library: bool },
     /// Changes the properties of a site that its body names.
@@ -884,6 +893,7 @@ impl WriteRoute {
             | Self::SetSiteAdmin
             | Self::StartVersionReport
             | Self::StartTrim { .. }
+            | Self::SetVersionLimits
             | Self::CancelTrim { .. }
             | Self::CreateSite
             | Self::DeleteSite
@@ -920,6 +930,7 @@ impl WriteRoute {
             | Self::SetSiteAdmin
             | Self::StartVersionReport
             | Self::StartTrim { .. }
+            | Self::SetVersionLimits
             | Self::CancelTrim { .. }
             | Self::CreateSite
             | Self::DeleteSite
@@ -986,6 +997,7 @@ impl WriteRoute {
         match self {
             Self::StartVersionReport
             | Self::StartTrim { .. }
+            | Self::SetVersionLimits
             | Self::CancelTrim { .. }
             | Self::SetSiteAdmin
             | Self::ChangeSite { .. }
@@ -1083,6 +1095,7 @@ impl WriteRoute {
             Self::ChangeSite { site } => format!("_api/SPO.Tenant/sites('{site}')"),
             Self::ChangeUser { web, user } => api(web, &format!("web/siteusers/getbyid({user})")),
             Self::CreateSite => "_api/SPSiteManager/create".to_owned(),
+            Self::SetVersionLimits => "_api/SPO.Tenant/SetFileVersionPolicyForLibrary".to_owned(),
             Self::StartTrim { library } => {
                 let what = if *library { "ForLibrary" } else { "" };
                 format!("_api/SPO.Tenant/NewFileVersionBatchDeleteJob{what}")

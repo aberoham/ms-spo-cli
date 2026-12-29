@@ -396,6 +396,10 @@ fn the_reads_that_are_posts_are_exactly_these() {
             site: "https://contoso.sharepoint.com/sites/a".into(),
             library: Some("D".into()),
         },
+        ReadPost::VersionLimits {
+            site: "https://contoso.sharepoint.com/sites/a".into(),
+            library: "D".into(),
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -408,6 +412,7 @@ fn the_reads_that_are_posts_are_exactly_these() {
             | ReadPost::SiteUse { .. }
             | ReadPost::VersionReport { .. }
             | ReadPost::TrimState { .. }
+            | ReadPost::VersionLimits { .. }
             | ReadPost::SiteUseCount => {}
         }
     }
@@ -513,6 +518,10 @@ fn the_reads_that_are_posts_are_exactly_these() {
             ),
             format!(
                 "{admin}/GetFileVersionBatchDeleteJobProgressForLibrary {{\"listParams\":\
+                 {{\"Title\":\"D\"}},\"siteUrl\":\"https://contoso.sharepoint.com/sites/a\"}}"
+            ),
+            format!(
+                "{admin}/GetFileVersionPolicyForLibrary {{\"listParams\":\
                  {{\"Title\":\"D\"}},\"siteUrl\":\"https://contoso.sharepoint.com/sites/a\"}}"
             ),
         ]
@@ -631,6 +640,7 @@ fn the_writes_are_exactly_these() {
         WriteRoute::StartVersionReport,
         WriteRoute::StartTrim { library: false },
         WriteRoute::StartTrim { library: true },
+        WriteRoute::SetVersionLimits,
         WriteRoute::CancelTrim { library: false },
         WriteRoute::CancelTrim { library: true },
         WriteRoute::ChangeSite {
@@ -668,6 +678,7 @@ fn the_writes_are_exactly_these() {
             | WriteRoute::ChangeUser { .. }
             | WriteRoute::StartVersionReport
             | WriteRoute::StartTrim { .. }
+            | WriteRoute::SetVersionLimits
             | WriteRoute::CancelTrim { .. }
             | WriteRoute::ChangeSite { .. }
             | WriteRoute::CreateSite
@@ -709,6 +720,7 @@ fn the_writes_are_exactly_these() {
             "POST https://contoso-admin.sharepoint.com/_vti_bin/client.svc/ProcessQuery",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/NewFileVersionBatchDeleteJob",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/NewFileVersionBatchDeleteJobForLibrary",
+            "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/SetFileVersionPolicyForLibrary",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/RemoveFileVersionBatchDeleteJob",
             "POST https://contoso-admin.sharepoint.com/_api/SPO.Tenant/RemoveFileVersionBatchDeleteJobForLibrary",
             "PATCH https://contoso-admin.sharepoint.com/_api/SPO.Tenant/sites('00000000-0000-0000-0000-000000000000')",
@@ -743,6 +755,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/restore.rs",
             "commands/row_write.rs",
             "commands/upload.rs",
+            "commands/version_limit.rs",
             "commands/version_report.rs",
             "commands/version_trim.rs",
         ]

@@ -374,6 +374,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
                 "app-grant",
                 "version-report",
                 "version-trim",
+                "version-limit",
                 "help",
             ],
         };

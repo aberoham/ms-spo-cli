@@ -68,6 +68,7 @@ labels are those of [the specification](SPEC.md).
 | Delete a site, or restore it | REST `POST -admin/_api/SPO.Tenant/RemoveSite` and `RestoreDeletedSite`, with `siteUrl` | Community, Observed: 200, with `IsComplete` |
 | Change settings of the tenant | Graph `PATCH /admin/sharepoint/settings` | Docs, Observed: 200 |
 | List the old versions of a site | CSOM `Tenant.NewFileVersionExpirationReportJob(site, file)` and `GetFileVersionExpirationReportJobProgress(site, file)`, as XML to `-admin/_vti_bin/client.svc/ProcessQuery` | Observed: always 200, with `ErrorInfo` |
+| How many old versions a library keeps | REST `POST -admin/_api/SPO.Tenant/GetFileVersionPolicyForLibrary` and `SetFileVersionPolicyForLibrary` with `siteUrl`, `listParams` and `versionPolicyParams` | Observed: 200 |
 | Delete old versions for good | REST `POST -admin/_api/SPO.Tenant/NewFileVersionBatchDeleteJob`, `GetFileVersionBatchDeleteJobProgress` and `RemoveFileVersionBatchDeleteJob`, and the same with `ForLibrary` and `listParams` | Observed: 200 |
 | Apps with a role on a site | Graph `GET`, `POST /sites/<id>/permissions` and `DELETE …/<permission>` | Docs, Observed: 200, 201, 204 |
 
@@ -140,6 +141,18 @@ to leave out the metadata it otherwise adds to every object (Docs).
   - **The columns of that file** (Observed). `.Compact` in a heading means that an empty cell repeats the one above. The
     current version of a file is not in it. `SnapshotDate` is when a version became an old one.
     `AutomaticPolicyExpirationDate` is when Microsoft's automatic limits would delete it, and empty if never (Assumption).
+  - **Version limits of a library** (Observed, for an app, on made-up files). A lower limit deletes nothing by itself: 90 seconds
+    later all 11 old versions of a file were there. The next save of the file left the newest 5, for a limit of 5. With 59 old
+    versions the saves left 39, 19 and 5: each deletes about 20 (Docs say the same). The deleted ones were in no recycle bin, and
+    a higher limit did not bring them back. `VersionPolicyFileTypeOverride` has other limits for types of files, such as 30 for
+    `pst`; a change of the library's limit leaves them. That they win over it is from their name (Assumption). A limit for drafts
+    was accepted for a library without drafts, and not kept. The answer names no id of the library, so one that is deleted and
+    made again with the same title and address is not noticed. A request without `MajorWithMinorVersionsLimit` sets it to 0,
+    and so does a change to the automatic limits. The number goes from 1 to 50000, else HTTP 500; less than 30 days gives 400.
+    So do a library without versioning, a title that no library has, and a list that is not a library. Both 0 for the number means
+    no limit (Assumption; seen in Site Pages). That an end in days is only for new versions is from Microsoft's documentation (Docs).
+    `PATCH SPO.Tenant/sites('{id}')` with `MajorVersionLimit` and the like gave 204 and changed nothing, so `spo` has no command for
+    the limits of a site.
   - **Deleting old versions** (Observed, for an app, on made-up files). `BatchDeleteMode` is 0 for age, 1 for a number and 2 for
     the automatic limits. For a number `MajorWithMinorVersionsLimit` has to be 0 or more, and `MajorVersionLimit` 1 or more; the
     current version is not counted and stays. With 0 for `MajorWithMinorVersionsLimit` drafts have no limit of their own: of 0.1,

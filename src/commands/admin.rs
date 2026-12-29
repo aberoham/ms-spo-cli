@@ -10,6 +10,7 @@ use super::admin_write::{
     self, OneSite, SettingsSetArgs, SiteAdminCommand, SiteCreateArgs, SiteSetArgs,
 };
 use super::app_grant::{self, AppGrantCommand};
+use super::version_limit::{self, VersionLimitCommand};
 use super::version_report::{self, VersionReportCommand};
 use super::version_trim::{self, VersionTrimCommand};
 use super::{cell, deliver, yes_no, Completeness, Human, Session};
@@ -91,6 +92,8 @@ pub const NEEDS: &[Need] = &[
     version_trim::START,
     version_trim::STATUS,
     version_trim::CANCEL,
+    version_limit::SHOW,
+    version_limit::SET,
 ];
 
 #[derive(Debug, Clone, Subcommand)]
@@ -141,6 +144,11 @@ Examples:
     VersionTrim {
         #[command(subcommand)]
         command: VersionTrimCommand,
+    },
+    #[command(about = "Show or change how many old versions a library keeps")]
+    VersionLimit {
+        #[command(subcommand)]
+        command: VersionLimitCommand,
     },
 }
 
@@ -386,6 +394,7 @@ pub enum Ready {
     AppGrant(app_grant::Ready),
     VersionReport(version_report::Ready),
     VersionTrim(version_trim::Ready),
+    VersionLimit(version_limit::Ready),
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -470,6 +479,7 @@ impl AdminCommand {
             Self::AppGrant { command } => command.name(),
             Self::VersionReport { command } => command.name(),
             Self::VersionTrim { command } => command.name(),
+            Self::VersionLimit { command } => command.name(),
         }
     }
 
@@ -507,6 +517,7 @@ impl AdminCommand {
             Self::AppGrant { command } => Ready::AppGrant(command.check()?),
             Self::VersionReport { command } => Ready::VersionReport(command.check()?),
             Self::VersionTrim { command } => Ready::VersionTrim(command.check()?),
+            Self::VersionLimit { command } => Ready::VersionLimit(command.check()?),
         })
     }
 }
@@ -524,6 +535,7 @@ impl Ready {
             Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
             Self::VersionReport(ready) => ready.run(env, options, session, approval).await,
             Self::VersionTrim(ready) => ready.run(env, options, session, approval).await,
+            Self::VersionLimit(ready) => ready.run(env, options, session, approval).await,
             Self::Settings(which) => settings_get(env, options, session, &which).await,
             Self::Storage => tenant_storage(env, options, session).await,
             Self::Site(typed) => site_get(env, options, session, &typed).await,

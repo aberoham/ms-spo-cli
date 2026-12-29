@@ -1662,6 +1662,55 @@ Needs:
 'spo doctor --for "admin version-trim cancel"' checks these for your sign-in. Whether less would do is not known.
 ```
 
+## `spo admin version-limit show`
+
+Show how many old versions a library keeps
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--library <TITLE>` | The library, by its title |
+
+```text
+Examples:
+  spo admin version-limit show /sites/finance --library Documents
+
+Needs:
+  access level   admin-read
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-limit show"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin version-limit set`
+
+Change how many old versions of its files a library keeps. --keep N keeps the newest N of each file, and with --expire-after-days D each new version is also deleted when it is D days old. --automatic leaves it to Microsoft, which thins out versions as they get older.
+
+A LOWER LIMIT DELETES FOR GOOD, but not at once: each time somebody saves a file, SharePoint deletes about 20 of its old versions beyond the limit. They go to no recycle bin. Files that nobody saves keep theirs; for those there is 'spo admin version-trim'.
+
+A library can have other limits for some types of files, such as pst. 'show' tells them, and this command does not change them. It works on one library that has versioning turned on. The limits of a whole site and of the tenant are not changed.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site; not of a subsite |
+| `--library <TITLE>` | The library, by its title |
+| `--keep <N>` | Keep the newest N old versions of each file |
+| `--expire-after-days <D>` | Keep each new version for D days only (default: without an end) |
+| `--drafts-of <N>` | Keep drafts of the newest N published versions only, or 0 for all (default: as now) |
+| `--automatic` | Let Microsoft decide by the age of a version |
+
+```text
+Examples:
+  spo admin version-limit set /sites/finance --library Documents --keep 100 --dry-run
+  spo admin version-limit set /sites/finance --library Documents --automatic
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin version-limit set"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## Options for every command
 
 | Option | |

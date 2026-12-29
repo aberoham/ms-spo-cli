@@ -290,6 +290,8 @@ reaches only such sites.
 Show whether SharePoint has finished a list of old versions; exits 4 until then.
 .It Cm admin version\-trim status Ar site Op Fl Fl library Ar title
 Show how far the deletion of old versions is; exits 4 until it is done.
+.It Cm admin version\-limit show Ar site Fl Fl library Ar title
+Show how many old versions a library keeps.
 .It Cm admin version\-report show Ar path Oo Fl Fl by Cm rule | type | age Oc Oo Fl Fl older\-than\-days Ar n Oc Op Fl Fl keep Ar n
 Read a downloaded list, and show what different rules would delete, or where the space is.
 Needs no sign-in, and sends nothing.
@@ -435,6 +437,9 @@ Have SharePoint list the old versions of the files in a site, in a new CSV file 
 Delete old versions of files for good.
 They go to no recycle bin.
 Approval needs the digest of the plan, or the address of the site typed.
+.It Cm admin version\-limit set Ar site Fl Fl library Ar title Fl Fl keep Ar n Oo Fl Fl expire\-after\-days Ar n Oc Oo Fl Fl drafts\-of Ar n Oc | Fl Fl automatic
+Change how many old versions a library keeps.
+With a lower limit, SharePoint deletes versions beyond it for good, about 20 of a file each time somebody saves it.
 .It Cm admin version\-trim cancel Ar site Op Fl Fl library Ar title
 Stop that. What was deleted before does not come back.
 .El
