@@ -1090,6 +1090,41 @@ async fn a_setting_that_is_not_read_back_is_unverified() {
     );
 }
 
+/// A contradiction between the settings is named whichever option the
+/// request has: here it only takes away the link to existing access.
+#[tokio::test]
+async fn a_default_that_the_site_does_not_allow_is_named_whatever_is_changed() {
+    let off = [
+        "--default-link-existing-access",
+        "off",
+        "--dry-run",
+        "--json",
+    ];
+    let args = [&["admin", "site", "set", SITE][..], &off].concat();
+    // Anyone is the default, and the site shares with guests only.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(3, 0, true, 2))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("will not allow links for anyone"),
+        "{warnings}"
+    );
+    assert!(warnings.contains("What SharePoint offers first then is not known"));
+    // The organisation is the default, and the site forbids such links.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(2, 0, true, 1))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(warnings.contains("will forbid such links"), "{warnings}");
+    // Without a contradiction there is no such warning.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(2, 0, true, 2))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(!warnings.contains("is not known"), "{warnings}");
+}
+
 /// A setting that was named and is so already is not sent, and so it is not
 /// judged afterwards either.
 #[tokio::test]
@@ -1128,6 +1163,41 @@ async fn a_plan_made_before_another_setting_changed_is_refused() {
     shut["SharingCapability"] = 0.into();
     let mut newer = before.clone();
     newer["DefaultShareLinkScope"] = 1.into();
+    // What the site may share, as a number in text: read in one way for the
+    // warning and for the approval.
+    let mut text = before.clone();
+    text["SharingCapability"] = "2".into();
+    let mut text_shut = before.clone();
+    text_shut["SharingCapability"] = "0".into();
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&text), site(&text), site(&text_shut)]).await;
+    let run = harness
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let plan = run.json()["results"]["plan"].clone();
+    let warnings = lines(&plan, "warnings");
+    assert!(
+        warnings.contains("the tenant has to allow links for anyone"),
+        "{warnings}"
+    );
+    let with = ["--yes", "--expect-digest", plan["digest"].as_str().unwrap()];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(1);
+    assert!(run.stderr().contains("changed since the plan"));
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+    // And the plan of the site as it is then says the other thing.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&text_shut)]).await;
+    let run = harness
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("will not allow links for anyone"),
+        "{warnings}"
+    );
+
     for moved in [
         shares(0, 0, true, 2),
         shares(0, 0, false, 1),
