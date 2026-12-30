@@ -3158,6 +3158,7 @@
      {
       "audience": "guest",
       "email": "pat.guest@contoso.example",
+      "everyone": null,
       "group": null,
       "id": 133,
       "linkId": "00000000-0000-4000-8000-00000000001c",
@@ -3174,6 +3175,7 @@
      {
       "audience": "guest",
       "email": "pat.guest@contoso.example",
+      "everyone": null,
       "group": null,
       "id": 134,
       "linkId": "00000000-0000-4000-8000-00000000002c",

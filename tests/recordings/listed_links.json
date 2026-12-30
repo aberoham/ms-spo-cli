@@ -3384,6 +3384,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 155,
       "linkId": "00000000-0000-4000-8000-00000000001a",
@@ -3400,6 +3401,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 156,
       "linkId": "00000000-0000-4000-8000-00000000001a",
@@ -3416,6 +3418,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 156,
       "linkId": "00000000-0000-4000-8000-00000000001f",
@@ -3432,6 +3435,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 157,
       "linkId": "00000000-0000-4000-8000-00000000001a",
@@ -3448,6 +3452,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 157,
       "linkId": "00000000-0000-4000-8000-00000000002c",

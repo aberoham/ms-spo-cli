@@ -644,8 +644,9 @@ fn warn_of(warnings: &mut Vec<String>, member: &Member) -> bool {
 /// read whole is not a group without such a login (rule 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Inside {
-    /// The claims among the members, which may be none.
-    Claims(Vec<access::EveryoneClaim>),
+    /// The claims among the members that were listed, which may be none,
+    /// and whether the list came without a total to compare.
+    Claims(Vec<access::EveryoneClaim>, bool),
     /// A word for why it is not known, which is the same in every language,
     /// and what a person is told.
     NotKnown(&'static str, String),
@@ -684,7 +685,7 @@ async fn inside(
                         .collect();
                     claims.sort_by_key(|claim| claim.name());
                     claims.dedup();
-                    Inside::Claims(claims)
+                    Inside::Claims(claims, listing.no_total())
                 }
             },
         };
@@ -698,9 +699,9 @@ async fn inside(
 fn inside_state(all: &[(Member, Inside)]) -> Value {
     all.iter()
         .map(|(group, found)| match found {
-            Inside::Claims(claims) => {
+            Inside::Claims(claims, no_total) => {
                 let names: Vec<&str> = claims.iter().map(|claim| claim.name()).collect();
-                json!({"group": group.id, "claims": names})
+                json!({"group": group.id, "claims": names, "noTotal": no_total})
             }
             Inside::NotKnown(word, _) => json!({"group": group.id, "notKnown": word}),
         })
@@ -714,7 +715,7 @@ fn warn_of_inside(warnings: &mut Vec<String>, all: &[(Member, Inside)]) -> bool 
     for (group, found) in all {
         let name = named(group);
         match found {
-            Inside::Claims(claims) => said.extend(claims.iter().map(|claim| {
+            Inside::Claims(claims, _) => said.extend(claims.iter().map(|claim| {
                 format!(
                     "the group {name} holds a login that stands for {}",
                     claim.describe(&access::ClaimSettings::NOT_READ)

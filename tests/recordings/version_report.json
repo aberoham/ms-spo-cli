@@ -411,6 +411,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
+    "correlationId": "00000000-0000-4000-8000-00000000001e",
     "message": "contoso-admin.sharepoint.com answered HTTP 200: it is missing, or hidden from this account; SharePoint does not say which (code: -1, Microsoft.FileStore.Exceptions.PathNotFoundException; the server said: Exception of type 'Microsoft.FileStore.Exceptions.PathNotFoundException' was thrown.; correlation id: 00000000-0000-4000-8000-00000000001e; date: Tue, 29 Dec 2026 20:35:17 GMT)",
     "status": 200
    }

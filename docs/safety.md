@@ -36,6 +36,8 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
   sharing link is read like any other, because only its title tells it apart, and anybody can choose a title.
   What was found in each group is part of what the digest covers, and the members are read again just before the
   request: if "Everyone" has joined since the plan was made, or the members can no longer be read, nothing is sent.
+  The list of members comes without a total, like the permissions themselves; the digest covers whether it had one,
+  so an approval made from a list with a total does not hold for one without.
   Members count as read only if each has an id and a login name and neither comes twice, as for `group member add`.
 - **The digest says which approval was asked.** A plan that affects everyone has another digest than the same
   request without that, so a digest from a plan that `--yes` alone approves never passes for one that needs more.

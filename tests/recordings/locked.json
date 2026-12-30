@@ -953,6 +953,31 @@
      "everyKnownPermission": false,
      "high": "1073807920",
      "low": "203624545",
+     "missing": [
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "AnonymousSearchAccessList",
+      "AddAndCustomizePages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo"
+     ],
      "names": [
       "ViewListItems",
       "OpenItems",
@@ -967,7 +992,11 @@
       "UseRemoteAPIs",
       "EnumeratePermissions"
      ],
-     "summary": "read"
+     "summary": "read",
+     "unnamed": [
+      42,
+      49
+     ]
     },
     "personal": null,
     "readOnly": true,
@@ -1055,6 +1084,31 @@
      "everyKnownPermission": false,
      "high": "1073807920",
      "low": "203624545",
+     "missing": [
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "AnonymousSearchAccessList",
+      "AddAndCustomizePages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo"
+     ],
      "names": [
       "ViewListItems",
       "OpenItems",
@@ -1069,7 +1123,11 @@
       "UseRemoteAPIs",
       "EnumeratePermissions"
      ],
-     "summary": "read"
+     "summary": "read",
+     "unnamed": [
+      42,
+      49
+     ]
     },
     "site": "https://contoso.sharepoint.com/sites/spo-live-2",
     "siteAdmin": false,
@@ -1306,6 +1364,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000001d",
     "message": "nothing was changed: the upload could not be started: graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001d; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
@@ -1436,6 +1495,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000001e",
     "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001e; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
@@ -1546,6 +1606,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000001f",
     "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Database Is Read Only; correlation id: 00000000-0000-4000-8000-00000000001f; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
@@ -1785,6 +1846,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000002a",
     "message": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example. Likely causes: the account has no permission on this site or file; being an administrator of the tenant does not open a site. If you should be in this one, 'spo admin site admin add <site> --me' makes you its administrator, with a plan first; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access refuses this device or location (code: accessDenied; the server said: Attempted to perform an unauthorized operation.; correlation id: 00000000-0000-4000-8000-00000000002a; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 403
    }
@@ -2931,6 +2993,31 @@
       "everyKnownPermission": false,
       "high": "1073807920",
       "low": "203624545",
+      "missing": [
+       "AddListItems",
+       "EditListItems",
+       "DeleteListItems",
+       "ApproveItems",
+       "DeleteVersions",
+       "CancelCheckout",
+       "ManagePersonalViews",
+       "ManageLists",
+       "AnonymousSearchAccessList",
+       "AddAndCustomizePages",
+       "ApplyThemeAndBorder",
+       "ApplyStyleSheets",
+       "CreateSSCSite",
+       "ManageSubwebs",
+       "CreateGroups",
+       "ManagePermissions",
+       "AddDelPrivateWebParts",
+       "UpdatePersonalWebParts",
+       "ManageWeb",
+       "AnonymousSearchAccessWebLists",
+       "ManageAlerts",
+       "CreateAlerts",
+       "EditMyUserInfo"
+      ],
       "names": [
        "ViewListItems",
        "OpenItems",
@@ -2945,7 +3032,11 @@
        "UseRemoteAPIs",
        "EnumeratePermissions"
       ],
-      "summary": "read"
+      "summary": "read",
+      "unnamed": [
+       42,
+       49
+      ]
      },
      "readOnly": true,
      "sensitivityLabel": null,
@@ -3223,6 +3314,7 @@
   "stdout": {
    "error": {
     "code": "SiteLocked",
+    "correlationId": "00000000-0000-4000-8000-00000000002e",
     "message": "graph.microsoft.com answered HTTP 423: the site itself is locked, and may be archived; a SharePoint administrator can look with 'spo admin site get' (code: notAllowed; the server said: Access to this site has been blocked. Please contact the administrator to resolve this problem.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Tue, 29 Dec 2026 22:40:37 GMT)",
     "status": 423
    }
