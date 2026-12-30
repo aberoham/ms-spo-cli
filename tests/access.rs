@@ -499,6 +499,31 @@ async fn restoring_inheritance_without_a_total_claims_only_what_was_listed() {
         assert_eq!(warned, !with_total, "{warnings}");
     }
 
+    // An entry that says itself that a part of it is missing: the roles of
+    // somebody, by a link to more or by a count above what came.
+    for (key, value) in [
+        ("RoleDefinitionBindings odata.nextLink", json!("more")),
+        ("RoleDefinitionBindings odata.count", json!(2)),
+    ] {
+        // Written apart, so that it does not look like an address.
+        let key = key.replace(' ', "@");
+        let mut cut = owners();
+        cut[key.as_str()] = value;
+        let harness = ready().await;
+        above(&harness).await;
+        harness.on(TENANT, &standing(&file()), own(true)).await;
+        harness.on(TENANT, &assignments(&file()), all(&[cut])).await;
+        let run = harness.run(&args("restore-inheritance", &[])).await;
+        let error = run.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains("could not all be read"),
+            "{key}: {message}"
+        );
+        assert!(message.contains("only a part"), "{key}: {message}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+
     // The plan was made from a list with a total. The list that is read
     // again has none, and says less.
     let harness = ready().await;

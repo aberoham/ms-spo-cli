@@ -453,12 +453,25 @@ impl Transport {
     ) -> Result<Listing> {
         let own = route.url(self.hosts(), query)?;
         let origin = Origin::of(&own);
-        let unreadable =
-            |odd: usize| (odd > 0).then(|| format!("{odd} entries of the list could not be read"));
+        // Entries that could not be read, and entries that hold a part of
+        // what the server has for them.
+        let unreadable = |odd: usize, cut: usize| {
+            (odd > 0)
+                .then(|| format!("{odd} entries of the list could not be read"))
+                .or_else(|| {
+                    (cut > 0).then(|| {
+                        format!(
+                            "{cut} entries of the list came with only a part of what is inside \
+                             them: the server says that it has more, and the rest was not asked for"
+                        )
+                    })
+                })
+        };
         let mut listing = Listing::default();
         let mut seen = HashSet::new();
         let mut sent = 0;
         let mut odd = 0;
+        let mut cut = 0;
         let mut total = None;
         let mut url = own.clone();
         let mut kept = 0;
@@ -485,6 +498,7 @@ impl Transport {
                         .iter()
                         .filter(|item| !has_id(route.resource(), item))
                         .count();
+                    cut += items.iter().filter(|item| cut_inside(item)).count();
                     items.into_iter().filter(Value::is_object).collect()
                 }
                 _ if page == 0 => {
@@ -496,7 +510,9 @@ impl Transport {
                 }
             };
             kept += items.len();
-            total = total.or_else(|| counted(&body));
+            // A number that falls on the way does not say that nothing was
+            // lost, so the highest one counts.
+            total = total.max(counted(&body));
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
@@ -511,12 +527,12 @@ impl Transport {
             }
             if over.is_some() {
                 listing.limited = true;
-                listing.stopped = unreadable(odd);
+                listing.stopped = unreadable(odd, cut);
                 return Ok(listing);
             }
             let Some(next) = next else {
                 listing.counted = total.is_some();
-                listing.stopped = unreadable(odd).or_else(|| {
+                listing.stopped = unreadable(odd, cut).or_else(|| {
                     total
                         .filter(|total| *total > sent as u64)
                         .map(|total| format!("the server counts {total} entries and sent {sent}"))
@@ -1967,6 +1983,37 @@ fn counted(body: &Value) -> Option<u64> {
     count
         .as_u64()
         .or_else(|| count.as_str().and_then(|text| text.parse().ok()))
+}
+
+/// Whether something inside an entry says itself that it was cut short: a
+/// collection that came expanded, with a link to the rest of it or a count
+/// above what arrived, under the name of the collection with `@odata.nextLink`
+/// or `@odata.count` after it. The link is text from an answer and is never
+/// followed.
+pub fn cut_inside(value: &Value) -> bool {
+    match value {
+        Value::Array(all) => all.iter().any(cut_inside),
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            let named = |end: &str| key.strip_suffix(end).filter(|name| !name.is_empty());
+            let more = ["@odata.nextLink", "@nextLink"]
+                .iter()
+                .any(|end| named(end).is_some())
+                && !value.is_null();
+            let short = ["@odata.count", "@count"]
+                .iter()
+                .find_map(|end| named(end))
+                .is_some_and(|name| {
+                    let count = value
+                        .as_u64()
+                        .or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+                    let came = fields.get(name).and_then(Value::as_array).map(Vec::len);
+                    // A count of something that did not come says nothing here.
+                    matches!((count, came), (Some(count), Some(came)) if count > came as u64)
+                });
+            more || short || cut_inside(value)
+        }),
+        _ => false,
+    }
 }
 
 /// What came of asking for a file's content.

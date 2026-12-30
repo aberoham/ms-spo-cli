@@ -20,6 +20,10 @@
 - `admin storage` prints `complete: null` unless SharePoint counted the regions that it sent, and `search` does when
   Microsoft Graph says that there is no more without ever giving a total.
 - `access outside` is `complete: null` when any list that it read had no total, not only those of the site itself.
+- An entry of a list that holds a collection of its own, such as the roles of somebody or what was given on a row, can
+  say that the collection was cut short. Every list now notices that and exits 4, `access restore-inheritance` and the
+  other writes that need a whole list send nothing, and the link to the rest is not followed.
+- When the pages of a list give different counts, the highest one is compared, not the first.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

@@ -512,3 +512,52 @@ async fn one_list_without_a_total_is_enough_to_not_call_it_complete() {
         assert!(!found(&answer).is_empty(), "{without}: {answer:#}");
     }
 }
+
+/// What was given on a row, or the roles of one of those, can come cut short
+/// inside the answer about the rows, and says so itself.
+#[tokio::test]
+async fn what_comes_cut_short_inside_an_answer_is_not_whole() {
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    for (at, key, value) in [
+        ("row", "RoleAssignments odata.nextLink", json!("more")),
+        ("row", "RoleAssignments odata.count", json!("9")),
+        (
+            "given",
+            "RoleDefinitionBindings odata.nextLink",
+            json!("more"),
+        ),
+        ("given", "RoleDefinitionBindings odata.count", json!(2)),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        site(&harness, &[], true).await;
+        members(&harness, 22, &[]).await;
+        // Written apart, so that it does not look like an address.
+        let key = key.replace(' ', "@");
+        let mut rows = files();
+        match at {
+            "row" => rows[0][key.as_str()] = value,
+            _ => rows[0]["RoleAssignments"][0][key.as_str()] = value,
+        }
+        harness
+            .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+            .await;
+        let answer = harness.run(&args).await.expect(4).json();
+        assert_eq!(answer["outcome"]["complete"], false, "{key}");
+        let reasons = answer["outcome"]["reasons"].to_string();
+        assert!(
+            reasons.contains("only a part of what is inside"),
+            "{key}: {reasons}"
+        );
+    }
+    // A count that is not above what came takes nothing away.
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    members(&harness, 22, &[]).await;
+    let mut rows = files();
+    let came = rows[0]["RoleAssignments"].as_array().unwrap().len();
+    rows[0]["RoleAssignments odata.count".replace(' ', "@")] = came.into();
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    harness.run(&args).await.expect(0);
+}

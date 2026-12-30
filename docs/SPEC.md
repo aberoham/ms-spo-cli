@@ -563,7 +563,11 @@ for almost four years (m365#7552).
 - A full page with no next link is not proof of the end on every endpoint (py#915). A total is compared
   in these places, and a shortfall exits 4:
   - any list whose answer carries `@odata.count` or `odata.count` (`http.rs`). No request asks for
-    one, so this works only where the service sends it unasked;
+    one, so this works only where the service sends it unasked. When pages give different counts, the highest counts;
+  - a collection that came expanded inside an entry, such as the roles of an assignment, what was given on a row, or
+    the members of a group: a link to more of it, or a count above what arrived, under the name of the collection
+    (`http::cut_inside`). The link is not followed. The list is then incomplete, and a write that needs all of it
+    sends nothing. That SharePoint marks a cut collection so is Docs (OData), not Observed;
   - `file list` and `file download --recursive`: each folder's `childCount` from Graph against the
     distinct items listed;
   - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
