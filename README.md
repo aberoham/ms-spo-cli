@@ -5,9 +5,11 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
 
-> **Early days.** `spo` has had its first runs against a live tenant, and
-> [some questions are still open](docs/api-notes.md#recording-a-live-session). Where it relies on
-> something nobody has confirmed, [the specification](docs/SPEC.md) labels it an Assumption.
+> **Early days.** The commands have worked on a live tenant, those for administrators on one made for tests, and
+> [some questions are still open](docs/api-notes.md#recording-a-live-session). Releases are
+> pre-releases. Where `spo` relies on something nobody has confirmed, [the specification](docs/SPEC.md)
+> labels it an Assumption, and [its section 14](docs/SPEC.md#14-promised-and-not-built) lists what it
+> once promised and does not do.
 
 `spo` is one Rust binary for people who work with SharePoint and OneDrive through Microsoft 365,
 and for the coding agents that work for them. It signs in as you, with your own organisation's app
@@ -19,8 +21,8 @@ registration, and can then do no more than you can. For scripts, it can also sig
 SharePoint answers "no" in many ways and rarely says why. A 404 may mean "hidden from you". A
 SharePoint administrator has no automatic access to a site's files. Graph cannot list every site, even for an
 administrator. Before writing `spo` we read 583 bug reports against the two best-known open-source
-clients, and turned what they had in common into [rules, each with a named
-test](docs/SPEC.md#92-rules-each-with-a-named-test).
+clients, and turned what they had in common into [32 rules, each with a test named after
+it](docs/SPEC.md#92-rules-each-with-a-named-test).
 
 So `spo`:
 
@@ -130,7 +132,7 @@ spo file delete '/sites/finance/Shared Documents/2027/final.pdf'    # to the rec
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
-`{"results": …, "count": …}`, `--plain` gives tab-separated text, and `file list --jsonl` streams.
+`{"results": …, "count": …}`, `--plain` gives tab-separated text, and `--jsonl` streams `file list`, `item list` and a folder download.
 
 | Exit code | Meaning |
 |---|---|
@@ -142,8 +144,9 @@ A target can be a path or almost any address copied from a browser. `--json` giv
 
 ## What is next
 
-All commands of [the specification](docs/SPEC.md#11-implementation-plan) are built. What is left before 1.0 is to see
-more of them work on real tenants. The `admin` commands that change something have been tried by a SharePoint Administrator, a Global Administrator and an app, on a tenant made for tests.
+All commands of [the specification](docs/SPEC.md#11-implementation-plan) are built. Some of what it promised about
+them is not: [its section 14](docs/SPEC.md#14-promised-and-not-built) has the list. What is left before 1.0 is to settle
+that list and to see more of the commands work on real tenants. The `admin` commands that change something have been tried by a SharePoint Administrator, a Global Administrator and an app, on a tenant made for tests.
 
 ## Documentation
 

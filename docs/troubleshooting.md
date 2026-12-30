@@ -9,6 +9,7 @@ each request without secrets. With `--json`, an error is
 
 The numbers are in the message. The JSON `code` is `ConsentRequired` for `AADSTS65001`, and otherwise
 Microsoft's own word for the error, such as `invalid_grant`, or `CommandFailed` for any refusal that the browser brought back.
+There is no field for the correlation id: it is in the message, for a refusal from Graph or SharePoint and for a failed sign-in.
 
 | In the message | Meaning | What to do |
 |---|---|---|
@@ -42,8 +43,8 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
 | `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |
 | `LinkNeedsRedeeming` | The sharing link has to be accepted first, or it is gone | Use the file's own address. Opening the link in a browser accepts it, which can give you lasting access |
-| `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault. Ask for a smaller folder |
-| `FileLocked`, `CheckedOut` | Someone has the file open or checked out. `FileLocked` can also mean that the whole site is locked | Wait, or ask them. Look at the site with `spo doctor --site <site>` |
+| `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault, and `spo` does not send the same request again. `item list --filter` then reads the list in windows of ID by itself. If SharePoint refuses those too, the message names the columns that the filter looks at: give one of them an index in the settings of the list, or filter on `ID` |
+| `FileLocked`, `CheckedOut` | Someone has the file open or checked out; `spo` does not say who. `FileLocked` can also mean that the whole site is locked | Wait, or ask them. Look at the site with `spo doctor --site <site>` |
 | `SiteLocked` | The site itself is locked, and may be archived | A SharePoint administrator can look with `spo admin site get <site>` |
 | `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |
 | `TokenRefused` | The token was refused, and so was a new one if `spo` could get one. A change is not tried again | `spo auth login`, then `spo doctor` |
@@ -74,8 +75,9 @@ sites and sites you cannot open. Try `spo site get` with the address.
 you may not see, and does not say so. Ask an owner of the list about its item permissions.
 
 **I am an administrator and get "access denied".** An administration role does not give access to a
-site's content (Docs). Add yourself to the site in the SharePoint admin center if policy allows it.
-`spo` will not do it for you.
+site's content (Docs). If you should be in the site and policy allows it, `spo admin site admin add
+<site> --me` makes you its administrator, with a plan first. `spo` never does that on the way to
+something else.
 
 **Behind a proxy that inspects traffic.** `spo` uses the system's certificates. If the proxy's
 certificate is not among them, give it with `--ca-bundle <file>` or `SPO_CA_BUNDLE`.

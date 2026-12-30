@@ -1,8 +1,15 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
-Status: v1.3, 2026-12-28. Phases 0 and 1 are built, the first commands of phase 2, and step 5.1, which
-the maintainer brought forward. The live checks
-of PR 1.9 have begun: `docs/api-notes.md` has the answers. Section 13 lists what changed while building.
+Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and the
+commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
+version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
+those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
+Administrator. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
+`docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
+
+This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
+were merged. What it promised and the code does not do is in section 14, and is no longer stated as fact elsewhere. Section 13 lists what changed while
+building.
 
 Target repository: `github.com/aberoham/ms-spo-cli`, MIT licence. Binary: `spo`.
 Sibling of `ms-entra-cli` (`entra`), `ms-purview-cli` (`purview`) and `ms-teams-cli` (`teams`).
@@ -67,7 +74,10 @@ reports capabilities one by one (section 6).
 - **SharePoint Embedded**, Graph Data Connect, Syntex, Viva and term store management.
 - **A generated command for every API.** The Python client's own design notes measured 7,969
   generated commands, with 169 of 1,520 nouns addressable in its eight largest products.
-- **Bulk writes** in v1. One command changes one thing.
+- **Bulk writes** in v1. One command changes one thing that the person named. Four commands change
+  many things under one plan, each asked for by the maintainer, and each needs the digest of the plan or
+  a typed answer: `link revoke-listed` (200 links at most), `recycle-bin empty`, `admin version-trim start`
+  and `admin version-limit set`. No command takes a list of files, folders or rows.
 - **National clouds and multi-geo tenants** in v1. The host table (section 5.2) leaves room.
 - **Sync.** `rclone` already does that well.
 - **Telemetry.** None, ever (m365#130 sent users' filter text).
@@ -141,7 +151,7 @@ A site is always a positional argument or `--site`. There is no remembered "curr
 
 ### 3.3 Exit codes
 
-The same as `purview`:
+As in `purview`, without its code 5:
 
 | Code | Meaning |
 |---|---|
@@ -149,8 +159,10 @@ The same as `purview`:
 | 1 | Failure, including argument errors and refusals |
 | 3 | Write not applied: not confirmed, declined, or digest mismatch |
 | 4 | Finished but incomplete or unverified. The output is printed whole with `outcome.reasons`, unless a write was sent and its result could not be printed |
-| 5 | Wait deadline reached; `resume` says how to continue |
 | 130 | Interrupted |
+
+No command exits 5, and there is no `resume` (section 14). The one wait with a deadline is that for a
+copy: after five minutes the result is `unverified` and the exit code 4.
 
 Exit 4 matters more here than in `purview`. A list that stopped early, a permission report with
 unreadable parts and a write that could not be read back all exit 4, never 0 (R-14, R-20).
@@ -160,8 +172,8 @@ verified, `false` when nothing was sent, and `null` when it is not known. With e
 also has `error`, and `--results-only` does not remove it.
 
 JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`, with `retryAfterSeconds` when the server asked for a wait.
-Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list` does, and
-`item list` will.
+Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list`, `item list` and
+`file download --recursive` do. Each prints its rows or files as they arrive, then one line with the outcome.
 
 ### 3.4 Naming a target
 
@@ -199,9 +211,9 @@ Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file li
 | `site get <site>` | read | G, R | 1 |
 | `file list <target> [--recursive]` | read | G, R | 1 |
 | `file get <target>`, `file versions <target>` | read | G, R | 1 |
-| `file download <target> --out PATH` | read | G, R | 1 |
+| `file download <target> --out PATH`, and `--recursive` for a folder or a library, file by file | read | G, R | 1 |
 | `list list <site>`, `list get <site> <list>`, `list fields <site> <list>` | read | R | 2 |
-| `item list <site> <list> [--filter EXPR] [--field NAME]`, `item get <site> <list> <id> [--field NAME]` | read | R | 2 |
+| `item list <site> <list> [--filter EXPR] [--field NAME] [--jsonl]`, `item get <site> <list> <id> [--field NAME]` | read | R | 2 |
 | `search <KQL>` | read | G | 2 |
 | `recycle-bin list <site> [--stage 1\|2]` | read | R | 2 |
 
@@ -209,7 +221,22 @@ The `file` commands look a target up by its address through Graph's `/shares`. M
 `Files.ReadWrite` as the least delegated permission for that (Docs), which a read-only sign-in does
 not have, so it may be refused (Q13). On 400, 403 or 404 the tool asks SharePoint which web holds
 the address, finds the library whose address contains the path, and reads the item by its path. If
-that fails too, it reports the first refusal.
+that fails too, it reports the first refusal, with one exception. Graph answers 403 for an address where
+nothing is (Observed). So when the site could be read and no library that Graph shows holds the path,
+SharePoint is asked about the path as a file, as a folder and as a list. Only if all three answer 404 is
+the answer "missing or hidden". Otherwise the first refusal stays, with the causes that fit a site that
+answered (section 6.4). A library typed by its title gets, besides the answer, the path of the library
+with that title.
+
+A list is named by its title or its id. A path such as `Lists/Tasks` is taken when no list has that as
+its title and SharePoint says that the list's root folder is at that path.
+
+`file download --recursive` goes on when one file fails. It does not go on after what every file would
+meet: a refusal of the account, a full disk, or a service that fails three times in a row. It then stops
+with one general reason and exit code 4. It leaves out, with a reason for each and exit
+code 4: names that cannot be used on this computer, names that begin with a dot, names that this computer
+cannot tell apart, folders behind a symbolic link, OneNote notebooks, and files that are here already
+unless `--force` is given.
 
 `site list` **must say that it is a search result**. Search is trimmed to what the caller can
 see, and Restricted Content Discovery hides sites without changing permissions (Docs). Absence
@@ -254,7 +281,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `recycle-bin empty <site> [--stage 1\|2] [--older-than-days N]` | R | never. Digest or typed site needed | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
 | `link create`, `link revoke` | G, and R for the checks of `link revoke` | a revoked link cannot be brought back. The plan says who keeps access | 6 |
-| `link revoke-listed <file>`: the links that a report names, 200 at most | G, and R for the checks | never. Digest or typed number needed | 6 |
+| `link revoke-listed <file>`: the links that a report names, 200 at most | G, and R for the checks | never. Digest needed, or `revoke` and the number of links typed at the prompt, such as `revoke 12` | 6 |
 | `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state, and for `revoke` of a person whether they keep access | 6 |
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
@@ -304,21 +331,24 @@ experience of file transfer through Graph.
 | Token holders | one | one | two resources | four hosts |
 | Writes | direct | none | plan, approve, send | plan, approve, send, **read back** |
 | POST retry | on 429 or no connection | n/a | never | never for writes |
-| Exit codes | 0 to 10 | 0, 1 | 0, 1, 3, 4, 5, 130 | as `purview` |
+| Exit codes | 0 to 10 | 0, 1 | 0, 1, 3, 4, 5, 130 | 0, 1, 3, 4, 130 |
 
 ### 4.2 Crate layout
 
-The layout once every phase is built. There is no `csom.rs` yet: it arrives with
-its first use. A copy is waited for in `commands/relocate.rs`, so there is no `poll.rs`.
+The layout as it is. There is no `csom.rs`, no `poll.rs` and no `model/valid.rs` or `model/requests.rs`,
+which earlier versions of this section listed. The XML of the older client protocol (CSOM) is written in
+`routes.rs` and `commands/admin_write.rs` (section 4.4). A copy is waited for in `commands/relocate.rs`.
 
 ```text
 src/
   main.rs, lib.rs, cli.rs     as purview: execute() and execute_with(Env) -> Outcome
   env.rs                      endpoints, store, clock, streams, browser, interrupt
-  auth.rs                     device code, PKCE; certificate assertion (phase 4)
+  auth.rs                     device code, PKCE; the assertion of an app
+  certificate.rs              the PEM file of an app: certificate and key
   token.rs                    TokenProvider keyed by Resource
   hosts.rs                    TenantHosts: tenant, -admin, -my; the only source of origins
   secrets.rs config.rs origin.rs redact.rs trace.rs output.rs
+  quiet.rs                    the note that a slow command is still working
   error.rs                    SpoError and the error classifier (section 4.6)
   path.rs                     ServerRelativePath, Place (a host and a path), Typed, the encoder
   odata.rs                    ODataLiteral, ODataExpr
@@ -326,23 +356,44 @@ src/
   routes.rs                   ReadRoute, ReadPost, WriteRoute: every request the tool can send
   http.rs                     the one transport: origin check, retry, bounds, tracing
   surface/
-    graph.rs                  sites, drives, links, settings
+    graph.rs                  sites, drives, links, settings, search
     rest.rs                   _api on a site host
-    admin.rs                  _api/SPO.Tenant on the -admin host
-    csom.rs                   ProcessQuery: XML writer and typed response reader
+    admin.rs                  the -admin host: _api/SPO.Tenant and ProcessQuery
   transfer/
     download.rs upload.rs quickxor.rs
-  model/  wire.rs valid.rs requests.rs permission.rs
-  commands/                   one file per noun
-  safety.rs                   WritePlan, approval, ApprovedWrite, Verified
+  model/                      wire.rs permission.rs access.rs admin.rs group.rs hit.rs link.rs
+                              list.rs recycle_bin.rs
+  commands/                   mod.rs and doctor.rs; one file per noun for the reads (site, file, folder,
+                              list, item, search, recycle_bin, group, link, access, admin, auth); the
+                              writes beside them (upload, relocate, delete, restore, empty_bin, row_write,
+                              link_write, link_revoke_listed, group_write, access_write, admin_write,
+                              app_grant, version_report, version_trim, version_limit, version_what_if);
+                              and what several share (new_place, other_ways, outside)
+  safety.rs                   WritePlan, approval, ApprovedWrite, the check
 contrib/                      create-spo-app.sh, install.sh, resign.sh
-tests/                        cli.rs, flows/, regressions.rs, fixtures/, support/, fixture_lint.rs
+man/spo.1                     the manual page, written by hand
+tests/
+  cli.rs flows.rs             whole commands: sign-in, options, reads
+  regressions.rs              the rules of section 9.2
+  encodings.rs                R-07, R-25 and R-26: what goes onto the wire for awkward text
+  write_answers.rs            R-21 for 33 commands that write
+  large_lists.rs folder_downloads.rs messages.rs
+                              `item list` on long lists; `file download --recursive`; what is said
+                              when something is not as the person thought
+  routes.rs                   the exact lists of requests; no HTTP call outside http.rs
+  writes.rs uploads.rs relocations.rs deletes.rs empty_bin.rs rows.rs links.rs groups.rs access.rs
+  outside.rs apps.rs tenant_writes.rs version_reports.rs version_trims.rs version_limits.rs
+  recordings.rs recordings/   what a tenant made for tests really answered, played back
+  documents.rs fixture_lint.rs  the generated documents; the public-data lint
+  support/mod.rs              the harness: six mock hosts
+  fixtures/auth/              answers of the identity platform
+  live/ scripts/              the scripts that record, and the test of the registration script
 ```
 
-**Reuse.** Copy `origin`, `redact`, `trace`, `env`, `secrets`, `config`, `output` and `poll` from
-`purview` nearly unchanged. Copy `auth`, `token` and `safety` and generalise them. Record this in
-`NOTICE`, as the siblings do. Do not extract a shared crate yet: four repositories would then
-have to release together. Reconsider once this tool has shipped its first writes.
+**Reuse.** `origin`, `redact`, `trace`, `env`, `secrets`, `config` and `output` were copied from
+`purview` nearly unchanged, and `auth`, `token` and `safety` copied and generalised. `NOTICE` records
+this, as the siblings do. `purview`'s `poll` was not copied: nothing uses it. There is no shared crate:
+four repositories would then have to release together. Reconsider once this tool has shipped 1.0.
 
 ### 4.3 Requests can only come from a list
 
@@ -360,16 +411,31 @@ from that. A mismatch cannot be written (m365#113, #118, #1180; py#480, #735).
 | Kind | Examples | Retry |
 |---|---|---|
 | `ReadRoute` | any `GET` | yes |
-| `ReadPost`, which makes its own body | search, `GetSiteAdministrators`, CSOM site listing, rendering a list | yes; each variant carries a note showing why it changes nothing |
+| `ReadPost`, which makes its own body | search, `GetSiteAdministrators`, the two lists of sites over CSOM, the admin center's list of sites, the state of a version report or trim | yes; each variant carries a note showing why it changes nothing |
 | `WriteRoute` | everything else | **never**, only through `ApprovedWrite` |
 
-A CSOM request body can contain any operation, so `csom.rs` has separate read and write request
-types. The read type cannot express a method outside its own allow-list.
+A CSOM request body can contain any operation, and there are no separate types for a CSOM read and a
+CSOM write (section 14). The XML is text, put together with `format!`. Every value in it goes through
+`routes::xml`, which escapes it, and refuses a control character before anything is sent. What keeps a
+read from being a write today:
+
+- A `ReadPost` makes its own body, and a caller gives it values only (an address, an id, where a page
+  starts), never a method name. The three CSOM reads name their method in `ReadPost::body` itself:
+  `GetSitePropertiesFromSharePointByFilters`, `GetDeletedSitePropertiesFromSharePoint` and
+  `GetFileVersionExpirationReportJobProgress`.
+- `the_reads_that_are_posts_are_exactly_these` in `tests/routes.rs` holds every `ReadPost` with its
+  whole address and body, and has no wildcard arm, so a new one does not compile until it is listed.
+- The two CSOM writes, `SetSiteAdmin` and `NewFileVersionExpirationReportJob`, are `WriteRoute`s and
+  go only through an approved plan.
+
+Nothing in the types stops somebody from adding a `ReadPost` whose body calls a method that writes. The
+test makes such a change visible; it does not judge it.
 
 **Form digests.** We send none on REST. Microsoft documents that OAuth-authorised requests do
 not need one (Docs), and most REST write commands in cli-microsoft365 send none (Community).
 This removes the bug where every request fetched a digest and caused 429s (py#283, #687). CSOM on
-the `-admin` host does send one in existing clients. PR 3.0 checks whether it is needed.
+the `-admin` host does send one in existing clients. It needs none either (Observed), so `spo` never
+asks for a digest.
 
 ### 4.5 Transport rules
 
@@ -381,12 +447,19 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   status. All must be `https` on one
   of the tenant's own hosts (Assumption, Q11). Any other host is refused and named in the error, except that a copy is then looked for in its new place. All three URLs are **secrets**: registered with the
   redactor and never printed or traced.
-- **Retries, reads only.** Three attempts on connection errors, 429, 502, 503 and 504, honouring
-  `Retry-After` in both forms up to 5 minutes, with a line on stderr from 20 s on, and a note
-  after 10 s of silence and then every 30 s (`quiet.rs`),
-  and after 15 minutes of waiting in one run only up to 60 s, as for the content of a file; otherwise exponential back-off with jitter. A 500 is
-  retried only when its error code is not a known permanent one: the list-view threshold arrives
-  as a 500 (R-15).
+- **Retries, reads only.** Three attempts (`MAX_ATTEMPTS`), the first included, on a connection error, a
+  timeout, a body that was cut off, 429, 502, 503 and 504. The wait is `Retry-After`, in seconds or as a
+  date, up to 5 minutes (`MAX_READ_WAIT`); a longer one ends the read with the server's error. One run
+  waits 15 minutes in all (`MAX_WAITED`) in this way. That is looked at before a wait begins: a wait of
+  more than 60 s (`MAX_RETRY_AFTER`) that would take the run past 15 minutes is not begun, and the read
+  ends with the server's error. 60 s is also the most for the content of a file, an upload and the look
+  after a write. The questions about how far a copy is are an exception: they wait
+  as long as the server asks, if that still fits into the five minutes for the copy. Without `Retry-After` the wait is exponential back-off with jitter. A wait of 20 s or
+  more is announced on stderr, and a command that has been silent for 10 s says so, and then every 30 s
+  (`quiet.rs`). A 500 is retried only when its error code is not a known permanent one: the list-view
+  threshold arrives as a 500 (R-15). A first 401 gets one new token and one more request, even after the
+  third attempt, so a read is sent four times at most. A 401 with a claims challenge gets neither: only
+  a new sign-in can answer it, and the read ends at once with `ClaimsChallenge`.
 - **Writes** are sent once. Work that is too much for one request can be several under one plan, no two alike, and stops
   at the first without a clear yes. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
@@ -396,10 +469,12 @@ the `-admin` host does send one in existing clients. PR 3.0 checks whether it is
   opened, is a plain failure: nothing was changed, and only then is the exit code 1. Each write names
   the one status that means it was done, and any other 2xx is unclear too. After a 408, 429 or
   5xx the read waits for `Retry-After`, but no longer than 60 s.
-- **Throttling.** Honour `Retry-After` on 429 and 503. Do not depend on `RateLimit` headers:
-  Microsoft's page recommends them in one place and says SharePoint does not return them in
-  another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. The final summary
-  reports time spent waiting.
+- **Throttling.** Honour `Retry-After` on 429, 502, 503 and 504. `RateLimit` headers are not read at
+  all: Microsoft's page recommends them in one place and says SharePoint does not return them in
+  another. User-Agent: `NONISV|ms-spo-cli|spo/<version>`. A command that reads the tenant and waited a
+  second or more for busy servers ends with a note on stderr that says how long. The note is left out
+  when the command failed and `--json` was given, and it is not in the JSON. `doctor` and the `auth`
+  commands print no such note, and the wait for a copy that is still working is not counted.
 - **Limits.** 8 MiB per JSON body, and 64 MiB from the `-admin` host, which was seen to send a tenant's sites in one answer. Every request has a timeout.
 - **TLS and proxies.** One HTTP client for sign-in and API calls. System trust store plus
   `--ca-bundle`. No flag disables verification (m365#6290; py#61, #682).
@@ -413,19 +488,30 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 
 | Error | Recognised by | Message must say |
 |---|---|---|
-| `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent | missing, **or** hidden from this identity |
+| `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent. Also given in place of Graph's 403 when SharePoint answers 404 for the path as a file, a folder and a list (section 3.5) | missing, **or** hidden from this identity |
 | `PersonNotFound` | 404 with `-2130575276` | that it is the person who was not found |
-| `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4 |
-| `ListViewThreshold` | `-2147024860` | which column to index, or to filter on ID |
-| `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` | who holds it, if known; no bypass |
+| `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4. A refusal in a site that answered has the same code and fewer causes |
+| `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. `item list` with a filter does not stop there: it reads in windows of ID (section 4.8), and if those are refused too, the error names the columns that the filter looks at, as the ones to index |
+| `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` (Community: never seen live) | that it is locked or checked out; no bypass. It does not say by whom (section 14) |
 | `SiteLocked` | 423 with Graph's code `notAllowed`, to a question about a site, or `-2130575247` from SharePoint | the site itself is locked, and may be archived; not a file in it. Derived from two archived sites |
 | `Changed` | 412 | the item changed since the plan; run it again |
-| `UnsupportedAppOnlyToken` | 401 on REST with a secret-based token | use a certificate |
-| `ClaimsChallenge` | 401 or 403 with a claims challenge | Conditional Access wants a new sign-in |
-| `ConsentRequired` | `AADSTS65001` | which resource, and who can consent |
+| `TokenRefused` | 401, and again after one new token | the host refused the token. There is no `UnsupportedAppOnlyToken`: `spo` has no way to sign in with a secret, so it cannot hold such a token (section 14) |
+| `AlreadyExists` | 409 with Graph's `nameAlreadyExists` | something with that name is there |
+| `RefusedByRule` | `-2130575162`, or Graph's innermost code `tP_E_VALIDATION_ITEM_FAILED` | the list or library has a rule of its own that refuses this |
+| `ClaimsChallenge` | 401 or 403 with a claims challenge, or Graph's code `insufficient_claims` | Conditional Access wants a new sign-in |
+| `ConsentRequired` | `AADSTS65001` | that nobody has agreed to the app's permissions on this resource, and that most tenants let only an administrator agree |
 
-The HRESULTs come from the Python client's source (Community) and are confirmed in PR 1.6.
-Every error prints SharePoint's correlation id, since support cannot help without it.
+The HRESULTs come from the Python client's source (Community). Seen live since (Observed,
+`docs/api-notes.md`): `-2147024860` (threshold), `-2147024891` (access denied), `-2147024894` (not found),
+`-2147024809` (invalid argument), `-2130575276` (no such person), `-2130575247` (site closed),
+`-2147024684` (site read-only) and `-2130575162` (the rule of a list). Not seen: `-2130575306` (checked
+out) and `-2147024893` (path not found), which stay Community.
+
+A refusal from Graph or SharePoint prints the correlation id that came with it, since support cannot
+help without it, and so does a refused sharing link. A failed sign-in prints the trace id and correlation
+id of the identity platform. The other errors have none to print: a page in place of JSON
+(`UnexpectedBody`), an answer that is too large, and a host that could not be reached. In JSON the id is
+inside `message`; there is no field for it (section 14).
 
 ### 4.7 Paths and encoding
 
@@ -453,17 +539,48 @@ for almost four years (m365#7552).
 ### 4.8 Paging and completeness
 
 - Follow next links on the same origin and collection only. Stop on a repeated link or the page
-  ceiling, and then report exit 4 and `complete: false`.
-- A full page with no next link is not proof of the end on every endpoint (py#915). Where the
-  total is known, compare it.
-- Where nothing tells whether a list is whole, `complete` is `null`, a note says why, and the exit code is 0.
+  ceiling, and then report exit 4 and `complete: false`. The ceiling is 500 pages (`MAX_PAGES`), and
+  5,000 for the lists of the `-admin` host. For the rows of a list it is 30,000,000 divided by the size
+  of a page, and 500 more: enough for the largest list that SharePoint allows (Docs).
+- A full page with no next link is not proof of the end on every endpoint (py#915). A total is compared
+  in these places, and a shortfall exits 4:
+  - any list whose answer carries `@odata.count` or `odata.count` (`http.rs`). No request asks for
+    one, so this works only where the service sends it unasked;
+  - `file list` and `file download --recursive`: each folder's `childCount` from Graph against the
+    distinct items listed;
+  - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
+  - `search`: Graph's highest total against the results kept;
+  - `admin storage` and the lists of the `-admin` host: a count or a word of more, if SharePoint sends one.
+- **No total of their own** is there to compare for `recycle-bin list`, `group list`, `group members`, `site admins`, the role
+  assignments behind `access show`, `access broken` and `access outside`, `link list`, `list list`,
+  `list fields`, `file versions`, and `item list` with `--filter`: nothing counts the rows that match a
+  filter. They are read by the same function as
+  every list, so a count in the answer itself would be compared; `spo` asks for none, and none was seen
+  there. Without one, the end is the page without a next link. `recycle-bin list` and `site admins` exit 4 when SharePoint does not treat the sign-in as an
+  administrator of the site, because it may then send a part without saying so.
+- Where the tool knows that nothing tells whether a list is whole, `complete` is `null`, a note says why,
+  and the exit code is 0. Today that is `admin site list` through Graph, `admin settings get --all` and
+  the what-if of a version trim, an `item list` that was read in windows of ID, and one whose rows did not
+  come in the order of their ids. The lists of the line above report `complete: true` (section 14).
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
-- Large search results are paged by `IndexDocId`, not `StartRow`, which repeats and loses rows
-  (m365#5710). This applies to REST search. Graph search has only a position (Docs), and loses
+- `spo` searches through Graph alone, so the `IndexDocId` paging of REST search (m365#5710) does not
+  apply to it. Graph search has only a position (Docs), and loses
   rows when it sorts by best match (Observed). `search` asks for the first page by best match, and
   starts again by date when there is more. It keeps what both gave, drops what comes twice and compares the number with
   Graph's highest total.
-- Items are read by indexed column or ID above the 5,000-item threshold.
+- `item list` reads rows in pages of 500 and follows SharePoint's link to the next page; a page that is
+  too large is read again in pages of 100, then 10. With `--jsonl` each page is printed as it arrives, and
+  a page that is too large after rows were printed ends the read with exit 4. Without a filter the links
+  are followed to the end. That such a read is not refused past 5,000 rows is Community, not Observed
+  through `item list`. If it is refused, that is an error, and the request is not sent again.
+- A `--filter` that SharePoint refuses with the threshold error (Observed) is sent once and not again
+  (R-15). `spo` then asks for the newest row and reads the list in windows of 4,000 IDs, the range of IDs
+  first and the filter after it. A window that is refused is halved, down to 500 IDs; after that the
+  read ends, with the IDs that were not read and the columns to index. Such a read is never called
+  complete: `complete` is `null` when every window answered, and a window that fails gives exit 4. **That
+  SharePoint answers such a window is an Assumption.** It has not been tried on a tenant, and
+  `docs/api-notes.md` ("Long lists, and a filter past the threshold") has the commands that would show it.
+  `spo` does not choose an indexed column itself.
 
 ### 4.9 Transfer
 
@@ -502,7 +619,7 @@ The tool ships **no client id**. Each tenant registers its own public client, as
 
 **A plain user usually cannot do this alone.** Microsoft's managed consent policy, the default
 for new tenants, blocks user consent to `Files.Read.All`, `Files.ReadWrite.All`,
-`Sites.Read.All` and `Sites.ReadWrite.All` (Docs). So `contrib/` also contains a one-page request
+`Sites.Read.All` and `Sites.ReadWrite.All` (Docs). So `docs/admin-request.md` is a one-page request
 that a user can send to their administrator, stating the exact permissions and why.
 
 Delegated permissions, by `--access` level:
@@ -527,8 +644,9 @@ A lower level is a safety catch, not a security boundary, and `auth status` says
 pub enum Resource { Graph, Tenant, My, Admin }
 
 pub trait TokenProvider: Send + Sync {
-    async fn token(&self, resource: Resource, min_validity: Duration) -> Result<AccessToken>;
-    async fn invalidate(&self, resource: Resource);
+    async fn token(&self, resource: Resource, min_validity: Duration) -> Result<HostToken>;
+    /// Whether a new token can be had.
+    async fn invalidate(&self, resource: Resource) -> bool;
 }
 ```
 
@@ -550,7 +668,7 @@ pub trait TokenProvider: Send + Sync {
   does not exist.
 - PEM (PKCS#8) only, with the certificate and the key in one file. For a PFX, print the conversion
   command. Store the file's path, not its contents, and refuse a file that others can read. Windows has
-  no such check yet.
+  no such check (section 14): the check is compiled for Unix alone.
 - The assertion is signed with PS256 and names the certificate by its SHA-256 (Docs). The app is an
   account named `app-<client id>`. The permissions that `doctor` shows are read from the token's
   `roles`, whose form Microsoft does not promise.
@@ -630,10 +748,31 @@ At level `read` or `write` the `-admin` host and the tenant settings are **not t
 
 ### 6.4 Explaining a refusal
 
-A 403 lists only the causes that fit the evidence, in this order: the access level is too low; no
-consent on that host; no permission on the site; a `Sites.Selected` app with no grant for the
-site; a locked or archived site; Restricted Access Control; Conditional Access or an unmanaged
-device; custom scripts disabled. It never claims certainty the response does not support.
+An access level that is too low is refused before any request, with `AccessLevelTooLow`, and never
+reaches a 403. A 403 then lists causes in this order (`capability::explain`). Each but the last is
+listed only when what is known of the token and the command fits it:
+
+1. the site or the organisation does not allow this (only when Graph's code is `notAllowed`);
+2. the token for that host lacks a permission that the command needs, so an administrator has to consent;
+3. the same for a permission that only some targets need;
+4. the account does not have the role that the command needs (a person, on an `admin` command);
+5. an app for `Sites.Selected`, where the command needs every site or full control of this one;
+6. for a command that manages a site as a person: no full control of the site, and that being an
+   administrator of the tenant does not open one;
+7. for a command on one site: no permission on the site or file; for an administrator of the tenant, how
+   to become one of the site (section 6.5); an app for `Sites.Selected` without this site; a locked or
+   archived site; Restricted Access Control;
+8. Conditional Access, for the device or location of a person, or for the app. **This one is always
+   listed** but in the case below, because nothing in a plain 403 rules it out.
+
+One case ends after step 6. When Graph refused an address and SharePoint then read the site for the
+same account (section 3.5), nothing that closes a whole site fits. The causes are then two: the account
+can read the site and may not open this file or folder; or it is in a list or library that Graph does not
+show. A lock, Restricted Access Control, Conditional Access and `admin site admin add --me` are not named.
+
+The causes are offered as possibilities: the message says "Likely causes". Two that this section once
+named are not among them: an unmanaged device as a cause of its own (Q12 is open), and custom scripts
+being disabled, which no command of `spo` depends on (section 14).
 
 ### 6.5 Elevation is always explicit
 
@@ -692,7 +831,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name, and for `link revoke-listed` the phrase `revoke N`, with the number of links; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -713,7 +852,7 @@ plan says so when it can tell.
 
 As in `purview`: terminal sanitising, `--wrap-untrusted` for names, field values and file content,
 and a redactor on every output including `--trace`. The redactor also knows pre-authenticated
-URLs and CSOM digests. Addresses in a command's results are printed whole, sharing links included:
+URLs. It knows no CSOM digest, because none is asked for or sent (section 4.4). Addresses in a command's results are printed whole, sharing links included:
 the caller asked for them and may open them. In errors, `--verbose` and `--trace` an address loses
 the values in its query, because those get pasted into tickets. `redact.rs` lists the few it keeps, such
 as `$filter`.
@@ -727,15 +866,28 @@ as `$filter`.
 - **Permission masks are one `u64`**, built from the `High` and `Low` values SharePoint sends. The
   Python client once swapped the halves, so a copied permission level granted different rights
   (py#959). Both clients also compare "full control" against `0xFFFF`-sized values, which looks
-  wrong; PR 1.6 records the true value.
+  wrong. The value seen for full control is `High` 2147483647 and `Low` 4294705151 (Observed, Q6, on one
+  site): `Low` lacks `AddAndCustomizePages`. So `spo` compares no number. `access mine` prints
+  `everyKnownPermission`, which is `false` for that mask, and its summary goes by `ManagePermissions`
+  and `ManageWeb`.
 - Principals keep SharePoint's login name (`i:0#.f|membership|…`, `c:0t.c|tenant|…`) beside a
-  friendly form. Claims such as "Everyone except external users" get their own type, because they
-  matter most in an access report.
-- `access show` gives, per principal: the rights, **each path by which they arrive** (direct,
-  group, link, site admin, Microsoft 365 group) and where the assignment is defined. Graph does
+  friendly form. Four kinds are told by the login name, because they matter most in an access
+  report (Community): `c:0(.s|true` is "everyone, guests included"; a login with `spo-grid-all-users` is
+  "everyone except guests"; a Microsoft 365 group; and the owners of one. Whether guests really count
+  as everyone depends on a setting of the tenant (Docs), which `spo` does not read for this. The older
+  claim for all users, `c:0!.s|windows`, is not known to it and shows as a plain security group
+  (section 14).
+- `access show` gives, per principal: the rights, **each way by which they arrive** and where the
+  assignment is defined. The ways are `direct`, `group` (a SharePoint group, whose members are read),
+  `link` and `site admin`. A security group or a Microsoft 365 group of the directory is one entry with
+  the way `direct`; the people in it are not read, because `spo` has no permission in the directory, and
+  a note says so. Graph does
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
-- CSOM enums and dates have typed readers. CSOM months count from zero (m365#7674).
+- `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list
+  the people in it, for the same reason.
+- There are no typed readers for CSOM (section 14). Answers are read as JSON, field by field. One
+  function reads the dates of the `-admin` host, whose months count from zero (m365#7674).
 - Never trust a count over the rows (m365#7674: `TotalUserCount` was 0 while users were returned).
 
 ---
@@ -763,43 +915,53 @@ from the report alone. Long bodies were read in shortened form. The classes are 
 
 ### 9.2 Rules, each with a named test
 
-`tests/regressions.rs` has one test per rule, named `r05_token_audience_is_the_host` and so on. A
-rule may not be dropped without editing this table.
+Each rule has at least one test named after it, `r05_token_audience_is_the_host` and so on. Most are in
+`tests/regressions.rs`; the others are beside the commands that they are about. A rule may not be dropped
+without editing this table. "Test" names the file and the tests; `…` stands for the rest of a name, and a
+number for how many tests begin so.
 
-| Rule | Requirement | From | PR |
-|---|---|---|---|
-| R-01 | A failed sign-in never looks like success; it carries the `AADSTS` code | py#120, #118 | 1.1 |
-| R-02 | ACS credentials get an explanation, not a 401 | py#902, #1012 | 1.1 |
-| R-03 | `authorization_pending` and `slow_down` are states, not errors | m365#6692 | 1.1 |
-| R-04 | Damaged saved state gives a clear error and can be logged out | m365#7589 | 1.1 |
-| R-05 | Token audience is the host; a token never reaches another host | py#541; m365#113, #1180 | 1.2 |
-| R-06 | Expiry is handled during paging, upload and waits (fake clock) | py#947, #974 | 1.2 |
-| R-07 | Encoding round trip for `' # % + & ? * ~`, space, literal `%20`, Hebrew and emoji, on every endpoint | m365#7552; py#918, #978, #1052 | 1.4 |
-| R-08 | URL table: root, `/sites/`, `/teams/`, `/personal/`, subsite, trailing slash, case, `/sites/a` against `/sites/archive` | m365#3823, #6618, #7610; py#722 | 1.4 |
-| R-09 | A subsite path reaches the subsite, and the output names it | py#115, #515 | 1.4 |
-| R-10 | Empty identifiers are refused before sign-in | m365#6055 | 1.4 |
-| R-11 | 404 is worded "missing or hidden". A file can be read without reading its web | py#824, #897 | 1.5 |
-| R-12 | Errors are classified by code; tests use a German error body | m365#2861, #5889 | 1.3 |
-| R-13 | HTML or text with status 200 is an error | py#425, #466 | 1.3 |
-| R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 |
-| R-15 | The threshold error is recognised and not retried | py#636, #726, #949 | 1.3 |
-| R-16 | Permission masks match server samples | py#959 | 1.6 |
-| R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash | m365#2199; py#265, #206 | 1.7, 5.2 |
-| R-18 | Downloaded JSON is bytes, byte for byte | m365#7591; py#598 | 1.7 |
-| R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 |
-| R-20 | Every write is read back; a silent no-op exits 4 | py#183, #868; m365#4055 | 5.1 |
-| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 |
-| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 |
-| R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 |
-| R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 |
-| R-25 | CSOM XML survives `& < > " '` and newlines; one `Method` per field | m365#6430, #4167 | 3.1 |
-| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`, field `HasException`. No request of 6.1 answers that way | m365#511, #5685 | 3.1 |
-| R-27 | A CAML or filter mistake cannot widen a result | py#290, #608, #706 | 2.2 |
-| R-28 | Granting access never breaks inheritance as a side effect | m365#6555 | 6.3 |
-| R-29 | No match means empty, never "everything" | m365#7126 | 3.2 |
-| R-30 | Group and site state are both reported after delete or restore | m365#3186, #6021 | 7.4 |
-| R-31 | `--verbose` and `--trace` contain no token, pre-authenticated URL or key | m365 `Auth.ts:208` | 1.3 |
-| R-32 | Query options are asserted as exact strings | py#1063 | 1.3 |
+| Rule | Requirement | From | PR | Test |
+|---|---|---|---|---|
+| R-01 | A failed sign-in never looks like success; it carries the `AADSTS` code | py#120, #118 | 1.1 | `regressions.rs`: `r01_…` |
+| R-02 | ACS credentials get an explanation, not a 401 | py#902, #1012 | 1.1 | `regressions.rs`: `r02_…` |
+| R-03 | `authorization_pending` and `slow_down` are states, not errors | m365#6692 | 1.1 | `regressions.rs`: `r03_…` |
+| R-04 | Damaged saved state gives a clear error and can be logged out | m365#7589 | 1.1 | `regressions.rs`: `r04_…` (3) |
+| R-05 | Token audience is the host; a token never reaches another host | py#541; m365#113, #1180 | 1.2 | `regressions.rs`: `r05_…` (3) |
+| R-06 | Expiry is handled during paging, upload and waits (fake clock) | py#947, #974 | 1.2 | `regressions.rs`: `r06_…` (3), for paging, a refused token and two refreshes at once; `uploads.rs`: `r06_…` (2), between two parts and before the read back; `relocations.rs`: `r06_…`, while a copy is waited for |
+| R-07 | Encoding round trip for `' # % + & ? * ~`, space, literal `%20`, Hebrew and emoji, on every endpoint | m365#7552; py#918, #978, #1052 | 1.4 | `regressions.rs`: `r07_…`, for `file get` by address and by path, `access mine` and a search; `encodings.rs`: `r07_…` (2), where each address is written out by hand, for the reads, `folder create`, `file rename` and a login name in a filter. Not every write is tried |
+| R-08 | URL table: root, `/sites/`, `/teams/`, `/personal/`, subsite, trailing slash, case, `/sites/a` against `/sites/archive` | m365#3823, #6618, #7610; py#722 | 1.4 | `regressions.rs`: `r08_…` |
+| R-09 | A subsite path reaches the subsite, and the output names it | py#115, #515 | 1.4 | `regressions.rs`: `r09_…` |
+| R-10 | Empty identifiers are refused before sign-in | m365#6055 | 1.4 | `regressions.rs`: `r10_…` |
+| R-11 | 404 is worded "missing or hidden". A file can be read without reading its web | py#824, #897 | 1.5 | `regressions.rs`: `r11_…` (2) |
+| R-12 | Errors are classified by code; tests use a German error body | m365#2861, #5889 | 1.3 | `regressions.rs`: `r12_…` |
+| R-13 | HTML or text with status 200 is an error | py#425, #466 | 1.3 | `regressions.rs`: `r13_…` (3) |
+| R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 | `regressions.rs`: `r14_…` (6). Section 4.8 says which lists have no total to compare |
+| R-15 | The threshold error is recognised and not retried | py#636, #726, #949 | 1.3 | `regressions.rs`: `r15_…` (2) |
+| R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…`. Its samples are the clients' (Community). The mask seen for full control (Q6) is not among them |
+| R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash. An upload starts at 1 byte: an empty one is refused by design (section 4.9) | m365#2199; py#265, #206 | 1.7, 5.2 | `regressions.rs`: `r17_…` (2), downloads from 0 bytes; `uploads.rs`: `r17_…` (2), uploads from 1 byte, and an empty file that is refused before anything is asked |
+| R-18 | Downloaded JSON is bytes, byte for byte | m365#7591; py#598 | 1.7 | `regressions.rs`: `r18_…` |
+| R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 | `regressions.rs`: `r19_…`. The command runs in the test's own process and writes into a pipe of the operating system that is read slowly. The built program's own stdout is not tried |
+| R-20 | Every write is read back; a silent no-op exits 4 | py#183, #868; m365#4055 | 5.1 | `regressions.rs`: `r20_…`, for `folder create`. Each write has tests of its read-back in its own file |
+| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create`, with the waits; `write_answers.rs`: `every_write_is_sent_once_and_says_what_its_answer_was`, for 33 other commands that write. `file upload` has `uploads.rs` |
+| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…` (3): a failure of each fragment of an upload to a free name; a fault at each step of a replacement; a local file that changes while it is sent. The mock cannot show the file, so "intact" is read from which requests were sent |
+| R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 | `relocations.rs`: `r23_…` (4) |
+| R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 | `regressions.rs`: `r24_…` |
+| R-25 | CSOM XML keeps `& < > " '` in their place. A control character, a newline included, is refused before anything is sent | m365#6430, #4167 | 3.1 | `encodings.rs`: `r25_…` (2); property tests in `src/routes.rs` and `src/commands/admin_write.rs` |
+| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`. No request of 6.1 answers that way. A column that is called `error` is not taken for one | m365#511, #5685 | 3.1 | `encodings.rs`: `r26_…` (2), for every read and both writes of the older protocol |
+| R-27 | A CAML or filter mistake cannot widen a result | py#290, #608, #706 | 2.2 | `regressions.rs`: `r27_…` (2). `spo` sends no CAML that a person wrote |
+| R-28 | Granting access never breaks inheritance as a side effect | m365#6555 | 6.3 | `access.rs`: `r28_…` |
+| R-29 | No match means empty, never "everything" | m365#7126 | 3.2 | `regressions.rs`: `r29_…` |
+| R-30 | Group and site state are both reported after delete or restore | m365#3186, #6021 | 7.4 | `tenant_writes.rs`: `r30_…` |
+| R-31 | `--verbose` and `--trace` contain no token, pre-authenticated URL or key | m365 `Auth.ts:208` | 1.3 | `regressions.rs`: `r31_…` (2) |
+| R-32 | Query options are asserted as exact strings | py#1063 | 1.3 | `regressions.rs`: `r32_…` |
+
+Of R-16: `r16` takes `Low` 4294967295 for full control. The value seen live is 4294705151
+(`docs/api-notes.md`, Q6). The recording `tests/recordings/reading.json` holds it, for `access mine` with
+`everyKnownPermission` false; `r16` does not (section 14).
+
+Two parts of earlier wordings were dropped because the code has nothing that they could be about. R-25
+said "one `Method` per field": no request of `spo` writes fields over CSOM (section 11, 6.1). R-26 named
+the field `HasException` of `ValidateUpdateListItem`: `spo` does not send that request.
 
 ### 9.3 Defects that look present in those projects today
 
@@ -826,22 +988,31 @@ upstream is not planned (section 12.1, D5).
 
 - `execute_with(Env)` runs whole commands in-process. Graph, tenant, `-my`, `-admin`, identity and
   "foreign" hosts are **separate mock servers**, so a request to the wrong host fails the test.
-- **Persona suites.** Each read command runs against the same fixture site as six identities. The
-  expected 403s and 404s come from `docs/api-notes.md` once observed.
-- Property tests cover paths, OData literals, CSOM XML and `sanitize`.
+- There are no persona suites (section 14). A test signs in as one person at an access level, or as
+  an app, and mounts the answers it expects. What differs between kinds of account comes from the
+  recordings: `tests/recordings.rs` plays back what a tenant made for tests answered to people with and
+  without roles, a guest and apps.
+- Property tests cover paths (`src/path.rs`), OData literals (`src/odata.rs`), the XML of CSOM
+  (`src/routes.rs`, `src/commands/admin_write.rs`) and `sanitize` (`src/output.rs`).
+- The harness fails a run for any request that nothing was mounted for, and for a write that the test
+  did not allow or that is sent once more than allowed, whatever the command printed.
 - Only synthetic data: `contoso.example` people, `contoso.sharepoint.com` hosts and
   `00000000-0000-4000-8000-…` ids. The public-data lint is copied from `purview` and extended to
   refuse any other `*.sharepoint.com` host.
 
 **Documentation:** `man/spo.1`, `README.md`, `AGENTS.md`, `SKILL.md`, `docs/auth.md`, `docs/safety.md`,
-`docs/command-reference.md`, `docs/troubleshooting.md`, `docs/api-notes.md`.
+`docs/command-reference.md`, `docs/troubleshooting.md`, `docs/api-notes.md`, `docs/admin-request.md`,
+`docs/administrator-guide.md`, `docs/macos-signing.md`, `docs/test-tenant.md`. `tests/documents.rs` writes
+the command reference and the table of `docs/auth.md` from the commands, and checks the manual page
+against them.
 
 **CI and release** are copied from `purview`: Linux, macOS and Windows; `clippy -D warnings`;
 `cargo deny`; the lint workflow; signed and notarised macOS builds; the Homebrew tap. Signing
 identifier: `com.aberoham.spo`. Toolchain pinned to the siblings' 1.100.0.
 
-**New dependencies** beyond `purview`'s: `quick-xml` (CSOM), `proptest` (dev), and in phase 4 one
-RSA signing crate, chosen in PR 4.1. quickXorHash is small enough to write ourselves.
+**New dependencies** beyond `purview`'s: `proptest` (dev), and for the assertion of an app `ring`,
+which the TLS library brings already. `quick-xml` was planned for CSOM and is not used (section 14).
+quickXorHash is small enough to write ourselves.
 
 ---
 
@@ -885,7 +1056,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 
 - **3.0 live:** try the `-admin` REST routes that existing clients use, and decide REST or CSOM for
   each command. Prefer documented Graph, then REST, then CSOM.
-- **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). **3.2** `admin site list` and `get` (R-29).
+- **3.1** `csom.rs`, only if 3.0 needs it (R-25, R-26). Not built as a file: three reads and two writes
+  need CSOM, and their XML is in `routes.rs` and `commands/admin_write.rs` (sections 4.4 and 14). **3.2** `admin site list` and `get` (R-29).
   Built. **3.3** `admin site admins`, `admin deleted-site list`. Built. REST named no next page for either
   list, and left out sites of a large tenant without a sign, so both lists are read over CSOM. **3.4** `admin settings get --all`.
   Built, over REST.
@@ -971,7 +1143,8 @@ Settled by the maintainer on 27 December 2026.
 
 ### 12.2 Questions only a live tenant can answer
 
-`docs/api-notes.md` has the details, and more questions, up to Q28.
+`docs/api-notes.md` has the details, and Q20 to Q28, which are all answered there. "Answered" here means
+seen, as often and as widely as the answer says, and no more.
 
 | | Question | PR |
 |---|---|---|
@@ -980,31 +1153,31 @@ Settled by the maintainer on 27 December 2026.
 | Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? Answered: yes, with one device code sign-in (Observed) | 1.9 |
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? Microsoft names `AllSites.FullControl` (Docs). Answered in part: `AllSites.Read` got 403 for site permissions (Observed). Less was not tried on the `-admin` host | 1.9, 3.0 |
 | Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator. Answered in part: the policy of a new tenant does not exclude it (Observed), so it should be (Derived). Nobody without a role was seen to agree | 1.9 |
-| Q6 | What are the exact `High` and `Low` values of full control? Answered: 2147483647 and 4294705151 for the administrator of a OneDrive (Observed) | 1.6 |
+| Q6 | What are the exact `High` and `Low` values of full control? Answered for one site: 2147483647 and 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks `AddAndCustomizePages`, so this is not every bit | 1.6 |
 | Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Answered: REST cannot for the two lists, because it does not name the next page, and CSOM needs no digest (Observed) | 3.0 |
 | Q8 | What does search return for a `Sites.Selected` app? Answered: 403, also with a grant on a site (Observed). `search` refuses to run for an app | 4.4 |
 | Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? Answered in part: in one library of 5,150 files neither was refused (Observed) | 5.5 |
 | Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree. Answered in part: `Sites.FullControl.All` is enough (Observed). So is `Sites.Selected` with full control or ownership of the site (Docs) | 7.3 |
-| Q11 | Which hosts serve pre-authenticated download and upload URLs? Answered: for a download, the host that the file is on, the tenant's or `-my`; for an upload, one of the tenant's hosts (Observed) | 1.7, 1.9 |
-| Q12 | Does an unmanaged-device policy block API downloads? Answered in part: the setting of a site alone blocked nothing within two minutes (Observed). Open: after a day, which it can take (Docs), and with a Conditional Access policy that enforces it | 1.9 |
+| Q11 | Which hosts serve pre-authenticated download and upload URLs? Answered: for a download, the host that the file is on, the tenant's or `-my`; for an upload, one of the tenant's hosts (Observed, in one tenant) | 1.7, 1.9 |
+| Q12 | Does an unmanaged-device policy block API downloads? **Open.** The setting of a site alone blocked nothing within two minutes (Observed), which proves little: it can take a day (Docs). To be looked at again on 30 December 2026, a day after the setting was made. Not tried: a Conditional Access policy that enforces it | 1.9 |
 | Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? Answered: yes for a file and a library. The address of a site gets 400 (Observed) | 1.9 |
-| Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? Answered: yes, for a `.docx`, an `.xlsx` and a `.pdf` (Observed) | 1.9 |
-| Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? Answered in part: 403 for the whole bin, and the first stage of the web's own. An administrator got thousands of entries at once (Observed). Whether the others are shown all of theirs is not known | 2.7 |
-| Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? Answered: 409 `nameAlreadyExists`, and the next read shows a new folder (Observed) | 5.5 |
+| Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? Answered for one file of each of three kinds: yes, for a `.docx`, an `.xlsx` and a `.pdf` (Observed) | 1.9 |
+| Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? Answered in part: 403 for the whole bin, and the first stage of the web's own. An administrator in a browser got thousands of entries at once and no link to more, on one site (Observed). Whether the others are shown all of theirs is not known | 2.7 |
+| Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? Answered: 409 `nameAlreadyExists`, three times out of three, and the next read shows a new folder (Observed) | 5.5 |
 | Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? Answered in part: opening one leaves the ETag alone (Observed). Whether SharePoint checks again is not known, because `spo` looks itself before the end and cancels | 5.5 |
 | Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? Answered: it works, also for a member. The folder's ETag stays (Observed) | 5.5 |
-| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? Answered: yes. The status address was on the site's own host, and copied Office files kept size and hash (Observed) | 5.5 |
+| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? Answered: yes. The status address was on the site's own host, and copied Office files kept size and hash (Observed). A copy that fails was seen too: the status `failed` with a code, for a library with a rule of its own (Observed). Not seen: a copy that is still in progress when its status is asked | 5.5 |
 
 ### 12.3 Risks
 
 | Risk | Response |
 |---|---|
 | The `-admin` API changes without notice (18 cli-microsoft365 issues are service changes or undocumented APIs) | One module, tolerant models, Graph as soon as it offers the same |
-| No administrator will consent | Q5's "own files" mode; the request document |
+| No administrator will consent | The request document, `docs/admin-request.md`. The "own files" mode that Q5 asked about is not built (section 14) |
 | An access report is trusted but incomplete | Exit 4, and list what could not be read. Never a bare "no one else has access" |
 | An agent is misled by text in a file or list | `--wrap-untrusted`; writes need approval |
 | Retention, labels and policies interfere with writes | Read back; never claim success from a 200 |
-| Large tenants are throttled | Reads are sequential by default. Permission calls cost 5 units against 1 or 2 for others (Docs) |
+| Large tenants are throttled | Reads are sequential, and no option changes that. Permission calls cost 5 units against 1 or 2 for others (Docs) |
 
 ### 12.4 Dates to watch
 
@@ -1030,10 +1203,79 @@ v1.0 they should replace `-admin` routes.
 | 4.2, 4.4 | `ReadPost` in phase 1 | No phase 1 command needs a `POST`, so it arrives in phase 2 |
 | 4.7 | Literals encoded the same way everywhere | Quotes are encoded too in a query |
 | 6.3 | `doctor` tests `-admin` at every level | Only at the admin levels; otherwise `unknown` |
-| 12.2 | 12 questions | 17 |
+| 12.2 | 12 questions | 19 here, and Q20 to Q28 in `docs/api-notes.md` |
 | 4.9 | Empty files are uploaded without a session | Refused: that request documents no protection against replacing a file |
 | 3.5 | A mismatch of an Office file after an upload | A success with the check `rewritten-by-service` and a note |
 | 7.5 | Query values removed from every address printed | Removed from errors, `--verbose` and `--trace`; results show addresses whole |
 | 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
 | 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |
 | 4.8 | A short list is found by the server's count of the answer | Rows are also compared with the list's own `ItemCount` |
+| 3.3, 4.1 | Exit code 5 and `resume`, as in `purview` | Neither. A copy that is not seen to finish is `unverified`, exit 4 |
+| 4.2, 4.4, 10 | `surface/csom.rs` with typed requests and readers, `quick-xml` | XML as text in two files, escaped by one function, and a test that lists every read that is a `POST` |
+| 4.2 | `poll.rs`, `model/valid.rs`, `model/requests.rs`, `tests/flows/` | None of them. `tests/flows.rs` is one file |
+| 4.6 | `UnsupportedAppOnlyToken` | No way to sign in with a secret, so no such token and no such error |
+| 4.8 | REST search paged by `IndexDocId` | Graph search alone |
+| 6.4 | Eight causes, the access level first | The access level is refused before any request. Conditional Access is always listed last |
+| 8 | "Microsoft 365 group" as a way in | A group of the directory is one entry; `spo` cannot read who is in it |
+| 9.2 | Every rule's test in `tests/regressions.rs` | Some are beside their commands. The table says where |
+| 10 | Persona suites: six identities against one site | One sign-in a test, and recordings of several kinds of account |
+| 4.8 | A list stops after 500 pages | The rows of a list are read up to the largest list that SharePoint allows |
+| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and never called complete. Not yet tried on a tenant |
+| 3.5 | A refused address is reported with its first refusal | Three 404s from SharePoint for the path make it "missing or hidden" |
+| 3.5 | One file a download | `file download --recursive` |
+
+---
+
+## 14. Promised and not built
+
+Earlier versions of this document stated each of these as fact. None is built on `main` after pull
+request 92. "Instead" names what the code does, with the file and line that was read.
+A row marked ⚙ is being built on the branch it names: when that branch is merged, the row goes, and the
+sentence that points here is put right.
+
+Built since this section was first written, and so no longer here: `item list --jsonl`; a filter past
+the list-view threshold, read in windows of ID, with the columns to index named when that fails too (an
+Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
+R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
+characters in every CSOM request; and `file download --recursive`, which was never promised.
+
+| Promised | Where | Instead | Recommendation |
+|---|---|---|---|
+| Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:48`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
+| `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:770` (`tenant_method`) and `:798` (`pages_of`), and in `src/commands/admin_write.rs:586`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
+| CSOM enums and dates have typed readers | 8 | JSON read field by field. One function reads the dates (`src/surface/admin.rs:779`) | Drop |
+| `quick-xml` for CSOM | 10 | Not a dependency (`Cargo.toml`). One function escapes `& < > "` and refuses control characters, for every CSOM request (`src/routes.rs:753`) | Drop |
+| `poll.rs`, `model/valid.rs`, `model/requests.rs`, `tests/flows/` | 4.2 | None exists. The wait for a copy is in `src/commands/relocate.rs:703`; `tests/flows.rs` is one file | Drop |
+| `UnsupportedAppOnlyToken`: a 401 on REST with a token from a secret says "use a certificate" | 4.6 | No such kind in `ErrorKind` (`src/error.rs:276`). `auth login` has no secret to sign in with and explains ACS instead (R-02), so `spo` cannot hold such a token. Any 401 that a new token does not cure is `TokenRefused` | Drop |
+| `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:380`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
+| Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:444`, `:139`, `:534`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
+| The HRESULTs are confirmed in PR 1.6 | 4.6 | Eight are Observed in `docs/api-notes.md`. `-2130575306` (checked out) and `-2147024893` (path not found) are Community still (`src/error.rs:245`, `:251`) | Build later: check out a made-up file in the test tenant and record the answer |
+| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none of their own, unless the answer itself carries a count, which `spo` does not ask for (`src/http.rs:489`). Without one they say `complete: true` when the last page had no next link. Besides a read of rows in windows, `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
+| REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:279`) | Drop |
+| The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
+| A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
+| `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
+| "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
+| `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. ⚙ Branch `find-people` may change what can be looked up |
+| R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151. The recording `tests/recordings/reading.json` holds that one, with `everyKnownPermission` false; `r16` does not | Build before 1.0: add the observed mask to `r16`, with what `access mine` should say of it |
+| R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
+| Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
+| The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
+| An "own files only" mode that needs no administrator (`Files.ReadWrite` alone) | 12.3, Q5 | The four access levels all ask for `Sites.*.All` and `Files.*.All` (`src/auth.rs:48`) | Build later, once somebody without a role has been seen to consent (Q5) |
+
+### 14.1 What the research did not look at, and the code does not handle
+
+The three reports of `docs/research/` did not cover these, and `spo` has no code for them. Each was
+checked by a search of `src/`. They are not promises; they are where a person can be surprised.
+
+| Area | What happens today |
+|---|---|
+| Libraries that require check-out | `file upload` does not check out or in. Whether the new file is then left checked out to the uploader, unseen by others, was never tried. `CheckedOut` exists only as a word for a refusal |
+| Content approval and minor versions | Not read and not shown. An upload that makes a draft is reported like any other. Two commands know of drafts: `admin version-limit`, as a number to keep, and `admin version-report show`, which counts them in a report (`src/commands/version_what_if.rs`) |
+| Required columns on upload | Not looked at. SharePoint stored a row without its required columns (Observed, Q21), so a file probably arrives too, with the columns empty (Assumption) |
+| Managed metadata | `item create` and `item set` refuse such a column (`src/commands/row_write.rs`, where `TaxonomyFieldType` is among the kinds not written). It is read as SharePoint sends it |
+| Regional settings, time zones and date-only columns | A date is written only as a moment in UTC, `2026-01-31T09:00:00Z`; a plain date or another offset is refused. A date-only column therefore gets a moment, and which day it shows depends on the site's time zone, which `spo` does not read |
+| Attachments of a row | Not listed, downloaded or added. `item delete` says that the row goes "with its attachments" |
+| A renamed tenant | The old host is said to answer with a redirect; this was not looked up or tried for this section. `spo` follows no redirect: such a read fails with `UnexpectedBody`, "a redirect", and does not say that the tenant may have been renamed. The saved sign-in keeps the old host until a new `auth login --tenant-host` |
+| A mail address that is not the sign-in name | What is typed becomes the login `i:0#.f\|membership\|<what was typed>` (`src/commands/group_write.rs:118`). An address that is only somebody's mail finds nobody. `group member add` sends it, and SharePoint answers `PersonNotFound` (Observed, Q23). `access grant` looks among the people whom the site knows, sends nothing and ends with `CommandFailed`: "the site does not know that sign-in address or login name" (`src/commands/access_write.rs:432`) |
+| `ensureUser`, and the forms of a guest's login | `spo` never calls `ensureUser`. Adding somebody to a group makes them known to the site (Observed, Q23). A guest is found only by the login name with `#ext#`, not by their own address (Observed); `spo` does not build that name |

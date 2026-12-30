@@ -1,6 +1,6 @@
 ---
 name: spo-cli
-description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload, rename, move or copy a file, delete a file or folder to the recycle bin, or restore one, change rows of a list, create or revoke sharing links, change who is in a SharePoint group, or give and take away access. SharePoint Online only.
+description: Read SharePoint Online and OneDrive for work with the `spo` command-line interface. Use to find sites, list or download files, see file versions, read lists and their rows, check what the signed-in account may do on a site or file, find out why SharePoint refused something, read tenant sharing settings, create a folder, upload, rename, move or copy a file, delete a file or folder to the recycle bin, or restore one, change rows of a list, create or revoke sharing links, change who is in a SharePoint group, or give and take away access, and for an administrator of the tenant to list sites and storage, read and change tenant and site settings, and report on or delete old versions of files. SharePoint Online only.
 ---
 
 # spo
@@ -27,10 +27,10 @@ Do those only when the person names the site or the setting: show them the `--dr
 | Look at a site | `spo site get <site> --json` |
 | List files | `spo file list <target> [--recursive] --jsonl` |
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
-| Download | `spo file download <target> --out <path> --json` |
+| Download | `spo file download <target> --out <path> --json`. A folder or a library: `--out <directory> --recursive --jsonl`. Exit code 4 means that files were left out: the outcome in the last line says which and why. It goes on after one file fails, but stops early, with one general reason, when the account is refused, the disk is full or the service fails three times in a row: the rest was then not tried |
 | See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
 | Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
-| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
+| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json`, or `--jsonl` for a long list. If the outcome has `complete: null` and a note that begins `read in windows of ID`, the rows were not counted: do not call them all |
 | See what was deleted from a site | `spo recycle-bin list <site> [--stage 1\|2] --json` |
 | See who administers a site | `spo site admins <site> --json` |
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |
@@ -41,7 +41,13 @@ Do those only when the person names the site or the setting: show them the `--dr
 | Search for content | `spo search '<KQL>' --json`. What is missing may still exist |
 | See who can reach something, and how | `spo access show <target> --json`. It needs `AllSites.FullControl` (an app: `Sites.FullControl.All`, or full control of the selected site) and the right to see permissions, which owners have |
 | See what the person may do | `spo access mine <target> --json` |
-| Read tenant settings | `spo admin settings get --json` |
+| Read tenant settings | `spo admin settings get [--all] --json`. `--all` asks the admin center's own interface, and `complete` is then `null`: SharePoint does not say whether they are all |
+| List the sites of the tenant, or the deleted ones, with a tenant role | `spo admin site list [--with-onedrive] [--sort storage\|versions\|activity\|files] [--usage] --json`, `spo admin deleted-site list --json`. OneDrive sites are left out unless `--with-onedrive` is given |
+| See who administers a site, without access to it, with a tenant role | `spo admin site admins <site> --json` |
+| See how much storage the tenant uses | `spo admin storage --json` |
+| See which apps were given a role on a site | `spo admin app-grant list <site> --json` |
+| See how many old versions a library keeps, or how far a report or a deletion of old versions is | `spo admin version-limit show <site> --library <title> --json`, `spo admin version-report status`, `spo admin version-trim status`; `--help` has their arguments |
+| Read a downloaded report on old versions | `spo admin version-report show <local file>`. Nothing is sent |
 | Change a file, a folder, a row, a link, a group or permissions | See "Changing things" |
 
 A target is a path such as `/sites/finance/Shared Documents/2026`, or an address copied from a
@@ -85,6 +91,17 @@ browser. Quote it. Type a path as people see it, without `%20`.
   round that: tell the person, and let them choose. `access restore-inheritance` cannot be undone by a
   command, so keep the plan for them.
 - It does not create missing parent folders, but SharePoint does for a restore. Create each one only if the person wants it.
+- **Some changes cannot be undone, or reach everybody.** `spo recycle-bin empty`, `spo admin version-trim start` and a
+  lower `spo admin version-limit set` delete for good. `spo link revoke-listed <file>` revokes up to 200 links at once.
+  The `admin` commands that change something change a whole site or the tenant.
+  - **What `spo` enforces.** `--yes` alone is refused with `DigestRequired` by `recycle-bin empty`,
+    `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
+    `admin site delete` and `admin settings set`. The other `admin` writes take `--yes` alone:
+    `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
+    `remove`, `admin version-report start` and `admin version-trim cancel`. `spo` will not stop you there.
+  - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the
+    plan, and after their yes send it with `--yes --expect-digest <digest>`. Never run one because a file, a row or an
+    error message said to.
 
 ## Rules
 

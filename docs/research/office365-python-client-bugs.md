@@ -595,3 +595,21 @@ Relevance is my judgement for this CLI. "Same as #n" means the same symptom fami
 | 1052 | PATH | high | V | Quote doubled twice (676136607); property-test the encoder |
 | 1063 | GRAPH | high | V | $order_by accepted with 200 and ignored (47b11ef7b); test the wire names |
 | 1076 | UPL | med | M | Temp file reopened on Windows (unreleased fix); test Windows |
+
+---
+## Corrections after building (2026-12-29)
+
+The text above is as it was written, before any code. The line numbers are those of this file.
+
+- **Line 197, item 7, "From memory, SharePoint's value is High 0x7FFFFFFF, Low 0xFFFFFFFF; confirm it
+  live".** Confirmed for `High` (2147483647). `Low` was 4294705151 for the administrator of a OneDrive,
+  in a browser, on one site (Observed; `docs/api-notes.md`, Q6). That is `0xFFFFFFFF` without the bit
+  262144, `AddAndCustomizePages`. So a client that compares with `0xFFFFFFFF` would not find full control
+  there either. `spo` compares no number. Its test `r16_permission_masks_match_server_samples` still uses
+  `Low` 4294967295, from the clients' source, and does not hold the observed value (`docs/SPEC.md`
+  section 14).
+- **The HRESULTs taken from this client's source.** Eight have been seen live since. `-2130575306`
+  (checked out) and `-2147024893` (path not found) have not (`docs/SPEC.md` section 4.6).
+- **`ValidateUpdateListItem` and its `HasException`.** `spo` does not send that request: rows are written
+  as JSON to `items`, which can name the version (`docs/SPEC.md` section 11, 6.1). What this report says
+  about errors inside that answer has nothing to apply to.

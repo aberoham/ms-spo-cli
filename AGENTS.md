@@ -1,8 +1,10 @@
 # AGENTS.md
 
-`spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design. Phases 0
+`spo` is a Rust command-line client for SharePoint Online. `docs/SPEC.md` is the design, and its
+section 14 lists what it promised and the code does not do. Phases 0
 and 1 are built: sign-in, `doctor`, and reading sites, files, the caller's permissions and tenant
-settings. So are the first commands of phase 2, which read lists, and the first writes: `folder create`
+settings. So are phases 2, 3 and 4: reading lists, rows, groups, links and who has access; the `admin`
+commands that read; and sign-in as an app with a certificate. So are the writes: `folder create`
 (step 5.1), `file upload` (step 5.2), `file rename`, `file move` and `file copy` (step 5.3), `file delete`,
 `folder delete` and `recycle-bin restore` (step 5.4), and `item create`, `item set` and `item delete`
 (step 6.1), `link create` and `link revoke` (step 6.2), and `group member add` and `remove` and the `access`
@@ -62,7 +64,7 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 | `cli.rs` | parsing, global options, interrupt, exit codes |
 | `commands/` | one file per noun; `doctor.rs` |
 | `capability.rs` | `Need`, and the causes given for a refusal |
-| `auth.rs`, `token.rs`, `secrets.rs`, `config.rs` | sign-in, tokens per host, storage |
+| `auth.rs`, `certificate.rs`, `token.rs`, `secrets.rs`, `config.rs` | sign-in, the certificate of an app, tokens per host, storage |
 | `hosts.rs`, `path.rs`, `routes.rs`, `odata.rs` | where a request goes |
 | `http.rs`, `error.rs`, `trace.rs`, `redact.rs` | sending it, and what came back |
 | `quiet.rs` | the note that a slow command is still working |
@@ -73,8 +75,13 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 
 ## Tests
 
-- `tests/regressions.rs` has a named test for each rule of `docs/SPEC.md` section 9.2. Do not drop
-  one without editing that table.
+- Each rule of `docs/SPEC.md` section 9.2 has a test named after it. Most are in `tests/regressions.rs`; that
+  table says where each one is. Do not drop one without editing that table.
+- `tests/encodings.rs` has R-07, R-25 and R-26: the addresses and XML for awkward text, written out by hand and
+  never made with the encoder under test, and errors inside an HTTP 200.
+- `tests/large_lists.rs` has `item list` on long lists, with `--jsonl`, and a filter past the list-view threshold.
+  `tests/folder_downloads.rs` has `file download --recursive`. `tests/messages.rs` has what is said when
+  something is not as the person thought.
 - `tests/rows.rs` has the commands that write rows, `tests/links.rs` those that write links, and
   `tests/groups.rs` those that change groups, and `tests/tenant_writes.rs` the `admin` commands that write, with R-30; `tests/version_trims.rs` and
   `tests/version_limits.rs` have those for old versions. `tests/access.rs` has the `access` commands that write, with R-28.
