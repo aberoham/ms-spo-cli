@@ -516,6 +516,10 @@ Needs:
 
 Read the rows of a list or library, to the end. If the command cannot reach the end, it prints what it has, says why, and exits 4. It does the same when SharePoint shows fewer rows than the list says it holds, which can be told only without --filter, and when --limit did not end the read.
 
+A list of any size is read, page by page. With --jsonl each row is printed as its page arrives, and the rows are never all in memory.
+
+SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at.
+
 Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
 
 | Option | |
@@ -525,12 +529,14 @@ Columns go by the names that 'spo list fields' shows. A person or lookup column 
 | `--field <NAME>` | Column to read, by the name 'spo list fields' shows; repeat it or separate names with commas (default: those SharePoint sends) |
 | `--filter <EXPR>` | OData filter that SharePoint applies, such as "Status eq 'Open'" |
 | `--limit <N>` | Stop after N rows |
+| `--jsonl` | Print one JSON object per line as the rows are read, then one with the outcome; wins over --json and --plain |
 
 ```text
 Examples:
   spo item list /sites/finance Invoices --json
   spo item list /sites/finance Invoices --field Title,Status,Author/Title
   spo item list /sites/finance Invoices --filter "Modified ge datetime'2026-01-31T00:00:00Z'"
+  spo item list /sites/finance Invoices --field Title,Status --jsonl
 
 Needs:
   access level   read

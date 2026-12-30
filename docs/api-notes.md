@@ -294,6 +294,57 @@ In a library with 5,150 files directly in it (Observed): `file upload`, also wit
 `file delete`, `link create`, `access break-inheritance` and `access restore-inheritance` on the whole library all worked and were
 verified. `file list` gave every entry. A small upload through REST, `…/Files/AddUsingPath`, answered 200 too. REST refuses `…/Files` of the folder there with the threshold error; `spo` does not ask for it.
 
+### Long lists, and a filter past the threshold
+
+How `item list` reads a list of any size. Nothing here has been tried on a tenant yet, except what is marked Observed.
+
+| Claim | Label |
+|---|---|
+| `/items` pages with `odata.nextLink`, and the link is `…/items?%24skiptoken=Paged%3dTRUE%26p_ID%3d<id of the last row>&%24top=<n>` | Observed |
+| A filter on a column without an index, in a list past the threshold, answers 500 with `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` | Observed |
+| `/items` without `$filter` and `$orderby` sends the rows in the order of their ids | Community (the form of the link says the same) |
+| That read is not refused past 5,000 rows, as far as the list goes | Community: PnP's `getAll` and office365-rest-python-client's `get_all` read large lists this way. Not Observed through `item list`; the library of 5,150 files above was read through Graph |
+| A list or library holds at most 30 million items | Docs (SharePoint limits) |
+| `$select=Id&$orderby=ID desc&$top=1` gives the newest row and is not refused past the threshold, because ID has an index | Assumption |
+| `$filter=(ID ge a and ID lt b) and (<filter>)`, with at most 4,000 ids from `a` to `b`, is not refused, whatever columns `<filter>` looks at | Assumption. Community reports go both ways: some say that the range of ids must come first, some that a column without an index is refused all the same |
+| The threshold refuses a query that looks through more than 5,000 rows, so that one over exactly 5,000 passes | Docs for the number; on which side 5,000 itself falls is an Assumption, and the reason that a window is 4,000 |
+| A link to the next page of a window keeps its `$filter` | Derived from what is Observed of a filter without windows |
+| The id of a row is a signed number of 32 bits, so none is above 2,147,483,647 | Docs (`SPListItem.ID` is an `Int32`) |
+| A row keeps its id for life, and no id is given twice in one list | Community |
+
+What `spo` does with them:
+
+- **Without a filter** it follows the links to the end. The read stops after 30,000,000 ÷ `$top` + 500 pages
+  (60,500 pages of 500), which is more than the largest list has; it used to stop after 500 pages, which was
+  5,000 rows once pages of 10 were needed. `--jsonl` prints each page as it arrives. A page that is too large is
+  read again in smaller pages only while no row has been printed. After that it ends the read with exit 4: a
+  second reading from the start need not hold the same rows as the first.
+- **With a filter** the request is sent once. On the threshold error it is not sent again. `spo` asks for the
+  newest row, and then for each window of 4,000 ids from 1 to that row, the range of ids first and the filter
+  after it in brackets. A window that gets the threshold error is followed by one of half as many ids, down to
+  500, so that no request is sent twice. If a window of 500 ids or fewer is refused, the read ends there.
+  A newest row that is not one row with an id of at most 2,147,483,647 is a failure, and no window is read.
+- **Either answer is accepted.** If the windows work, the outcome has `complete: null` and a note that begins
+  `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, the error or the
+  reason for exit 4 says `SharePoint refused the filter even within 500 IDs`, names the ids that were not read
+  and the columns that the filter looks at. A row from outside its window ends the read with a reason too; it is not printed, and no later page is asked for.
+- A read in windows is never called complete. Every window ended, and no row can be in two windows or between
+  two; but nobody has seen SharePoint answer such a window, and nothing counts the rows that match a filter.
+
+To turn the Assumptions into Observed, in a list of more than 5,000 rows with a column `Status` that has no
+index, on a tenant made for tests:
+
+```
+spo item list <site> <list> --field Title --jsonl --verbose
+spo item list <site> <list> --field Title,Status --filter "Status eq 'Open'" --json --verbose
+spo item list <site> <list> --field Title,Status --filter "Status eq 'Open'" --limit 10 --jsonl --verbose
+```
+
+The first shows whether a read without a filter passes 5,000 rows and comes in the order of ids (`complete`
+is then `true`, not `null`). The second shows the threshold error, the read of the newest row and whether the
+windows are answered. A list with exactly 5,000 rows in ids 1 to 5,000 and a `--filter` on ID over all of them
+would show on which side the line is.
+
 ## Columns and dates of a list
 
 - `FromBaseType` is true for the columns that every list of a kind has, and false for those that somebody added, and for a few

@@ -1,7 +1,7 @@
 //! `item list` and `item get`. `row_write.rs` has the commands that write.
 
 use clap::{Args, Subcommand};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::list::{about, need, shown, ListArgs, ListTarget};
 use super::row_write::{self, ItemCreate, ItemSet, RowArgs};
@@ -12,7 +12,7 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::model::list::{row_json, List};
 use crate::odata::{ODataExpr, ODataField};
-use crate::output::OutputOptions;
+use crate::output::{untrusted_id, untrusted_notice, write_json_line, OutputOptions};
 use crate::path::Place;
 use crate::safety::Approval;
 use crate::surface::rest;
@@ -35,6 +35,17 @@ the end, it prints what it has, says why, and exits 4. It does the same when \
 SharePoint shows fewer rows than the list says it holds, which can be told \
 only without --filter, and when --limit did not end the read.
 
+A list of any size is read, page by page. With --jsonl each row is printed \
+as its page arrives, and the rows are never all in memory.
+
+SharePoint refuses a filter that would make it look through more than 5,000 \
+rows: one on a column without an index, in a list that has more. spo does \
+not send that filter again. It reads the list in windows of ID, each with \
+your filter, from the first row to the newest, and says so. That takes one \
+request or more for every 4,000 IDs; an index on the column takes one. If \
+SharePoint refuses a window too, spo says which IDs it did not read, and \
+which columns the filter looks at.
+
 Columns go by the names that 'spo list fields' shows. A person or lookup \
 column needs the part of it that you want: Author/Title. Without --field, \
 SharePoint chooses the columns, and leaves out some that it computes; for a \
@@ -43,7 +54,8 @@ library, spo adds the file's name (FileLeafRef) and path (FileRef).",
 Examples:
   spo item list /sites/finance Invoices --json
   spo item list /sites/finance Invoices --field Title,Status,Author/Title
-  spo item list /sites/finance Invoices --filter \"Modified ge datetime'2026-01-31T00:00:00Z'\""
+  spo item list /sites/finance Invoices --filter \"Modified ge datetime'2026-01-31T00:00:00Z'\"
+  spo item list /sites/finance Invoices --field Title,Status --jsonl"
     )]
     List(ItemList),
     #[command(
@@ -143,6 +155,12 @@ pub struct ItemList {
     filter: Option<String>,
     #[arg(long, value_name = "N", value_parser = super::file::limit, help = "Stop after N rows")]
     limit: Option<usize>,
+    #[arg(
+        long,
+        help = "Print one JSON object per line as the rows are read, then one with the outcome; \
+wins over --json and --plain"
+    )]
+    jsonl: bool,
 }
 
 pub enum Ready {
@@ -160,7 +178,20 @@ pub struct Rows {
     fields: Vec<ODataField>,
     filter: Option<ODataExpr>,
     limit: Option<usize>,
+    jsonl: bool,
 }
+
+/// What a read in windows of ID claims when every window answered.
+const WINDOWS_WHOLE: &str = "\
+read in windows of ID, because the list is over the list view threshold and SharePoint refused \
+the filter whole. Every window from ID 1 to the newest row answered to its end. Rows added \
+during the read are not in it, and nothing counts the rows that match a filter";
+const WINDOWS_PART: &str = "\
+read in windows of ID, because the list is over the list view threshold and SharePoint refused \
+the filter whole";
+const UNORDERED: &str = "\
+SharePoint did not send the rows in the order of their IDs, so a row sent twice would not have \
+been noticed";
 
 impl ItemCommand {
     pub fn name(&self) -> &'static str {
@@ -180,6 +211,7 @@ impl ItemCommand {
                 fields: args.columns.check()?,
                 filter: args.filter.as_deref().map(ODataExpr::parse).transpose()?,
                 limit: args.limit,
+                jsonl: args.jsonl,
             }),
             Self::Get(args) => Ready::Get {
                 target: args.target.check()?,
@@ -273,22 +305,71 @@ impl Rows {
         session: &Session,
     ) -> Result<Outcome> {
         let (place, list) = self.target.open(env, session).await?;
-        let listing = rest::rows(
-            &session.transport,
-            &place,
-            list.reference()?,
-            &rest::RowQuery {
-                fields: &self.fields,
-                library: list.is_library(),
-                filter: self.filter.as_ref(),
-                limit: self.limit,
-            },
-            &mut env.stderr,
-        )
-        .await?;
-        let distinct = listing.distinct_rows();
-        let sent = distinct as u64;
+        let marker = if self.jsonl && options.wrap_untrusted {
+            let id = untrusted_id()?;
+            use std::io::Write;
+            writeln!(env.stderr, "{}", untrusted_notice(&id))?;
+            Some(id)
+        } else {
+            None
+        };
+        let wanted = rest::RowQuery {
+            fields: &self.fields,
+            library: list.is_library(),
+            filter: self.filter.as_ref(),
+            limit: self.limit,
+        };
+        let mut left_out = false;
+        let read = if self.jsonl {
+            // Each page is printed and dropped, so the rows are never all
+            // here.
+            let (stdout, redactor) = (&mut env.stdout, &env.redactor);
+            let mut print = |rows: Vec<Value>| -> Result<()> {
+                for row in &rows {
+                    let record = row_json(row);
+                    left_out |=
+                        !write_json_line(stdout, redactor, marker.as_deref(), record, &["id"])?;
+                }
+                Ok(())
+            };
+            rest::read_rows(
+                &session.transport,
+                &place,
+                list.reference()?,
+                &wanted,
+                Some(&mut print),
+                &mut env.stderr,
+            )
+            .await?
+        } else {
+            rest::read_rows(
+                &session.transport,
+                &place,
+                list.reference()?,
+                &wanted,
+                None,
+                &mut env.stderr,
+            )
+            .await?
+        };
+        let listing = read.listing;
+        // Printed row by row, the rows are told apart by their rising ids.
+        let distinct = if self.jsonl {
+            read.count
+        } else {
+            listing.distinct_rows()
+        };
         let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
+        if read.repeated > 0 {
+            reasons.push(format!(
+                "SharePoint sent {} rows twice, one after the other; each is here once, and \
+                 the list probably changed while it was read, so run the command again",
+                read.repeated
+            ));
+        }
+        if left_out {
+            reasons.push("a row held a secret and was left out".to_owned());
+        }
         if distinct < listing.items.len() && reasons.is_empty() {
             reasons.push(
                 "SharePoint sent some rows more than once, so the list probably changed while it \
@@ -297,7 +378,34 @@ impl Rows {
             );
         }
         if self.filter.is_none() && !listing.limited && reasons.is_empty() {
-            reasons.extend(shortfall(env, session, &place, &list, sent).await);
+            reasons.extend(shortfall(env, session, &place, &list, distinct as u64).await);
+        }
+        // What is claimed of a read in windows: that each window ended, and
+        // no more. So it is not called complete.
+        let windows = read.windows.as_ref().map(|windows| {
+            if windows.whole {
+                WINDOWS_WHOLE
+            } else {
+                WINDOWS_PART
+            }
+        });
+        let completeness = Completeness {
+            limited: listing.limited,
+            reasons,
+            note: windows,
+            unknown: windows
+                .filter(|_| read.windows.as_ref().is_some_and(|windows| windows.whole))
+                .or(read.unordered.then_some(UNORDERED)),
+        };
+        if self.jsonl {
+            write_json_line(
+                &mut env.stdout,
+                &env.redactor,
+                marker.as_deref(),
+                json!({ "outcome": completeness.to_json(), "count": read.count }),
+                &[],
+            )?;
+            return Ok(Outcome::finished(completeness.exit_code(), None));
         }
         let (headers, rows) = table(&self.fields, list.is_library(), &listing.items);
         let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
@@ -306,12 +414,7 @@ impl Rows {
             options,
             listing.items.iter().map(row_json).collect(),
             listing.items.len(),
-            &Completeness {
-                limited: listing.limited,
-                reasons,
-                note: None,
-                unknown: None,
-            },
+            &completeness,
             Human::Table {
                 about: about(session, &place, &list)?,
                 headers: &headers,
