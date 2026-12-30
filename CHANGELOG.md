@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `group member add` and `access grant` look up whose address it is before they plan, with reads only: whoever signs in
+  with it on the site, then whoever has it as their email there, then SharePoint's search for people. A guest is found by
+  their own address, and somebody by an email that is not what they sign in with. The plan shows the login name that was
+  found, says how it was found, and says when it is a guest. A login name is sent as typed.
+- Nobody is guessed. Several people, nobody, sources that do not agree, or an answer that `spo` cannot read in full send
+  nothing, and the error names whoever was found so that their login name can be given. `access grant` still adds nobody
+  to a site: for somebody whom the site does not know it gives the `group member add` to use.
+- Both commands look the address up again just before the write. A number, a login name or a kind that the group or the
+  permissions give to somebody else stops them, and after the write makes the check `different`. In a plan of
+  `access grant` or `access revoke`, a principal whose kind SharePoint did not give is no longer called a group.
+
 - A site's libraries are listed by their paths, with the title besides: `Documents` is the title of the library at
   `Shared Documents`. A path that names a library by its title gets, besides the answer, the path of the library with
   that title.

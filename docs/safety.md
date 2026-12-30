@@ -114,8 +114,19 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   group may do on the site itself, and says that it did not look at every library and file.
 - The digest covers the name of the group and the names of its roles on the site. If a role is changed and keeps its
   name, or the roles cannot be read, `spo` does not notice a change. The plan says when they could not be read.
-- An address must be the one that somebody signs in with. If it is only the email of a member, such as a guest,
-  `spo` stops and shows the login name to give instead.
+- `group member add` takes an address or a login name. For an address it reads, and writes nothing: the members of the
+  group, the person of the site who signs in with the address, the people of the site who have it as their email, and
+  SharePoint's search for people, which is a `POST` that changes nothing (Observed: nobody was added to the site by it).
+  The plan shows the login name that will be sent and how it was found. Several, nobody, sources that do not agree, or
+  an answer that cannot be read in full send nothing. Only if the search refuses the question (HTTP 400, 401 or 403)
+  and the site knows nobody does `spo` send the login name of whoever would sign in with the address, and the plan
+  says so. A login name is sent as typed.
+- If the address is only the email of somebody who is in the group already, under another login name, `spo` stops and
+  shows the login name to give instead. `group member remove` looks only in the group.
+- The digest covers who was found: the login name, the number that the site has for them, their name, their kind and
+  how they were found. The address is looked up again just before the request.
+- If the group shows the number of the person under another login name, their login name under another number, or
+  both as another kind of principal, nothing is sent; after the write, that makes the check `different`.
 - `spo` reads the group and its rights again just before the request, and stops if they have changed. **A change in the moment
   after that is not noticed.**
 - Somebody who is removed keeps the access that they have in any other way.
@@ -125,7 +136,13 @@ of a guest that they "could not be resolved" (`invalidRequest`).
 
 - `access grant` and `access revoke` change one role of one person or SharePoint group. They refuse a target that
   follows the permissions of what holds it. **They never break inheritance on the way.**
-- `access grant` refuses somebody whom the site does not know, because adding them would be a second change.
+- `access grant` looks an address up as `group member add` does. It refuses somebody whom the site does not know,
+  because adding them would be a second change that no plan showed: it never calls `ensureuser`, and the error gives
+  the `group member add` to use. The role goes to the number that the site has for the person. If what is given on the
+  target, Limited Access included, shows that number under another login name, that login name under another number,
+  or both as another kind, nothing is sent; after the write, that makes the check `different`.
+- A principal whose kind SharePoint did not give is not called a group or a person in the plan: it says that this was
+  not said.
 - `access break-inheritance` starts with a copy of the permissions, so nobody gains or loses access. If who has access is not
   the same afterwards, it says so and exits 4.
 - `access restore-inheritance` cannot be undone by a command. The plan lists the old permissions, who loses access and

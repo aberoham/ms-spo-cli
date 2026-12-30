@@ -455,8 +455,25 @@ What the search answered (Observed as an app):
   an empty `EntityData`.
 - **A guest's own address got that same answer**: the search did not find the guest, who was invited without a
   mailbox. Whether it finds another guest is not known. Step 2 is what finds a guest whom the site knows.
-- Not known: what a person's token gets, what an app with `Sites.Selected` gets, how a group looks in the search,
-  whether a resolved entry ever has other matches beside it, and which permission on the site the call needs.
+- Not known: what a person's token gets, what an app with `Sites.Selected` gets from the search, how a group looks
+  in the search, whether a resolved entry ever has other matches beside it, and which permission on the site the
+  call needs.
+
+By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
+
+- With full control, `group member add` and `access grant` by address worked: 201 and `verified` for the group
+  (`app.json` step 11, `limited.json` step 42), and the role was given (`access.json` steps 8, 10 and 24). In these
+  runs the site knew the person by the name that they sign in with, so step 1 found them and neither the email nor
+  the search was asked.
+- A selected-sites app with read, write or manage on the site is refused as before (`limited.json` steps 9, 20 and
+  31). Step 1 answered it 200 with the person; the role assignments of the site answered 403 to the read, which the
+  plan reports as rights that could not be read; and the write, `POST {site}/_api/web/sitegroups({id})/users`, got
+  403 with `-2147024891, System.UnauthorizedAccessException`. Nothing before the write refused it.
+- For an address that nobody has, `access grant` asked all three steps (`access.json` step 12): both `siteusers`
+  filters answered an empty list, and the search answered `spo`'s own request with the "nobody" form above. Nothing
+  was sent.
+- Not yet seen by `spo` itself: a hit of the search, a guest by their own address, and anything as a person.
+  `groups.json` and `guest.json` are from before the lookup and wait for a signed build.
 
 What `spo` makes of it:
 
@@ -475,6 +492,11 @@ What `spo` makes of it:
   and a hundred entries in all. Every entry down there is read as strictly as the answer itself, a login name
   anywhere in there is somebody, and an answer that goes deeper or has more is an unknown form (Assumption that
   matches can hold matches: the one nesting that was seen is the "nobody" entry once more, one level down).
+- What the search calls a user is kept as the kind of the planned person where the site gives none, so that a group
+  or a role assignment that shows the same login name as something else is seen to disagree. Login names from the
+  search are compared without regard to letter case.
+- If the site answers one spelling of the email and refuses the other with a 400, the answer is not whole: with
+  somebody found nothing is sent, and with nobody found the site counts as not asked by email.
 - The same login name once more among the matches of a resolved entry is not another match, and what it is said to
   be there counts all the same: if any of them is not a user, nothing is sent.
 - The search is always asked after step 2. Its answer is read as one of four things, and as nothing else:
