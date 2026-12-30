@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A site's libraries are listed by their paths, with the title besides: `Documents` is the title of the library at
+  `Shared Documents`. A path that names a library by its title gets, besides the answer, the path of the library with
+  that title.
+- When Graph refuses an address and SharePoint shows nothing at that path, the answer is "missing or hidden" (404) and no
+  longer "access denied" with causes that do not fit. A refusal in a site that answered no longer suggests
+  `admin site admin add --me`, a lock or Conditional Access.
+- `doctor` shows each token's permissions for its own API, without the resource; `--json` has the new `permissions`, and
+  `scopes` is unchanged. `doctor` and the causes of a refusal no longer take a Graph permission name that the sign-in
+  service repeats in a SharePoint token for a permission of SharePoint. `doctor` without `--site` puts the commands that
+  depend on a site on one line; `--json` still has each.
+- A list can be named by its path, such as `Lists/Tasks`, when no list has that as its title and SharePoint says that the
+  list's root folder is at that path. A list that is not found gets a message that says how lists are named, and
+  `item list` says where the column names are when SharePoint refuses a filter or a column without saying why.
+- The help says what `file`, `folder`, `recycle-bin`, `group`, `link` and `access` do now.
 - `item list --jsonl` prints each row as its page arrives, so a list of any size is read without holding it in memory.
   `item list` no longer stops after 500 pages: the ceiling is the largest list that SharePoint allows.
 - A `--filter` that SharePoint refuses because the list is over the list view threshold is sent once and then read in
