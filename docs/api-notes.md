@@ -449,7 +449,10 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
     restore-inheritance` read `…/sitegroups(<id>)/users` for each SharePoint group that gains or loses a role. A 403
     there (see `OnlyAllowMembersViewMembership` above), a list that was cut, or a member without login name or kind
     is "not known", and is approved like a claim (Derived from rule 8; that a claim can be a member of a SharePoint
-    group is Observed, in the answers of `access outside`).
+    group is Observed, in the answers of `access outside`). So is a member whose login name is only spaces, and an
+    id or login name that comes twice. The group of a sharing link is read too: that such groups are titled
+    `SharingLinks.…` is Observed, but a title is a person's to choose, so it exempts nothing. The read is repeated
+    just before the request.
   - No `access` command reads these settings: an ordinary account cannot, and an administrator's sign-in would
     send a request that the recordings do not hold. So the output says that the setting was not read, and
     `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.

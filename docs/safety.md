@@ -32,7 +32,13 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
   request for each such group). If one of these logins is a member, the change is treated as if the login had been
   named. If the members could not be read, were cut short, or one came without a login name or a kind, the plan says
   that it is not known, and the stronger approval is asked all the same: what could not be read is not "nobody".
-  A group in a Microsoft 365 or security group is not looked into: those are not SharePoint groups.
+  A group in a Microsoft 365 or security group is not looked into: those are not SharePoint groups. The group of a
+  sharing link is read like any other, because only its title tells it apart, and anybody can choose a title.
+  What was found in each group is part of what the digest covers, and the members are read again just before the
+  request: if "Everyone" has joined since the plan was made, or the members can no longer be read, nothing is sent.
+  Members count as read only if each has an id and a login name and neither comes twice, as for `group member add`.
+- **The digest says which approval was asked.** A plan that affects everyone has another digest than the same
+  request without that, so a digest from a plan that `--yes` alone approves never passes for one that needs more.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
   revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
   that is not clearly accepted.
@@ -167,7 +173,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   (Observed, for a file and a folder).
 - After each of them, who has which role there must be exactly what the plan says, or `spo` exits 4. That is about roles
   given directly, without Limited Access. It is not a list of everybody who can reach the target.
-- The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
+- The digest covers the permissions that the plan was made from, for a grant what the role allows, and for a SharePoint group that gains or loses a role which logins for everybody are in it. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 **Sites and the tenant.** These commands have worked on a live tenant, for an app that signs in with a certificate.

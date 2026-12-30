@@ -848,7 +848,9 @@ The first three steps are `purview`'s, unchanged. A write runs read-only preflig
 the account and its object id, the tenant, host, method, path and body, the version that the write
 pins or, for a copy, was made from, and for an upload the SHA-256 of the content. For the members of a
 group, which has no version, a hash of its name and its rights on the site stands in for one. Permissions
-have none either, so there it is a hash of who was given what, and for a grant of the role. `--dry-run`,
+have none either, so there it is a hash of who was given what, for a grant of the role, and for each SharePoint
+group that gains or loses a role of the claims for everybody among its members, or of the fact that they are not known. A plan that affects everyone
+(section 9) hashes that fact and the word to type into its digest, so it never shares a digest with a plan that `--yes` alone approves. `--dry-run`,
 `--yes` or a prompt decides, and `--expect-digest` stops a plan that is another one. Only `safety.rs` can create an `ApprovedWrite`,
 and only that can be sent.
 

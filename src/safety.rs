@@ -147,6 +147,13 @@ impl WritePlan {
     /// person types `word` to approve it, and `--yes` needs the digest of the
     /// plan (`docs/SPEC.md` section 7.3).
     pub fn affects_everyone(mut self, word: &str) -> Self {
+        // The digest says so too: a plan that asks for this approval never
+        // has the digest of one that does not.
+        self.digest = digest(&[
+            self.digest.as_bytes(),
+            b"affects everyone".as_slice(),
+            word.as_bytes(),
+        ]);
         self.to_type = Some(word.to_owned());
         self
     }

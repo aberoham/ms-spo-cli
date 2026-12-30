@@ -38,6 +38,12 @@
   exit 3 and `DigestRequired`.
 - `access show` no longer makes one entry of a SharePoint group and a claim that have the same login name. They are
   told apart by id and kind as well.
+- The digest of a plan now covers that it affects everyone, and for the `access` commands what was read about the
+  members of a group that gains or loses a role; they are read again before the request. A digest from an earlier
+  version for `admin site set`, `admin site delete`, `admin settings set`, `link revoke-listed`, the version
+  commands, `recycle-bin empty` or a claim's role no longer matches: take a new one with `--dry-run`.
+- `group member add` no longer says "nothing was sent: nothing was sent" when the search for people answers in an
+  unknown form.
 
 - `access mine`, `site get` and `doctor --site` say why `everyKnownPermission` is `false`: `permissions.missing` names
   the permissions that `spo` knows and the mask lacks, and `permissions.unnamed` has the numbers of the kinds that the
