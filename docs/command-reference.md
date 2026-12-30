@@ -246,6 +246,8 @@ With --recursive, download a folder or a library: every file in it and in the fo
 
 A folder download goes on when one file fails. It leaves out, and says so for each: a file that could not be read or did not pass the check; a file that is here already, unless --force is given; a file or folder whose name cannot be used here, or begins with a dot, or is the same to this computer as one that was just saved; a folder where a symbolic link has its name here; and a OneNote notebook. If anything was left out, or a folder could not be listed to its end, the exit code is 4. It stops early when it cannot sign in, or when the service cannot be reached three times in a row. Ctrl-C keeps the files that are finished.
 
+The directories are looked at again before each file is written, but another program could still change one in between: do not download into a directory that others can write to.
+
 | Option | |
 |---|---|
 | `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |

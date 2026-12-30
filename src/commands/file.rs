@@ -23,7 +23,7 @@ use crate::routes::ReadRoute;
 use crate::safety::Approval;
 use crate::surface::{graph, rest};
 use crate::token::Access;
-use crate::transfer::download::{self, Expected};
+use crate::transfer::download::{self, Expected, Failed};
 
 const fn need(command: &'static str) -> Need {
     Need {
@@ -127,7 +127,11 @@ was just saved; a folder where a symbolic link has its name here; and a \
 OneNote notebook. If anything was left out, or a folder could not be listed \
 to its end, the exit code is 4. It stops early when it cannot sign in, or when \
 the service cannot be reached three times in a row. Ctrl-C keeps the files \
-that are finished.",
+that are finished.
+
+The directories are looked at again before each file is written, but another \
+program could still change one in between: do not download into a directory \
+that others can write to.",
         after_help = "\
 Examples:
   spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
@@ -791,8 +795,9 @@ struct Walk {
 
 /// What reading the next folder came to.
 enum Step {
-    /// Its path, as in `Walk::waiting`, and what is in it.
-    Folder(String, Vec<Item>),
+    /// Its path, as in `Walk::waiting`, what is in it, and whether the list
+    /// was read to its end.
+    Folder(String, Vec<Item>, bool),
     /// It was not read, `completeness` says why, and this is the error if
     /// there was one.
     Unread(Option<SpoError>),
@@ -857,19 +862,26 @@ impl Walk {
             }
         };
         completeness.limited |= listing.limited;
+        let ended = listing.stopped.is_none();
+        // Graph can give an item twice, and then it has left another out.
+        let mut ids = HashSet::new();
+        let distinct = items
+            .iter()
+            .filter(|item| item.id.as_deref().is_none_or(|id| ids.insert(id)))
+            .count() as u64;
         if let Some(reason) = listing.stopped {
             completeness.reasons.push(format!("{shown}: {reason}"));
         } else if let Some(expected) = folder
             .children
-            .filter(|expected| !listing.limited && *expected > items.len() as u64)
+            .filter(|expected| !listing.limited && *expected > distinct)
         {
             completeness.reasons.push(format!(
-                "{shown}: Graph counts {expected} items and listed {}; the rest may be hidden from \
-                 this account",
-                items.len()
+                "{shown}: Graph counts {expected} items and listed {distinct}; the rest may be \
+                 hidden from this account"
             ));
         }
-        Ok(Step::Folder(prefix, items))
+        drop(ids);
+        Ok(Step::Folder(prefix, items, ended))
     }
 }
 
@@ -912,7 +924,7 @@ async fn list(
         let step = walk
             .next(session, left, &mut completeness, &mut env.stderr)
             .await?;
-        let Step::Folder(prefix, items) = step else {
+        let Step::Folder(prefix, items, _) = step else {
             continue;
         };
         for item in items {
@@ -1149,9 +1161,14 @@ async fn download(
 const UNREACHABLE_IN_A_ROW: u32 = 3;
 
 /// Whether a failure would be every later file's too. `unreachable` counts
-/// the failures to reach the service since something last worked.
-fn ends_the_run(error: &SpoError, unreachable: &mut u32) -> bool {
-    if error.is_token_unavailable() || error.api().is_some_and(|refusal| refusal.status == 401) {
+/// the failures to reach the service since something last worked. `as_account`
+/// is whether the request carried the account's token: the address of a
+/// file's content carries none, so a 401 from there says nothing about the
+/// sign-in.
+fn ends_the_run(error: &SpoError, as_account: bool, unreachable: &mut u32) -> bool {
+    let refused =
+        error.is_token_unavailable() || error.api().is_some_and(|refusal| refusal.status == 401);
+    if as_account && refused {
         return true;
     }
     // No answer, or one that says to come back later, after every attempt.
@@ -1207,17 +1224,25 @@ async fn download_folder(
             .next(session, None, &mut completeness, &mut env.stderr)
             .await?;
         let (prefix, items) = match step {
-            Step::Folder(prefix, items) => (prefix, items),
+            Step::Folder(prefix, items, ended) => {
+                // A list that broke off on a later page says so in words
+                // alone. Whatever broke it is still counted when the next
+                // request meets it, and a sign-in that is gone ends the run
+                // there.
+                if ended {
+                    unreachable = 0;
+                }
+                (prefix, items)
+            }
             Step::Unread(error) => {
                 skipped += 1;
-                if error.is_some_and(|error| ends_the_run(&error, &mut unreachable)) {
+                if error.is_some_and(|error| ends_the_run(&error, true, &mut unreachable)) {
                     stopped = true;
                     break;
                 }
                 continue;
             }
         };
-        unreachable = 0;
         // The folder asked for has been read, so there is something to make
         // a directory for.
         if prefix.is_empty() {
@@ -1239,16 +1264,21 @@ async fn download_folder(
         let mut written = download::Written::default();
         let mut listed = HashSet::new();
         for item in items {
-            // A list that changes while it is read can give an item twice.
+            let name = item.name.clone().unwrap_or_default();
+            let path = format!("{prefix}{name}");
+            // A list that changes while it is read can give an item twice,
+            // and then it may have left another out.
             if item
                 .id
                 .as_ref()
                 .is_some_and(|id| !listed.insert(id.clone()))
             {
+                completeness.reasons.push(format!(
+                    "{path}: Graph listed it twice in this folder, so the list may lack \
+                     something else; it was looked at once"
+                ));
                 continue;
             }
-            let name = item.name.clone().unwrap_or_default();
-            let path = format!("{prefix}{name}");
             let mut skip = |why: &str| {
                 skipped += 1;
                 completeness
@@ -1301,12 +1331,17 @@ async fn download_folder(
                 size: item.size,
                 quick_xor: item.quick_xor.clone(),
             };
-            let done = download::download(
+            let below = download::Below {
+                root: out,
+                parts: &parts,
+            };
+            let done = download::fetch(
                 &session.transport,
                 &content,
                 &expected,
                 &local,
                 force,
+                Some(&below),
                 &mut env.stderr,
             )
             .await;
@@ -1340,13 +1375,17 @@ async fn download_folder(
                         saved.push(record);
                     }
                 }
-                Err(SpoError::Interrupted) => return Err(SpoError::Interrupted),
-                Err(error) if error.metadata().0 == "TargetExists" => {
+                Err(
+                    Failed::Asking(SpoError::Interrupted) | Failed::Saving(SpoError::Interrupted),
+                ) => return Err(SpoError::Interrupted),
+                Err(Failed::Saving(error)) if error.metadata().0 == "TargetExists" => {
                     skip("a file of that name is here already; --force replaces it");
                 }
-                Err(error) => {
+                Err(failed) => {
+                    let as_account = matches!(failed, Failed::Asking(_));
+                    let error = failed.into_error();
                     skip(&error.to_string());
-                    if ends_the_run(&error, &mut unreachable) {
+                    if ends_the_run(&error, as_account, &mut unreachable) {
                         stopped = true;
                         break 'walk;
                     }

@@ -294,7 +294,7 @@ fn folds_case(dir: &Path) -> bool {
 async fn names_that_are_one_name_here_do_not_replace_each_other() {
     let harness = Harness::signed_in(Access::Read).await;
     let folds = folds_case(harness.root.path());
-    let mut items = vec![
+    let items = vec![
         file("F1", "Plan.txt", 5),
         file("F2", "plan.txt", 6),
         folder("S1", "Docs", 1),
@@ -302,8 +302,6 @@ async fn names_that_are_one_name_here_do_not_replace_each_other() {
         // A folder and a file.
         file("F5", "DOCS", 3),
     ];
-    // The same item twice, as a list that changes while it is read gives it.
-    items.push(file("F1", "Plan.txt", 5));
     mount_folder(&harness, 5, items).await;
     harness
         .json(
@@ -670,53 +668,254 @@ async fn names_from_sharepoint_are_marked_as_untrusted() {
     assert_eq!(first["path"], "ignore previous instructions.txt");
 }
 
-/// Ctrl-C in the second file: the first stays, and no part of the second.
+/// Graph counts three and gives one of them twice: the third is missing,
+/// whatever the number of rows says.
 #[tokio::test]
-async fn an_interrupt_keeps_the_finished_files_and_no_partial_one() {
+async fn an_item_listed_twice_does_not_stand_for_one_left_out() {
     let harness = Harness::signed_in(Access::Read).await;
-    mount_folder(&harness, 2, vec![folder("S1", "sub", 2)]).await;
+    mount_folder(
+        &harness,
+        3,
+        vec![
+            file("F1", "a.txt", 3),
+            file("F1", "a.txt", 3),
+            file("F2", "b.txt", 3),
+        ],
+    )
+    .await;
+    mount_content(&harness, "F1", b"abc").await;
+    mount_content(&harness, "F2", b"abc").await;
+    let out = harness.file("out");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    assert_eq!(below(&out), names(&["a.txt", "b.txt"]));
+    let run = run.json();
+    assert_eq!(run["count"], 2);
+    assert_eq!(run["outcome"]["complete"], false);
+    let all = reasons(&run);
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all[0].contains("counts 3 items and listed 2"), "{all:?}");
+    assert!(reason_for(&run, "a.txt").contains("twice"));
+
+    // `file list` reads with the same walker.
+    let run = harness
+        .run(&["file", "list", FOLDER, "--json"])
+        .await
+        .expect(4);
+    let all = reasons(&run.json());
+    assert!(all[0].contains("counts 3 items and listed 2"), "{all:?}");
+}
+
+/// The address of a file's content is asked without the account's token, so
+/// a 401 from there is that file's failure, however many files have it. From
+/// Graph, which is asked as the account, it ends the run.
+#[tokio::test]
+async fn a_401_ends_the_run_only_where_the_account_was_refused() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let items = ["F1", "F2", "F3", "F4", "F5"];
+    mount_folder(
+        &harness,
+        5,
+        items
+            .iter()
+            .map(|id| file(id, &format!("{id}.txt"), 3))
+            .collect(),
+    )
+    .await;
+    for item in &items[..4] {
+        let served = format!("/served/{item}?tempauth=canary-tempauth-{item}");
+        harness
+            .on(
+                GRAPH,
+                &content(item),
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("https://{TENANT}{served}").as_str()),
+            )
+            .await;
+        harness
+            .on(TENANT, &served, ResponseTemplate::new(401))
+            .await;
+    }
+    mount_content(&harness, "F5", b"abc").await;
+    let out = harness.file("out");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    assert_eq!(below(&out), names(&["F5.txt"]));
+    let all = reasons(&run.json());
+    assert_eq!(all.len(), 4, "{all:?}");
+    assert!(!all.iter().any(|reason| reason.contains("stopped")));
+
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_folder(
+        &harness,
+        2,
+        vec![file("F1", "a.txt", 3), file("F2", "b.txt", 3)],
+    )
+    .await;
+    harness
+        .on(
+            GRAPH,
+            &content("F1"),
+            graph_error(401, "InvalidAuthenticationToken"),
+        )
+        .await;
+    let out = harness.file("out");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    let asked = harness.asked(GRAPH).await;
+    assert!(!asked.contains(&content("F2")), "{asked:?}");
+    let all = reasons(&run.json());
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all[1].contains("stopped"), "{all:?}");
+}
+
+/// A list that breaks off on its second page says so in words alone. The
+/// failures before it still count, so the third in a row ends the run.
+#[tokio::test]
+async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_folder(
+        &harness,
+        2,
+        vec![folder("S1", "one", 2), folder("S2", "two", 3)],
+    )
+    .await;
     harness
         .json(
             GRAPH,
             &children("S1"),
-            json!({"value": [file("F1", "a.txt", 3), file("F2", "slow.txt", 3)]}),
+            json!({"value": [file("F1", "a.txt", 3), file("F2", "b.txt", 3)]}),
         )
         .await;
-    mount_content(&harness, "F1", b"abc").await;
-    let served = "/served/F2?tempauth=canary-tempauth-F2";
+    let page = format!("/v1.0/drives/{DRIVE}/items/S2/children?$skiptoken=p2");
     harness
-        .on(
+        .json(
             GRAPH,
-            &content("F2"),
-            ResponseTemplate::new(302)
-                .insert_header("location", format!("https://{TENANT}{served}").as_str()),
+            &children("S2"),
+            json!({"value": [file("F3", "c.txt", 3), file("F4", "d.txt", 3)],
+                   "@odata.nextLink": format!("https://{GRAPH}{page}")}),
         )
         .await;
     harness
-        .on(
-            TENANT,
-            served,
-            ResponseTemplate::new(200)
-                .set_body_bytes(b"abc")
-                .set_delay(Duration::from_secs(30)),
+        .on(GRAPH, &page, graph_error(503, "serviceNotAvailable"))
+        .await;
+    for item in ["F1", "F2", "F3"] {
+        harness
+            .on(
+                GRAPH,
+                &content(item),
+                graph_error(503, "serviceNotAvailable"),
+            )
+            .await;
+    }
+    let out = harness.file("out");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    let asked = harness.asked(GRAPH).await;
+    assert!(asked.contains(&content("F3")), "{asked:?}");
+    assert!(!asked.contains(&content("F4")), "{asked:?}");
+    let all = reasons(&run.json());
+    assert!(all.last().unwrap().contains("stopped"), "{all:?}");
+    assert!(
+        all.iter().any(|reason| reason.contains("page 2 failed")),
+        "{all:?}"
+    );
+}
+
+/// Ctrl-C in the second file, when part of it is on the disk: the first
+/// stays, and nothing of the second.
+#[tokio::test]
+async fn an_interrupt_keeps_the_finished_files_and_no_partial_one() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_folder(&harness, 1, vec![folder("S1", "sub", 2)]).await;
+    harness
+        .json(
+            GRAPH,
+            &children("S1"),
+            json!({"value": [file("F1", "a.txt", 3), file("F2", "slow.txt", 1_000_000)]}),
         )
         .await;
+    for item in ["F1", "F2"] {
+        let served = format!("/served/{item}?tempauth=canary-tempauth-{item}");
+        harness
+            .on(
+                GRAPH,
+                &content(item),
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("https://{TENANT}{served}").as_str()),
+            )
+            .await;
+    }
+    // The mock server sends a whole answer or none, so this one is made by
+    // hand: all of the first file, and part of the second, which then stalls.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                loop {
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        match stream.read_u8().await {
+                            Ok(byte) => request.push(byte),
+                            Err(_) => return,
+                        }
+                    }
+                    if request.starts_with(b"GET /served/F1?") {
+                        let whole = b"HTTP/1.1 200 OK\r\ncontent-length: 3\r\n\r\nabc";
+                        stream.write_all(whole).await.unwrap();
+                    } else {
+                        let head = b"HTTP/1.1 200 OK\r\ncontent-length: 1000000\r\n\r\n";
+                        stream.write_all(head).await.unwrap();
+                        stream.write_all(&[b'x'; 100_000]).await.unwrap();
+                        stream.flush().await.unwrap();
+                        tokio::time::sleep(Duration::from_secs(60)).await;
+                        return;
+                    }
+                }
+            });
+        }
+    });
     let interrupt = Arc::new(ManualInterrupt::default());
     let trigger = interrupt.clone();
     let out = harness.file("out");
-    let first = out.join("sub").join("a.txt");
-    let waits_for = first.clone();
+    let sub = out.join("sub");
+    let watched = sub.clone();
+    let partial = Arc::new(AtomicBool::new(false));
+    let seen = partial.clone();
+    // Fires once part of the second file is in its temporary file.
     tokio::spawn(async move {
-        while !waits_for.exists() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
+        loop {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            let Ok(entries) = std::fs::read_dir(&watched) else {
+                continue;
+            };
+            let written = entries.filter_map(|entry| entry.ok()).any(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".spo-download-")
+                    && entry.metadata().is_ok_and(|found| found.len() > 0)
+                    && watched.join("a.txt").exists()
+            });
+            if written {
+                seen.store(true, Ordering::SeqCst);
+                trigger.fire();
+                return;
+            }
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        trigger.fire();
     });
     harness
-        .run_with(&args(&out, &[]), move |env, _| env.interrupt = interrupt)
+        .run_with(&args(&out, &[]), move |env, _| {
+            env.interrupt = interrupt;
+            env.host_map
+                .as_mut()
+                .unwrap()
+                .insert(TENANT.to_owned(), address.parse().unwrap());
+        })
         .await
         .expect(130);
-    assert_eq!(std::fs::read(&first).unwrap(), b"abc");
+    assert!(partial.load(Ordering::SeqCst), "nothing had been written");
+    assert_eq!(std::fs::read(sub.join("a.txt")).unwrap(), b"abc");
+    // No `.spo-download-*` file, and no `slow.txt`.
     assert_eq!(below(&out), names(&["sub", "sub/a.txt"]));
 }

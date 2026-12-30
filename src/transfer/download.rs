@@ -276,12 +276,103 @@ enum Part {
     Again(SpoError, Option<std::time::Duration>),
 }
 
+/// The directory of a folder download that a file goes into: `root`, which
+/// whoever runs the command chose, and the parts below it, which SharePoint
+/// named.
+#[derive(Debug, Clone, Copy)]
+pub struct Below<'a> {
+    pub root: &'a Path,
+    pub parts: &'a [&'a str],
+}
+
+impl Below<'_> {
+    /// Looks at every part again. Something else on this computer can put a
+    /// symbolic link where a directory was a moment ago. This makes the
+    /// moment short; it does not end it.
+    fn check(&self) -> Result<()> {
+        enter(self.root, self.parts).map(drop).map_err(|why| {
+            SpoError::message(format!(
+                "the local folder changed while the file was downloaded: {why}"
+            ))
+        })
+    }
+}
+
+/// Why a file was not saved, by the request that failed.
+#[derive(Debug)]
+pub enum Failed {
+    /// Graph, asked as the account where the content is. A refusal of the
+    /// sign-in here is one of the sign-in.
+    Asking(SpoError),
+    /// Anything else: the server of the content, which is asked without a
+    /// token, the check, or this computer.
+    Saving(SpoError),
+}
+
+impl Failed {
+    pub fn into_error(self) -> SpoError {
+        match self {
+            Self::Asking(error) | Self::Saving(error) => error,
+        }
+    }
+}
+
 pub async fn download(
     transport: &Transport,
     content: &ReadRoute,
     expected: &Expected,
     path: &Path,
     force: bool,
+    log: Log<'_>,
+) -> Result<Saved> {
+    fetch(transport, content, expected, path, force, None, log)
+        .await
+        .map_err(Failed::into_error)
+}
+
+/// `download`, which says which request failed. With `below`, the
+/// directories are looked at again before the temporary file is made and
+/// before it gets its name.
+pub async fn fetch(
+    transport: &Transport,
+    content: &ReadRoute,
+    expected: &Expected,
+    path: &Path,
+    force: bool,
+    below: Option<&Below<'_>>,
+    log: Log<'_>,
+) -> std::result::Result<Saved, Failed> {
+    let mut asking = false;
+    let saved = save(
+        transport,
+        content,
+        expected,
+        path,
+        force,
+        below,
+        &mut asking,
+        log,
+    )
+    .await;
+    saved.map_err(|error| {
+        if asking {
+            Failed::Asking(error)
+        } else {
+            Failed::Saving(error)
+        }
+    })
+}
+
+/// `asking` is set when the error is that of the request to Graph.
+#[allow(clippy::too_many_arguments)]
+async fn save(
+    transport: &Transport,
+    content: &ReadRoute,
+    expected: &Expected,
+    path: &Path,
+    force: bool,
+    below: Option<&Below<'_>>,
+    asking: &mut bool,
     log: Log<'_>,
 ) -> Result<Saved> {
     check_free(path, force)?;
@@ -292,11 +383,20 @@ pub async fn download(
     let mut attempt = 1;
     let (file, quick_xor, sha256, length, served_from) = loop {
         // Asked for each time: the address lives for minutes only.
-        let address = transport.content_address(content, &mut *log).await?;
+        let address = match transport.content_address(content, &mut *log).await {
+            Ok(address) => address,
+            Err(error) => {
+                *asking = true;
+                return Err(error);
+            }
+        };
         let part = match transport.open_content(&address, &mut *log).await {
             Opened::Refused(error) => return Err(error),
             Opened::Again(error, asked) => Part::Again(error, asked),
             Opened::Content(body) => {
+                if let Some(below) = below {
+                    below.check()?;
+                }
                 let part = receive(
                     transport,
                     body,
@@ -361,6 +461,9 @@ pub async fn download(
     }
     let shown = crate::output::sanitize(&path.display().to_string());
     file.as_file().sync_all()?;
+    if let Some(below) = below {
+        below.check()?;
+    }
     if force {
         file.persist(path).map_err(|error| error.error)
     } else {
@@ -543,6 +646,29 @@ mod tests {
             assert!(root_dir(&root.join("dangling")).is_err());
             assert!(!dir.path().join("none").exists());
         }
+    }
+
+    /// What `fetch` asks before the temporary file and before the rename.
+    #[cfg(unix)]
+    #[test]
+    fn a_directory_that_became_a_link_is_seen_when_looked_at_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("out");
+        root_dir(&root).unwrap();
+        make_dir(&root, "a").unwrap();
+        make_dir(&root.join("a"), "b").unwrap();
+        let below = Below {
+            root: &root,
+            parts: &["a", "b"],
+        };
+        below.check().unwrap();
+        let elsewhere = dir.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::fs::remove_dir_all(root.join("a")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, root.join("a")).unwrap();
+        std::fs::create_dir(elsewhere.join("b")).unwrap();
+        let error = below.check().unwrap_err().to_string();
+        assert!(error.contains("symbolic link"), "{error}");
     }
 
     #[test]

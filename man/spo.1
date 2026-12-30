@@ -138,6 +138,7 @@ is given; a OneNote notebook; and a file that could not be read or did not pass 
 It goes on after each of these, and exits 4 if anything was left out or a folder could not be listed to its end.
 It stops early when no token can be had, or when the service could not be reached for three files or folders in a row.
 An interrupt keeps the files that are finished and removes the unfinished one.
+The directories are looked at again before each file is written, but another program could still change one in between: do not download into a directory that others can write to.
 The output is a summary;
 .Fl Fl json
 adds each file's path, size and SHA-256, and
