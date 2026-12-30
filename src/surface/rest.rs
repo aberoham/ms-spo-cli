@@ -516,8 +516,9 @@ pub async fn site_users_by_email(
 
 /// What SharePoint's search for people answered.
 pub enum PersonSearch {
-    /// One entry, which says whether it stands for one principal.
-    Entry(Value),
+    /// One entry, which says whether it stands for one principal, and the
+    /// correlation id of the answer, for an error about what it says.
+    Entry { entry: Value, correlation: String },
     /// A form that this tool does not know: the search was not really asked.
     UnknownForm { correlation: String },
 }
@@ -551,33 +552,31 @@ pub async fn find_person(
         entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
         _ => None,
     });
-    // A part that is there in another form than expected is not a part that
-    // is missing: the whole answer is then not understood.
+    // Every part that is used has to be there in the form that was seen: a
+    // part in another form is not a part that is missing, and one entry that
+    // cannot be read makes the whole answer one that is not understood.
     let absent_or = |entry: &Value, name: &str, fits: fn(&Value) -> bool| {
         entry
             .get(name)
             .is_none_or(|part| part.is_null() || fits(part))
     };
-    let readable = |entry: &Value| {
+    let names = |entry: &Value| {
         entry.get("IsResolved").is_some_and(Value::is_boolean)
-            && absent_or(entry, "Key", Value::is_string)
+            && entry.get("Key").is_some_and(Value::is_string)
             && absent_or(entry, "EntityData", Value::is_object)
+    };
+    let readable = |entry: &Value| {
+        names(entry)
             && absent_or(entry, "MultipleMatches", Value::is_array)
+            && entry
+                .get("MultipleMatches")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .all(names)
     };
     Ok(match inner {
-        Some(entry)
-            if readable(&entry)
-                && entry
-                    .get("MultipleMatches")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .all(|other| {
-                        other.is_object() && absent_or(other, "Key", Value::is_string)
-                    }) =>
-        {
-            PersonSearch::Entry(entry)
-        }
+        Some(entry) if readable(&entry) => PersonSearch::Entry { entry, correlation },
         _ => PersonSearch::UnknownForm { correlation },
     })
 }

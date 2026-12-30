@@ -462,10 +462,18 @@ What `spo` makes of it:
 
 - Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
   address as their email is then not looked for.
-- The search is always asked after step 2. An entry counts as a match if it is resolved, or if its `Key` holds `|` and
-  is not the typed text. An unresolved answer without such a match among `MultipleMatches` is "nobody"; with one or
-  more, they are listed and nothing is sent. A resolved entry with another match beside it is "several" too
-  (Assumption that this can happen).
+- One rule holds for every answer that is used to choose a person: all of it has to be readable, and any sign of a
+  principal other than the one chosen sends nothing.
+- The search is always asked after step 2. Its answer is read as one of four things, and as nothing else:
+  - **one**: `IsResolved` true, `Key` a login name (it holds `|`), and no other entry in `MultipleMatches` (Observed
+    for a member);
+  - **nobody**: only the form that was seen. `IsResolved` false, `Key` the typed text in any letter case, and every
+    entry of `MultipleMatches` likewise unresolved with that `Key` (Observed);
+  - **somebody named, and not settled on**: an unresolved answer with a login name other than the typed text as its
+    own `Key` or among `MultipleMatches`, or a resolved one with another login name beside it. They are listed and
+    nothing is sent, also when it is one (Assumption that this can happen);
+  - **an unknown form**: everything else, such as a resolved entry whose `Key` is no login name, or an unresolved one
+    whose `Key` is neither the typed text nor a login name. Nothing is sent, and the error has the correlation id.
 - A hit of step 2 is not taken alone: the email that a site keeps can be old, or somebody else's (Assumption that this
   happens). It is taken if the search gives the same login name, or if the search knows nobody **and** the login name
   holds the address as a guest's does: `{local part}_{domain}#ext#@…` (Observed for one guest). That is the guest who
@@ -479,11 +487,13 @@ What `spo` makes of it:
 - A resolved entry also has to have the address: as its email, as the name it signs in with, or as a guest's address
   in the login name. One that was found in another way, such as by a second address, sends nothing and is named
   (Assumption that the search does this).
-- A part in another form than expected is not a part that is missing: `IsResolved` that is not true or false, `Key`
-  that is not text, `EntityData` that is not an object, `MultipleMatches` that is not a list of objects, or a
-  `PrincipalType` of a site's person that is not a number. Such an answer sends nothing, and the error has the
-  correlation id. `spo` also reads an entry that is not inside a text, or is under `d.ClientPeoplePickerResolveUser`
-  (Assumption).
+- A part in another form than expected is not a part that is missing. In the search: `IsResolved` has to be true or
+  false and `Key` a text, in the entry and in every entry of `MultipleMatches`; `EntityData` an object or absent;
+  `MultipleMatches` a list or absent. Among the people of a site, every row of an answer needs a number as `Id`, a
+  text as `LoginName`, a number or nothing as `PrincipalType`, and a text, null or nothing as `Email`, and has to be
+  what the filter asked for. One row that is not makes the whole answer an unknown form: it is never left out beside
+  a good one, never "nobody", and never a reason to fall back. `spo` also reads an entry that is not inside a text, or
+  is under `d.ClientPeoplePickerResolveUser` (Assumption).
 - If SharePoint refuses the question to the search with HTTP 400, 401 or 403, and steps 1 and 2 found nobody, `spo`
   does what it did before it looked anybody up: it sends `i:0#.f|membership|{address}`, the plan shows that login
   name and says why, and SharePoint answers (201, or 404 with `-2130575276`, Observed). Nothing else falls back: not
@@ -496,6 +506,13 @@ What `spo` makes of it:
   role: the error gives their login name and the `group member add` to use, with placeholders in the command line.
   `web/ensureuser` would make them known, and is a write that no plan shows; one plan cannot hold "add, then give a
   role to the number that came back", because every request of a plan is fixed before it is approved.
+- That number is what `access grant` sends, and the login name is what its plan shows. What is given on the target is
+  read with each member's login name (`Member/LoginName`, which was asked for already). If the number is under
+  another login name there, nothing is sent; after the write, `verified` needs the member with that number to have
+  the planned login name too, in any letter case, and otherwise the check is `different` (Derived: one number is one
+  principal on a site; a mismatch has not been seen).
+- A principal whose `PrincipalType` SharePoint did not give is not called a group in a plan of `access grant` or
+  `access revoke`: the plan says that it was not said, and what follows if it is a group.
 - `plan.preflight`, and `--verbose` in a line of its own, say which step found the person, what was not said, and what
   could not be asked. A login name that was typed is sent as it is, and nobody is looked up for it.
 - The digest of a plan covers the login name, the number that the site has for the person, their name, their type and

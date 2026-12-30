@@ -512,27 +512,60 @@ fn no_link(member: &Member) -> Result<()> {
 struct Goal {
     own: bool,
     pairs: BTreeSet<Pair>,
+    /// Whom a role is given to: the number that is sent, and the login name
+    /// that the plan showed for it.
+    whom: Option<(u32, String)>,
+}
+
+/// Why the one with this number in what was read is not plainly the one with
+/// this login name, if so. The number is what is sent, and the login name is
+/// what the plan shows: they have to be one principal.
+fn another(found: &Found, id: u32, login: &str) -> Option<String> {
+    found
+        .given
+        .iter()
+        .filter(|one| one.member.id == Some(id))
+        .find_map(|one| match &one.member.login {
+            Some(there) if there.to_lowercase() == login.to_lowercase() => None,
+            Some(there) => Some(format!(
+                "the one with the number {id} there has the login name {}, and not {}",
+                sanitize(there),
+                sanitize(login)
+            )),
+            None => Some(format!(
+                "SharePoint did not give the login name of the one with the number {id} there"
+            )),
+        })
 }
 
 impl Goal {
     /// `None` when it is so, or else what is the case.
-    fn missed(&self, found: &Found) -> Option<&'static str> {
+    fn missed(&self, found: &Found) -> Option<String> {
         if found.own != self.own {
-            return Some(if found.own {
-                "the target has permissions of its own"
-            } else {
-                "the target has no permissions of its own"
-            });
+            return Some(
+                if found.own {
+                    "the target has permissions of its own"
+                } else {
+                    "the target has no permissions of its own"
+                }
+                .to_owned(),
+            );
+        }
+        // The role is theirs only if the number is still theirs.
+        if let Some((id, login)) = &self.whom {
+            if let Some(why) = another(found, *id, login) {
+                return Some(why);
+            }
         }
         let pairs = found.pairs();
         if pairs == self.pairs {
             None
         } else if self.pairs.is_subset(&pairs) {
-            Some("more roles are given there than the plan says")
+            Some("more roles are given there than the plan says".to_owned())
         } else if self.pairs.is_superset(&pairs) {
-            Some("fewer roles are given there than the plan says")
+            Some("fewer roles are given there than the plan says".to_owned())
         } else {
-            Some("other roles are given there than the plan says")
+            Some("other roles are given there than the plan says".to_owned())
         }
     }
 }
@@ -597,6 +630,19 @@ impl Ready {
                 let (Some(id), Some(role_id)) = (member.id, role.id) else {
                     return refuse("SharePoint did not give the id of the person or role");
                 };
+                let Some(login) = member.login.clone() else {
+                    return refuse("SharePoint did not give the login name of the person");
+                };
+                // What is given there already is read with the member that
+                // it is given to. If that number is somebody else's there,
+                // it is not known whom the role would go to.
+                if let Some(why) = another(found, id, &login) {
+                    return refuse(&format!(
+                        "{why}, which is what the site gave for {}; it is not plain whom that \
+                         number stands for",
+                        sanitize(&named(&member))
+                    ));
+                }
                 if found.pairs().contains(&(id, role_id)) {
                     return Err(SpoError::AlreadyExists(format!(
                         "nothing was sent, because {} has the role {} there already",
@@ -608,11 +654,18 @@ impl Ready {
                     format!("Gives {} the role {} on {what}", named(&member), role.name),
                     below.to_owned(),
                 ];
-                if member.principal_type != Some(1) {
-                    effects.push(
+                // What was not said is not a group, and not a person either.
+                match member.principal_type {
+                    Some(1) => {}
+                    Some(_) => effects.push(
                         "This is a group: everybody in it gains the access, now and later"
                             .to_owned(),
-                    );
+                    ),
+                    None => effects.push(
+                        "SharePoint did not say whether this is a person or a group. If it is a \
+                         group, everybody in it gains the access, now and later"
+                            .to_owned(),
+                    ),
                 }
                 if is_guest(member.login.as_deref().unwrap_or_default()) {
                     effects.push(
@@ -632,7 +685,11 @@ impl Ready {
                     goal: {
                         let mut pairs = found.pairs();
                         pairs.insert((id, role_id));
-                        Goal { own: true, pairs }
+                        Goal {
+                            own: true,
+                            pairs,
+                            whom: Some((id, login)),
+                        }
                     },
                     basis,
                     way,
@@ -676,12 +733,18 @@ impl Ready {
                     ),
                     below.to_owned(),
                 ];
-                if one.member.principal_type != Some(1) {
-                    effects.push(
+                match one.member.principal_type {
+                    Some(1) => {}
+                    Some(_) => effects.push(
                         "This is a group: everybody in it loses the access that they have only \
                          through it"
                             .to_owned(),
-                    );
+                    ),
+                    None => effects.push(
+                        "SharePoint did not say whether this is a person or a group. If it is a \
+                         group, everybody in it loses the access that they have only through it"
+                            .to_owned(),
+                    ),
                 }
                 if one.member.principal_type == Some(1) {
                     let left: Vec<Assignment> = found
@@ -726,7 +789,11 @@ impl Ready {
                     goal: {
                         let mut pairs = found.pairs();
                         pairs.remove(&(id, role_id));
-                        Goal { own: true, pairs }
+                        Goal {
+                            own: true,
+                            pairs,
+                            whom: None,
+                        }
                     },
                     basis: Value::Null,
                     way: None,
@@ -740,6 +807,7 @@ impl Ready {
                 goal: Goal {
                     own: true,
                     pairs: found.pairs(),
+                    whom: None,
                 },
                 basis: Value::Null,
                 way: None,
@@ -792,6 +860,7 @@ impl Ready {
                     goal: Goal {
                         own: false,
                         pairs: above.pairs(),
+                        whom: None,
                     },
                     basis: Value::Null,
                     way: None,

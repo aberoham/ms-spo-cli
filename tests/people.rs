@@ -392,7 +392,30 @@ async fn the_email_on_a_site_is_not_taken_against_the_search() {
         (
             pat(),
             in_text(&entry("", "", "", false, &two)),
-            vec!["knows several by it", "\"Pat G.\" (i:0#.f|"],
+            vec!["knows several by that address", "\"Pat G.\" (i:0#.f|"],
+        ),
+        // A guest whom the site knows, with a login name that holds the
+        // address: only the form in which "nobody" was seen lets that stand.
+        // Here the search does not settle, and names somebody else.
+        (
+            pat(),
+            in_text(&entry(other, "Pat G.", "", false, &[])),
+            vec![
+                "the email of \"Pat Guest\" (i:0#.f|membership|pat.guest_fabrikam.example#ext#",
+                "did not settle on anybody for that address",
+                "names \"Pat G.\" (i:0#.f|membership|pat.guest@fabrikam.example)",
+            ],
+        ),
+        // "Resolved" to what is no login name, or nothing that was seen.
+        (
+            pat(),
+            in_text(&json!({"Key": PAT_MAIL, "IsResolved": true, "EntityType": "User"})),
+            vec!["a form that this tool does not know"],
+        ),
+        (
+            pat(),
+            in_text(&entry("", "", "", false, &[])),
+            vec!["a form that this tool does not know"],
         ),
         // It could not be asked: that is not agreement, even for a login
         // name that holds the address.
@@ -534,9 +557,52 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
             json!({"Key": PAT_MAIL, "IsResolved": false}),
             vec!["search for people knows nobody by it"],
         ),
-        // The address came back as it was: that is not a login name.
+        // "Resolved", and the key is no login name: that form was never
+        // seen, and it is not "nobody".
         (
             json!({"Key": PAT_MAIL, "IsResolved": true, "EntityType": "User"}),
+            vec!["a form that this tool does not know"],
+        ),
+        (
+            entry("Pat Guest", "Pat Guest", PAT_MAIL, true, &[]),
+            vec!["a form that this tool does not know"],
+        ),
+        // Not resolved, and it names one login name all the same: that is
+        // somebody, and nothing says that it is who is meant.
+        (
+            entry(other, "Pat G.", "", false, &[]),
+            vec![
+                "did not settle on anybody for that address",
+                "names \"Pat G.\" (i:0#.f|membership|pat.guest_fabrikam.example#ext#@adatum",
+            ],
+        ),
+        (
+            entry(PAT_MAIL, "", "", false, &named[1..]),
+            vec!["did not settle on anybody", "names \"Pat G.\" (i:0#.f|"],
+        ),
+        // Not resolved, and neither the typed text nor a login name comes
+        // back: not the form in which "nobody" was seen.
+        (
+            entry("", "", "", false, &[]),
+            vec!["a form that this tool does not know"],
+        ),
+        (
+            entry("somebody else", "", "", false, &[]),
+            vec!["a form that this tool does not know"],
+        ),
+        (
+            entry(
+                PAT_MAIL,
+                "",
+                "",
+                false,
+                &[json!({"Key": "somebody else", "IsResolved": false})],
+            ),
+            vec!["a form that this tool does not know"],
+        ),
+        // The typed text in other letters is the typed text.
+        (
+            entry(&PAT_MAIL.to_uppercase(), "", "", false, &[]),
             vec!["search for people knows nobody by it"],
         ),
         // A group, as the search may have one.
@@ -624,7 +690,20 @@ async fn an_answer_in_an_unknown_form_sends_nothing() {
         with("MultipleMatches", "none".into()),
         with("MultipleMatches", json!({})),
         with("MultipleMatches", json!(["x"])),
-        with("MultipleMatches", json!([{"Key": 5}])),
+        with("MultipleMatches", json!([{"Key": 5, "IsResolved": true}])),
+        // An entry beside it is read as strictly as the entry itself.
+        with("MultipleMatches", json!([{"Key": PAT}])),
+        with("MultipleMatches", json!([{"IsResolved": false}])),
+        with("MultipleMatches", json!([{"Key": PAT, "IsResolved": "no"}])),
+        with(
+            "MultipleMatches",
+            json!([{"Key": null, "IsResolved": false}]),
+        ),
+        with(
+            "MultipleMatches",
+            json!([{"Key": PAT, "IsResolved": true, "EntityData": 5}]),
+        ),
+        with("Key", Value::Null),
         with("Key", 5.into()),
         with("EntityData", "User".into()),
     ] {
@@ -649,12 +728,47 @@ async fn an_answer_in_an_unknown_form_sends_nothing() {
         }
         assert_eq!(posts(&harness).await, [SEARCH]);
     }
-    // The same for the people of the site: a type that is not a number.
-    let mut odd_kind = pat();
-    odd_kind["PrincipalType"] = "User".into();
-    let mut signs_in = odd_kind.clone();
-    signs_in["LoginName"] = format!("i:0#.f|membership|{PAT_MAIL}").into();
-    for (by_name, by_mail) in [(vec![signs_in], vec![]), (vec![], vec![odd_kind])] {
+    // The same for the people of the site. Every part that is used has to
+    // have its form, in every row: one that does not is not left out beside
+    // one that does.
+    let with = |name: &str, part: Value| {
+        let mut row = pat();
+        row[name] = part;
+        row
+    };
+    let without = |name: &str| {
+        let mut row = pat();
+        row.as_object_mut().unwrap().remove(name);
+        row
+    };
+    let signs_in = |mut row: Value| {
+        row["LoginName"] = format!("i:0#.f|membership|{PAT_MAIL}").into();
+        row
+    };
+    // Somebody else than was asked for: the filter was not applied.
+    let loose = person(
+        16,
+        "Somebody Else",
+        "i:0#.f|membership|x@contoso.example",
+        "x@contoso.example",
+    );
+    for (by_name, by_mail) in [
+        (vec![signs_in(with("PrincipalType", "User".into()))], vec![]),
+        (vec![signs_in(with("Id", "13".into()))], vec![]),
+        (vec![signs_in(without("Id"))], vec![]),
+        (vec![signs_in(with("Email", 5.into()))], vec![]),
+        (vec![loose.clone()], vec![]),
+        (vec![], vec![with("PrincipalType", "User".into())]),
+        (vec![], vec![with("PrincipalType", Value::Null)]),
+        (vec![], vec![with("Id", "13".into())]),
+        (vec![], vec![with("Id", Value::Null)]),
+        (vec![], vec![with("LoginName", 5.into())]),
+        (vec![], vec![without("LoginName")]),
+        (vec![], vec![pat(), with("Id", "14".into())]),
+        (vec![], vec![pat(), with("Email", json!([PAT_MAIL]))]),
+        (vec![], vec![pat(), without("Email")]),
+        (vec![], vec![pat(), loose]),
+    ] {
         let harness = ready().await;
         harness.on(TENANT, &members(), list(&[])).await;
         harness
@@ -665,11 +779,15 @@ async fn an_answer_in_an_unknown_form_sends_nothing() {
             .await;
         let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
         let message = message(&error);
+        // Either the row is refused when the list is read, or here.
         assert!(
-            message.contains("the people of the site has a form that this tool does not know"),
+            message.contains("the people of the site has a form that this tool does not know")
+                || message.contains("the people of the site could not all be read"),
             "{message}"
         );
+        assert!(message.contains("nothing was sent"), "{message}");
         assert_eq!(harness.written(TENANT).await, 0);
+        assert!(posts(&harness).await.is_empty());
     }
 }
 
@@ -767,23 +885,13 @@ async fn a_kind_that_is_not_said_is_shown_as_not_said() {
 /// is not "the site does not know them". What it answers is compared again.
 #[tokio::test]
 async fn a_site_that_cannot_be_searched_by_email_leaves_it_to_the_search() {
-    let loose = person(
-        16,
-        "Somebody Else",
-        "i:0#.f|membership|x@contoso.example",
-        "x@contoso.example",
-    );
     let refusal = || {
         sharepoint_error(
             400,
             "-1, Microsoft.SharePoint.Client.InvalidClientQueryException",
         )
     };
-    for (by_mail, refused) in [
-        (refusal(), true),
-        // A filter that was not applied finds nobody either.
-        (list(&[loose]), false),
-    ] {
+    for (by_mail, refused) in [(refusal(), true), (list(&[]), false)] {
         let harness = ready().await;
         harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
         harness.on(TENANT, &by_email(PAT_MAIL), by_mail).await;

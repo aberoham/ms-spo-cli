@@ -1235,8 +1235,9 @@ async fn a_guest_whom_the_site_knows_is_given_a_role_by_their_own_address() {
 async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
     let login = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
     let several = json!({"Key": "", "IsResolved": false, "MultipleMatches": [
-        {"Key": PAT, "DisplayText": "Pat Guest"},
-        {"Key": "i:0#.f|membership|pat@contoso.example", "DisplayText": "Pat G."}]});
+        {"Key": PAT, "DisplayText": "Pat Guest", "IsResolved": true},
+        {"Key": "i:0#.f|membership|pat@contoso.example", "DisplayText": "Pat G.",
+         "IsResolved": true}]});
     let text = |entry: Value| json_response(200, json!({"value": entry.to_string()}));
     for (who, answer, says, sent) in [
         // A login name that the site does not know is not looked up further.
@@ -1379,5 +1380,132 @@ async fn a_login_name_from_sharepoint_is_not_put_into_a_command() {
             assert_eq!(line, "  spo group member add SITE GROUP LOGIN");
         }
         assert_eq!(message.matches("spo group member add").count(), 1);
+    }
+}
+
+/// The number that the site gives for the person is what is sent, and the
+/// login name is what the plan shows. What is given on the target is read
+/// with the login name of each member: if that number is somebody else's
+/// there, nothing is sent, and if it is after the write, the write is not
+/// verified.
+#[tokio::test]
+async fn a_role_goes_only_to_the_one_whose_number_and_login_name_agree() {
+    let other = "i:0#.f|membership|pat.other@contoso.example";
+    let grant = "/roleassignments/addroleassignment(principalid=13,roledefid=2)";
+    let to_pat = &["--person", PAT, "--role", "Read"][..];
+    let mut unnamed = given(13, PAT, 1, &[LIMITED]);
+    unnamed["Member"]
+        .as_object_mut()
+        .unwrap()
+        .remove("LoginName");
+    // Before: the same number under another login name, or under none.
+    for (there, says) in [
+        (
+            given(13, other, 1, &[LIMITED]),
+            "the one with the number 13 there has the login name \
+             i:0#.f|membership|pat.other@contoso.example, and not i:0#.f|membership|pat.guest_",
+        ),
+        // Without a login name, what is given there is not read at all.
+        (
+            unnamed.clone(),
+            "SharePoint did not say clearly who was given what",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        let known = site_people("LoginName", PAT);
+        harness.on(TENANT, &known, all(&[pat()])).await;
+        let before = [owners(), there];
+        states(&harness, &file(), (true, &before), (true, &before)).await;
+        let error = harness.run(&args("grant", to_pat)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains("nothing was sent"), "{message}");
+        assert!(message.contains(says), "{says}: {message}");
+        assert!(posts(&harness).await.is_empty());
+    }
+    // After: the role is with that number, and the login name has to be the
+    // planned one too. In other letters it is the same.
+    let mut renamed = given(13, PAT, 1, &[READ]);
+    renamed["Member"]["LoginName"] = PAT.to_uppercase().into();
+    for (after, exit, check, why) in [
+        (given(13, PAT, 1, &[READ]), 0, "verified", ""),
+        (renamed, 0, "verified", ""),
+        (
+            given(13, other, 1, &[READ]),
+            4,
+            "different",
+            "the one with the number 13 there has the login name",
+        ),
+        (
+            {
+                let mut one = unnamed.clone();
+                one["RoleDefinitionBindings"] =
+                    given(13, PAT, 1, &[READ])["RoleDefinitionBindings"].clone();
+                one
+            },
+            4,
+            "unverified",
+            "SharePoint did not say clearly who was given what",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        let known = site_people("LoginName", PAT);
+        harness.on(TENANT, &known, all(&[pat()])).await;
+        let (before, after) = ([owners()], [owners(), after]);
+        states(&harness, &file(), (true, &before), (true, &after)).await;
+        allow(&harness, grant, done()).await;
+        let run = harness.run(&args("grant", to_pat)).await;
+        let text = run.expect(exit).json().to_string();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["results"]["check"], check, "{text}");
+        assert!(text.contains(why), "{why}: {text}");
+        // Sent once, whatever was read afterwards.
+        assert_eq!(posts(&harness).await, [format!("{}{grant}", file())]);
+    }
+}
+
+/// A principal whose kind SharePoint did not say is not called a group, and
+/// not a person: the plan says that it was not said.
+#[tokio::test]
+async fn a_kind_that_was_not_said_is_not_called_a_group() {
+    let grant = "/roleassignments/addroleassignment(principalid=13,roledefid=2)";
+    let mut unsaid = pat();
+    unsaid.as_object_mut().unwrap().remove("PrincipalType");
+    let mut group = pat();
+    group["PrincipalType"] = 4.into();
+    for (on_site, kind, says, not) in [
+        (pat(), Some(1), "This is a guest", "a group"),
+        (
+            unsaid,
+            None,
+            "SharePoint did not say whether this is a person or a group. If it is a group, \
+             everybody in it gains",
+            "This is a group",
+        ),
+        (
+            group,
+            Some(4),
+            "This is a group: everybody in it gains",
+            "did not say",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        let known = site_people("LoginName", PAT);
+        harness.on(TENANT, &known, all(&[on_site])).await;
+        // What is given is read with a kind, or not at all.
+        let there = given(13, PAT, kind.unwrap_or(1), &[READ]);
+        let (before, after) = ([owners()], [owners(), there]);
+        states(&harness, &file(), (true, &before), (true, &after)).await;
+        allow(&harness, grant, done()).await;
+        let rest = ["--person", PAT, "--role", "Read"];
+        let value = harness.run(&args("grant", &rest)).await.expect(0).json();
+        let effects = value["results"]["plan"]["effects"].to_string();
+        assert!(effects.contains(says), "{says}: {effects}");
+        assert!(!effects.contains(not), "{not}: {effects}");
     }
 }

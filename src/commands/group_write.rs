@@ -232,18 +232,33 @@ fn has_address(found: &Member, typed: &str) -> bool {
     same_text(&found.email, &typed) || name == typed || is_guest_form(&login, &typed)
 }
 
-/// Whether one of the people of a site says what it is in a form that can be
-/// read: a type that is there and is not a number is not "no type".
-fn is_readable(item: &Value) -> bool {
-    item.get("PrincipalType")
-        .is_none_or(|kind| kind.is_null() || kind.is_i64())
+/// One of the people of a site, if every part that is used has the form
+/// that was seen: a number as `Id`, a text as `LoginName`, a number as
+/// `PrincipalType` or none, and a text or nothing as `Email`.
+fn site_row(item: &Value) -> Option<Member> {
+    let fits = item.get("Id").is_some_and(Value::is_u64)
+        && item.get("LoginName").is_some_and(Value::is_string)
+        && item.get("PrincipalType").is_none_or(Value::is_i64)
+        && item
+            .get("Email")
+            .is_none_or(|email| email.is_null() || email.is_string());
+    let member = Member::read(item);
+    (fits && member.id.is_some() && member.login.is_some()).then_some(member)
 }
 
-fn unreadable<T>() -> Result<T> {
-    refuse(
-        "SharePoint's answer about the people of the site has a form that this tool does not \
-         know; run the command again with --trace to record it",
-    )
+/// The people in an answer of a site, all of whom have to be readable and to
+/// be what was asked for. One row that is not makes the whole answer one that
+/// is not understood: it is never left out, and never taken for "nobody".
+fn site_rows(items: &[Value], asked_for: impl Fn(&Member) -> bool) -> Result<Vec<Member>> {
+    let rows: Option<Vec<Member>> = items.iter().map(site_row).collect();
+    match rows {
+        Some(rows) if rows.iter().all(asked_for) => Ok(rows),
+        _ => refuse(
+            "SharePoint's answer about the people of the site has a form that this tool does \
+             not know, or holds somebody who was not asked for; run the command again with \
+             --trace to record it",
+        ),
+    }
 }
 
 /// The one among the people of the site with this login name, if it knows them.
@@ -259,15 +274,7 @@ async fn on_site(
             "the people of the site could not all be read: {reason}"
         )));
     }
-    if !listing.items.iter().all(is_readable) {
-        return unreadable();
-    }
-    let found: Vec<Member> = listing
-        .items
-        .iter()
-        .map(Member::read)
-        .filter(|member| same_text(&member.login, login))
-        .collect();
+    let found = site_rows(&listing.items, |member| same_text(&member.login, login))?;
     match found.as_slice() {
         [] => Ok(None),
         [one] => Ok(Some(one.clone())),
@@ -282,8 +289,9 @@ async fn on_site(
 enum Searched {
     /// One principal with a login name, and what it is said to be.
     One(Member, Kind),
-    /// More than one: nothing says which is meant.
-    Several(Vec<Member>),
+    /// One or more whom it names without settling on one: nothing says who
+    /// is meant.
+    Named(Vec<Member>),
     Nobody,
     /// It could not be asked, and why: SharePoint refused the question. That
     /// is not "nobody".
@@ -293,21 +301,8 @@ enum Searched {
 async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Searched> {
     let asked = rest::find_person(&session.transport, web, &who.typed, &mut env.stderr).await;
     let answer = match asked {
-        Ok(rest::PersonSearch::Entry(answer)) => answer,
-        // Not "nobody", and no reason to go on without it: somebody may be
-        // named in there.
-        Ok(rest::PersonSearch::UnknownForm { correlation }) => {
-            return refuse(&format!(
-                "SharePoint's search for people answered in a form that this tool does not know, \
-                 so it is not known whom the address stands for{}; run the command again with \
-                 --trace to record it. If you know their login name, give that",
-                if correlation.is_empty() {
-                    String::new()
-                } else {
-                    format!(" (correlation id: {})", sanitize(&correlation))
-                }
-            ))
-        }
+        Ok(rest::PersonSearch::Entry { entry, correlation }) => (entry, correlation),
+        Ok(rest::PersonSearch::UnknownForm { correlation }) => return unknown_form(&correlation),
         // The question was not taken, or this account may not ask it. Only
         // the status is kept: an id of the answer is new every time.
         Err(SpoError::Api(refusal)) if [400, 401, 403].contains(&refusal.status) => {
@@ -315,34 +310,91 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
         }
         Err(error) => return Err(error),
     };
-    let one = entry(&answer);
-    // A login name has a claim before its bars. An entry that is not
-    // resolved and only gives the typed text back is not a match: that is how
-    // "nobody" comes, as the one entry of `MultipleMatches` (Observed).
-    let names = |value: &Value| {
+    let (answer, correlation) = answer;
+    let key = |value: &Value| {
         let key = value.get("Key").and_then(Value::as_str).unwrap_or_default();
-        key.contains('|') && !key.trim().eq_ignore_ascii_case(&who.typed)
+        key.trim().to_owned()
     };
     let resolved = |value: &Value| value.get("IsResolved") == Some(&Value::Bool(true));
-    let others: Vec<Member> = answer
+    // A login name has a claim before its bars.
+    let names = |value: &Value| key(value).contains('|') && !same(&key(value), &who.typed);
+    // How "nobody" comes (Observed): not resolved, with the typed text as
+    // its key, once and then once more among the matches.
+    let echoes = |value: &Value| !resolved(value) && same(&key(value), &who.typed);
+    let beside: Vec<&Value> = answer
         .get("MultipleMatches")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|other| resolved(other) || names(other))
-        // The entry itself is not another match.
-        .filter(|other| other.get("Key") != answer.get("Key") || !resolved(&answer))
-        .map(entry)
         .collect();
-    Ok(
-        match (resolved(&answer) && names(&answer), others.is_empty()) {
-            (true, true) => Searched::One(one, search_kind(&answer)),
+    if resolved(&answer) {
+        // Resolved to something that is no login name: not a form that was seen.
+        if !names(&answer) {
+            return unknown_form(&correlation);
+        }
+        // The entry itself among its matches is not another one.
+        let others: Vec<&Value> = beside
+            .into_iter()
+            .filter(|other| !same(&key(other), &key(&answer)))
+            .collect();
+        if !others.iter().all(|other| names(other)) {
+            return unknown_form(&correlation);
+        }
+        let one = entry(&answer);
+        return Ok(if others.is_empty() {
+            Searched::One(one, search_kind(&answer))
+        } else {
             // "Resolved" beside other matches is not one answer.
-            (true, false) => Searched::Several(std::iter::once(one).chain(others).collect()),
-            (false, false) => Searched::Several(others),
-            (false, true) => Searched::Nobody,
-        },
-    )
+            let others = others.into_iter().map(entry);
+            Searched::Named(std::iter::once(one).chain(others).collect())
+        });
+    }
+    // Not resolved. Every login name in the answer is somebody whom the
+    // address may stand for, and that is not "nobody", also when it is one.
+    let mut named: Vec<Member> = Vec::new();
+    for value in std::iter::once(&answer).chain(beside.iter().copied()) {
+        let one = entry(value);
+        if names(value) && !named.iter().any(|known| known.login == one.login) {
+            named.push(one);
+        }
+    }
+    if !named.is_empty() {
+        return Ok(Searched::Named(named));
+    }
+    if echoes(&answer) && beside.iter().all(|other| echoes(other)) {
+        return Ok(Searched::Nobody);
+    }
+    unknown_form(&correlation)
+}
+
+fn same(one: &str, other: &str) -> bool {
+    one.trim().to_lowercase() == other.trim().to_lowercase()
+}
+
+/// Not "nobody", and no reason to go on without it: somebody may be named in
+/// there.
+fn unknown_form<T>(correlation: &str) -> Result<T> {
+    refuse(&format!(
+        "SharePoint's search for people answered in a form that this tool does not know, so it \
+         is not known whom the address stands for{}; run the command again with --trace to \
+         record it. If you know their login name, give that",
+        if correlation.is_empty() {
+            String::new()
+        } else {
+            format!(" (correlation id: {})", sanitize(correlation))
+        }
+    ))
+}
+
+/// What the search names without settling on one, for an error.
+fn names_text(named: &[Member]) -> String {
+    match named {
+        [one] => format!(
+            "did not settle on anybody for that address, and names {}",
+            listed(std::slice::from_ref(one))
+        ),
+        several => format!("knows several by that address: {}", listed(several)),
+    }
 }
 
 /// Whom an address stands for. Only reads: nobody is added to the site.
@@ -393,14 +445,14 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                         "the people of the site could not all be read: {reason}"
                     )));
                 }
-                if !listing.items.iter().all(is_readable) {
-                    return unreadable();
-                }
-                for member in listing.items.iter().map(Member::read) {
+                let rows = site_rows(&listing.items, |member| {
+                    same_text(&member.email, &who.typed)
+                })?;
+                for member in rows {
                     let new = !by_email
                         .iter()
                         .any(|known| known.id == member.id && known.login == member.login);
-                    if new && same_text(&member.email, &who.typed) {
+                    if new {
                         by_email.push(member);
                     }
                 }
@@ -474,12 +526,12 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                     listed(std::slice::from_ref(&one))
                 ))
             }
-            Searched::Several(several) => {
+            Searched::Named(named) => {
                 return refuse(&format!(
                     "on the site that address is the email of {}, and SharePoint's search for \
-                     people knows several by it: {}. Give the login name of the one that you mean",
+                     people {}. Give the login name of the one that you mean",
                     listed(std::slice::from_ref(known)),
-                    listed(&several)
+                    names_text(&named)
                 ))
             }
             // The search did not find a guest by their own address
@@ -552,10 +604,9 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                 ),
             })
         }
-        Searched::Several(several) => refuse(&format!(
-            "SharePoint's search for people knows several by that address: {}. Give the login \
-             name of the one that you mean",
-            listed(&several)
+        Searched::Named(named) => refuse(&format!(
+            "SharePoint's search for people {}. Give the login name of the one that you mean",
+            names_text(&named)
         )),
         // No more is said than is known: the search can leave somebody out.
         Searched::Nobody => refuse(&format!(
