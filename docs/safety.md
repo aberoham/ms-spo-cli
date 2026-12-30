@@ -22,6 +22,11 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
 - **What everybody can feel needs more.** For `admin site set`, `admin site delete` and `admin settings set` you type
   the address of the site, or the names of the settings. `--yes` works there only together with `--expect-digest`, so a
   script has to name the plan that somebody has read.
+- **So does a login that stands for everybody.** `access grant` and `access revoke` for "Everyone", "Everyone except
+  external users" or one of the older claims for all users, `access restore-inheritance` when such a login gains or
+  loses a role by it, and `group member add` and `remove` for such a login: you type the address of the target, or of
+  the site for a group, and `--yes` alone is refused with `DigestRequired` and sends nothing. A SharePoint group that
+  somebody called "Everyone" is a group like any other.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
   revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
   that is not clearly accepted.

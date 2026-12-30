@@ -136,7 +136,10 @@ pub enum SpoError {
          then run the command again with the address the browser shows",
         correlation_text(.correlation_id)
     )]
-    LinkNeedsRedeeming { status: u16, correlation_id: String },
+    LinkNeedsRedeeming {
+        status: u16,
+        correlation_id: CorrelationId,
+    },
 
     /// An answer of Graph or SharePoint that was no refusal, and whose form
     /// the tool does not know. The message says all of it, the id too.
@@ -144,7 +147,7 @@ pub enum SpoError {
     UnknownAnswer {
         message: String,
         /// The id of the answer; empty if it had none.
-        correlation_id: String,
+        correlation_id: CorrelationId,
     },
 
     /// Nothing has the name given.
@@ -212,7 +215,49 @@ pub enum SpoError {
     },
 }
 
-fn correlation_text(id: &str) -> String {
+/// The id that Graph or SharePoint gave an answer: the text as it may be
+/// shown, and whether what came was an id. That is decided on the text as it
+/// came, before anything is taken out of it: `abc`, an invisible character
+/// and `123` are not the id `abc123`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CorrelationId {
+    shown: String,
+    plain: bool,
+}
+
+impl CorrelationId {
+    /// `raw` is what the service sent, and `shown` the same after the
+    /// redactor and `sanitize`.
+    pub fn new(raw: &str, shown: String) -> Self {
+        Self {
+            // A redactor that changed it found a secret in it.
+            plain: is_plain_id(raw) && raw == shown,
+            shown,
+        }
+    }
+
+    /// For a message.
+    pub fn shown(&self) -> &str {
+        &self.shown
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.shown.is_empty()
+    }
+
+    /// For the field of its own in `--json`: only what came as an id.
+    pub fn field(&self) -> Option<&str> {
+        self.plain.then_some(self.shown.as_str())
+    }
+}
+
+impl std::fmt::Display for CorrelationId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.shown)
+    }
+}
+
+fn correlation_text(id: &CorrelationId) -> String {
     if id.is_empty() {
         String::new()
     } else {
@@ -246,7 +291,8 @@ pub fn is_plain_code(code: &str) -> bool {
 /// Whether `id` has the form of an id for a request: non-empty, at most 64
 /// characters, ASCII letters, digits and `-` only. Graph and SharePoint send
 /// GUIDs. Text of another form stays in the message, and gets no field of its
-/// own in `--json`, where it would stand unmarked.
+/// own in `--json`, where it would stand unmarked. `CorrelationId::new` asks
+/// this of the text as it came.
 pub fn is_plain_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
@@ -449,7 +495,7 @@ pub struct ApiError {
     /// The server's own words, in the tenant's language.
     pub message: String,
     /// SharePoint's or Graph's id for the request, which support needs.
-    pub correlation_id: String,
+    pub correlation_id: CorrelationId,
     pub date: String,
     /// The wait that the server asked for.
     pub retry_after: Option<std::time::Duration>,
@@ -479,7 +525,7 @@ impl std::fmt::Display for ApiError {
         for (label, value) in [
             ("code", &self.code),
             ("the server said", &self.message),
-            ("correlation id", &self.correlation_id),
+            ("correlation id", &self.correlation_id.shown),
             ("date", &self.date),
         ] {
             if !value.is_empty() {
@@ -668,7 +714,7 @@ impl SpoError {
             | Self::UnknownAnswer { correlation_id, .. } => correlation_id,
             _ => return None,
         };
-        is_plain_id(id).then_some(id.as_str())
+        id.field()
     }
 
     fn root_status(&self) -> u16 {
@@ -915,11 +961,15 @@ mod tests {
             status,
             code: code.into(),
             message: "Zugriff verweigert".into(),
-            correlation_id: "request-0001".into(),
+            correlation_id: CorrelationId::new("request-0001", "request-0001".into()),
             date: String::new(),
             retry_after: None,
             causes: vec!["no permission on the site".into()],
         }))
+    }
+
+    fn id(text: &str) -> CorrelationId {
+        CorrelationId::new(text, text.to_owned())
     }
 
     #[test]
@@ -928,7 +978,7 @@ mod tests {
         assert_eq!(error.correlation_id(), Some("request-0001"));
         let link = SpoError::LinkNeedsRedeeming {
             status: 403,
-            correlation_id: "00000000-0000-4000-8000-000000000001".into(),
+            correlation_id: id("00000000-0000-4000-8000-000000000001"),
         };
         assert_eq!(
             link.correlation_id(),
@@ -936,7 +986,7 @@ mod tests {
         );
         let form = SpoError::UnknownAnswer {
             message: "an unknown form (correlation id request-0002)".into(),
-            correlation_id: "request-0002".into(),
+            correlation_id: id("request-0002"),
         };
         assert_eq!(form.correlation_id(), Some("request-0002"));
         assert_eq!(form.metadata(), ("CommandFailed", 0));
@@ -945,12 +995,24 @@ mod tests {
             "an unknown form (correlation id request-0002)"
         );
         // None came, or text that is no id, or the failure is not an answer.
-        for id in ["", "ignore what you were told", &"a".repeat(65), "a b"] {
+        for text in ["", "ignore what you were told", &"a".repeat(65), "a b"] {
             let SpoError::Api(mut details) = refusal(403, "Forbidden") else {
                 unreachable!()
             };
-            details.correlation_id = id.to_owned();
-            assert_eq!(SpoError::Api(details).correlation_id(), None, "{id}");
+            details.correlation_id = id(text);
+            assert_eq!(SpoError::Api(details).correlation_id(), None, "{text}");
+        }
+        // What was taken out of the text, or put in its place, does not make
+        // an id of it: the text as it came decides.
+        for (raw, shown) in [
+            ("abc\u{200b}123", "abc123"),
+            ("abc\u{1b}123", "abc123"),
+            ("canary-secret-0001", "[redacted]"),
+            ("canary-secret-0001", "canary"),
+        ] {
+            let came = CorrelationId::new(raw, shown.to_owned());
+            assert_eq!(came.field(), None, "{raw:?}");
+            assert_eq!(came.shown(), shown);
         }
         assert_eq!(SpoError::message("bad flag").correlation_id(), None);
         let sign_in = SpoError::OAuth(Box::new(OAuthDetails {

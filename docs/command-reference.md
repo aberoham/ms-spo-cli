@@ -810,6 +810,8 @@ Add one person or group to a SharePoint group of a site. They then have all the 
 
 PERSON is an address or a login name. An address is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The plan shows the login name that was found and whose it is. If several people fit, or nobody, or what was found does not agree, nothing is sent. If the search cannot be asked, the address is taken as the name that somebody signs in with, as before, and the plan says so. A login name, as 'spo group members' shows it, is sent as typed; a security group needs one.
 
+A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the site to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
@@ -833,6 +835,8 @@ Needs:
 Remove one person or group from a SharePoint group of a site. They keep the access that they have in any other way. 'spo access show' tells some of it, for one place at a time.
 
 PERSON is the address that somebody signs in with, or the login name that 'spo group members' shows. An email address that is not also the sign-in address is not enough.
+
+A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the site to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
 | Option | |
 |---|---|
@@ -1086,6 +1090,8 @@ A row of a list is a target too, by its path, such as /sites/finance/Lists/Tasks
 
 An address after --person is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The person must be known to the site already, because this command adds nobody to a site. If they are not, nothing is sent, and the error gives their login name: add them to a SharePoint group with 'spo group member add'.
 
+A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
 | Option | |
 |---|---|
 | `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
@@ -1117,6 +1123,8 @@ Take one role on a site, library, folder, file or list away from one person or S
 The target must have permissions of its own. Use 'spo link revoke' for a sharing link.
 
 An address after --person has to be the one that they sign in with. For a guest, give the login name that 'spo access show' shows.
+
+A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
 | Option | |
 |---|---|
@@ -1173,6 +1181,8 @@ Needs:
 Make a library, list, folder or file follow the permissions of what holds it again. The permissions of its own are lost, and sharing links that depend on them can stop working. The plan lists who gains and who loses access. No command puts the old permissions back, so keep the plan.
 
 What is inside it and has permissions of its own keeps them.
+
+If a login that stands for everybody, such as "Everyone" or "Everyone except external users", gains or loses a role by it, you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
 | Option | |
 |---|---|

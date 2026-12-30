@@ -5,7 +5,7 @@
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::error::{ErrorKind, Result, SpoError};
+use crate::error::{CorrelationId, ErrorKind, Result, SpoError};
 use crate::http::{Listing, Log, PageSink, Transport, MAX_PAGES};
 use crate::model::access::{Assignment, Role};
 use crate::model::group::{Group, Member};
@@ -522,10 +522,10 @@ pub enum PersonSearch {
     Entry {
         entry: Value,
         beside: Vec<Value>,
-        correlation: String,
+        correlation: CorrelationId,
     },
     /// A form that this tool does not know: the search was not really asked.
-    UnknownForm { correlation: String },
+    UnknownForm { correlation: CorrelationId },
 }
 
 /// What SharePoint's search for people makes of an address: one entry. It

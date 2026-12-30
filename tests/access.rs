@@ -639,16 +639,29 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
         given(15, "c:0!.s|windows", 4, &[READ]),
         given(16, "c:0!.s|forms:membership", 4, &[READ]),
     ];
-    let harness = Harness::signed_in(Access::Write).await;
-    above(&harness).await;
-    nobody_else(&harness).await;
-    states(&harness, &library(), (true, &mine), (false, &site)).await;
-    states(&harness, API, (true, &site), (true, &site)).await;
+    let start = async || {
+        let harness = Harness::signed_in(Access::Write).await;
+        above(&harness).await;
+        nobody_else(&harness).await;
+        states(&harness, &library(), (true, &mine), (false, &site)).await;
+        states(&harness, API, (true, &site), (true, &site)).await;
+        harness
+    };
+    let args = ["access", "restore-inheritance", LIBRARY, "--yes", "--json"];
+    // Logins that stand for everybody gain a role there, so --yes alone
+    // does not approve it.
+    let harness = start().await;
+    let refused = harness.run(&args).await.expect(3).json();
+    assert_eq!(refused["error"]["code"], "DigestRequired");
+    assert_eq!(harness.written(TENANT).await, 0);
+    let digest = refused["results"]["plan"]["digest"].as_str().unwrap();
+
+    let harness = start().await;
     let target = format!("{}{RESTORE}", library());
     harness
         .on_change("POST", TENANT, &target, None, done())
         .await;
-    let args = ["access", "restore-inheritance", LIBRARY, "--yes", "--json"];
+    let args = [&args[..], &["--expect-digest", digest]].concat();
     let value = harness.run(&args).await.expect(0).json();
     let plan = &value["results"]["plan"];
     let effects = plan["effects"].to_string();
@@ -661,10 +674,12 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
         // Whether guests count is a setting of the tenant, which is not read.
         "this login stands for everyone in the organisation; whether guests are included depends \
          on a tenant setting that was not read (ShowEveryoneClaim)",
-        "by the older claim \\\"All Users (windows)\\\"; whether guests are included depends on a \
-         tenant setting that was not read (ShowAllUsersClaim)",
-        "by the older claim \\\"All Users (membership)\\\"; whether guests are included depends on \
-         a tenant setting that was not read (ShowAllUsersClaim)",
+        "this login stands for the older claim \\\"All Users (windows)\\\", which probably stands \
+         for everyone in the organisation (not confirmed); whether guests are included depends \
+         on a tenant setting that was not read (ShowAllUsersClaim)",
+        "the older claim \\\"All Users (membership)\\\", which probably stands for everyone in \
+         the organisation (not confirmed); whether guests are included depends on a tenant \
+         setting that was not read (ShowAllUsersClaim)",
         // The plan is the only record of what is lost.
         "It gives no total to compare",
     ] {
@@ -1159,6 +1174,96 @@ async fn taking_a_role_away_says_who_keeps_access() {
     assert!(effects.contains(said), "{effects}");
 }
 
+/// A role given to, or taken from, a login that stands for everybody is felt
+/// by everybody: `--yes` alone sends nothing, and the digest of the plan
+/// approves it. An ordinary person's role needs no digest, as before.
+#[tokio::test]
+async fn a_role_of_everyone_needs_the_digest_of_the_plan() {
+    const STAFF: &str =
+        "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    for login in [
+        "c:0(.s|true",
+        "c:0!.s|windows",
+        "c:0!.s|forms:membership",
+        STAFF,
+    ] {
+        let claim = given(12, login, 4, &[READ]);
+        let (without, with) = ([owners()], [owners(), claim.clone()]);
+        for (verb, request, before, after) in [
+            ("grant", "addroleassignment", &without[..], &with[..]),
+            ("revoke", "removeroleassignment", &with[..], &without[..]),
+        ] {
+            let start = async || {
+                let harness = ready().await;
+                nobody_else(&harness).await;
+                states(&harness, &file(), (true, before), (true, after)).await;
+                let who = encoded(login);
+                let target = format!(
+                    "{API}/siteusers?$select={}&$filter=LoginName%20eq%20%27{who}%27",
+                    Member::SELECT
+                );
+                let known = json!({"Id": 12, "Title": login, "LoginName": login,
+                                   "PrincipalType": 4});
+                harness.on(TENANT, &target, all(&[known])).await;
+                harness
+            };
+            let args = args(verb, &["--person", login, "--role", "read"]);
+            let harness = start().await;
+            let refused = harness.run(&args).await.expect(3).json();
+            assert_eq!(refused["error"]["code"], "DigestRequired", "{verb} {login}");
+            assert_eq!(refused["results"]["applied"], false);
+            let plan = &refused["results"]["plan"];
+            let warnings = plan["warnings"].to_string();
+            assert!(
+                warnings.contains("so --yes needs --expect-digest with the digest of this plan"),
+                "{warnings}"
+            );
+            assert_eq!(harness.written(TENANT).await, 0);
+            // A person types the address of the target, not "y".
+            let digest = plan["digest"].as_str().unwrap().to_owned();
+
+            let harness = start().await;
+            let request = format!("/roleassignments/{request}(principalid=12,roledefid=2)");
+            allow(&harness, &request, done()).await;
+            let approved = [&args[..], &["--expect-digest", &digest]].concat();
+            let value = harness.run(&approved).await.expect(0).json();
+            assert_eq!(value["results"]["check"], "verified", "{verb} {login}");
+            assert_eq!(harness.written(TENANT).await, 1);
+            // Another plan's digest sends nothing either.
+            let harness = start().await;
+            let zeros = "0".repeat(64);
+            let other = [&args[..], &["--expect-digest", &zeros]].concat();
+            let value = harness.run(&other).await.expect(3).json();
+            assert_eq!(value["error"]["code"], "DigestMismatch");
+            assert_eq!(harness.written(TENANT).await, 0);
+        }
+    }
+    // A SharePoint group that somebody called "Everyone" is a group: its
+    // role is not everybody's, and it is not called a claim.
+    let harness = ready().await;
+    nobody_else(&harness).await;
+    let named = given(12, "c:0(.s|true", 8, &[READ]);
+    let held = [owners(), sam(&[READ]), named];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    let me = json!({"Id": 11, "Title": SAM, "LoginName": SAM, "PrincipalType": 1,
+                    "IsSiteAdmin": false});
+    let group = json!({"Id": 12, "Users": [me]});
+    let both = members_target(5).replace("Id%20eq%205", "Id%20eq%205%20or%20Id%20eq%2012");
+    harness
+        .on(TENANT, &both, all(&[json!({"Id": 5, "Users": []}), group]))
+        .await;
+    let args = [&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat();
+    let plan = harness.run(&args).await.expect(0).json()["results"]["plan"].clone();
+    let effects = plan["effects"].to_string();
+    // Its members were looked at, like those of any group.
+    assert!(
+        effects.contains("keeps access here: Read, through the group \\\"c:0(.s|true\\\""),
+        "{effects}"
+    );
+    assert!(!effects.contains("given to everyone"), "{effects}");
+    assert!(!plan["warnings"].to_string().contains("stands for"));
+}
+
 /// Taking a role from "Everyone", or from the older claim, says in the plan
 /// whom the login stands for and what is not known of guests.
 #[tokio::test]
@@ -1171,9 +1276,9 @@ async fn the_plan_of_a_revoke_names_the_claim_for_everyone() {
         ),
         (
             "c:0!.s|windows",
-            "this login stands for everyone in the organisation, by the older claim \\\"All Users \
-             (windows)\\\"; whether guests are included depends on a tenant setting that was not \
-             read (ShowAllUsersClaim)",
+            "this login stands for the older claim \\\"All Users (windows)\\\", which probably \
+             stands for everyone in the organisation (not confirmed); whether guests are \
+             included depends on a tenant setting that was not read (ShowAllUsersClaim)",
         ),
     ] {
         let harness = ready().await;
@@ -1224,6 +1329,38 @@ async fn whether_a_guest_is_everyone_is_not_known() {
     let effects = value["results"]["plan"]["effects"].to_string();
     let said = "keeps access here is not known: access was given to everyone, which may";
     assert!(effects.contains(said), "{effects}");
+}
+
+/// With only an older claim there, a guest is told of that one, and not of
+/// "everyone" as well.
+#[tokio::test]
+async fn an_older_claim_alone_gives_a_guest_one_reason() {
+    const PAT: &str = "i:0#.f|membership|pat_fabrikam.example#ext#@contoso.example";
+    let harness = ready().await;
+    nobody_else(&harness).await;
+    let held = [
+        owners(),
+        given(11, PAT, 1, &[READ]),
+        given(12, "c:0!.s|windows", 4, &[READ]),
+    ];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    let args = [
+        "access",
+        "revoke",
+        FILE,
+        "--person",
+        PAT,
+        "--dry-run",
+        "--json",
+    ];
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    let said = "keeps access here is not known: access was given to an older claim for all users";
+    assert!(effects.contains(said), "{effects}");
+    assert!(
+        !effects.contains("access was given to everyone"),
+        "{effects}"
+    );
 }
 
 /// Everything but letters, digits and `-._~`, as it is in an address.

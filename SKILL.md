@@ -96,7 +96,9 @@ browser. Quote it. Type a path as people see it, without `%20`.
   The `admin` commands that change something change a whole site or the tenant.
   - **What `spo` enforces.** `--yes` alone is refused with `DigestRequired` by `recycle-bin empty`,
     `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
-    `admin site delete` and `admin settings set`. The other `admin` writes take `--yes` alone:
+    `admin site delete` and `admin settings set`, and by `access grant`, `access revoke`, `access restore-inheritance`,
+    `group member add` and `group member remove` when the login stands for everybody ("Everyone", "Everyone except
+    external users", "All Users"). The other `admin` writes take `--yes` alone:
     `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
     `remove`, `admin version-report start` and `admin version-trim cancel`. `spo` will not stop you there.
   - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the

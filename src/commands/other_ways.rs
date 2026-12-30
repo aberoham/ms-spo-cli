@@ -147,9 +147,10 @@ pub async fn lines(
         .any(|member| {
             matches!(
                 audience(member),
-                Some(Audience::Everyone(_) | Audience::EveryoneExceptGuests)
+                Some(Audience::Everyone(EveryoneClaim::Everyone) | Audience::EveryoneExceptGuests)
             )
         });
+    // The older claims have a reason of their own, and only that one.
     let older = given
         .iter()
         .map(|(member, _)| *member)

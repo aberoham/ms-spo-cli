@@ -2513,9 +2513,10 @@ async fn who_can_reach_a_file_and_how() {
     for line in [
         "whether guests are included depends on a tenant setting that was not read \
          (ShowEveryoneClaim)",
-        "by the older claim \"All Users (windows)\"; whether guests are included depends on a \
-         tenant setting that was not read (ShowAllUsersClaim)",
-        "by the older claim \"All Users (membership)\"",
+        "the older claim \"All Users (windows)\", which probably stands for everyone in the \
+         organisation (not confirmed); whether guests are included depends on a tenant setting \
+         that was not read (ShowAllUsersClaim)",
+        "the older claim \"All Users (membership)\", which probably stands for",
     ] {
         assert!(text.contains(line), "{line}\n{text}");
     }

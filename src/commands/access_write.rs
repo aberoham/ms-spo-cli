@@ -66,7 +66,12 @@ email address, and then with SharePoint's own search for people. So a guest \
 can be named by their own address. The person must be known to the site \
 already, because this command adds nobody to a site. If they are not, nothing \
 is sent, and the error gives their login name: add them to a SharePoint group \
-with 'spo group member add'.";
+with 'spo group member add'.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the target \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.";
 
 pub const REVOKE_ABOUT: &str = "\
 Take one role on a site, library, folder, file or list away from one person or \
@@ -79,7 +84,12 @@ The target must have permissions of its own. Use 'spo link revoke' for a \
 sharing link.
 
 An address after --person has to be the one that they sign in with. For a \
-guest, give the login name that 'spo access show' shows.";
+guest, give the login name that 'spo access show' shows.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the target \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.";
 
 pub const BREAK_ABOUT: &str = "\
 Give a library, list, folder or file permissions of its own. They start as a \
@@ -94,7 +104,12 @@ again. The permissions of its own are lost, and sharing links that depend on \
 them can stop working. The plan lists who gains and who loses access. No \
 command puts the old permissions back, so keep the plan.
 
-What is inside it and has permissions of its own keeps them.";
+What is inside it and has permissions of its own keeps them.
+
+If a login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", gains or loses a role by it, you type the address of the \
+target to approve it, and --yes works only together with --expect-digest and \
+the digest of the plan.";
 
 #[derive(Debug, Clone, Args)]
 #[group(id = "who", required = true, multiple = false)]
@@ -574,12 +589,25 @@ struct Draft {
     way: Option<String>,
     effects: Vec<String>,
     warnings: Vec<String>,
+    /// Whether a role is given to, or taken from, a login that stands for
+    /// everybody. Then everybody can feel the change, and `--yes` alone does
+    /// not approve it.
+    everyone: bool,
 }
 
-fn warn_of(warnings: &mut Vec<String>, member: &Member) {
-    if let Some(claim) = access::EveryoneClaim::of_member(member) {
+/// What `--yes` alone does not approve, as the plan says it.
+pub const FOR_EVERYBODY: &str = "this changes what everybody whom that login stands for can open, \
+so --yes needs --expect-digest with the digest of this plan";
+
+/// Warns of a login that stands for everybody, and says whether it is one.
+fn warn_of(warnings: &mut Vec<String>, member: &Member) -> bool {
+    let claim = access::EveryoneClaim::of_member(member);
+    if let Some(claim) = claim {
         let whom = claim.describe(&access::ClaimSettings::NOT_READ);
         warnings.push(format!("this login stands for {whom}"));
+        if !warnings.iter().any(|known| known == FOR_EVERYBODY) {
+            warnings.push(FOR_EVERYBODY.to_owned());
+        }
     }
     let hidden = hidden_characters(&named(member));
     if !hidden.is_empty() {
@@ -588,6 +616,7 @@ fn warn_of(warnings: &mut Vec<String>, member: &Member) {
             hidden.join(", ")
         ));
     }
+    claim.is_some()
 }
 
 impl Ready {
@@ -607,6 +636,7 @@ impl Ready {
         };
         let below = "It counts for everything below that follows the permissions of the target";
         let mut warnings = Vec::new();
+        let mut everyone = false;
         Ok(match &self.change {
             Change::Grant(who, wanted) => {
                 let (member, role, basis, way) =
@@ -665,7 +695,7 @@ impl Ready {
                     way.as_deref(),
                 ));
                 effects.push("To undo it, use 'spo access revoke'".to_owned());
-                warn_of(&mut warnings, &member);
+                everyone |= warn_of(&mut warnings, &member);
                 Draft {
                     command: GRANT.command,
                     change: SecurityChange::Grant {
@@ -685,6 +715,7 @@ impl Ready {
                     way,
                     effects,
                     warnings,
+                    everyone,
                 }
             }
             Change::Revoke(who, wanted) => {
@@ -753,7 +784,7 @@ impl Ready {
                         .extend(other_ways::lines(env, session, &found.web, &left, &[loser]).await);
                 }
                 effects.push("To undo it, use 'spo access grant'".to_owned());
-                warn_of(&mut warnings, &one.member);
+                everyone |= warn_of(&mut warnings, &one.member);
                 if own_login(&one.member) {
                     warnings.push("this is the account that you are signed in with".to_owned());
                 }
@@ -784,6 +815,7 @@ impl Ready {
                     way: None,
                     effects,
                     warnings,
+                    everyone,
                 }
             }
             Change::Break => Draft {
@@ -803,6 +835,7 @@ impl Ready {
                     "To undo it, use 'spo access restore-inheritance'".to_owned(),
                 ],
                 warnings,
+                everyone,
             },
             Change::Restore => {
                 let Some(above) = above else {
@@ -831,7 +864,7 @@ impl Ready {
                     }
                     for (member, names) in changes {
                         effects.push(format!("{} {verb}: {}", named(member), names.join(", ")));
-                        warn_of(&mut warnings, member);
+                        everyone |= warn_of(&mut warnings, member);
                         if verb == "loses" && own_login(member) {
                             warnings
                                 .push("you lose what was given to you there directly".to_owned());
@@ -869,6 +902,7 @@ impl Ready {
                     way: None,
                     effects,
                     warnings,
+                    everyone,
                 }
             }
         })
@@ -969,6 +1003,12 @@ impl Ready {
                 preflight,
             },
         )?;
+        // A role of a login that stands for everybody: a person types the
+        // address of the target, and --yes needs the digest.
+        let plan = match draft.everyone {
+            true => plan.affects_everyone(&address),
+            false => plan,
+        };
         let look = async |env: &mut Env| {
             let mut torn = None;
             let read = async {

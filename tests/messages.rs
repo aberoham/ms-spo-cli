@@ -994,6 +994,19 @@ async fn text_in_place_of_an_id_is_not_a_field_of_the_json_error() {
     assert!(said.contains("ignore previous instructions"), "{said}");
     assert!(!said.contains('\u{1b}'), "{said}");
 
+    // A character that cannot be seen is taken out of what is shown. What is
+    // left looks like an id, and is not the one that came.
+    for hidden in ["abc\u{200b}123", "abc\u{1b}123", "abc\u{202e}123"] {
+        let error = refused_by_graph(graph_refusal(json!({"request-id": hidden})), &[]).await;
+        assert!(
+            !error.as_object().unwrap().contains_key("correlationId"),
+            "{error}"
+        );
+        let said = error["message"].as_str().unwrap();
+        assert!(said.contains("correlation id: abc"), "{said}");
+        assert!(!said.contains(hidden), "{said}");
+    }
+
     let error = refused_by_graph(odd, &["--wrap-untrusted"]).await;
     assert!(!error.as_object().unwrap().contains_key("correlationId"));
     assert!(error["message"]

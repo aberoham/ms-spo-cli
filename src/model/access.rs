@@ -224,9 +224,11 @@ impl EveryoneClaim {
         }
     }
 
-    /// A SharePoint group cannot be one, whatever it is called.
+    /// A SharePoint group is never one, whatever its title or login name
+    /// says: anybody who may make a group names it. Its login name is its
+    /// title.
     pub fn of_member(member: &Member) -> Option<Self> {
-        if is_link(member) {
+        if member.principal_type == Some(8) {
             return None;
         }
         Self::of(member.login.as_deref()?)
@@ -270,13 +272,18 @@ impl EveryoneClaim {
 
     /// Whom the claim stands for, and how much of that is known.
     pub fn describe(self, settings: &ClaimSettings) -> String {
+        // That the organisation's own people hold the two older claims in
+        // SharePoint Online was never seen (Assumption), so it is not said
+        // as a fact.
         let whom = match self {
             Self::Everyone | Self::ExceptExternal => "everyone in the organisation",
             Self::AllUsersWindows => {
-                "everyone in the organisation, by the older claim \"All Users (windows)\""
+                "the older claim \"All Users (windows)\", which probably stands for everyone in \
+                 the organisation (not confirmed)"
             }
             Self::AllUsersForms => {
-                "everyone in the organisation, by the older claim \"All Users (membership)\""
+                "the older claim \"All Users (membership)\", which probably stands for everyone \
+                 in the organisation (not confirmed)"
             }
         };
         let (Some(setting), Some(value)) = (self.setting(), self.value(settings)) else {
@@ -329,7 +336,7 @@ pub fn kind(member: &Member) -> &'static str {
     if is_link(member) {
         return link_audience(member.title.as_deref().unwrap_or_default());
     }
-    if let Some(claim) = EveryoneClaim::of(&login) {
+    if let Some(claim) = EveryoneClaim::of_member(member) {
         claim.name()
     } else if login.contains("|federateddirectoryclaimprovider|") {
         if login.ends_with("_o") {
@@ -614,7 +621,18 @@ mod tests {
                 let settings = known(value);
                 assert_eq!(claim.guests(&settings), guests, "{login} {value:?}");
                 let says = claim.describe(&settings);
-                assert!(says.starts_with("everyone in the organisation"), "{says}");
+                match claim {
+                    EveryoneClaim::Everyone => {
+                        assert!(says.starts_with("everyone in the organisation"), "{says}");
+                    }
+                    // Not said as a fact of the older claims.
+                    _ => assert!(
+                        says.starts_with("the older claim \"All Users (")
+                            && says.contains("probably stands for everyone in the organisation")
+                            && says.contains("(not confirmed)"),
+                        "{says}"
+                    ),
+                }
                 assert!(says.contains(words) && says.contains(setting), "{says}");
                 assert_eq!(
                     claim.to_json(&settings),
@@ -636,9 +654,11 @@ mod tests {
         );
         // The older claims are named as what they are.
         let says = claim(WINDOWS).describe(&ClaimSettings::NOT_READ);
-        assert!(
-            says.contains("the older claim \"All Users (windows)\""),
-            "{says}"
+        assert_eq!(
+            says,
+            "the older claim \"All Users (windows)\", which probably stands for everyone in the \
+             organisation (not confirmed); whether guests are included depends on a tenant \
+             setting that was not read (ShowAllUsersClaim)"
         );
         let says = claim(FORMS).describe(&ClaimSettings::NOT_READ);
         assert!(says.contains("\"All Users (membership)\""), "{says}");
@@ -723,14 +743,28 @@ mod tests {
             assert_eq!(found.claim(), EveryoneClaim::of(login));
             assert!(!found.as_str().contains("guests included"));
         }
-        // A link's group that somebody gave such a login is still a link.
-        let link = Member {
-            login: Some(EVERYONE.into()),
-            title: Some("SharingLinks.a.Flexible.b".into()),
-            principal_type: Some(8),
-            ..Member::default()
-        };
-        assert_eq!(EveryoneClaim::of_member(&link), None);
+        // A SharePoint group is a group, whatever somebody called it: a
+        // link's, and an ordinary one whose title is the login of a claim.
+        for (login, title) in [
+            (EVERYONE, "SharingLinks.a.Flexible.b"),
+            (EVERYONE, EVERYONE),
+            (WINDOWS, WINDOWS),
+            (STAFF, "Everyone except external users"),
+        ] {
+            let group = Member {
+                login: Some(login.into()),
+                title: Some(title.into()),
+                principal_type: Some(8),
+                ..Member::default()
+            };
+            assert_eq!(EveryoneClaim::of_member(&group), None, "{title}");
+            assert!(!kind(&group).contains("everyone") && !kind(&group).contains("all users"));
+            if !is_link(&group) {
+                assert_eq!(kind(&group), "SharePoint group");
+                // So its members are asked for, like those of any group.
+                assert_eq!(audience(&group), None);
+            }
+        }
     }
 
     #[test]

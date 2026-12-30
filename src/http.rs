@@ -40,8 +40,8 @@ use url::Url;
 
 use crate::env::Clock;
 use crate::error::{
-    describe_wait, is_plain_code, is_sharepoint_code, ApiError, ErrorKind, Result, SpoError,
-    COPY_RULE, LIBRARY_RULE,
+    describe_wait, is_plain_code, is_sharepoint_code, ApiError, CorrelationId, ErrorKind, Result,
+    SpoError, COPY_RULE, LIBRARY_RULE,
 };
 use crate::hosts::{self, Resource, TenantHosts};
 use crate::model::wire::text;
@@ -362,10 +362,10 @@ impl Transport {
         route: &ReadRoute,
         query: Query<'_>,
         log: Log<'_>,
-    ) -> Result<(Value, String)> {
+    ) -> Result<(Value, CorrelationId)> {
         let url = route.url(self.hosts(), query)?;
         let reply = self.fetch(route.resource(), &url, None, log).await?;
-        let correlation = self.clean(&correlation_id(&reply.headers));
+        let correlation = self.id_of(&correlation_id(&reply.headers));
         Ok((self.json(&url, reply)?, correlation))
     }
 
@@ -387,12 +387,12 @@ impl Transport {
 
     /// One read that is a `POST`. It is repeated like any other read. The
     /// correlation id comes with the answer, for an error about its form.
-    pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<(Value, String)> {
+    pub async fn ask(&self, route: &ReadPost, log: Log<'_>) -> Result<(Value, CorrelationId)> {
         let url = route.url(self.hosts())?;
         let reply = self
             .fetch(route.resource(), &url, Some(&route.body()), log)
             .await?;
-        let correlation = self.clean(&correlation_id(&reply.headers));
+        let correlation = self.id_of(&correlation_id(&reply.headers));
         Ok((self.json(&url, reply)?, correlation))
     }
 
@@ -403,12 +403,12 @@ impl Transport {
         &self,
         route: &ReadPost,
         log: Log<'_>,
-    ) -> Result<(Option<Value>, String)> {
+    ) -> Result<(Option<Value>, CorrelationId)> {
         let url = route.url(self.hosts())?;
         let reply = self
             .fetch(route.resource(), &url, Some(&route.body()), log)
             .await?;
-        let correlation = self.clean(&correlation_id(&reply.headers));
+        let correlation = self.id_of(&correlation_id(&reply.headers));
         let mut answer = self.any_json(&url, &reply)?;
         let Some(info) = answer.get(0).and_then(|first| first.get("ErrorInfo")) else {
             return Ok((None, correlation));
@@ -1693,13 +1693,15 @@ impl Transport {
         // The headers first. Graph repeats its id in the body (Docs), and
         // the older client protocol has one only there when a refusal comes
         // without SharePoint's header.
+        // Whether it is an id is asked of the text as it came.
         let correlation_id = match correlation_id(&reply.headers) {
             id if id.is_empty() => ["request-id", "client-request-id"]
                 .iter()
-                .map(|name| shown(inner.and_then(|inner| inner.get(name))))
-                .find(|id| !id.is_empty())
+                .filter_map(|name| inner?.get(name)?.as_str())
+                .find(|id| !id.trim().is_empty())
+                .map(|id| self.id_of(id))
                 .unwrap_or_default(),
-            id => self.clean(&id),
+            id => self.id_of(&id),
         };
         let challenge = reply
             .headers
@@ -1722,6 +1724,11 @@ impl Transport {
                 .and_then(|value| retry_after(&value, self.clock.now())),
             causes: Vec::new(),
         }
+    }
+
+    /// The id of an answer, as it may be shown, and whether it came as one.
+    fn id_of(&self, raw: &str) -> CorrelationId {
+        CorrelationId::new(raw, self.clean(raw))
     }
 
     /// Server text as it may be shown on one line.

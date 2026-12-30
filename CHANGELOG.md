@@ -25,6 +25,13 @@
   other writes that need a whole list send nothing, and the link to the rest is not followed.
 - When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
   only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+- **`--yes` alone no longer approves a change for a login that stands for everybody.** `access grant` and `access
+  revoke` for "Everyone", "Everyone except external users" or an older claim for all users, `access
+  restore-inheritance` when such a login gains or loses a role by it, and `group member add` and `remove` for such a
+  login now end with exit 3 and `DigestRequired`, and send nothing, unless `--expect-digest` names the plan. At the
+  prompt you type the address of the target, or of the site for a group. A script that did this with `--yes` has to
+  pass the digest of the `--dry-run` plan.
+
 - `access mine`, `site get` and `doctor --site` say why `everyKnownPermission` is `false`: `permissions.missing` names
   the permissions that `spo` knows and the mask lacks, and `permissions.unnamed` has the numbers of the kinds that the
   mask holds and `spo` has no name for. An administrator of a site that does not allow custom scripts lacks exactly
@@ -38,7 +45,8 @@
   when not known), `setting`, `settingRead`, `settingValue` and `says`; it is `null` for anybody else. A script that
   compared either text has to change. `spo admin settings get --all` shows the setting.
 - The older claims `c:0!.s|windows` ("All Users (windows)") and `c:0!.s|forms:membership` are known, and no longer
-  shown as a plain security group. Their setting is `ShowAllUsersClaim`. `access outside` lists a role given to
+  shown as a plain security group. `spo` says that such a claim "probably stands for everyone in the organisation (not
+  confirmed)". Their setting is `ShowAllUsersClaim`. `access outside` lists a role given to
   them. When `link revoke` or `access revoke` says who keeps access, such a role makes it "not known".
 
 - An error in `--json` has the field `correlationId`: the id that Graph or SharePoint gave the answer which the error

@@ -888,7 +888,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name, and for `link revoke-listed` the phrase `revoke N`, with the number of links; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed`; a role given to or taken from a login that stands for everybody (`access grant`, `access revoke`, `access restore-inheritance`), and such a login put into or taken out of a SharePoint group (`group member add`, `remove`) | type the site URL or setting name, for `link revoke-listed` the phrase `revoke N`, with the number of links, and for a login that stands for everybody the address of the target, or of the site for a group; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -941,10 +941,15 @@ as `$filter`.
   (windows)" and "All Users (membership)", and a login with `spo-grid-all-users` is "Everyone except
   external users". Whether a guest is given the first is the tenant's setting `ShowEveryoneClaim`, and the
   two older ones `ShowAllUsersClaim` (Docs). Both are fields of `_api/SPO.Tenant`, which only an
-  administrator can read, so no `access` command asks for them. `access show`, `access outside` and the
-  plans of `access grant`, `access revoke`, `access restore-inheritance` and `group member add` therefore
-  say "everyone in the organisation; whether guests are included depends on a tenant setting that was not
-  read (ShowEveryoneClaim)", and `--json` has `everyone.guestsIncluded: null`. The type also knows the
+  administrator can read, so no `access` command asks for them. `access show` and `access outside`
+  therefore say "everyone in the organisation; whether guests are included depends on a tenant setting
+  that was not read (ShowEveryoneClaim)", and in `--json` each principal or entry has an object `everyone`
+  with `guestsIncluded: null`. The plans of `access grant`, `access revoke`, `access restore-inheritance`,
+  `group member add` and `group member remove` say the same sentence as a warning, and have no such
+  object. Those writes call `WritePlan::affects_everyone` for such a login (section 7.3). Of the two older
+  claims the sentence says "probably stands for everyone in the organisation (not confirmed)": that the
+  organisation's people hold them was never seen. A SharePoint group is never a claim, whatever its title or
+  login name says. The type also knows the
   setting as read, on and off, and as read without an answer; no command gives it one yet. Nothing ever
   says "guests included" without the setting. `access outside` counts such a role as open to the outside,
   because not known is not "no". The labels of each claim are in `docs/api-notes.md`, "Site users and

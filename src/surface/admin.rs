@@ -9,12 +9,12 @@ use jiff::Timestamp;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::error::{Result, SpoError};
+use crate::error::{CorrelationId, Result, SpoError};
 use crate::http::{Log, Transport};
 use crate::model::wire::text;
 use crate::routes::{ReadPost, ReadRoute};
 
-fn changed(what: &str, correlation: &str) -> SpoError {
+fn changed(what: &str, correlation: &CorrelationId) -> SpoError {
     let id = if correlation.is_empty() {
         String::new()
     } else {
@@ -25,7 +25,7 @@ fn changed(what: &str, correlation: &str) -> SpoError {
             "SharePoint's administration API did not send {what} in the form this tool knows{id}; \
              Microsoft does not document that API and may have changed it"
         ),
-        correlation_id: correlation.to_owned(),
+        correlation_id: correlation.clone(),
     }
 }
 

@@ -439,7 +439,12 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
     (Docs), so the flag as read may not be the last word. Assumption, in `ClaimSettings`: a flag that was read
     decides it.
   - Assumption: one of the organisation's own people holds the two older claims in SharePoint Online. `spo`
-    does not count them as a way in when it says who keeps access; it says "not known".
+    does not count them as a way in when it says who keeps access; it says "not known". Where it names such a
+    claim it says "probably stands for everyone in the organisation (not confirmed)".
+  - A SharePoint group (principal type 8) is never taken for one of these claims, whatever its title or login name:
+    whoever makes a group names it, and its login name is its title (Observed).
+  - A role given to or taken from one of the four, and one of them put into or taken out of a SharePoint group, is
+    a change that everybody can feel: `--yes` needs `--expect-digest`.
   - No `access` command reads these settings: an ordinary account cannot, and an administrator's sign-in would
     send a request that the recordings do not hold. So the output says that the setting was not read, and
     `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.

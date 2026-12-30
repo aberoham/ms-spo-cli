@@ -11,7 +11,7 @@ use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{CorrelationId, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::access::{self, Assignment};
@@ -56,7 +56,12 @@ shows the login name that was found and whose it is. If several people fit, \
 or nobody, or what was found does not agree, nothing is sent. If the search \
 cannot be asked, the address is taken as the name that somebody signs in \
 with, as before, and the plan says so. A login name, as 'spo group members' \
-shows it, is sent as typed; a security group needs one.",
+shows it, is sent as typed; a security group needs one.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the site \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.",
         after_help = "\
 Examples:
   spo group member add /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -72,7 +77,12 @@ for one place at a time.
 
 PERSON is the address that somebody signs in with, or the login name that \
 'spo group members' shows. An email address that is not also the sign-in \
-address is not enough.",
+address is not enough.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the site \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.",
         after_help = "\
 Examples:
   spo group member remove /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -519,7 +529,7 @@ fn same(one: &str, other: &str) -> bool {
 
 /// Not "nobody", and no reason to go on without it: somebody may be named in
 /// there.
-fn unknown_form<T>(correlation: &str) -> Result<T> {
+fn unknown_form<T>(correlation: &CorrelationId) -> Result<T> {
     Err(SpoError::UnknownAnswer {
         message: format!(
             "nothing was sent, because SharePoint's search for people answered in a form that \
@@ -528,10 +538,10 @@ fn unknown_form<T>(correlation: &str) -> Result<T> {
             if correlation.is_empty() {
                 String::new()
             } else {
-                format!(" (correlation id: {})", sanitize(correlation))
+                format!(" (correlation id: {})", sanitize(correlation.shown()))
             }
         ),
-        correlation_id: correlation.to_owned(),
+        correlation_id: correlation.clone(),
     })
 }
 
@@ -1196,9 +1206,13 @@ impl Ready {
             .to_owned(),
         );
         let mut warnings = Vec::new();
-        if let Some(claim) = access::EveryoneClaim::of_member(&wanted) {
+        // Everybody gains or loses what the group has: a person types the
+        // address of the site, and --yes needs the digest.
+        let everyone = access::EveryoneClaim::of_member(&wanted);
+        if let Some(claim) = everyone {
             let whom = claim.describe(&access::ClaimSettings::NOT_READ);
             warnings.push(format!("this login stands for {whom}"));
+            warnings.push(super::access_write::FOR_EVERYBODY.to_owned());
         }
         if !self.add && login.to_lowercase().ends_with(&own_ending(session)) {
             warnings.push("this is the account that you are signed in with".to_owned());
@@ -1260,6 +1274,10 @@ impl Ready {
                 .collect(),
             },
         )?;
+        let plan = match everyone {
+            Some(_) => plan.affects_everyone(&place.address(session.hosts()?)),
+            None => plan,
+        };
         let look = async |env: &mut Env| {
             let now = async {
                 let group = rest::group(

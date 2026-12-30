@@ -271,8 +271,9 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     for line in [
         "everyone in the organisation; whether guests are included depends on a tenant setting \
          that was not read (ShowEveryoneClaim)",
-        "everyone in the organisation, by the older claim \"All Users (windows)\"; whether guests \
-         are included depends on a tenant setting that was not read (ShowAllUsersClaim)",
+        "the older claim \"All Users (windows)\", which probably stands for everyone in the \
+         organisation (not confirmed); whether guests are included depends on a tenant setting \
+         that was not read (ShowAllUsersClaim)",
     ] {
         assert!(shown.contains(line), "{line}\n{shown}");
     }
