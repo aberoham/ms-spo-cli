@@ -28,9 +28,9 @@ Do those only when the person names the site or the setting: show them the `--dr
 | List files | `spo file list <target> [--recursive] --jsonl` |
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
 | Download | `spo file download <target> --out <path> --json`. A folder or a library: `--out <directory> --recursive --jsonl`. Exit code 4 means that files were left out: the outcome in the last line says which and why. It goes on after one file fails, but stops early, with one general reason, when the account is refused, the disk is full or the service fails three times in a row: the rest was then not tried |
-| See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
+| See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json`. A column can be filtered on in a long list when `indexed` is `true` or `key` is `true` (ID, for which `indexed` is `false`) |
 | Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
-| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json`, or `--jsonl` for a long list. If the outcome has `complete: null` and a note that begins `read in windows of ID`, the rows were not counted: do not call them all |
+| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json`, or `--jsonl` for a long list. With a filter, `outcome.read` says how the rows were read: `whole`, `windows of ID` or `windows of the column <name>`. If the outcome has `complete: null` and a note that begins `read in windows of`, the rows were not counted: do not call them all. If the error is `ListViewThreshold` and says that the column has an index, do not ask for an index: narrow the filter to a range on that column |
 | See what was deleted from a site | `spo recycle-bin list <site> [--stage 1\|2] --json` |
 | See who administers a site | `spo site admins <site> --json` |
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |

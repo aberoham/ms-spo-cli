@@ -504,7 +504,9 @@ Show the columns of a list, with the names that 'spo item list' takes.
 
 BUILT-IN says whether every list of that kind has the column. With --own the command leaves those out. SharePoint adds a few others by itself, which are shown, and so are columns of unknown origin. LOOKS IN is the list that a lookup column takes its values from, or its id if the title cannot be read.
 
-INDEXED says whether the column has an index, and 'unknown' when SharePoint does not say. It matters for 'spo item list --filter' on a list of more than 5,000 rows. With an index on the column, SharePoint can answer the filter itself, which is quick. It refuses a filter that would make it look through more than 5,000 rows, as one on a column without an index does there. spo then reads the list in windows of ID instead, each with the filter: one request or more for every 4,000 IDs.
+INDEXED says whether the column has an index, and 'unknown' when SharePoint does not say. For ID it says 'always': ID is the key of the list, and a filter on it can always use an index, although SharePoint itself answers 'false' for it. --json has what SharePoint said as 'indexed', and 'key', which is true for ID alone.
+
+INDEXED matters for 'spo item list --filter' on a list of more than 5,000 rows. SharePoint refuses a filter there that would make it look through more than 5,000 rows. A filter on a column without an index does that, and spo then reads the list in windows of ID instead, each with the filter: one request or more for every 4,000 IDs. With an index on the column, SharePoint answers the filter itself, which is quick, as long as the filter matches no more than 5,000 rows. If it matches more, SharePoint refuses it, and a range of IDs does not help. spo then reads a filter that is one range on a column of dates or numbers in windows of that column. For any other filter on such a column, narrow the filter.
 
 | Option | |
 |---|---|
@@ -532,7 +534,11 @@ Read the rows of a list or library, to the end. If the command cannot reach the 
 
 A list of any size is read, page by page. With --jsonl each row is printed as its page arrives, and the rows are never all in memory.
 
-SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at. 'spo list fields' shows under INDEXED which columns have an index.
+SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and reads the columns of the list to say which of those in the filter have an index. 'spo list fields' shows the same under INDEXED.
+
+A filter on a column that has an index is refused as well when it matches more than 5,000 rows, and a range of IDs does not change that. If no row has been printed, spo then reads in windows of that column, when the filter is one comparison with ge, gt, lt or le, or two of them joined by 'and', on one column of dates or numbers: Modified ge datetime'2026-01-31T00:00:00Z'. It cuts the range of the filter in two, and each window that SharePoint refuses in two again, down to one second or one whole number, and asks for at most 20,000 windows. No request is sent twice. If the smallest window is refused too, it prints what it has and exits 4. Any other filter on such a column has to be narrowed by hand.
+
+With a filter, --json and --jsonl say in outcome.read how the rows were read: 'whole', 'windows of ID' or 'windows of the column NAME'. --verbose says it on stderr.
 
 Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
 

@@ -15,6 +15,25 @@
 - `access outside` and `link list` say in their notes that `spo link made` shows when the links were made and by whom, and
   `spo access --help` lists it.
 - With `--wrap-untrusted`, `linkKind` is marked too.
+- **`item list --filter` no longer advises an index for a column that has one.** On a long list, a filter on
+  `Modified`, which had an index, matched more than 5,000 rows: SharePoint refused it whole and within every window
+  of IDs, and `spo` said to give `Modified` an index. When the smallest window of IDs is refused, `spo` now reads the
+  columns of the list, once, and says what they say: a column with an index needs a narrower filter, one without
+  needs an index, and one that SharePoint says nothing about gets "if it has none". The line printed when the
+  windows of ID start says "if it has none" too, because nothing is known then.
+- A filter that is one comparison with `ge`, `gt`, `lt` or `le`, or two of them joined by `and`, on one indexed
+  column of dates or numbers is then read in windows of that column, if no row was printed yet. The range of the
+  filter is cut in two, and each window that SharePoint refuses in two again, down to one second or one whole
+  number, with at most 20,000 windows; no request is sent twice. If the smallest window is refused, the read ends
+  with exit 4 and what was read. A row that comes in two windows is printed once and is a reason for exit 4. That
+  SharePoint answers such a window is an assumption, not yet seen on a tenant; every other filter is left as it is.
+- With `--filter`, `outcome.read` of `item list --json` and `--jsonl` says how the rows were read: `whole`,
+  `windows of ID` or `windows of the column <name>`. `--verbose` says it on stderr.
+- `list fields` shows `always` under INDEXED for `ID`, where it said `no`: SharePoint answers `false` for it, though
+  a filter on ID can always use an index. `--json` keeps `indexed` as SharePoint sent it and has a new `key`, which
+  is `true` for `ID` alone. The help says what INDEXED means for a filter on a long list.
+- The general text of `ListViewThreshold` says that a filter has to match no more than 5,000 rows on an indexed
+  column or on ID, where it said only to filter on one.
 
 - **Recorded as a person:** the five removals that waited for a signed build. A tenant administrator gets the same answers as an app
   when the member, the administrator or the permission that was removed is asked for, and a site that the administrator may not
