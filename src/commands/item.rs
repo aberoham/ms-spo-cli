@@ -437,9 +437,10 @@ impl Rows {
             (note, windows.whole)
         });
         let windows = by_column.or(by_id);
-        // Which way the filter was answered. That SharePoint answers a
-        // window of either kind is an Assumption, so the output says which
-        // it was.
+        // Which way the filter was answered. Windows of ID
+        // and of a column of dates were answered on one list (Observed); of
+        // a column of numbers it is an Assumption. The output says which it
+        // was.
         let way = self.filter.as_ref().map(|_| match &read.column {
             Some(windows) => format!("windows of the column {}", windows.column),
             None if read.windows.is_some() => "windows of ID".to_owned(),

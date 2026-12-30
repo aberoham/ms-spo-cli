@@ -29,15 +29,16 @@ use crate::surface::rest;
 
 /// What `item list` needs, because that is how the rows were first read: by
 /// an administrator of the site, and since then by an app with full control
-/// (both Observed). Whether SharePoint shows them to a member of the site is
-/// not known: `refused` says so on a 403, and `doctor` says `unknown` for a
-/// sign-in that does not have full control of the site.
+/// and, on one site, by a member (all Observed). One member does not show
+/// that every member may, and a visitor was not tried: `refused` says so on a
+/// 403, and `doctor` says `unknown` for a sign-in that does not have full
+/// control of the site.
 pub const NEED: Need = super::list::need("link made");
 
 /// What `doctor` says of a sign-in that can read the site and does not have
 /// full control of it.
-pub const WHO_HAS_READ_IT: &str = "an administrator of a site and an app with full control have \
-read the site's list of users and groups; whether a member or a visitor may is not known";
+pub const WHO_HAS_READ_IT: &str = "an administrator of a site, an app with full control and, on one \
+site, a member have read the site's list of users and groups; whether every member or a visitor may is not known";
 
 pub const ABOUT: &str = "\
 Show when each sharing link of a site was made and by whom, as far as the \
@@ -72,9 +73,9 @@ link, and a second if it is not a file, because the list does not hold \
 paths. An item that is not found as a file or folder of the site that you \
 named is deleted, in a subsite, in the recycle bin or hidden from you.
 
-Who may run it: an administrator of the site has read this list, and an app \
-with full control. Whether SharePoint shows it to a member or a visitor is not \
-known, and 'spo doctor --site' says 'unknown' for such a sign-in.";
+Who may run it: an administrator of the site has read this list, an app with \
+full control and, on one site, a member. Whether SharePoint shows it to every \
+member or to a visitor is not known, and 'spo doctor --site' says 'unknown' for such a sign-in.";
 
 #[derive(Debug, Clone, Args)]
 pub struct MadeArgs {
@@ -107,9 +108,9 @@ impl MadeArgs {
 
 /// What every row of the list has that names a link's group.
 const FILTER: &str = "startswith(Title,'SharingLinks.')";
-/// The author's name was read so (Observed). The login name and the address
-/// are asked for in the way of a person column in any list (Assumption for
-/// this list).
+/// The author's name was read so, and an app got the login name and the
+/// address too (Observed). A person's request for them was accepted; what came
+/// in that answer was not noted.
 const WHOLE_AUTHOR: &[&str] = &[
     "Title",
     "Created",
@@ -306,8 +307,8 @@ fn refused(error: SpoError) -> SpoError {
     }
     error.context(
         "SharePoint did not show the site's list of users and groups, which holds the links' \
-         groups. An administrator of the site has read it, and an app with full control; whether \
-         a member or a visitor of a site may is not known. Ask an owner or administrator of the site to run this command, \
+         groups. An administrator of a site has read it, an app with full control and, on one \
+         site, a member; whether every member or a visitor may is not known. Ask an owner or administrator of the site to run this command, \
          or to add you as an administrator of the site",
     )
 }

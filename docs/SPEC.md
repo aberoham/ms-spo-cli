@@ -4,7 +4,7 @@ Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and
 commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
-Administrator. `link made`, added after them, has worked there as an app with full control; a member, a subsite and a long list are not tried. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
+Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
 `docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
 
 This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
@@ -641,16 +641,16 @@ for almost four years (m365#7552).
 - `item list` reads rows in pages of 500 and follows SharePoint's link to the next page; a page that is
   too large is read again in pages of 100, then 10. With `--jsonl` each page is printed as it arrives, and
   a page that is too large after rows were printed ends the read with exit 4. Without a filter the links
-  are followed to the end. That such a read is not refused past 5,000 rows is Community, not Observed
-  through `item list`. If it is refused, that is an error, and the request is not sent again.
+  are followed to the end. That such a read is not refused past 5,000 rows is Community, and Observed
+  through `item list` on one list. If it is refused, that is an error, and the request is not sent again.
 - A `--filter` that SharePoint refuses with the threshold error (Observed) is sent once and not again
   (R-15). `spo` then asks for the newest row and reads the list in windows of 4,000 IDs, the range of IDs
-  first and the filter after it. A window that is refused is halved, down to 500 IDs; after that the
-  read ends, with the IDs that were not read and the columns to index. Such a read is never called
-  complete: `complete` is `null` when every window answered, and a window that fails gives exit 4. **That
-  SharePoint answers such a window is an Assumption.** It has not been tried on a tenant, and
-  `docs/api-notes.md` ("Long lists, and a filter past the threshold") has the commands that would show it.
-  A window of IDs has since been answered for a filter on a column without an index (Observed, one list).
+  first and the filter after it. A window that is refused is halved, down to 500 IDs. If that is refused too, the rows
+  are read in windows of an indexed column where the next points allow it; otherwise the read ends, with what
+  to do about the filter and, if rows were given out before, the IDs that were not read. Such a read is never called
+  complete: `complete` is `null` when every window answered, and a window that fails gives exit 4.
+  SharePoint answers such a window for a filter on a column without an index (Observed, one list);
+  `docs/api-notes.md` ("Long lists, and a filter past the threshold") has what is still assumed.
 - A filter on a column **with** an index that matches more rows than the threshold is refused whole and within
   every window of IDs (Observed, one list, one sign-in). When the smallest window of IDs is refused, `spo` reads
   the columns of the list once, with the request of `list fields`. The message then goes by them: it advises an
@@ -666,10 +666,10 @@ for almost four years (m365#7552).
   comes in two windows is given out once and is a reason; a row without an id that a row can have ends the
   read with a reason. A number of more than 15 digits, and a range that is empty or has no cut in it, are
   declined. Such a read is never called complete. Every other
-  filter is declined and not rewritten. **That SharePoint answers such a window is an Assumption**, derived from
-  one list; `outcome.read` (`whole`, `windows of ID`, `windows of the column <name>`) and `--verbose` show which
+  filter is declined and not rewritten. SharePoint answers such windows of a column of
+  dates, and together they gave the rows of a read without a filter, none of them in two windows (Observed, one list); a column of numbers has not been tried. `outcome.read` (`whole`, `windows of ID`, `windows of the column <name>`) and `--verbose` show which
   way a read went. `docs/api-notes.md` ("A filter on a column with an index") has the reasoning for the borders
-  and the commands that would show it.
+  and the commands to see it.
 - `list fields` shows `always` under INDEXED for `ID`, for which SharePoint says `Indexed: false` although a
   filter on it can always use an index. `--json` keeps `indexed` as it was sent and adds `key`.
 
@@ -1369,7 +1369,7 @@ v1.0 they should replace `-admin` routes.
 | 9.2 | Every rule's test in `tests/regressions.rs` | Some are beside their commands. The table says where |
 | 10 | Persona suites: six identities against one site | One sign-in a test, and recordings of several kinds of account |
 | 4.8 | A list stops after 500 pages | The rows of a list are read up to the largest list that SharePoint allows |
-| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and one range on an indexed column of dates or numbers in windows of that column when those are refused. Neither is called complete. Windows of ID were answered on one list; windows of a column have not been tried on a tenant |
+| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and one range on an indexed column of dates or numbers in windows of that column when those are refused. Neither is called complete. Windows of ID were answered on one list; windows of a column of dates on one list too; a column of numbers has not been tried |
 | 3.5 | A refused address is reported with its first refusal | Three 404s from SharePoint for the path make it "missing or hidden" |
 | 3.5 | One file a download | `file download --recursive` |
 
@@ -1383,8 +1383,8 @@ A row marked ⚙ is being built on the branch it names: when that branch is merg
 sentence that points here is put right.
 
 Built since this section was first written, and so no longer here: `item list --jsonl`; a filter past
-the list-view threshold, read in windows of ID, with the columns to index named when that fails too (an
-Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
+the list-view threshold, read in windows of ID, with the columns to index named when that fails too (Observed
+on one list, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
 R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
 characters in every CSOM request; `file download --recursive`, which was never promised; the field
 `correlationId` of an error in JSON (section 4.6); a type for the claims that stand for everybody, which
@@ -1395,7 +1395,8 @@ an app, and five asked as a person. `AWAITED` in `tests/recordings.rs` is for a 
 recording has yet; it is empty. Built as well, and never promised here: `link made`, a report of when the sharing links
 of a site were made and by whom, read from what the site's list of users and groups records for the group of each link.
 That this is the date and the maker of the link is Derived. The route and its fields are Observed for an app with full
-control; who else may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
+control. An administrator and, on one site, a member were answered too; whether all the fields came for them was not
+noted, and whether a visitor may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
 Also built, and never promised: `admin site set` sets four of a site's settings for sharing links, with
 `--default-link-type`, `--default-link-permission`, `--default-link-existing-access` and `--company-wide-links`
 (Observed for an app, Q30 in `docs/api-notes.md`).

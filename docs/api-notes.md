@@ -363,16 +363,16 @@ verified. `file list` gave every entry. A small upload through REST, `…/Files/
 
 ### Long lists, and a filter past the threshold
 
-How `item list` reads a list of any size. Nothing here has been tried on a tenant yet, except what is marked Observed.
+How `item list` reads a list of any size. What has been seen on a tenant is marked Observed; nothing else here has been tried on one.
 
 | Claim | Label |
 |---|---|
 | `/items` pages with `odata.nextLink`, and the link is `…/items?%24skiptoken=Paged%3dTRUE%26p_ID%3d<id of the last row>&%24top=<n>` | Observed |
 | A filter on a column without an index, in a list past the threshold, answers 500 with `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` | Observed |
 | `/items` without `$filter` and `$orderby` sends the rows in the order of their ids | Community (the form of the link says the same) |
-| That read is not refused past 5,000 rows, as far as the list goes | Community: PnP's `getAll` and office365-rest-python-client's `get_all` read large lists this way. Not Observed through `item list`; the library of 5,150 files above was read through Graph |
+| That read is not refused past 5,000 rows, as far as the list goes | Community: PnP's `getAll` and office365-rest-python-client's `get_all` read large lists this way. Observed through `item list`, on one list far past the threshold, as a person |
 | A list or library holds at most 30 million items | Docs (SharePoint limits) |
-| `$select=Id&$orderby=ID desc&$top=1` gives the newest row and is not refused past the threshold, because ID has an index | Assumption |
+| `$select=Id&$orderby=ID desc&$top=1` gives the newest row and is not refused past the threshold | Observed on one list: a read in windows of ID asks this first, and such a read worked there. That the index on ID is the reason is Derived |
 | `$filter=(ID ge a and ID lt b) and (<filter>)`, with at most 4,000 ids from `a` to `b`, is not refused, whatever columns `<filter>` looks at | Observed on one list for a filter on a column without an index. Not so for a column with an index: there it was refused down to 500 ids ("A filter on a column with an index", below) |
 | The threshold refuses a query that looks through more than 5,000 rows, so that one over exactly 5,000 passes | Docs for the number; on which side 5,000 itself falls is an Assumption, and the reason that a window is 4,000 |
 | A link to the next page of a window keeps its `$filter` | Derived from what is Observed of a filter without windows |
@@ -389,18 +389,21 @@ What `spo` does with them:
 - **With a filter** the request is sent once. On the threshold error it is not sent again. `spo` asks for the
   newest row, and then for each window of 4,000 ids from 1 to that row, the range of ids first and the filter
   after it in brackets. A window that gets the threshold error is followed by one of half as many ids, down to
-  500, so that no request is sent twice. If a window of 500 ids or fewer is refused, the read ends there.
+  500, so that no request is sent twice. If a window of 500 ids or fewer is refused, no further window of ID is asked for.
   A newest row that is not one row with an id of at most 2,147,483,647 is a failure, and no window is read.
 - **Either answer is accepted.** If the windows work, the outcome has `complete: null`, `read: "windows of ID"` and a
-  note that begins `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, the
-  error or the reason for exit 4 says `SharePoint refused the filter even within 500 IDs` and names the ids that were
-  not read. The columns of the list are then read, once, and the advice goes by them: an index is advised only for a
+  note that begins `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, and
+  the filter is not one that is read in windows of an indexed column instead ("A filter on a column with an index",
+  below, which also has what is said when those are refused), the error or the reason for exit 4 says `SharePoint refused the filter even within 500 IDs`, or fewer if the last window was
+  shorter, and the reason for exit 4 names the ids that were not read. The columns of the list are then read, once, and the advice goes by them: an index is advised only for a
   column that is not known to have one ("A filter on a column with an index", below). A row from outside its window
   ends the read with a reason too; it is not printed, and no later page is asked for.
 - A read in windows is never called complete. Every window ended, and no row can be in two windows or between
-  two; but nobody has seen SharePoint answer such a window, and nothing counts the rows that match a filter.
+  two; but nothing counts the rows that match a filter. In one read with a filter on `Created`, which had no index,
+  the number of rows agreed with a read of the whole list (Observed, 0.1.0-rc.24 as a person, one list, 30 December
+  2026).
 
-To turn the Assumptions into Observed, in a list of more than 5,000 rows with a column `Status` that has no
+To see the Assumptions that are left, in a list of more than 5,000 rows with a column `Status` that has no
 index, on a tenant made for tests:
 
 ```
@@ -416,7 +419,8 @@ would show on which side the line is.
 
 ### A filter on a column with an index
 
-Observed on one long list, with one sign-in, as a person, on 30 December 2026:
+Observed on one long list, with one sign-in, as a person, on 30 December 2026, first without windows of a column and then with
+them, by 0.1.0-rc.24:
 
 | Claim | Label |
 |---|---|
@@ -425,11 +429,12 @@ Observed on one long list, with one sign-in, as a person, on 30 December 2026:
 | So did `(ID ge 1 and ID lt b) and (Modified ge datetime'…')` for `b` of 4001, 2001, 1001 and 501 | Observed |
 | A filter of the same kind on `Created` was answered in windows of ID | Observed |
 | A filter on `Modified` that matched few rows or none was answered at once | Observed |
-| With an index on the column of the filter, SharePoint goes by that index and not by the one on ID, so that a range of IDs does not make it look through fewer rows; what counts is how many rows the comparison on that column matches | Derived from the four lines above. Not proven: one list, one column |
-| `COLUMN ge a and COLUMN lt b` on such a column is answered when fewer rows than the threshold lie between `a` and `b`, although more lie above `a` | Assumption. Docs ("Use filtering to modify a SharePoint view", read 30 December 2026): "The first column of the filter should return fewer items than the List View Threshold", and further indexes are not used. They do not say whether two comparisons on that first column count together |
-| `COLUMN lt m` holds for exactly the rows with a value for which `COLUMN ge m` does not, for the same `m` | Assumption. It is what makes two windows that meet at `m` hold each row once, also if SharePoint compares a date by its day alone |
+| With an index on the column of the filter, SharePoint goes by that index and not by the one on ID, so that a range of IDs does not make it look through fewer rows; what counts is how many rows the comparison on that column matches | Derived from the four lines above, and in keeping with the windows of the column in the next line. One list, one column |
+| `COLUMN ge a and COLUMN lt b` on such a column is answered when fewer rows than the threshold lie between `a` and `b`, although more lie above `a` | Observed for `Modified`: the broad filter was refused, so were windows that were still too wide, and the narrower ones answered 200. That it is the number of rows that decides is Derived. Docs ("Use filtering to modify a SharePoint view", read 30 December 2026): "The first column of the filter should return fewer items than the List View Threshold", and further indexes are not used. They do not say whether two comparisons on that first column count together |
+| `COLUMN lt m` holds for exactly the rows with a value for which `COLUMN ge m` does not, for the same `m` | Observed in effect, for dates, in one read: the windows together gave the rows of a read without a filter, and the read ended with exit 0, which it does not when a row comes in two windows. An Assumption for numbers. It is what makes two windows that meet at `m` hold each row once, also if SharePoint compares a date by its day alone |
 | A comparison does not match a row with no value in the column; if it does, the outermost windows match it as the filter does | Assumption, and either answer gives the rows of the filter |
 | A link to the next page of such a window keeps its `$filter` | Derived, as for windows of ID |
+| A filter on `Modified` can disagree with the `Modified` that the row shows: one row shown with a date before `d` matched `Modified ge d` | Observed for one row, three times. The cause is not known. `spo` gives out what SharePoint matched and does not compare it with the date shown |
 
 What `spo` does with them:
 
@@ -472,7 +477,7 @@ What `spo` does with them:
   same and that the filter most likely matches more rows than the threshold allows, and never advises an index
   for it. How many rows match is not known: nothing counts them.
 
-To turn the Derived and the Assumptions into Observed, on a tenant made for tests, in a list of more than 5,000 rows
+To see it again, or on a column of numbers, which has not been tried, on a tenant made for tests, in a list of more than 5,000 rows
 with an index on `Modified`:
 
 ```
@@ -648,10 +653,11 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   came, so `makerFields` was `name, login name and address`. For links that a person had made, the maker was
   that person, and `namesAPerson` was `true`. The kinds seen there were `OrganizationEdit` and `Flexible`.
 - `Author/Name` is the login name of the maker and `Author/EMail` their address (Observed for an app, as
-  above; an Assumption still for a person's sign-in). If SharePoint refuses them with 400 and no code that
+  above). A request for them by a person was accepted too (Observed, 0.1.0-rc.24, 30 December 2026:
+  `makerFields` was the same); that both came in that answer was not noted. If SharePoint refuses them with 400 and no code that
   tells, `spo` asks once more with `Author/Title` alone, which is another request and was seen to work with
   `item list`. `makerFields` in `--json` says which was answered.
-- Not tried yet: a member and a visitor of a site, a subsite, a list over the threshold, and a link to a
+- Not tried yet: a visitor of a site, a subsite, a list over the threshold, and a link to a
   later page.
 - Community: the system's account has the login name `SHAREPOINT\system`, and an app's begins with
   `i:0i.t|`. With a login name, `madeBy.namesAPerson` is `false` for these two, `true` for a login name with
@@ -668,10 +674,11 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `GetFolderById` take, and both answer 404 for an id that the web does not have. Whether they find an item
   in a subsite, when asked at the site above it, is not known. `pathState` says what came: `found`, `not
   found or hidden`, or `not read` with a reason.
-- Who may read the list: an administrator of the site did, and an app with full control (both Observed).
+- Who may read the list: an administrator of the site did, an app with full control, and on one site an ordinary
+  member who is no administrator of it (all Observed).
   `doctor --site` says `have` for `link made` only when the sign-in has full control of the site, and
-  `unknown` for one that can merely read it. Whether a member or a visitor may is
-  not known; SharePoint has a right named "Browse User Information" (Docs), which the usual
+  `unknown` for one that can merely read it: one member on one site does not show that every member may.
+  Whether a visitor may is not known; SharePoint has a right named "Browse User Information" (Docs), which the usual
   levels hold; that it is what decides here was not checked. A 403 says what is known.
 - A row whose title begins with `SharingLinks.` and is not in the form above is shown with its title, and
   counted in a reason. A SharePoint group that somebody named in the exact form cannot be told from the
@@ -748,6 +755,8 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   - The address of a mail-enabled security group: the search resolved it and gave `EntityType` `FormsRole`, with
     no `PrincipalType` in `EntityData`. 0.1.0-rc.22 refused it as "not a user but: FormsRole", which is right
     and read badly. What the login name (`Key`) was in that answer was not noted.
+    0.1.0-rc.24 refuses the same kind of group as "not a user but a security group", with the code `NotAPerson`; an
+    address that nobody has gets `PersonNotFound` (Observed at work, in dry runs, 30 December 2026).
 - Not yet seen: a person without rights on the site, an app for selected sites that asks the search, and how a
   security group without mail, a Microsoft 365 group and a SharePoint group look in the search. The words
   `SecGroup`, `SPGroup`, `SecurityGroup`, `SharePointGroup` and `DistributionList` for them are Community.
@@ -981,7 +990,7 @@ sources before you plan a live test.
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
 | Who is in a group of the directory, through Graph | `GroupMember.ReadBasic.All`, and `User.Read.All` for who is a guest and whose account is enabled. The owners: `GroupMember.Read.All` | Docs. Observed for an app with the application permissions `GroupMember.Read.All` and `User.Read.All`, members only. Observed for a person with the delegated `GroupMember.ReadBasic.All` and `User.Read.All`: the members and the owners of a Microsoft 365 group were read, the owners without `GroupMember.Read.All`; the group's own name and `visibility` came as `null` (one tenant, one sign-in). [Above](#who-is-in-a-group-of-the-directory) |
 | The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
-| The rows of the site's list of users and groups, for `link made` | `AllSites.Read` is an Assumption | Read by a site administrator with `item list`, which asks for no more, and by an app with full control (both Observed). The level of the administrator's sign-in was not noted, and whether a member of the site may read the list is not known |
+| The rows of the site's list of users and groups, for `link made` | `AllSites.Read` is an Assumption | Read by a site administrator with `item list`, which asks for no more, by an app with full control, and on one site by a member who is no administrator of it (all Observed). The scopes of the people's sign-ins were not noted, and whether a visitor of the site may read the list is not known |
 | Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore. To empty it: `AllSites.Write` is an Assumption | The Python client (Community). `spo` also looks through Graph at the place that the item had |
 | A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
 | The libraries of a site whose id is known, and what is in them, through Graph | `Files.Read.All` | Docs |

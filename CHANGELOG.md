@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `spo link made` and `spo doctor --site` say that a member of a site, who is no administrator of it, has read the list of
+  users and groups that `link made` uses. That was seen on one site, so `doctor` still says `unknown` for a sign-in
+  without full control of the site.
+
 ## v0.1.0-rc.24 - 2026-12-30
 
 - **`spo link made <site>` shows when each sharing link of a site was made, and by whom,** as far as the site tells. SharePoint

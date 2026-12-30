@@ -907,7 +907,7 @@ The rows are read in one request for each 500, and nothing counts them, so the c
 
 --with-paths asks where each item is: one request for each item that has a link, and a second if it is not a file, because the list does not hold paths. An item that is not found as a file or folder of the site that you named is deleted, in a subsite, in the recycle bin or hidden from you.
 
-Who may run it: an administrator of the site has read this list, and an app with full control. Whether SharePoint shows it to a member or a visitor is not known, and 'spo doctor --site' says 'unknown' for such a sign-in.
+Who may run it: an administrator of the site has read this list, an app with full control and, on one site, a member. Whether SharePoint shows it to every member or to a visitor is not known, and 'spo doctor --site' says 'unknown' for such a sign-in.
 
 | Option | |
 |---|---|

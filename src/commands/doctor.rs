@@ -524,7 +524,8 @@ struct SiteStatus {
     /// Whether it may change who has access, and the site itself.
     controls: Option<bool>,
     /// Whether the mask has full control and may browse the site's users:
-    /// what the two had who were seen to read the list of users and groups.
+    /// what an administrator and an app had who read the list of users and
+    /// groups. A member read it too, on one site, which is not enough for `have`.
     lists_users: Option<bool>,
 }
 
