@@ -23,7 +23,8 @@
 - An entry of a list that holds a collection of its own, such as the roles of somebody or what was given on a row, can
   say that the collection was cut short. Every list now notices that and exits 4, `access restore-inheritance` and the
   other writes that need a whole list send nothing, and the link to the rest is not followed.
-- When the pages of a list give different counts, the highest one is compared, not the first.
+- When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
+  only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

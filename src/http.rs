@@ -473,6 +473,10 @@ impl Transport {
         let mut odd = 0;
         let mut cut = 0;
         let mut total = None;
+        // What each entry hashes to, kept only when the first page brought a
+        // count: a count is compared with the entries that differ, and a long
+        // list without one costs no memory for it.
+        let mut distinct: Option<HashSet<u64>> = None;
         let mut url = own.clone();
         let mut kept = 0;
         for page in 0..most {
@@ -513,6 +517,12 @@ impl Transport {
             // A number that falls on the way does not say that nothing was
             // lost, so the highest one counts.
             total = total.max(counted(&body));
+            if page == 0 && total.is_some() {
+                distinct = Some(HashSet::new());
+            }
+            if let Some(distinct) = distinct.as_mut() {
+                distinct.extend(items.iter().map(fingerprint));
+            }
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
@@ -531,7 +541,18 @@ impl Transport {
                 return Ok(listing);
             }
             let Some(next) = next else {
-                listing.counted = total.is_some();
+                // An entry that came twice may stand where another should
+                // be, so a count that is reached with it proves nothing. Nor
+                // does one that came after entries that were not looked at.
+                let twice = distinct.as_ref().map(|distinct| kept - distinct.len());
+                listing.counted = total.is_some() && twice == Some(0);
+                if let (Some(total), Some(twice @ 1..)) = (total, twice) {
+                    let line = format!(
+                        "the server sent {twice} entries twice, so its count of {total} does \
+                         not show that the list is whole"
+                    );
+                    self.log(&mut *log, &line);
+                }
                 listing.stopped = unreadable(odd, cut).or_else(|| {
                     total
                         .filter(|total| *total > sent as u64)
@@ -1983,6 +2004,25 @@ fn counted(body: &Value) -> Option<u64> {
     count
         .as_u64()
         .or_else(|| count.as_str().and_then(|text| text.parse().ok()))
+}
+
+/// A number for an entry as it was sent, to tell whether one came twice.
+fn fingerprint(entry: &Value) -> u64 {
+    use std::hash::Hasher;
+    struct Into(std::collections::hash_map::DefaultHasher);
+    impl std::io::Write for Into {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.write(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut hasher = Into(std::collections::hash_map::DefaultHasher::new());
+    // Writing into a hasher cannot fail.
+    let _ = serde_json::to_writer(&mut hasher, entry);
+    hasher.0.finish()
 }
 
 /// Whether something inside an entry says itself that it was cut short: a

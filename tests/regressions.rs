@@ -1786,6 +1786,38 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
     assert_eq!(run.json()["outcome"]["complete"], false);
     let reasons = run.json()["outcome"]["reasons"].to_string();
     assert!(reasons.contains("counts 3 entries and sent 2"), "{reasons}");
+    // And so is an earlier page that counted more than the last.
+    let harness = Harness::signed_in(Access::Read).await;
+    let first = json!({"@odata.count": 3, "value": [{"id": "S"}], "@odata.nextLink": link});
+    harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
+    let second = json!({"@odata.count": 2, "value": [{"id": "T"}]});
+    harness.json(GRAPH, next, second).await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(4);
+    assert_eq!(run.json()["outcome"]["complete"], false);
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("counts 3 entries and sent 2"), "{reasons}");
+
+    // The same entry on two pages reaches the count, and one that should be
+    // there may be missing: the count shows nothing, and nothing is known
+    // to be lost.
+    for (last, complete) in [("S", Value::Null), ("T", json!(true))] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let first = json!({"@odata.count": 2, "value": [{"id": "S"}], "@odata.nextLink": link});
+        harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
+        let second = json!({"@odata.count": 2, "value": [{"id": last}]});
+        harness.json(GRAPH, next, second).await;
+        let args = ["site", "list", "--json", "--verbose"];
+        let run = harness.run(&args).await.expect(0);
+        let answer = run.json();
+        // The repeat is not dropped.
+        assert_eq!(answer["count"], 2);
+        assert_eq!(answer["outcome"].get("complete"), Some(&complete), "{last}");
+        let said = run.stderr().contains("sent 1 entries twice");
+        assert_eq!(said, last == "S", "{}", run.stderr());
+        if last == "S" {
+            assert_no_total(&answer, "Microsoft Graph");
+        }
+    }
     // An entry that could not be read is not hidden by --limit.
     let harness = Harness::signed_in(Access::Read).await;
     harness
