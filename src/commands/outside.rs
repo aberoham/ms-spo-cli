@@ -561,6 +561,8 @@ impl Search<'_> {
             .collect();
         // By `Flexible::key`. `None` if Graph said nothing of use.
         let mut scopes: BTreeMap<String, Option<String>> = BTreeMap::new();
+        // Below which folder each was when Graph said that it is the folder's.
+        let mut below: BTreeMap<String, Vec<&str>> = BTreeMap::new();
         let mut why: BTreeMap<usize, String> = BTreeMap::new();
         // Until something else than a refusal comes.
         let (mut only_refused, mut refused) = (true, 0);
@@ -572,7 +574,9 @@ impl Search<'_> {
             // A link without an id cannot be found in any answer.
             let open: Vec<(String, String)> = flexible
                 .iter()
-                .filter(|one| one.place == *place && !scopes.contains_key(&one.key()))
+                .filter(|one| {
+                    one.place == *place && !matches!(scopes.get(&one.key()), Some(Some(_)))
+                })
                 .filter_map(|one| Some((one.key(), one.link.as_ref()?.to_lowercase())))
                 .collect();
             if open.is_empty() {
@@ -617,15 +621,20 @@ impl Search<'_> {
                     // Graph goes on naming a link that has expired (Observed).
                     let now = env.clock.now();
                     for (key, id) in open {
-                        let mut said = links
-                            .iter()
-                            .filter(|link| {
-                                link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
-                            })
-                            .map(|link| match has_passed(link.expires.as_deref(), now) {
+                        let own_link = |link: &&Link| {
+                            link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
+                        };
+                        let mut all = links.iter().filter(own_link).peekable();
+                        if all.peek().is_some() && all.all(|link| link.from_above) {
+                            let path = own.path.as_deref().unwrap_or_default();
+                            below.entry(key.clone()).or_default().push(path);
+                        }
+                        let mut said = links.iter().filter(own_link).map(|link| {
+                            match has_passed(link.expires.as_deref(), now) {
                                 true => Some(ENDED.to_owned()),
                                 false => link.scope.clone(),
-                            });
+                            }
+                        });
                         if let Some(first) = said.next() {
                             // Two that differ leave it unknown.
                             let same = said.all(|other| other == first);
@@ -742,8 +751,17 @@ impl Search<'_> {
                 known.link = Some(link);
                 continue;
             }
+            // It is a folder's own where the others are below it.
+            let path = places[one.place].path.as_deref().unwrap_or_default();
+            let from_above = below.get(&one.key()).is_some_and(|all| {
+                !all.iter().any(|other| {
+                    other
+                        .strip_prefix(path)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                })
+            });
             self.openings.push(Opening {
-                from_above: false,
+                from_above,
                 who: one.group,
                 audience,
                 roles: one.roles,

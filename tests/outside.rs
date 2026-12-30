@@ -1289,6 +1289,33 @@ async fn what_graph_says_later_and_of_the_past_is_used() {
     assert_eq!(left[0]["linkId"], link_id(1));
 }
 
+/// A file can keep the group of a folder's link. The link is marked where
+/// Graph says so, and on the next file with that group, which is not asked
+/// about. And an answer that says nothing does not hide the next one.
+#[tokio::test]
+async fn the_link_of_a_folder_is_marked_also_when_a_file_has_its_group() {
+    let harness = flexible([&[1, 2], &[1, 2], &[1]]).await;
+    let mut from_above = scope(&link_id(1), "organization");
+    from_above["inheritedFrom"] = json!({"id": "F"});
+    let silent = json!({"id": link_id(2), "link": {"type": "view"}});
+    let first = values(&[from_above, silent]);
+    harness.json(GRAPH, &links_of(2), first).await;
+    let second = values(&[scope(&link_id(2), "organization")]);
+    harness.json(GRAPH, &links_of(3), second).await;
+    let answer = harness.run(WHOLE).await.expect(0).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let marked = |link: u32| -> Vec<&Value> {
+        let mut all: Vec<&Value> = access
+            .iter()
+            .filter(|one| one["linkId"] == link_id(link))
+            .collect();
+        all.dedup();
+        all.iter().map(|one| &one["fromAbove"]).collect()
+    };
+    assert_eq!(marked(1), [true, true, true], "{answer:#}");
+    assert_eq!(marked(2), [&Value::Null, &Value::Null], "{answer:#}");
+}
+
 /// What Graph says of a link without a group is not taken for more than it
 /// is: two answers that differ, or a word that nobody knows, stay unknown.
 #[tokio::test]
