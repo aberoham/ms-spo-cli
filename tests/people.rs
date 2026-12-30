@@ -521,27 +521,29 @@ async fn somebody_whom_the_site_does_not_know_is_found_by_the_search() {
 async fn the_number_in_the_answer_has_to_be_the_one_in_the_group() {
     let alex = "i:0#.f|membership|alex@contoso.example";
     let typed = "alex@contoso.example";
-    let harness = ready().await;
-    harness.on(TENANT, &by_login(typed), list(&[])).await;
-    harness.on(TENANT, &by_email(typed), list(&[])).await;
-    let found = entry(alex, "Alex Wilber", "", true, &[]);
-    search(&harness, typed, in_text(&found)).await;
-    harness.first(TENANT, &members(), 2, list(&[])).await;
-    let there = person(99, "Alex Wilber", alex, "");
-    harness.on(TENANT, &members(), list(&[there])).await;
-    let body = json!({ "LoginName": alex });
-    let said = person(31, "Alex Wilber", alex, "");
-    harness
-        .on_write(TENANT, &write(), &body, json_response(201, said))
-        .await;
-    let value = harness.run(&add(typed)).await.expect(4).json();
-    assert_eq!(value["results"]["check"], "different");
-    let reason = value["outcome"]["reasons"].to_string();
-    assert!(
-        reason.contains("in the group has the number 99, and not 31"),
-        "{reason}"
-    );
-    assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+    // The answer may give the number without the login name.
+    for said in [person(31, "Alex Wilber", alex, ""), json!({ "Id": 31 })] {
+        let harness = ready().await;
+        harness.on(TENANT, &by_login(typed), list(&[])).await;
+        harness.on(TENANT, &by_email(typed), list(&[])).await;
+        let found = entry(alex, "Alex Wilber", "", true, &[]);
+        search(&harness, typed, in_text(&found)).await;
+        harness.first(TENANT, &members(), 2, list(&[])).await;
+        let there = person(99, "Alex Wilber", alex, "");
+        harness.on(TENANT, &members(), list(&[there])).await;
+        let body = json!({ "LoginName": alex });
+        harness
+            .on_write(TENANT, &write(), &body, json_response(201, said))
+            .await;
+        let value = harness.run(&add(typed)).await.expect(4).json();
+        assert_eq!(value["results"]["check"], "different");
+        let reason = value["outcome"]["reasons"].to_string();
+        assert!(
+            reason.contains("in the group has the number 99, and not 31"),
+            "{reason}"
+        );
+        assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+    }
 }
 
 /// Every answer of the search that does not name one user stops the command.

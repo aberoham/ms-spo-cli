@@ -1351,7 +1351,13 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
                 // answer, so the plan had none to compare: the group has to
                 // show the same one.
                 if said.id.is_some() {
-                    if let Some(why) = says_otherwise(&said, members, "in the group") {
+                    // The login name is the planned one, also when the answer
+                    // gives a number alone.
+                    let added = Member {
+                        id: said.id,
+                        ..wanted.clone()
+                    };
+                    if let Some(why) = says_otherwise(&added, members, "in the group") {
                         return Check::Different(format!(
                             "{sent} and named whom it added, but {why}. Look at the group with \
                              'spo group members'"
