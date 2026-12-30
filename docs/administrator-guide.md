@@ -1,6 +1,6 @@
 # Look after sites with spo
 
-Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply verified changes from the command line. Every changing `admin` command below worked on a tenant made for tests, for an app with a certificate and for people who were signed in: a Global Administrator, and somebody with only the role SharePoint Administrator. Global Reader is enough to look at sites, site administrators, deleted sites, storage and tenant settings, with `--access admin-read`. It is not enough for app grants, version limits and version trimming.
+Use `spo` to sign in as a SharePoint administrator, inspect sites and tenant settings, and apply writes with read-back checks from the command line. Every changing `admin` command of phase 7 (`admin site admin add`/`remove`, `admin site set`, `admin site create`/`delete`, `admin deleted-site restore`, `admin settings set`, `admin app-grant add`/`remove`) and `admin version-report start` worked on a tenant made for tests, for an app with a certificate and for people who were signed in (a Global Administrator, and somebody with only the role SharePoint Administrator); `admin version-trim`, `admin version-limit` and the site sharing-default options of `admin site set` were observed there for an app. Global Reader is enough to look at sites, site administrators, deleted sites, storage and tenant settings, with `--access admin-read`. It is not enough for app grants, version limits and version trimming.
 
 ## Sign in and check what you can do
 
@@ -19,7 +19,7 @@ Run `spo doctor` to see what the signed-in account can do. See [auth.md](auth.md
 
 Every command that changes something makes a plan first. `--dry-run` shows the plan and stops. Without it, `spo` shows the plan and you answer `y`. `--yes` skips the question, and the change is sent without showing you the plan first.
 
-Three commands ask for stronger confirmation: `admin site set`, `admin site delete`, and `admin settings set`. A person must type the site address or the setting names. Passing `--yes` alone fails with `DigestRequired` and exit code `3`. A script must pass `--yes --expect-digest <digest>`, using the digest shown in the plan.
+Five `admin` commands ask for stronger confirmation: `admin site set`, `admin site delete`, `admin settings set`, `admin version-trim start`, and `admin version-limit set` (outside `admin`, `recycle-bin empty`, `link revoke-listed`, and permission or group changes affecting "everyone" claims or groups that may hold them also require it). A person must type the site address (or the setting names for `admin settings set`, or `revoke <N>` for `link revoke-listed`). Passing `--yes` alone fails with `DigestRequired` and exit code `3`. A script must pass `--yes --expect-digest <digest>`, using the digest shown in the plan.
 
 Check the exit code after each write:
 
@@ -263,7 +263,7 @@ spo access outside /sites/finance --include-organization --json
 
 The table shows each guest, each link that opens for anyone, and each role given to everyone, with the file, folder, library or site that it opens. A guest in a group of the site shows once, at what the group may open. With `--include-organization` you also see links for the whole organisation, and roles given to everyone except guests.
 
-Two things need a second look. **Groups not looked into** are security groups and Microsoft 365 groups that have access; a team's guests are in such a group, and SharePoint does not show who is. **Links not seen in use** are links that the site still has on record, but that gave no access to anything the command read. The link may have expired. Its file may have been deleted, and a link for anyone works again if the file is restored. It can also be in a hidden list, in a subsite, or in a part that could not be read.
+Two things need a second look. **Groups not looked into** are security groups and Microsoft 365 groups that could not be expanded — either because the sign-in lacks `GroupMember.ReadBasic.All` for Microsoft Graph, or because Graph withheld the group's name/visibility or the group hides its members; when that permission is held, `access outside` expands directory groups up to five levels and lists guests inside them. **Links not seen in use** are links that the site still has on record, but that gave no access to anything the command read. The link may have expired. Its file may have been deleted, and a link for anyone works again if the file is restored. It can also be in a hidden list, in a subsite, or in a part that could not be read.
 
 Above the table is one line for each guest, with the number of places listed for them. A folder counts once, whatever is in it. A large site takes many minutes. While the command reads who has access to files, folders and rows, it says every half minute or so how far it is. Run it on one site at a time: SharePoint makes two at once wait.
 
