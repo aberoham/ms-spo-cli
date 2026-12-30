@@ -552,6 +552,7 @@ impl Transport {
         log: Log<'_>,
     ) -> Result<Reply> {
         self.admit(resource, url)?;
+        has_a_body(body)?;
         let host = host_of(url);
         let shown = self.shown(url);
         let mut attempt = 1;
@@ -1535,11 +1536,17 @@ impl Transport {
     /// the parse (R-13).
     fn json(&self, url: &Url, reply: Reply) -> Result<Value> {
         match self.any_json(url, &reply)? {
-            // An error sent as a success.
+            // An error sent as a success: Graph's and SharePoint's have a
+            // code, which is a text. A row of a list can have a column called
+            // `error`, and a link, a person or a lookup in it is an object
+            // of another form (Assumption: nobody has read such a row from a
+            // tenant).
             Value::Object(object)
-                if ["error", "odata.error"]
-                    .iter()
-                    .any(|key| object.get(*key).is_some_and(Value::is_object)) =>
+                if ["error", "odata.error"].iter().any(|key| {
+                    object
+                        .get(*key)
+                        .is_some_and(|error| error.get("code").is_some_and(Value::is_string))
+                }) =>
             {
                 Err(SpoError::Api(Box::new(self.refusal(&host_of(url), &reply))))
             }
@@ -2038,6 +2045,18 @@ fn accept_for(url: &Url) -> &'static str {
     }
 }
 
+/// A `POST` that reads has a body. A route gives `null` for one that it could
+/// not write, and that is never sent in its place.
+fn has_a_body(body: Option<&Value>) -> Result<()> {
+    if body.is_some_and(Value::is_null) {
+        return Err(SpoError::message(
+            "nothing was sent, because the request could not be written: a text in it holds a \
+             character that it cannot carry",
+        ));
+    }
+    Ok(())
+}
+
 fn read_method(body: Option<&Value>) -> &'static str {
     if body.is_some() {
         "POST"
@@ -2088,6 +2107,74 @@ fn retry_after(value: &str, now: jiff::Timestamp) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `fetch` asks this before a token is taken. A route's own address is
+    /// refused first, so only a caller that skipped it gets this far.
+    #[test]
+    fn a_request_whose_body_could_not_be_written_is_not_sent() {
+        use crate::routes::ReadPost;
+        for start in ["a\u{1}b", "a\nb"] {
+            let pages = [
+                ReadPost::Sites {
+                    with_onedrive: false,
+                    start: start.to_owned(),
+                },
+                ReadPost::DeletedSites {
+                    start: start.to_owned(),
+                },
+                ReadPost::VersionReport {
+                    site: "https://contoso.sharepoint.com/sites/finance".to_owned(),
+                    file: start.to_owned(),
+                },
+            ];
+            for route in pages {
+                let body = route.body();
+                assert!(body.is_null(), "{route:?}");
+                let refused = has_a_body(Some(&body)).unwrap_err().to_string();
+                assert!(refused.contains("nothing was sent"), "{refused}");
+            }
+        }
+        // A `GET`, and every body that a route can write.
+        assert!(has_a_body(None).is_ok());
+        let site = "https://contoso.sharepoint.com/sites/finance".to_owned();
+        for route in [
+            ReadPost::Sites {
+                with_onedrive: true,
+                start: "0".to_owned(),
+            },
+            ReadPost::DeletedSites {
+                start: "0".to_owned(),
+            },
+            ReadPost::VersionReport {
+                site: site.clone(),
+                file: format!("{site}/Docs/versions.csv"),
+            },
+            ReadPost::SiteProperties {
+                address: site.clone(),
+            },
+            ReadPost::SiteAdministrators {
+                site: uuid::Uuid::nil(),
+            },
+            ReadPost::SiteUse { after: None },
+            ReadPost::SiteUseCount,
+            ReadPost::VersionLimits {
+                site: site.clone(),
+                library: "Documents".to_owned(),
+            },
+            ReadPost::TrimState {
+                site: site.clone(),
+                library: None,
+            },
+            ReadPost::Search {
+                query: "x".to_owned(),
+                from: 0,
+                size: 1,
+                newest_first: false,
+            },
+        ] {
+            assert!(has_a_body(Some(&route.body())).is_ok(), "{route:?}");
+        }
+    }
 
     #[test]
     fn backoff_grows_and_stays_within_its_jitter() {

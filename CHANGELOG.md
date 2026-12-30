@@ -8,6 +8,10 @@
   windows of ID, and the output says so. Such a read is never called complete; a window that fails gives exit code 4 and
   the IDs that were not read. If SharePoint refuses the windows too, the error names the columns to index. This way of
   reading has not been tried on a tenant yet.
+- `spo item get` and the other reads of rows no longer fail when a list has a column called `error` that holds a link, a
+  person or a lookup: only an `error` with a code is taken for a failure.
+- Every request over the older client protocol refuses text with a control character before anything is sent; before,
+  only `admin site admin add` and `remove` did.
 - The plan of `link revoke` names the file by its path. Where something could not be looked into, such as a group, it says that
   somebody who keeps access may have more than the role that it names. The plan of `access revoke` does too.
 - `file download` into a directory refuses a file whose name in SharePoint begins with a dot, such as `.zshenv`: whoever

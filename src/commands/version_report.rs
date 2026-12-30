@@ -247,7 +247,7 @@ async fn start(
         PlanInput {
             command: START.command,
             route: WriteRoute::StartVersionReport,
-            body: version_report_job(&site, &file),
+            body: version_report_job(&site, &file)?,
             if_match: None,
             version: Some(stand_in(&json!([site, file]))),
             content: None,

@@ -581,16 +581,6 @@ pub(super) fn not_read(answer: &WriteAnswer, error: &SpoError) -> Check {
     ))
 }
 
-/// Text as XML has it. Control characters have no place there.
-fn xml(text: &str) -> Result<String> {
-    if text.chars().any(char::is_control) {
-        return Err(SpoError::message(
-            "an address or a login name holds a control character",
-        ));
-    }
-    Ok(crate::routes::xml(text))
-}
-
 /// The request that Microsoft's client libraries send for
 /// `Tenant.SetSiteAdmin` (Community; Observed).
 fn set_site_admin(address: &str, login: &str, add: bool) -> Result<String> {
@@ -605,8 +595,8 @@ fn set_site_admin(address: &str, login: &str, add: bool) -> Result<String> {
          <Parameter Type=\"String\">{}</Parameter><Parameter Type=\"String\">{}</Parameter>\
          <Parameter Type=\"Boolean\">{add}</Parameter></Parameters></Method></ObjectPaths>\
          </Request>",
-        xml(address)?,
-        xml(login)?
+        crate::routes::xml(address)?,
+        crate::routes::xml(login)?
     ))
 }
 
@@ -1793,5 +1783,56 @@ mod tests {
         assert!(body.contains(">https://contoso.sharepoint.com/sites/a&amp;b</Parameter>"));
         assert!(body.contains(">x&lt;/Parameter&gt;</Parameter>"));
         assert!(set_site_admin("x", "a\nb", true).is_err());
+    }
+
+    /// The texts of the three parameters, as a reader of XML finds them, and
+    /// every element by its depth, name and attributes.
+    fn read(body: &str) -> std::result::Result<(Vec<String>, Vec<String>), roxmltree::Error> {
+        let document = roxmltree::Document::parse(body)?;
+        let elements = document.descendants().filter(roxmltree::Node::is_element);
+        let shape = elements.clone().map(|node| {
+            let attributes: Vec<String> = node
+                .attributes()
+                .map(|one| format!("{}={:?}", one.name(), one.value()))
+                .collect();
+            let depth = node.ancestors().count();
+            format!(
+                "{depth} {} {}",
+                node.tag_name().name(),
+                attributes.join(" ")
+            )
+        });
+        let texts = elements
+            .clone()
+            .filter(|node| node.has_tag_name((CLIENT_QUERY, "Parameter")))
+            .map(|node| node.children().filter_map(|child| child.text()).collect());
+        Ok((shape.collect(), texts.collect()))
+    }
+
+    const CLIENT_QUERY: &str = "http://schemas.microsoft.com/sharepoint/clientquery/2009";
+
+    proptest::proptest! {
+        /// Either nothing is built, because XML cannot carry the text, or a
+        /// reader of XML finds the address and the login name whole, each in
+        /// its own parameter, among the same elements as for plain words.
+        #[test]
+        fn an_administrator_is_refused_or_arrives_whole(
+            address in proptest::prelude::any::<String>(),
+            login in "[&<>\"'|#:@.a-z0-9 \\\\\n\r\u{1}\u{7f}\u{85}\u{fffe}\u{5d0}]{0,24}",
+            add in proptest::prelude::any::<bool>(),
+        ) {
+            // Unicode's control characters, and two code points that are none.
+            let lost = |text: &str| text.chars().any(|c| {
+                matches!(u32::from(c), 0..=0x1F | 0x7F..=0x9F | 0xFFFE | 0xFFFF)
+            });
+            let built = set_site_admin(&address, &login, add);
+            proptest::prop_assert_eq!(built.is_err(), lost(&address) || lost(&login));
+            if let Ok(body) = built {
+                let plain = set_site_admin("x", "y", add).unwrap();
+                let (shape, _) = read(&plain).unwrap();
+                let read = read(&body).map_err(|error| error.to_string());
+                proptest::prop_assert_eq!(read, Ok((shape, vec![address, login, add.to_string()])));
+            }
+        }
     }
 }

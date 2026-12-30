@@ -815,4 +815,172 @@ mod tests {
             }
         }
     }
+
+    /// Unicode's own list again, as a set.
+    fn ignorable() -> std::collections::BTreeSet<u32> {
+        let mut all = std::collections::BTreeSet::new();
+        for entry in UNICODE_DEFAULT_IGNORABLE.split_whitespace() {
+            let (first, last) = entry.split_once("..").unwrap_or((entry, entry));
+            let range = [first, last].map(|text| u32::from_str_radix(text, 16).unwrap());
+            all.extend(range[0]..=range[1]);
+        }
+        all
+    }
+
+    /// Any text, with many of the characters that are removed or changed.
+    fn tenant_text() -> impl proptest::strategy::Strategy<Value = String> {
+        use proptest::prelude::*;
+        let hidden = proptest::sample::select(vec![
+            '\0',
+            '\u{7}',
+            '\u{8}',
+            '\t',
+            '\n',
+            '\u{b}',
+            '\r',
+            '\u{1b}',
+            '\u{7f}',
+            '\u{85}',
+            '\u{9b}',
+            '\u{a0}',
+            '\u{ad}',
+            '\u{34f}',
+            '\u{61c}',
+            '\u{1680}',
+            '\u{180e}',
+            '\u{2000}',
+            '\u{200b}',
+            '\u{200d}',
+            '\u{200f}',
+            '\u{2028}',
+            '\u{2029}',
+            '\u{202e}',
+            '\u{202f}',
+            '\u{205f}',
+            '\u{2060}',
+            '\u{2066}',
+            '\u{2069}',
+            '\u{3000}',
+            '\u{3164}',
+            '\u{fe0f}',
+            '\u{feff}',
+            '\u{fff9}',
+            '\u{1d173}',
+            '\u{e0001}',
+            '\u{e0041}',
+            'a',
+            ' ',
+        ]);
+        proptest::collection::vec(prop_oneof![any::<char>(), hidden], 0..40)
+            .prop_map(|characters| characters.into_iter().collect())
+    }
+
+    proptest::proptest! {
+        /// What is printed on one line of a terminal: no control character,
+        /// nothing that Unicode says is not shown, no space but the ordinary
+        /// one; never more characters than came in; and nothing left to do a
+        /// second time.
+        #[test]
+        fn a_sanitised_line_has_nothing_hidden_and_stays_as_it_is(text in tenant_text()) {
+            let ignorable = ignorable();
+            let line = sanitize(&text);
+            for character in line.chars() {
+                proptest::prop_assert!(!character.is_control(), "{:?}", character);
+                proptest::prop_assert!(!ignorable.contains(&u32::from(character)), "{:?}", character);
+                proptest::prop_assert!(character == ' ' || !character.is_whitespace(), "{:?}", character);
+            }
+            proptest::prop_assert!(line.chars().count() <= text.chars().count());
+            proptest::prop_assert_eq!(sanitize(&line), line.clone());
+            // What is visible stays, in its order.
+            let visible = |text: &str| -> String {
+                text.chars()
+                    .filter(|c| !c.is_control() && !c.is_whitespace() && !ignorable.contains(&u32::from(*c)))
+                    .collect()
+            };
+            proptest::prop_assert_eq!(visible(&line), visible(&text));
+            // The list of what was hidden is empty exactly when nothing was.
+            proptest::prop_assert_eq!(hidden_characters(&text).is_empty(), line == text);
+        }
+
+        /// The same for a field of several lines, which keeps its line
+        /// breaks and tabs and no other control character.
+        #[test]
+        fn sanitised_lines_have_nothing_hidden_and_stay_as_they_are(text in tenant_text()) {
+            let ignorable = ignorable();
+            let lines = sanitize_multiline(&text);
+            for character in lines.chars() {
+                let kept = matches!(character, '\n' | '\t');
+                proptest::prop_assert!(kept || !character.is_control(), "{:?}", character);
+                proptest::prop_assert!(!ignorable.contains(&u32::from(character)), "{:?}", character);
+                proptest::prop_assert!(
+                    kept || character == ' ' || !character.is_whitespace(),
+                    "{:?}",
+                    character
+                );
+            }
+            proptest::prop_assert!(lines.chars().count() <= text.chars().count());
+            proptest::prop_assert_eq!(sanitize_multiline(&lines), lines.clone());
+            // One line of it is what one line of the text is.
+            proptest::prop_assert_eq!(sanitize(&lines), sanitize(&text));
+            // Every line break and every tab is kept where it was: between
+            // them is what `sanitize` makes of the text between them. The
+            // two separators of Unicode count as line breaks.
+            let wanted: Vec<String> = text
+                .split(['\n', '\u{2028}', '\u{2029}'])
+                .map(|line| {
+                    let cells: Vec<String> = line.split('\t').map(sanitize).collect();
+                    cells.join("\t")
+                })
+                .collect();
+            proptest::prop_assert_eq!(lines, wanted.join("\n"));
+        }
+
+        /// What `--wrap-untrusted` promises for one text: the marker that
+        /// ends it stands once, at the very end, and the one that begins it
+        /// at the very start, whatever the text holds. A text can hold as many
+        /// markers with other ids as it likes. It can end the real one early
+        /// only by holding the id of this run, which is drawn after the text
+        /// was written; a text that does is left out here, and nothing is
+        /// promised for it.
+        #[test]
+        fn a_forged_marker_with_another_id_does_not_end_the_real_one(
+            id in "[0-9a-f]{16}",
+            other in "[0-9a-f]{16}",
+            parts in proptest::collection::vec(
+                proptest::prelude::prop_oneof![
+                    proptest::prelude::any::<String>(),
+                    proptest::prelude::Just("[/UNTRUSTED:OTHER]".to_owned()),
+                    proptest::prelude::Just("[UNTRUSTED:OTHER]".to_owned()),
+                    proptest::prelude::Just("[/UNTRUSTED:".to_owned()),
+                    proptest::prelude::Just("[/UNTRUSTED:]".to_owned()),
+                    proptest::prelude::Just("[/UNTRUSTED".to_owned()),
+                    proptest::prelude::Just("]".to_owned()),
+                    proptest::prelude::Just("[".to_owned()),
+                ],
+                1..6,
+            ),
+            cut in 0_usize..16,
+        ) {
+            // A forger may also know a part of the id, but not all of it.
+            let text = parts.concat().replace("OTHER", &other) + &id[..cut];
+            let (open, close) = (format!("[UNTRUSTED:{id}]"), format!("[/UNTRUSTED:{id}]"));
+            proptest::prop_assume!(!text.is_empty() && !text.contains(&id));
+            let mut value = serde_json::json!({
+                "Title": text.clone(),
+                "results": [{"name": text.clone(), "fields": {"Notes": [text.clone()]}}],
+            });
+            wrap_untrusted(&mut value, &id);
+            let all = [
+                &value["Title"],
+                &value["results"][0]["name"],
+                &value["results"][0]["fields"]["Notes"][0],
+            ];
+            for wrapped in all {
+                let wrapped = wrapped.as_str().unwrap();
+                proptest::prop_assert_eq!(wrapped, format!("{open}{text}{close}"));
+                proptest::prop_assert_eq!(wrapped.find(&close), Some(wrapped.len() - close.len()));
+                proptest::prop_assert_eq!(wrapped.rfind(&open), Some(0));
+            }
+        }
+    }
 }

@@ -109,4 +109,94 @@ mod tests {
             "'my%27%27file%20%2520.pdf'"
         );
     }
+
+    /// Percent-decoding, written again here so that the test does not ask
+    /// `path.rs`. `None` for a `%` without two hexadecimal digits.
+    fn decoded(text: &str) -> Option<String> {
+        let mut bytes = Vec::new();
+        let mut rest = text.as_bytes();
+        while let Some((first, after)) = rest.split_first() {
+            if *first == b'%' {
+                let digits = std::str::from_utf8(after.get(..2)?).ok()?;
+                bytes.push(u8::from_str_radix(digits, 16).ok()?);
+                rest = &after[2..];
+            } else {
+                bytes.push(*first);
+                rest = after;
+            }
+        }
+        String::from_utf8(bytes).ok()
+    }
+
+    fn any_text() -> impl proptest::strategy::Strategy<Value = String> {
+        use proptest::prelude::*;
+        prop_oneof![
+            any::<String>(),
+            "['%&#?+ /()=$a-z0-9\u{5d0}\u{1f4ca}]{0,16}",
+        ]
+    }
+
+    proptest::proptest! {
+        /// A literal is one pair of quotes around unreserved characters and
+        /// whole escapes, so nothing in it can end the literal, start a query
+        /// or a fragment, or add an option. Decoding it once and halving the
+        /// quotes gives the value back.
+        #[test]
+        fn a_literal_is_closed_and_gives_its_value_back(value in any_text()) {
+            let literal = ODataLiteral::new(value.clone()).encoded();
+            let inside = literal
+                .strip_prefix('\'')
+                .and_then(|rest| rest.strip_suffix('\''));
+            proptest::prop_assert!(literal.len() >= 2 && inside.is_some(), "{}", literal);
+            let inside = inside.unwrap();
+            let bytes = inside.as_bytes();
+            for (at, byte) in bytes.iter().enumerate() {
+                let unreserved = byte.is_ascii_alphanumeric() || b"-._~".contains(byte);
+                let escape = *byte == b'%'
+                    && bytes.get(at + 1..at + 3).is_some_and(|digits| {
+                        digits.iter().all(|d| d.is_ascii_digit() || (b'A'..=b'F').contains(d))
+                    });
+                proptest::prop_assert!(unreserved || escape, "{:?} in {}", *byte as char, inside);
+            }
+            for sign in ['\'', '&', '#', '?', ' ', '+', '/', '(', ')', '='] {
+                proptest::prop_assert!(!inside.contains(sign), "{:?} in {}", sign, inside);
+            }
+            let quoted = decoded(inside);
+            proptest::prop_assert!(quoted.is_some());
+            let quoted = quoted.unwrap();
+            // Every quote of the value is there twice, so each run is even.
+            for run in quoted.split(|c| c != '\'') {
+                proptest::prop_assert!(run.len() % 2 == 0, "{}", quoted);
+            }
+            proptest::prop_assert_eq!(quoted.replace("''", "'"), value);
+        }
+
+        /// A field is one name, or two with a slash between them, of letters,
+        /// digits and `_`, with the space around it dropped. Nothing else is
+        /// taken, so a field cannot bring a second option or a function.
+        #[test]
+        fn a_field_is_taken_only_as_one_name_or_two(
+            text in proptest::prelude::prop_oneof![
+                proptest::prelude::any::<String>(),
+                "[ \\t]{0,2}[A-Za-z0-9_\u{e9}]{0,6}[/&$',*%=. ()]{0,2}[A-Za-z0-9_]{0,6}/?[ \\n]{0,2}",
+            ]
+        ) {
+            let name = |part: &str| {
+                !part.is_empty() && part.chars().all(|c| c == '_' || c.is_alphanumeric())
+            };
+            let inside = text.trim();
+            let parts: Vec<&str> = inside.split('/').collect();
+            let wanted = parts.len() <= 2 && parts.iter().all(|part| name(part));
+            let field = ODataField::parse(&text);
+            proptest::prop_assert_eq!(field.is_ok(), wanted, "{:?}", text);
+            if let Ok(field) = field {
+                proptest::prop_assert_eq!(field.as_str(), inside);
+                let column = (parts.len() == 2).then(|| parts[0]);
+                proptest::prop_assert_eq!(field.expanded(), column);
+                for sign in ['&', '=', '?', '#', '\'', '(', ')', ',', '$', '%', '+', ' ', '*'] {
+                    proptest::prop_assert!(!field.as_str().contains(sign));
+                }
+            }
+        }
+    }
 }

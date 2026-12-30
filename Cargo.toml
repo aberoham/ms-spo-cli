@@ -48,6 +48,7 @@ predicates = "3"
 proptest = "1"
 regex = "1"
 wiremock = "0.6"
+roxmltree = "0.21"
 
 [[example]]
 name = "spo_app"
