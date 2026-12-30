@@ -48,7 +48,9 @@ the guests among them; 'spo access people' lists everybody. Without that \
 permission, and for a group that Graph does not show whole, the command names \
 the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places \
 listed, not what is below them. It shows what was given: a link may have expired, \
-and the settings of the site or the tenant may forbid sharing by now.
+and the settings of the site or the tenant may forbid sharing by now. 'spo \
+link made' shows when the links of the site were made and by whom, as far as \
+the site tells.
 
 Like 'spo access broken', it reads every row of every list that is not \
 hidden, so a large site takes minutes. It exits 4 when a part could not be \
@@ -838,18 +840,21 @@ impl Ready {
             })).collect::<Vec<_>>(),
         });
         const NOTE: &str = "this is what was given; a link may have expired, and the settings of \
-the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at";
+the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the \
+links of the site were made and by whom, as far as the site tells";
         const WITH_GROUPS: &str =
             "security groups or Microsoft 365 groups have access whose people \
 are not all known, for the reason given with each, and a guest can be in one. For the rest, this \
 is what was given; a link may have expired, and the settings of the site or the tenant may not \
-allow it any more. Hidden lists and subsites are not looked at";
+allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the \
+links of the site were made and by whom, as far as the site tells";
         const LACKS: &str = "security groups or Microsoft 365 groups have access, and a guest \
 can be in one: SharePoint does not show who is, and this sign-in does not hold \
 GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo \
 doctor' shows it). For the rest, this is what was given; a link may have expired, and the \
 settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not \
-looked at";
+looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the \
+site tells";
         let groups = !search.unknown.is_empty();
         let with_groups = if search.no_permission {
             LACKS

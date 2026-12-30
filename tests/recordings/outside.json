@@ -615,7 +615,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -5329,7 +5329,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -6528,7 +6528,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {

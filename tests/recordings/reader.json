@@ -267,7 +267,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 85,
+   "count": 86,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -549,6 +549,12 @@
      },
      {
       "check": "link list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "link made",
       "evidence": "on this site",
       "section": "Commands",
       "status": "have"
