@@ -330,11 +330,21 @@ Examples:
         command: SiteAdminCommand,
     },
     #[command(
-        about = "Change a site's sharing, lock or storage limit",
+        about = "Change a site's sharing, sharing links, lock or storage limit",
         long_about = "\
 Change who outside the organisation can be given access to a site, close it \
 to changes or to everybody, or limit its storage. Only what you name is \
 changed, and the plan has the command that gives the old values back.
+
+Four options are about sharing links. --default-link-type, \
+--default-link-permission and --default-link-existing-access choose what \
+people are offered first when they share; 'none' follows the tenant. They can \
+still choose another kind of link. --company-wide-links says whether links \
+for everybody in the organisation can be made at all. The plan shows each \
+as the number that SharePoint has, with Microsoft's name for it. SharePoint has newer \
+settings beside the first two, which this command does not change, and the \
+plan shows them. Whether SharePoint shows a new value at once is not known: \
+if it still shows the old one, the command exits 4 and says so.
 
 It is felt by everybody who uses the site. So you type the address of the \
 site to approve it, and --yes works only together with --expect-digest and \
@@ -347,7 +357,9 @@ then exits 4.",
 Examples:
   spo admin site set /sites/finance --sharing nobody --dry-run
   spo admin site set /sites/finance --lock read-only
-  spo admin site set /sites/finance --lock none"
+  spo admin site set /sites/finance --lock none
+  spo admin site set /sites/finance --default-link-type people --default-link-permission view
+  spo admin site set /sites/finance --company-wide-links disabled --dry-run"
     )]
     Set(SiteSetArgs),
     #[command(

@@ -1146,6 +1146,55 @@ mod admin {
         Case::new(harness, &args, "PATCH", &target).looks(seen)
     }
 
+    /// The same for the settings for sharing links, all four in one request.
+    pub async fn site_links(answer: Written, appeared: bool) -> Case {
+        let args = [
+            "admin",
+            "site",
+            "set",
+            SITE,
+            "--default-link-type",
+            "people",
+            "--default-link-permission",
+            "view",
+            "--default-link-existing-access",
+            "on",
+            "--company-wide-links",
+            "disabled",
+        ];
+        let with = |kind: u8, permission: u8, existing: bool, links: u8| {
+            ok(json!({
+                "SiteId": ID, "Url": address(), "Title": "Finance", "Template": "STS#3",
+                "Status": "Active", "LockState": "Unlock", "SharingCapability": 1,
+                "StorageMaximumLevel": "1024", "StorageWarningLevel": "900",
+                "DefaultSharingLinkType": kind, "DefaultLinkPermission": permission,
+                "DefaultLinkToExistingAccess": existing, "DisableCompanyWideSharingLinks": links,
+                "DefaultShareLinkScope": -1, "DefaultShareLinkRole": 0,
+            }))
+        };
+        let before = || with(0, 0, false, 2);
+        let asked = Harness::signed_in(Access::Admin).await;
+        sites(&asked, (before(), before()), &Log::default()).await;
+        let known = digest(&asked, &args).await;
+
+        let harness = Harness::signed_in(Access::Admin).await;
+        let after = if appeared {
+            with(1, 1, true, 1)
+        } else {
+            before()
+        };
+        let seen = answer.log.clone();
+        sites(&harness, (before(), after), &seen).await;
+        let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+        let body = json!({
+            "DefaultSharingLinkType": 1, "DefaultLinkPermission": 1,
+            "DefaultLinkToExistingAccess": true, "DisableCompanyWideSharingLinks": 1,
+        });
+        on_other_write(&harness, "PATCH", ADMIN, &target, Sent::Json(body), answer).await;
+        let args = [&args[..], &["--expect-digest", known.as_str()]].concat();
+        Case::new(harness, &args, "PATCH", &target).looks(seen)
+    }
+
     pub async fn settings_set(answer: Written, appeared: bool) -> Case {
         let args = [
             "admin",
@@ -1631,6 +1680,11 @@ const COMMANDS: &[(&str, &str, Setup)] = &[
         setup!(access::restore_inheritance),
     ),
     ("admin site set", ADMIN, setup!(admin::site_set)),
+    (
+        "admin site set (sharing links)",
+        ADMIN,
+        setup!(admin::site_links),
+    ),
     ("admin site create", TENANT, setup!(admin::site_create)),
     ("admin site delete", ADMIN, setup!(admin::site_delete)),
     (
