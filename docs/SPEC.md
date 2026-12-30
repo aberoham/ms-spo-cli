@@ -878,7 +878,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
   **2.3** `site admins`, `group`. Built. **2.4** `access show`, `access broken`, `link list`. Built.
   **2.5** `search`. Built. **2.6** `recycle-bin list`. Built. **2.7 live:** compare `access show` with the
   portal on sites with broken inheritance, links and a channel. Done for files of a OneDrive, with people
-  and links: the same people and roles. Not done: a team site, a channel.
+  and links: the same people and roles. The commands also worked on a team site and on the site of a private channel
+  (recorded as `teams` and `channel`), without a comparison with the portal.
 
 ### Phase 3: tenant administration (read-only)
 
@@ -970,27 +971,29 @@ Settled by the maintainer on 27 December 2026.
 
 ### 12.2 Questions only a live tenant can answer
 
+`docs/api-notes.md` has the details, and more questions, up to Q28.
+
 | | Question | PR |
 |---|---|---|
 | Q1 | Does Global Reader work on the `-admin` host? Microsoft's role page suggests yes; cli-microsoft365's docs say no. Answered: yes, for reading sites, storage and settings, and not for version limits and version trimming. Graph refuses it app grants too (Observed; `docs/api-notes.md`) | 1.9 |
-| Q2 | Which status does each surface give for: no access, missing, locked, archived, Restricted Access Control, Conditional Access? | 1.9 |
-| Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? | 1.9 |
-| Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? | 1.9, 3.0 |
-| Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator | 1.9 |
-| Q6 | What are the exact `High` and `Low` values of full control? | 1.6 |
+| Q2 | Which status does each surface give for: no access, missing, locked, archived, Restricted Access Control, Conditional Access? Answered in part: no access 403 and missing 404 from both; archived or locked 423 from Graph and 403 without a body from SharePoint, so those two look alike; a read-only site refuses only changes (Observed). Open: Restricted Access Control and Conditional Access | 1.9 |
+| Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? Answered: yes, with one device code sign-in (Observed) | 1.9 |
+| Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? Microsoft names `AllSites.FullControl` (Docs). Answered in part: `AllSites.Read` got 403 for site permissions (Observed). Less was not tried on the `-admin` host | 1.9, 3.0 |
+| Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator. Open | 1.9 |
+| Q6 | What are the exact `High` and `Low` values of full control? Answered: 2147483647 and 4294705151 for the administrator of a OneDrive (Observed) | 1.6 |
 | Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Answered: REST cannot for the two lists, because it does not name the next page, and CSOM needs no digest (Observed) | 3.0 |
 | Q8 | What does search return for a `Sites.Selected` app? Answered: 403, also with a grant on a site (Observed). `search` refuses to run for an app | 4.4 |
 | Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? Answered in part: in one library of 5,150 files neither was refused (Observed) | 5.5 |
 | Q10 | Which permission does granting an app access to a *list* need? Two Microsoft pages disagree. Answered in part: `Sites.FullControl.All` is enough (Observed). So is `Sites.Selected` with full control or ownership of the site (Docs) | 7.3 |
-| Q11 | Which hosts serve pre-authenticated download and upload URLs? | 1.7, 1.9 |
-| Q12 | Does an unmanaged-device policy block API downloads? | 1.9 |
-| Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? | 1.9 |
-| Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? | 1.9 |
-| Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? | 2.7 |
-| Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? | 5.5 |
-| Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? | 5.5 |
-| Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? | 5.5 |
-| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? | 5.5 |
+| Q11 | Which hosts serve pre-authenticated download and upload URLs? Answered: for a download, the host that the file is on, the tenant's or `-my`; for an upload, one of the tenant's hosts (Observed) | 1.7, 1.9 |
+| Q12 | Does an unmanaged-device policy block API downloads? Open: it takes a policy, and a computer that is not managed | 1.9 |
+| Q13 | Does Graph's `/shares/{id}/driveItem` answer a sign-in that holds only `Files.Read.All` and `Sites.Read.All`? Answered: yes for a file and a library. The address of a site gets 400 (Observed) | 1.9 |
+| Q14 | Do the size and quickXorHash that Graph gives match the bytes it serves, for Office files too? Answered: yes, for a `.docx`, an `.xlsx` and a `.pdf` (Observed) | 1.9 |
+| Q15 | What does the recycle bin show to someone who is not a site administrator, and is a long one sent whole? Answered in part: 403 for the whole bin, and the first stage of the web's own. An administrator got thousands of entries at once (Observed). Whether the others are shown all of theirs is not known | 2.7 |
+| Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? Answered: 409 `nameAlreadyExists`, and the next read shows a new folder (Observed) | 5.5 |
+| Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? Answered in part: opening one leaves the ETag alone (Observed). Whether SharePoint checks again is not known, because `spo` looks itself before the end and cancels | 5.5 |
+| Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? Answered: it works, also for a member. The folder's ETag stays (Observed) | 5.5 |
+| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? Answered: yes. The status address was on the site's own host, and copied Office files kept size and hash (Observed) | 5.5 |
 
 ### 12.3 Risks
 
