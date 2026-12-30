@@ -1378,6 +1378,57 @@ async fn r17_a_download_that_does_not_match_is_not_kept() {
     }
 }
 
+/// More bytes than Graph gave as the size are not taken to the end.
+#[tokio::test]
+async fn a_download_stops_when_more_arrives_than_the_size() {
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_download(
+        &harness,
+        file("F1", "file", b"abc"),
+        ResponseTemplate::new(200).set_body_bytes(vec![7; 300_000]),
+    )
+    .await;
+    let run = download(&harness, "out.bin", &["--json"]).await.expect(1);
+    assert_eq!(run.json()["error"]["code"], "DownloadMismatch");
+    let message = run.json()["error"]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains("was stopped"), "{message}");
+    assert!(!harness.file("out.bin").exists());
+    assert!(leftovers(&harness).is_empty());
+}
+
+/// Whoever names a file in SharePoint does not choose a hidden file here.
+#[tokio::test]
+async fn a_name_with_a_dot_in_front_is_not_taken_for_a_local_file() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let address = format!("{DOCS}/file");
+    harness
+        .json(
+            GRAPH,
+            &share_target(&address),
+            file("F1", ".zshenv", b"abc"),
+        )
+        .await;
+    let folder = harness.root.path().to_str().unwrap().to_owned();
+    let run = harness
+        .run(&[
+            "file",
+            "download",
+            "/sites/finance/Docs/file",
+            "--out",
+            &folder,
+            "--force",
+        ])
+        .await
+        .expect(1);
+    assert!(
+        run.stderr().contains("begins with a dot"),
+        "{}",
+        run.stderr()
+    );
+    assert!(!harness.root.path().join(".zshenv").exists());
+    assert!(leftovers(&harness).is_empty());
+}
+
 #[tokio::test]
 async fn r18_downloaded_json_is_the_same_bytes() {
     let bytes = b"\xEF\xBB\xBF{ \"b\": 1.0,\r\n  \"a\": 1e5, \"a\": null }\n\n".to_vec();
