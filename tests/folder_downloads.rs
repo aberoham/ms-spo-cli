@@ -693,16 +693,53 @@ async fn an_item_listed_twice_does_not_stand_for_one_left_out() {
     assert_eq!(run["outcome"]["complete"], false);
     let all = reasons(&run);
     assert_eq!(all.len(), 2, "{all:?}");
-    assert!(all[0].contains("counts 3 items and listed 2"), "{all:?}");
-    assert!(reason_for(&run, "a.txt").contains("twice"));
+    assert!(all[0].contains("listed a.txt twice"), "{all:?}");
+    assert!(all[1].contains("counts 3 items and listed 2"), "{all:?}");
 
-    // `file list` reads with the same walker.
+    // `file list` reads with the same walker, and shows the item once.
     let run = harness
         .run(&["file", "list", FOLDER, "--json"])
         .await
         .expect(4);
-    let all = reasons(&run.json());
-    assert!(all[0].contains("counts 3 items and listed 2"), "{all:?}");
+    let run = run.json();
+    assert_eq!(run["count"], 2);
+    assert_eq!(reasons(&run).len(), 2);
+
+    // A folder that Graph does not count: the repeat alone is the reason.
+    let harness = Harness::signed_in(Access::Read).await;
+    let share = ms_spo_cli::path::share_id(&format!("https://contoso.sharepoint.com{FOLDER}"));
+    harness
+        .json(
+            GRAPH,
+            &format!("/v1.0/shares/{share}/driveItem?{ITEM_QUERY}"),
+            json!({"id": "TREE", "name": "tree", "folder": {},
+                   "parentReference": {"driveId": DRIVE, "id": "ROOT"}}),
+        )
+        .await;
+    let twice = vec![
+        file("F1", "a.txt", 3),
+        file("F2", "b.txt", 3),
+        file("F1", "a.txt", 3),
+    ];
+    harness
+        .json(GRAPH, &children("TREE"), json!({"value": twice}))
+        .await;
+    let run = harness
+        .run(&["file", "list", FOLDER, "--json"])
+        .await
+        .expect(4);
+    let run = run.json();
+    assert_eq!(run["count"], 2);
+    assert_eq!(run["results"].as_array().unwrap().len(), 2);
+    let all = reasons(&run);
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert!(all[0].contains("listed a.txt twice"), "{all:?}");
+    mount_content(&harness, "F1", b"abc").await;
+    mount_content(&harness, "F2", b"abc").await;
+    let out = harness.file("uncounted");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    assert_eq!(run.json()["count"], 2);
+    assert_eq!(reasons(&run.json()).len(), 1);
 }
 
 /// The address of a file's content is asked without the account's token, so
@@ -766,8 +803,9 @@ async fn a_401_ends_the_run_only_where_the_account_was_refused() {
     assert!(all[1].contains("stopped"), "{all:?}");
 }
 
-/// A list that breaks off on its second page says so in words alone. The
-/// failures before it still count, so the third in a row ends the run.
+/// A list that breaks off on its second page says so in words alone. It
+/// counts as a failure like those before it, so it is the third in a row and
+/// ends the run before any file of that folder is asked for.
 #[tokio::test]
 async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     let harness = Harness::signed_in(Access::Read).await;
@@ -796,7 +834,7 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     harness
         .on(GRAPH, &page, graph_error(503, "serviceNotAvailable"))
         .await;
-    for item in ["F1", "F2", "F3"] {
+    for item in ["F1", "F2"] {
         harness
             .on(
                 GRAPH,
@@ -808,7 +846,8 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     let out = harness.file("out");
     let run = harness.run(&args(&out, &["--json"])).await.expect(4);
     let asked = harness.asked(GRAPH).await;
-    assert!(asked.contains(&content("F3")), "{asked:?}");
+    assert!(asked.contains(&page), "{asked:?}");
+    assert!(!asked.contains(&content("F3")), "{asked:?}");
     assert!(!asked.contains(&content("F4")), "{asked:?}");
     let all = reasons(&run.json());
     assert!(all.last().unwrap().contains("stopped"), "{all:?}");
@@ -816,6 +855,121 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
         all.iter().any(|reason| reason.contains("page 2 failed")),
         "{all:?}"
     );
+}
+
+/// Lists that keep breaking off end the run by themselves.
+#[tokio::test]
+async fn lists_that_keep_breaking_off_end_the_run() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let folders = ["S1", "S2", "S3", "S4"];
+    mount_folder(
+        &harness,
+        4,
+        folders.iter().map(|id| folder(id, id, 2)).collect(),
+    )
+    .await;
+    for id in &folders[..3] {
+        let page = format!("/v1.0/drives/{DRIVE}/items/{id}/children?$skiptoken=p2");
+        harness
+            .json(
+                GRAPH,
+                &children(id),
+                json!({"value": [], "@odata.nextLink": format!("https://{GRAPH}{page}")}),
+            )
+            .await;
+        harness
+            .on(GRAPH, &page, graph_error(503, "serviceNotAvailable"))
+            .await;
+    }
+    let out = harness.file("out");
+    let run = harness.run(&args(&out, &["--json"])).await.expect(4);
+    let asked = harness.asked(GRAPH).await;
+    assert!(asked.contains(&children("S3")), "{asked:?}");
+    assert!(!asked.contains(&children("S4")), "{asked:?}");
+    let all = reasons(&run.json());
+    assert!(all.last().unwrap().contains("stopped"), "{all:?}");
+}
+
+/// Another program puts a link where a directory was, while a file of that
+/// directory is on its way. Neither the file nor the folder after it goes
+/// through the link.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_directory_that_becomes_a_link_meanwhile_is_not_gone_through() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let harness = Harness::signed_in(Access::Read).await;
+    mount_folder(&harness, 1, vec![folder("S1", "sub", 3)]).await;
+    harness
+        .json(
+            GRAPH,
+            &children("S1"),
+            json!({"value": [
+                file("F1", "a.txt", 3),
+                folder("S2", "inner", 1),
+                file("F2", "b.txt", 3),
+            ]}),
+        )
+        .await;
+    for item in ["F1", "F2"] {
+        let served = format!("/served/{item}?tempauth=canary-tempauth-{item}");
+        harness
+            .on(
+                GRAPH,
+                &content(item),
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("https://{TENANT}{served}").as_str()),
+            )
+            .await;
+    }
+    let out = harness.file("out");
+    let elsewhere = harness.file("elsewhere");
+    std::fs::create_dir(&elsewhere).unwrap();
+    // The server of the content changes the directory before it answers, so
+    // after the directory was last looked at and before anything is written.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let (sub, target) = (out.join("sub"), elsewhere.clone());
+    let moved = harness.file("moved");
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let (sub, target, moved) = (sub.clone(), target.clone(), moved.clone());
+            tokio::spawn(async move {
+                loop {
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        match stream.read_u8().await {
+                            Ok(byte) => request.push(byte),
+                            Err(_) => return,
+                        }
+                    }
+                    if !moved.exists() {
+                        std::fs::rename(&sub, &moved).unwrap();
+                        std::os::unix::fs::symlink(&target, &sub).unwrap();
+                    }
+                    let whole = b"HTTP/1.1 200 OK\r\ncontent-length: 3\r\n\r\nabc";
+                    stream.write_all(whole).await.unwrap();
+                }
+            });
+        }
+    });
+    let run = harness
+        .run_with(&args(&out, &["--force", "--json"]), move |env, _| {
+            env.host_map
+                .as_mut()
+                .unwrap()
+                .insert(TENANT.to_owned(), address.parse().unwrap());
+        })
+        .await
+        .expect(4);
+    assert!(harness.file("moved").exists(), "the directory was changed");
+    assert_eq!(below(&elsewhere), names(&[]));
+    assert_eq!(below(&harness.file("moved")), names(&[]));
+    let run = run.json();
+    assert_eq!(run["count"], 0);
+    for path in ["sub/a.txt", "sub/inner", "sub/b.txt"] {
+        assert!(reason_for(&run, path).contains("symbolic link"), "{path}");
+    }
 }
 
 /// Ctrl-C in the second file, when part of it is on the disk: the first

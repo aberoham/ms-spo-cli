@@ -212,15 +212,17 @@ pub fn enter(root: &Path, parts: &[&str]) -> std::result::Result<PathBuf, String
 
 /// What one run has put into one local directory. Two names from SharePoint
 /// can be one name here: macOS and Windows do not tell `Plan.docx` from
-/// `plan.docx`, and macOS not one way of writing an accent from another.
+/// `plan.docx`, macOS not one way of writing an accent from another, and
+/// Windows not a long name from its short one, `PROGRA~1`. So the file
+/// system is asked, and names are not compared.
 #[derive(Debug, Default)]
 pub struct Written {
-    /// On Unix the file system itself says whether two names are one file.
+    /// On Unix two names are one file when the device and the number of the
+    /// file are the same.
     #[cfg(unix)]
     files: std::collections::HashSet<(u64, u64)>,
-    /// Elsewhere, names that differ by case alone are taken to be one.
     #[cfg(not(unix))]
-    names: std::collections::HashSet<String>,
+    files: ByPath,
 }
 
 impl Written {
@@ -232,9 +234,7 @@ impl Written {
             self.files.insert((found.dev(), found.ino()));
         }
         #[cfg(not(unix))]
-        if let Some(name) = path.file_name() {
-            self.names.insert(name.to_string_lossy().to_lowercase());
-        }
+        self.files.add(path);
     }
 
     /// Whether what is at `path` came from this run, under whatever name.
@@ -247,9 +247,32 @@ impl Written {
         }
         #[cfg(not(unix))]
         {
-            path.file_name()
-                .is_some_and(|name| self.names.contains(&name.to_string_lossy().to_lowercase()))
+            self.files.holds(path)
         }
+    }
+}
+
+/// `Written` where a file has no number to know it by: the path that the
+/// file system itself gives for it, which on Windows is the long one,
+/// whatever the case. Built and tested on every platform, used off Unix.
+#[cfg_attr(unix, allow(dead_code))]
+#[derive(Debug, Default)]
+struct ByPath(std::collections::HashSet<String>);
+
+#[cfg_attr(unix, allow(dead_code))]
+impl ByPath {
+    /// `None` when nothing is there.
+    fn key(path: &Path) -> Option<String> {
+        let whole = std::fs::canonicalize(path).ok()?;
+        Some(whole.to_string_lossy().to_lowercase())
+    }
+
+    fn add(&mut self, path: &Path) {
+        self.0.extend(Self::key(path));
+    }
+
+    fn holds(&self, path: &Path) -> bool {
+        Self::key(path).is_some_and(|key| self.0.contains(&key))
     }
 }
 
@@ -375,6 +398,9 @@ async fn save(
     asking: &mut bool,
     log: Log<'_>,
 ) -> Result<Saved> {
+    if let Some(below) = below {
+        below.check()?;
+    }
     check_free(path, force)?;
     let dir = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
@@ -669,6 +695,28 @@ mod tests {
         std::fs::create_dir(elsewhere.join("b")).unwrap();
         let error = below.check().unwrap_err().to_string();
         assert!(error.contains("symbolic link"), "{error}");
+    }
+
+    /// The way of the platforms that are not Unix, which is built here too.
+    #[test]
+    fn what_a_run_wrote_is_known_by_the_path_that_the_file_system_gives() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut written = ByPath::default();
+        let old = dir.path().join("old.txt");
+        std::fs::write(&old, "x").unwrap();
+        assert!(!written.holds(&old));
+        assert!(!written.holds(&dir.path().join("absent")));
+        written.add(&dir.path().join("absent"));
+        let new = dir.path().join("New.txt");
+        std::fs::write(&new, "x").unwrap();
+        written.add(&new);
+        assert!(written.holds(&new));
+        assert!(!written.holds(&old));
+        // By another way to the same file, not by its name.
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        assert!(written.holds(&dir.path().join("sub").join("..").join("New.txt")));
+        let other = dir.path().join("new.txt");
+        assert_eq!(written.holds(&other), other.exists());
     }
 
     #[test]

@@ -863,12 +863,22 @@ impl Walk {
         };
         completeness.limited |= listing.limited;
         let ended = listing.stopped.is_none();
-        // Graph can give an item twice, and then it has left another out.
-        let mut ids = HashSet::new();
-        let distinct = items
-            .iter()
-            .filter(|item| item.id.as_deref().is_none_or(|id| ids.insert(id)))
-            .count() as u64;
+        // Graph can give an item twice, and then it may have left another
+        // out, whether or not it counts the folder. It is kept once.
+        let mut seen = HashSet::new();
+        let mut items = items;
+        items.retain(|item| {
+            let again = item.id.as_ref().is_some_and(|id| !seen.insert(id.clone()));
+            if again {
+                completeness.reasons.push(format!(
+                    "{shown}: Graph listed {} twice, so the list may lack something else; it is \
+                     here once",
+                    cell(&item.name)
+                ));
+            }
+            !again
+        });
+        let distinct = items.len() as u64;
         if let Some(reason) = listing.stopped {
             completeness.reasons.push(format!("{shown}: {reason}"));
         } else if let Some(expected) = folder
@@ -880,7 +890,6 @@ impl Walk {
                  hidden from this account"
             ));
         }
-        drop(ids);
         Ok(Step::Folder(prefix, items, ended))
     }
 }
@@ -1226,11 +1235,18 @@ async fn download_folder(
         let (prefix, items) = match step {
             Step::Folder(prefix, items, ended) => {
                 // A list that broke off on a later page says so in words
-                // alone. Whatever broke it is still counted when the next
-                // request meets it, and a sign-in that is gone ends the run
-                // there.
+                // alone, so what broke it is not known, and words are not
+                // read for it. It counts as one failure that may pass: lists
+                // that keep breaking off end the run. A sign-in that is gone
+                // ends it at the next request, which meets that itself.
                 if ended {
                     unreachable = 0;
+                } else {
+                    unreachable += 1;
+                    if unreachable >= UNREACHABLE_IN_A_ROW {
+                        stopped = true;
+                        break;
+                    }
                 }
                 (prefix, items)
             }
@@ -1262,23 +1278,9 @@ async fn download_folder(
         };
         // Of this folder alone, so it is never larger than one listing.
         let mut written = download::Written::default();
-        let mut listed = HashSet::new();
         for item in items {
             let name = item.name.clone().unwrap_or_default();
             let path = format!("{prefix}{name}");
-            // A list that changes while it is read can give an item twice,
-            // and then it may have left another out.
-            if item
-                .id
-                .as_ref()
-                .is_some_and(|id| !listed.insert(id.clone()))
-            {
-                completeness.reasons.push(format!(
-                    "{path}: Graph listed it twice in this folder, so the list may lack \
-                     something else; it was looked at once"
-                ));
-                continue;
-            }
             let mut skip = |why: &str| {
                 skipped += 1;
                 completeness
@@ -1299,7 +1301,11 @@ async fn download_folder(
             }
             let (drive, id) = match (item.kind, ids(&item)) {
                 (ItemKind::Folder, _) => {
-                    match download::make_dir(&dir, &name) {
+                    // The directory it goes into is looked at again: a file
+                    // before it took time, in which a link can have come.
+                    let made = download::enter(out, &parts)
+                        .and_then(|dir| download::make_dir(&dir, &name));
+                    match made {
                         Ok(()) => {
                             written.add(&local);
                             folders += 1;
