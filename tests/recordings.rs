@@ -271,6 +271,45 @@ fn as_app(harness: &Harness, account: &str, scope: &str, graph_scope: &str) {
     harness.store_credential(&credential);
 }
 
+fn args_of(step: &Value, here: &str, digest: &str) -> Vec<String> {
+    let filled = |arg: &Value| {
+        let arg = arg.as_str().unwrap();
+        arg.replace("{tmp}", here).replace("{digest}", digest)
+    };
+    step["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(filled)
+        .collect()
+}
+
+/// A harness that is signed in as whoever ran this step.
+async fn signed_in_as(step: &Value) -> Harness {
+    let account = step["account"].as_str().unwrap();
+    // Kim is the one who may only look.
+    let reads = account == KIM;
+    let access = if reads {
+        Access::AdminRead
+    } else {
+        Access::Admin
+    };
+    let harness = Harness::signed_in(access).await;
+    if account.starts_with("app-") {
+        let scope = step["scope"].as_str().unwrap_or("Sites.FullControl.All");
+        let graph_scope = step["graphScope"].as_str().unwrap_or(scope);
+        as_app(&harness, account, scope, graph_scope);
+    } else if reads {
+        let stored = Credential::load(harness.store.as_ref(), ALEX, &Redactor::new());
+        let mut credential = stored.unwrap().unwrap();
+        credential.email = account.to_owned();
+        harness.store_credential(&credential);
+    } else {
+        assert_eq!(account, ALEX, "only Alex, Kim and apps can be played back");
+    }
+    harness
+}
+
 /// With `SPO_UPDATE_RECORDINGS=output` a recording takes on what `spo` prints
 /// now. With `requests` it also loses the exchanges that `spo` no longer asks
 /// for: be sure that none of them was a check before a write. What Microsoft
@@ -290,27 +329,7 @@ async fn play(name: &str) {
     // ids, so it is not the recorded one.
     let mut digest = String::new();
     for (number, step) in steps.iter_mut().enumerate() {
-        let account = step["account"].as_str().unwrap();
-        // Kim is the one who may only look.
-        let reads = account == KIM;
-        let access = if reads {
-            Access::AdminRead
-        } else {
-            Access::Admin
-        };
-        let harness = Harness::signed_in(access).await;
-        if account.starts_with("app-") {
-            let scope = step["scope"].as_str().unwrap_or("Sites.FullControl.All");
-            let graph_scope = step["graphScope"].as_str().unwrap_or(scope);
-            as_app(&harness, account, scope, graph_scope);
-        } else if reads {
-            let stored = Credential::load(harness.store.as_ref(), ALEX, &Redactor::new());
-            let mut credential = stored.unwrap().unwrap();
-            credential.email = account.to_owned();
-            harness.store_credential(&credential);
-        } else {
-            assert_eq!(account, ALEX, "only Alex, Kim and apps can be played back");
-        }
+        let harness = signed_in_as(step).await;
         let exchanges = step["exchanges"].as_array().unwrap().clone();
         let log = Log::default();
         for (number, exchange) in exchanges.iter().enumerate() {
@@ -336,15 +355,7 @@ async fn play(name: &str) {
         for (file, text) in step["files"].as_object().unwrap() {
             std::fs::write(harness.file(file), text.as_str().unwrap()).unwrap();
         }
-        let args: Vec<String> = step["args"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|arg| {
-                let arg = arg.as_str().unwrap();
-                arg.replace("{tmp}", &here).replace("{digest}", &digest)
-            })
-            .collect();
+        let args = args_of(step, &here, &digest);
         let shown = format!("{name}, step {}: spo {}", number + 1, step["args"]);
         println!("{shown}");
         let run = harness
@@ -562,4 +573,244 @@ async fn a_site_under_teams() {
 #[tokio::test]
 async fn the_sites_that_the_search_finds() {
     play("site_list").await;
+}
+
+/// What a run came to: its exit code, what it printed as JSON, all that it
+/// printed, and the numbers of the exchanges that took place.
+struct Came {
+    code: i32,
+    printed: Value,
+    all: String,
+    log: Vec<usize>,
+}
+
+/// Runs a step with these answers.
+async fn once(step: &Value, exchanges: &[Value], digest: &str) -> Came {
+    let harness = signed_in_as(step).await;
+    let log = Log::default();
+    for (number, exchange) in exchanges.iter().enumerate() {
+        mount(&harness, number, exchange, &log).await;
+    }
+    let here = harness.root.path().to_str().unwrap().to_owned();
+    for (file, text) in step["files"].as_object().unwrap() {
+        std::fs::write(harness.file(file), text.as_str().unwrap()).unwrap();
+    }
+    let args = args_of(step, &here, digest);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let run = harness.run(&args).await;
+    let log = log.lock().unwrap().clone();
+    Came {
+        code: run.code(),
+        printed: serde_json::from_str(&run.stdout()).unwrap_or(Value::Null),
+        all: format!("{}{}", run.stdout(), run.stderr()),
+        log,
+    }
+}
+
+/// Whether an exchange changed something, or may have. A `POST` that only
+/// asks is one of these.
+fn is_write(exchange: &Value) -> bool {
+    const ASKS: [&str; 7] = [
+        "/v1.0/search/query",
+        "/_api/SPO.Tenant/GetSite",
+        "/_api/SPO.Tenant/GetFileVersion",
+        "/_api/SPO.Tenant/GetSPListItemCount",
+        "/_api/SPO.Tenant/RenderAdminListData",
+        "/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface",
+        "/oauth2/v2.0/token",
+    ];
+    let target = exchange["target"].as_str().unwrap();
+    exchange["method"] != "GET" && !ASKS.iter().any(|ask| target.contains(ask))
+}
+
+/// The sentences of a plan that say what could not be found out.
+fn doubts(printed: &Value) -> Vec<&str> {
+    let plan = &printed["results"]["plan"];
+    ["effects", "warnings", "preflight"]
+        .iter()
+        .filter_map(|part| plan[*part].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|line| {
+            ["not known", "could not be read", "may have more than this"]
+                .iter()
+                .any(|words| line.contains(words))
+        })
+        .collect()
+}
+
+/// Whether the answer holds each group that was asked for by its number, once
+/// and with its members. Then a next page could add nothing.
+fn holds_every_group(exchange: &Value) -> bool {
+    let target = exchange["target"].as_str().unwrap();
+    let Some((before, filter)) = target.split_once("&$filter=") else {
+        return false;
+    };
+    let mut asked: Vec<u64> = Vec::new();
+    for part in filter.split("%20or%20") {
+        match part.strip_prefix("Id%20eq%20").map(str::parse) {
+            Some(Ok(id)) => asked.push(id),
+            _ => return false,
+        }
+    }
+    // The rest of the members of one group.
+    let more = format!("Users@{}", "odata.nextLink");
+    let groups = exchange["response"]["json"]["value"].as_array().unwrap();
+    let mut came: Vec<u64> = groups
+        .iter()
+        .filter(|group| group["Users"].is_array() && group.get(&more).is_none())
+        .filter_map(|group| group["Id"].as_u64())
+        .collect();
+    asked.sort_unstable();
+    came.sort_unstable();
+    before.contains("/sitegroups?") && asked == came && groups.len() == came.len()
+}
+
+/// The plan of this step says without a cut that somebody "may have more than
+/// this", which is all that it says when the list of administrators is cut as
+/// well. The recordings `access` and `row_access` have the same list cut where
+/// the plan is otherwise sure.
+const DOUBTS_ALREADY: (&str, usize, &str) = ("links", 18, "/siteusers?");
+
+/// Says which case it was when anything fails in it, the harness included.
+struct Case(String);
+
+impl Drop for Case {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            println!("failed in {}", self.0);
+        }
+    }
+}
+
+/// What `spo` may do when the list in answer `number` of `step` ends early:
+/// name the reason and end with 4, send nothing, or show a plan that says
+/// what it does not know.
+async fn cut_one(name: &str, steps: &[Value], at: usize, number: usize) {
+    let step = &steps[at];
+    let mut exchanges = step["exchanges"].as_array().unwrap().clone();
+    let whole_anyway = holds_every_group(&exchanges[number]);
+    let target = exchanges[number]["target"].as_str().unwrap().to_owned();
+    let list = exchanges[number]["response"]["json"]
+        .as_object_mut()
+        .unwrap();
+    list.remove("@odata.nextLink");
+    let more = format!("https://{FOREIGN}/more");
+    list.insert("odata.nextLink".to_owned(), more.into());
+    let shown = format!(
+        "{name}, step {}: spo {}\ncut: {target}",
+        at + 1,
+        step["args"]
+    );
+    let _case = Case(shown.clone());
+    let mut digest = String::new();
+    if step["args"].to_string().contains("{digest}") {
+        let before = &steps[at - 1];
+        let plan = once(before, before["exchanges"].as_array().unwrap(), "").await;
+        let plan = &plan.printed["results"]["plan"];
+        digest = plan["digest"].as_str().unwrap().to_owned();
+    }
+    let came = once(step, &exchanges, &digest).await;
+    let (printed, all) = (&came.printed, &came.all);
+    assert!(came.log.contains(&number), "{shown}\nit was not asked for");
+    let wrote = came.log.iter().any(|at| is_write(&exchanges[*at]));
+    let wrote_after = came
+        .log
+        .iter()
+        .any(|at| *at > number && is_write(&exchanges[*at]));
+    let named = [
+        "leads to another host",
+        "more regions than it sent",
+        "more administrators than the",
+    ]
+    .iter()
+    .any(|words| all.contains(words));
+    match came.code {
+        0 => {
+            let known = doubts(&step["stdout"]);
+            let told = doubts(printed);
+            let new = told.iter().any(|line| !known.contains(line));
+            let already = (name, at + 1) == (DOUBTS_ALREADY.0, DOUBTS_ALREADY.1)
+                && target.contains(DOUBTS_ALREADY.2)
+                && !told.is_empty();
+            assert!(
+                whole_anyway || new || already,
+                "{shown}\nnobody is told: {printed:#}"
+            );
+        }
+        1 => {
+            // Only a write may be refused for this. What a command that
+            // reads has got, it shows.
+            let plans = step["stdout"]["results"]["plan"].is_object();
+            assert!(plans, "{shown}\nwhat was read is not shown: {all}");
+            assert!(named || all.contains("nothing was sent"), "{shown}\n{all}");
+            assert!(!wrote, "{shown}\nsomething was sent: {:?}\n{all}", came.log);
+        }
+        4 => {
+            assert!(named, "{shown}\n{all}");
+            assert_eq!(printed["outcome"]["complete"], false, "{shown}\n{all}");
+            // It was the reading back that was cut, not a check before it.
+            assert!(!wrote_after, "{shown}\nsent after the cut: {:?}", came.log);
+        }
+        other => panic!("{shown}\nexit {other}\n{all}"),
+    }
+}
+
+/// Rule 6 for the commands in the recordings at once. Each list that
+/// Microsoft sent to a command that succeeded gets a link to a next page that
+/// `spo` may not follow, one list at a time. No command may go on as if the
+/// list were whole.
+#[test]
+fn r14_no_command_takes_a_list_that_was_cut_short_for_whole() {
+    if std::env::var_os("SPO_UPDATE_RECORDINGS").is_some() {
+        // The recordings are being written at this moment.
+        return;
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recordings");
+    let mut cases = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|kind| kind != "json") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let steps = Arc::new(steps);
+        for (at, step) in steps.iter().enumerate() {
+            // One that failed already says nothing new when it fails again.
+            if step["exit"] != 0 {
+                continue;
+            }
+            for (number, exchange) in step["exchanges"].as_array().unwrap().iter().enumerate() {
+                let target = exchange["target"].as_str().unwrap();
+                let lists =
+                    exchange["method"] == "GET" || target.ends_with("GetSiteAdministrators");
+                if lists && exchange["response"]["json"]["value"].is_array() {
+                    cases.push((name.clone(), Arc::clone(&steps), at, number));
+                }
+            }
+        }
+    }
+    // Were the recordings read in another form, nothing would be cut.
+    assert!(cases.len() > 400, "only {} lists to cut", cases.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        loop {
+            let case = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some((name, steps, at, number)) = cases.get(case) else {
+                return;
+            };
+            runtime.block_on(cut_one(name, steps, *at, *number));
+        }
+    };
+    let workers = std::thread::available_parallelism().map_or(2, |all| all.get().min(8));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(work);
+        }
+    });
 }

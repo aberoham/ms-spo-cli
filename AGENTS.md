@@ -103,6 +103,10 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
   before, and should, use `=requests`: it also drops what is no longer asked for. When `spo` sends something else,
   record again: [tests/live/README.md](tests/live/README.md). `AWAITED` in `tests/recordings.rs` lists the steps that ask a
   question which was not recorded yet. Never write an answer for one by hand.
+- `tests/recordings.rs` also cuts each list that a command got and then succeeded, one at a time (R-14). It has to give the
+  reason and exit 4, send nothing, or say in the plan what it does not know. A command that reads a list and is in no recording
+  needs a test of its own for that, as `access people` has in `tests/directory.rs`.
+- `tests/broken_pipe.rs` holds one test, alone, because a process that another test starts can keep its pipe open.
 - Tests never use the real credential store.
 - `docs/command-reference.md` and the table in `docs/auth.md` are generated. After changing a command,
   run `SPO_UPDATE_DOCS=1 cargo test --test documents`.
