@@ -321,8 +321,10 @@ rule holds throughout: every answer that is used has to be readable in full, and
 principal sends nothing. Several, nobody, and sources that do not agree are errors that name whoever was
 found. The plan shows the login name, the name and whether it is a guest, and `preflight` says how the
 person was found; the digest covers all of it, and the address is looked up again before the write. If the
-search refuses the question and the site knows nobody, the login name is made from the address, as before,
-and the plan says so. `access grant` gives a role to the number that the site has for somebody, so it
+search refuses the question (HTTP 400, 401 or 403) and the site named nobody, the login name is made from
+the address, as before. That holds too when the site could not be asked by email (HTTP 400): the address is
+then taken as a name to sign in with although it is not known whether the site knows it, and the plan says
+so in either case. `access grant` gives a role to the number that the site has for somebody, so it
 refuses whoever the site does not know and names the `group member add` to use; it never calls
 `ensureuser`. The requests, and what was seen of them, are in `docs/api-notes.md`, "Finding a person by an
 address".

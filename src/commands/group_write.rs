@@ -1338,6 +1338,16 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
                     named(&said)
                 ));
             }
+            // What SharePoint says it added has to be whom the plan named,
+            // whatever is read afterwards.
+            if add {
+                if let Some(why) = says_otherwise(wanted, [&said], "in SharePoint's answer") {
+                    return Check::Different(format!(
+                        "{sent}, but {why}: that is not plainly whom the plan named. Look at \
+                         the group with 'spo group members'"
+                    ));
+                }
+            }
             true
         }
         WriteAnswer::Unclear(_) => false,

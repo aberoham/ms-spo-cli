@@ -719,18 +719,13 @@ impl Ready {
                     ),
                     below.to_owned(),
                 ];
-                match one.member.principal_type {
-                    Some(1) => {}
-                    Some(_) => effects.push(
+                // What is given there is read with its kind, or not at all.
+                if one.member.principal_type != Some(1) {
+                    effects.push(
                         "This is a group: everybody in it loses the access that they have only \
                          through it"
                             .to_owned(),
-                    ),
-                    None => effects.push(
-                        "SharePoint did not say whether this is a person or a group. If it is a \
-                         group, everybody in it loses the access that they have only through it"
-                            .to_owned(),
-                    ),
+                    );
                 }
                 if one.member.principal_type == Some(1) {
                     let left: Vec<Assignment> = found

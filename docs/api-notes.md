@@ -462,18 +462,24 @@ What the search answered (Observed as an app):
 By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
 
 - With full control, `group member add` and `access grant` by address worked: 201 and `verified` for the group
-  (`app.json` step 11, `limited.json` step 42), and the role was given (`access.json` steps 8, 10 and 24). In these
+  (`app.json` step 12, `limited.json` step 43), and the role was given (`access.json` steps 9, 11 and 25; steps are
+  counted from one, as `tests/recordings.rs` names them). In these
   runs the site knew the person by the name that they sign in with, so step 1 found them and neither the email nor
   the search was asked.
-- A selected-sites app with read, write or manage on the site is refused as before (`limited.json` steps 9, 20 and
-  31). Step 1 answered it 200 with the person; the role assignments of the site answered 403 to the read, which the
+- A selected-sites app with read, write or manage on the site is refused as before (`limited.json` steps 10, 21 and
+  32). Step 1 answered it 200 with the person; the role assignments of the site answered 403 to the read, which the
   plan reports as rights that could not be read; and the write, `POST {site}/_api/web/sitegroups({id})/users`, got
   403 with `-2147024891, System.UnauthorizedAccessException`. Nothing before the write refused it.
-- For an address that nobody has, `access grant` asked all three steps (`access.json` step 12): both `siteusers`
+- For an address that nobody has, `access grant` asked all three steps (`access.json` step 13): both `siteusers`
   filters answered an empty list, and the search answered `spo`'s own request with the "nobody" form above. Nothing
   was sent.
-- Not yet seen by `spo` itself: a hit of the search, a guest by their own address, and anything as a person.
-  `groups.json` and `guest.json` are from before the lookup and wait for a signed build.
+- Outside the recordings, the same day and as the same app with full control (Observed): a member whom the site did
+  not know, because they had been removed from the people of the site first, was named by the address that they sign
+  in with, typed in capital letters. Steps 1 and 2 found nobody, the search found them (`preflight`: "knew one by
+  that address; the site did not know the address"), they were added, and the check was `verified` against the new
+  row that the site then had for them: kind user, `Email` empty. So a hit of the search has been seen by `spo`.
+- Not yet seen by `spo` itself: a guest by their own address, and anything as a person. `groups.json` and
+  `guest.json` are from before the lookup and wait for a signed build.
 
 What `spo` makes of it:
 
@@ -486,7 +492,9 @@ What `spo` makes of it:
   same number and login name as another kind (`PrincipalType`). It runs on the members of the group
   (`group member add` and `remove`), on everything that is given on the target, Limited Access included
   (`access grant`), and on the rows of the site's two answers by email; when the plan is made, when all is read again
-  before the write, and after the write, where it makes the check `different` (Derived: a site gives each principal
+  before the write, and after the write. After a write that SharePoint accepted it makes the check `different`, and
+  for `group member add` it runs on the member in the answer to the write as well, whatever is read later; after a
+  write without a clear answer, and after `group member remove`, the check is `unverified` (Derived: a site gives each principal
   one number and knows each login name once; no such mismatch has been seen).
 - `MultipleMatches` is followed down: the matches of a match count like the matches of the answer, to four levels
   and a hundred entries in all. Every entry down there is read as strictly as the answer itself, a login name
@@ -533,7 +541,9 @@ What `spo` makes of it:
   does what it did before it looked anybody up: it sends `i:0#.f|membership|{address}`, the plan shows that login
   name and says why, and SharePoint answers (201, or 404 with `-2130575276`, Observed). Nothing else falls back: not
   "nobody", not an answer in an unknown form, not any other failure. A 400 to step 2 is "the site could not be asked
-  by email", and step 3 follows; any other refusal of step 2 stops the command.
+  by email", and step 3 follows; any other refusal of step 2 stops the command. If both happen, a 400 to step 2 and a
+  refusal of the search, the address is taken as a name to sign in with all the same, although it is then not known
+  whether the site knows the address under another login name; the plan says that neither could be asked.
 - `group member add` first looks at the members of the group, as it always did: a member who signs in with the
   address is there already, and a member who has it only as their email, under another login name, stops the command
   before anybody is looked up.
@@ -544,16 +554,18 @@ What `spo` makes of it:
 - That number is what `access grant` sends, and the login name is what its plan shows. What is given on the target is
   read with each member's login name (`Member/LoginName`, which was asked for already). If the number is under
   another login name there, nothing is sent; after the write, `verified` needs the member with that number to have
-  the planned login name too, in any letter case, and otherwise the check is `different` (Derived: one number is one
+  the planned login name too, in any letter case, and otherwise the check is `different`, or `unverified` if the
+  write got no clear answer (Derived: one number is one
   principal on a site; a mismatch has not been seen).
-- A principal whose `PrincipalType` SharePoint did not give is not called a group in a plan of `access grant` or
-  `access revoke`: the plan says that it was not said, and what follows if it is a group.
+- A person of the site whose `PrincipalType` SharePoint did not give is not called a group in a plan of
+  `access grant`: the plan says that it was not said, and what follows if it is a group. `access revoke` takes whom
+  it names from what is given on the target, which is not read at all without a kind.
 - `plan.preflight`, and `--verbose` in a line of its own, say which step found the person, what was not said, and what
   could not be asked. A login name that was typed is sent as it is, and nobody is looked up for it.
 - The digest of a plan covers the login name, the number that the site has for the person, their name, their type and
   that line. No id of an answer is in it: SharePoint gives each answer a new one. Both commands look the address up
   again just before the write and stop if any of it differs. `group member add` reports `different` if the member with
-  that login name then has another number than the plan named.
+  that login name then has another number than the plan named, and `unverified` if the write got no clear answer.
 
 ## Which permission is enough
 

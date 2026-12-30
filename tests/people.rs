@@ -1414,7 +1414,11 @@ async fn what_the_search_called_a_user_is_not_taken_for_a_group_later() {
     }
     // Afterwards: sent once, and not verified.
     for (answer, check) in [
-        (json_response(201, group.clone()), "different"),
+        // The answer names the user, and the read afterwards does not.
+        (
+            json_response(201, person(13, "Pat Guest", PAT, "")),
+            "different",
+        ),
         (ResponseTemplate::new(503), "unverified"),
     ] {
         let harness = ready().await;
@@ -1528,5 +1532,44 @@ async fn a_login_name_in_other_letters_is_the_same_one() {
             .matches("#ext#@adatum.example")
             .count();
         assert_eq!(times, 1, "{message}");
+    }
+}
+
+/// What SharePoint answers to the request itself has to be whom the plan
+/// named too: its number and its kind, and not only its login name. If it
+/// is not, the write is `different`, whatever is read afterwards.
+#[tokio::test]
+async fn the_answer_to_the_write_has_to_be_whom_the_plan_named() {
+    let mut group = person(99, "Pat Guest", PAT, "");
+    group["PrincipalType"] = 4.into();
+    let mut as_group = person(13, "Pat Guest", PAT, "");
+    as_group["PrincipalType"] = 4.into();
+    for (said, why) in [
+        (
+            group,
+            "in SharePoint's answer has the number 99, and not 13",
+        ),
+        (
+            as_group,
+            "is said to be of the kind \"security group\" in SharePoint's answer",
+        ),
+    ] {
+        let harness = ready().await;
+        site(&harness, PAT_MAIL, &[pat()]).await;
+        search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
+        harness.first(TENANT, &members(), 2, list(&[])).await;
+        // The read afterwards shows the user who was planned.
+        let there = person(13, "Pat Guest", PAT, "");
+        harness.on(TENANT, &members(), list(&[there])).await;
+        let body = json!({ "LoginName": PAT });
+        let answer = json_response(201, said);
+        harness.on_write(TENANT, &write(), &body, answer).await;
+        let value = harness.run(&add(PAT_MAIL)).await.expect(4).json();
+        assert_eq!(value["results"]["check"], "different");
+        let reason = value["outcome"]["reasons"]
+            .to_string()
+            .replace("\\\"", "\"");
+        assert!(reason.contains(why), "{reason}");
+        assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
     }
 }

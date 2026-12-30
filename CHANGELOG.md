@@ -8,10 +8,15 @@
   found, says how it was found, and says when it is a guest. A login name is sent as typed.
 - Nobody is guessed. Several people, nobody, sources that do not agree, or an answer that `spo` cannot read in full send
   nothing, and the error names whoever was found so that their login name can be given. `access grant` still adds nobody
-  to a site: for somebody whom the site does not know it gives the `group member add` to use.
+  to a site: for somebody whom the site does not know it gives the `group member add` to use. One case is left as it
+  was: if SharePoint refuses the question to its search for people (HTTP 400, 401 or 403) and the site knows nobody by
+  the address, or cannot be asked by email (400) and so does not say, `group member add` takes the address as a name to
+  sign in with. Whether the site knows it is then not known, and the plan says so.
 - Both commands look the address up again just before the write. A number, a login name or a kind that the group or the
-  permissions give to somebody else stops them, and after the write makes the check `different`. In a plan of
-  `access grant` or `access revoke`, a principal whose kind SharePoint did not give is no longer called a group.
+  permissions give to somebody else stops them. After a write that SharePoint accepted it makes the check `different`,
+  for `group member add` also when the answer to the write itself says so; after a write without a clear answer, and
+  for `group member remove`, the check is `unverified`. In a plan of `access grant`, a principal whose kind SharePoint
+  did not give is no longer called a group.
 
 - A site's libraries are listed by their paths, with the title besides: `Documents` is the title of the library at
   `Shared Documents`. A path that names a library by its title gets, besides the answer, the path of the library with
