@@ -1,4 +1,4 @@
-.Dd December 28, 2026
+.Dd December 29, 2026
 .Dt SPO 1
 .Os
 .Sh NAME
@@ -31,7 +31,7 @@ to a command for its options.
 .Nm
 does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing, bulk writes or file synchronization.
 It sends no telemetry.
-It does not offer permanent deletion of what is not in a recycle bin, purging a deleted site, or checking in or discarding another user's check-out.
+It does not offer permanent deletion of a file, folder or row that is not in a recycle bin, purging a deleted site, or checking in or discarding another user's check-out.
 .Sh COMMANDS
 .Ss Identity and sign-in
 .Bl -tag -width Ds -compact
@@ -84,6 +84,14 @@ means the check could not run and never means no.
 also inspects one site, and
 .Fl Fl for
 checks the declared needs of one command.
+Without either, the commands whose answer depends on the site share one line of the table;
+.Fl Fl json
+has a check for each.
+The permissions shown are those that each token names for its own API, without the resource.
+The sign-in service repeats the names of the other API in a token, and
+.Fl Fl json
+has those too, under
+.Li permissions .
 .El
 .Ss Sites and files
 .Bl -tag -width Ds -compact
@@ -108,6 +116,11 @@ stops after
 items, and
 .Fl Fl jsonl
 streams JSON Lines.
+A
+.Ar target
+names a library by its path, which can differ from its title: the library with the title Documents is at
+.Li Shared Documents .
+For a site, the command lists the paths of its libraries.
 .It Cm file get Ar target
 Show metadata for one file or folder.
 .It Cm file versions Ar target
@@ -163,6 +176,15 @@ or without the ones that every list of that kind has with
 .Fl Fl own .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
+Here and in the
+.Cm item
+commands,
+.Ar list
+is the title of the list or its id, as
+.Cm list list
+shows them; a path such as
+.Li Lists/Tasks
+is taken when no list has it as its title and SharePoint has a list there.
 .It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
 Read rows of
 .Ar list

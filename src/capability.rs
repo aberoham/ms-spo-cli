@@ -143,11 +143,11 @@ impl Need {
     /// selected sites, which is enough for what a command does on a site,
     /// and for giving other apps a role there. It is refused where a command
     /// needs all sites (Observed).
-    pub fn is_held(&self, scope: &str, sufficient: &[&str]) -> Option<bool> {
+    pub fn is_held(&self, scope: &str, sufficient: &[&str], app: bool) -> Option<bool> {
         // Selected sites never include the tenant's administration.
         let on_a_site =
             (self.per_site && !self.resources.contains(&Resource::Admin)) || self.controls_a_site();
-        held_by(scope, sufficient, on_a_site)
+        held_by(scope, sufficient, on_a_site, app)
     }
 
     /// Whether it needs full control of the site that it names. A lock of the
@@ -295,8 +295,9 @@ impl Status {
 
 /// Whether a token's scope holds one of `sufficient`. `None` when it cannot
 /// be told: no scope was returned, or it names only selected sites, or it is the request's own `.default`,
-/// kept because the answer named none.
-pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
+/// kept because the answer named none. `app` is whether an app signed in as
+/// itself.
+pub fn scope_holds(scope: &str, sufficient: &[&str], app: bool) -> Option<bool> {
     // Selected sites never include the tenant's administration.
     let by_site = ![
         GRAPH_SETTINGS,
@@ -305,10 +306,25 @@ pub fn scope_holds(scope: &str, sufficient: &[&str]) -> Option<bool> {
         SHAREPOINT_ADMIN,
     ]
     .contains(&sufficient);
-    held_by(scope, sufficient, by_site)
+    held_by(scope, sufficient, by_site, app)
 }
 
-fn held_by(scope: &str, sufficient: &[&str], by_site: bool) -> Option<bool> {
+/// For a person, a permission of SharePoint is one with SharePoint's own
+/// name. The sign-in service repeats Graph's names in a token for SharePoint
+/// (Observed), and an app's permissions for SharePoint have those names, so
+/// `Sites.Read.All` there is a permission only for an app. `named_in` sorts
+/// the names in the same way.
+fn held_by(scope: &str, sufficient: &[&str], by_site: bool, app: bool) -> Option<bool> {
+    let of_a_person = |name: &&str| SHAREPOINT_PERSON.contains(name);
+    let sufficient: Vec<&str> = if !app && sufficient.iter().any(of_a_person) {
+        sufficient
+            .iter()
+            .copied()
+            .filter(|name| of_a_person(name))
+            .collect()
+    } else {
+        sufficient.to_vec()
+    };
     let held: Vec<String> = scope
         .split_whitespace()
         .map(|part| {
@@ -330,6 +346,97 @@ fn held_by(scope: &str, sufficient: &[&str], by_site: bool) -> Option<bool> {
     (!held.is_empty() && !unclear).then_some(false)
 }
 
+/// The permission names in the `scope` of a token, sorted by the API that
+/// they belong to. The identity platform lists every permission that was
+/// consented to under the resource that was asked for, so a token for
+/// SharePoint names Graph's permissions too, and one for Graph SharePoint's
+/// (Observed).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Named {
+    /// Those of the API that the token is for, without the resource.
+    pub own: Vec<String>,
+    /// Those that only the other API has.
+    pub other: Vec<String>,
+    /// Those that are in none of the lists here, such as `openid`.
+    pub unknown: Vec<String>,
+    /// The sign-in service named none, so what was asked for was kept. An
+    /// app's permissions are in the token itself, which `spo` does not read.
+    pub unnamed: bool,
+}
+
+impl Named {
+    /// One line for a person: the API's own names, then the unknown ones.
+    pub fn line(&self) -> String {
+        let mut line = if self.own.is_empty() && self.unnamed {
+            "the sign-in service named none".to_owned()
+        } else if self.own.is_empty() {
+            "none that spo knows".to_owned()
+        } else {
+            self.own.join(" ")
+        };
+        if !self.unknown.is_empty() {
+            line.push_str("; also named: ");
+            line.push_str(&self.unknown.join(" "));
+        }
+        line
+    }
+}
+
+/// What a person's token names for SharePoint. An app's are named as Graph's.
+const SHAREPOINT_PERSON: &[&str] = &[
+    "AllSites.Read",
+    "AllSites.Write",
+    "AllSites.Manage",
+    "AllSites.FullControl",
+];
+/// Both APIs have it.
+const EITHER: &[&str] = &["Sites.Selected"];
+
+/// Sorts the names in `scope`, the token's for `resource`. `app` is whether
+/// an app signed in as itself: its SharePoint permissions have the names of
+/// Graph's, so there none can be told apart.
+pub fn named_in(scope: &str, resource: Resource, app: bool) -> Named {
+    let among = |lists: &[&[&str]], name: &str| {
+        lists
+            .iter()
+            .flat_map(|list| list.iter())
+            .any(|known| known.eq_ignore_ascii_case(name))
+    };
+    let graph: &[&[&str]] = &[GRAPH_SITES, GRAPH_FILES, GRAPH_SETTINGS];
+    let sharepoint: &[&[&str]] = if app {
+        &[SHAREPOINT_READ]
+    } else {
+        &[SHAREPOINT_PERSON]
+    };
+    let (own, other) = match resource {
+        Resource::Graph => (graph, sharepoint),
+        _ => (sharepoint, graph),
+    };
+    let mut named = Named::default();
+    for part in scope.split_whitespace() {
+        let name = part.rsplit('/').next().unwrap_or_default();
+        // The request's own scope, kept because the answer named none: it
+        // is no permission, and neither is the word that goes with it.
+        if name.is_empty() || name == ".default" || name == "offline_access" {
+            named.unnamed |= name == ".default";
+            continue;
+        }
+        let list = if among(own, name) || among(&[EITHER], name) {
+            &mut named.own
+        } else if among(other, name) {
+            &mut named.other
+        } else {
+            &mut named.unknown
+        };
+        if !list.iter().any(|seen| seen.eq_ignore_ascii_case(name)) {
+            list.push(name.to_owned());
+        }
+    }
+    // An empty scope names none either.
+    named.unnamed |= named.own.is_empty() && named.other.is_empty() && named.unknown.is_empty();
+    named
+}
+
 /// Adds to a 403 the causes that fit what is known, most likely first
 /// (`docs/SPEC.md` section 6.4). It offers them as possibilities: the
 /// response itself says only "no".
@@ -337,7 +444,8 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     let Some(refusal) = error.api_mut() else {
         return;
     };
-    if refusal.kind != ErrorKind::AccessDenied || !refusal.causes.is_empty() {
+    let open_site = refusal.kind == ErrorKind::RefusedInOpenSite;
+    if !(open_site || refusal.kind == ErrorKind::AccessDenied) || !refusal.causes.is_empty() {
         return;
     }
     let resource = if refusal.host == crate::hosts::GRAPH_HOST {
@@ -373,7 +481,8 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         Some(some) if sufficient.is_empty() => some.sufficient,
         _ => sufficient,
     };
-    let lacks = |sufficient: &[&str]| need.is_held(scope, sufficient) == Some(false);
+    let lacks =
+        |sufficient: &[&str]| need.is_held(scope, sufficient, credential.is_app()) == Some(false);
     let always = match resource {
         Resource::Graph => need.graph,
         _ => need.sharepoint,
@@ -402,7 +511,7 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     if !need.per_site
         && sufficient.iter().any(|one| one.starts_with("Sites."))
         && scope.to_ascii_lowercase().contains(".selected")
-        && need.is_held(scope, sufficient) != Some(true)
+        && need.is_held(scope, sufficient, credential.is_app()) != Some(true)
     {
         causes.push(
             if need.controls_a_site() {
@@ -417,6 +526,20 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         causes.push("the account does not have full control of this site".to_owned());
         causes.extend(own_way_in(credential));
     }
+    if open_site {
+        // The site answered this account a moment later, so nothing that
+        // closes a whole site fits: no word about its administrators, a
+        // lock, Restricted Access Control or Conditional Access.
+        causes
+            .push("the account can read the site, and may not open this file or folder".to_owned());
+        causes.push(
+            "it is in a list or library that Microsoft Graph does not show, where this command \
+             does not reach; 'spo list list <site> --include-hidden' shows more of them"
+                .to_owned(),
+        );
+        refusal.causes = causes;
+        return;
+    }
     if need.per_site {
         causes.push(
             if sufficient == SHAREPOINT_ADMIN {
@@ -429,9 +552,10 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
         );
         causes.extend(own_way_in(credential));
         if scope.to_ascii_lowercase().contains(".selected")
-            && (need.is_held(scope, sufficient) != Some(true)
-                || for_a_target
-                    .is_some_and(|some| need.is_held(scope, some.sufficient) != Some(true)))
+            && (need.is_held(scope, sufficient, credential.is_app()) != Some(true)
+                || for_a_target.is_some_and(|some| {
+                    need.is_held(scope, some.sufficient, credential.is_app()) != Some(true)
+                }))
         {
             causes.push(
                 if need.resources.contains(&Resource::Admin) {
@@ -481,7 +605,7 @@ mod tests {
 
     #[test]
     fn a_scope_is_read_with_or_without_its_resource_and_in_any_case() {
-        let holds = |scope: &str| scope_holds(scope, GRAPH_SITES);
+        let holds = |scope: &str| scope_holds(scope, GRAPH_SITES, false);
         assert_eq!(holds("openid Sites.Read.All"), Some(true));
         assert_eq!(
             holds("https://graph.microsoft.com/sites.fullcontrol.all"),
@@ -489,25 +613,90 @@ mod tests {
         );
         assert_eq!(holds("User.Read Files.Read.All"), Some(false));
         assert_eq!(holds("Sites.Selected"), None);
-        assert_eq!(scope_holds("Sites.Selected", SHAREPOINT_ADMIN), Some(false));
+        assert_eq!(
+            scope_holds("Sites.Selected", SHAREPOINT_ADMIN, true),
+            Some(false)
+        );
         let gone = crate::commands::admin_write::ADMIN_REMOVE_GONE;
-        assert_eq!(gone.is_held("Sites.Selected", gone.sharepoint), Some(false));
-        assert_eq!(scope_holds("Sites.Selected", GRAPH_SETTINGS), Some(false));
+        assert_eq!(
+            gone.is_held("Sites.Selected", gone.sharepoint, true),
+            Some(false)
+        );
+        assert_eq!(
+            scope_holds("Sites.Selected", GRAPH_SETTINGS, true),
+            Some(false)
+        );
         let on_a_site = need("group member add").unwrap();
         let of_the_tenant = need("admin site get").unwrap();
         let grants = need("admin app-grant list").unwrap();
-        assert_eq!(grants.is_held("Sites.Selected", grants.graph), None);
+        assert_eq!(grants.is_held("Sites.Selected", grants.graph, true), None);
         let sites = need("site list").unwrap();
-        assert_eq!(sites.is_held("Sites.Selected", sites.graph), Some(false));
+        assert_eq!(
+            sites.is_held("Sites.Selected", sites.graph, true),
+            Some(false)
+        );
         for (need, held) in [(on_a_site, None), (of_the_tenant, Some(false))] {
-            assert_eq!(need.is_held("Sites.Selected", need.sharepoint), held);
-            assert_eq!(need.is_held("AllSites.Write", need.sharepoint), Some(false));
+            assert_eq!(need.is_held("Sites.Selected", need.sharepoint, true), held);
+            assert_eq!(
+                need.is_held("AllSites.Write", need.sharepoint, true),
+                Some(false)
+            );
         }
+        // For a person, Graph's name in a token for SharePoint is a repeat,
+        // and no permission of SharePoint. For an app it is one.
+        let repeated = "https://contoso.sharepoint.com/Sites.Read.All";
+        assert_eq!(scope_holds(repeated, SHAREPOINT_READ, false), Some(false));
+        assert_eq!(scope_holds(repeated, SHAREPOINT_READ, true), Some(true));
+        let own = "https://contoso.sharepoint.com/AllSites.Read";
+        assert_eq!(scope_holds(own, SHAREPOINT_READ, false), Some(true));
+        assert_eq!(
+            on_a_site.is_held("Sites.ReadWrite.All", on_a_site.sharepoint, false),
+            Some(false)
+        );
         assert_eq!(holds(""), None);
         assert_eq!(
             holds("https://contoso.sharepoint.com/.default offline_access"),
             None,
             "the request's own scope says nothing"
+        );
+    }
+
+    #[test]
+    fn the_names_in_a_scope_are_sorted_by_the_api_that_has_them() {
+        let graph = "https://graph.microsoft.com/AllSites.FullControl \
+                     https://graph.microsoft.com/Files.Read.All \
+                     https://graph.microsoft.com/Sites.Read.All openid Made.Up";
+        let named = named_in(graph, Resource::Graph, false);
+        assert_eq!(named.own, ["Files.Read.All", "Sites.Read.All"]);
+        assert_eq!(named.other, ["AllSites.FullControl"]);
+        assert_eq!(named.unknown, ["openid", "Made.Up"]);
+        assert_eq!(
+            named.line(),
+            "Files.Read.All Sites.Read.All; also named: openid Made.Up"
+        );
+        let sharepoint = "https://contoso.sharepoint.com/AllSites.FullControl \
+                          https://contoso.sharepoint.com/Files.Read.All \
+                          https://contoso.sharepoint.com/SharePointTenantSettings.Read.All";
+        let named = named_in(sharepoint, Resource::Tenant, false);
+        assert_eq!(named.own, ["AllSites.FullControl"]);
+        assert_eq!(
+            named.other,
+            ["Files.Read.All", "SharePointTenantSettings.Read.All"]
+        );
+        assert_eq!(named.line(), "AllSites.FullControl");
+        // An app's permissions for SharePoint have Graph's names.
+        let app = named_in("Sites.Read.All Sites.Selected", Resource::Tenant, true);
+        assert_eq!(app.own, ["Sites.Read.All", "Sites.Selected"]);
+        let own = named_in(
+            "https://graph.microsoft.com/.default offline_access",
+            Resource::Graph,
+            true,
+        );
+        assert!(own.own.is_empty() && own.unknown.is_empty() && own.unnamed);
+        assert_eq!(own.line(), "the sign-in service named none");
+        assert_eq!(
+            named_in("Files.Read.All", Resource::Tenant, false).line(),
+            "none that spo knows"
         );
     }
 

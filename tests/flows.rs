@@ -1108,15 +1108,25 @@ async fn a_site_is_not_a_folder_and_its_libraries_are_listed() {
         .json(
             GRAPH,
             "/v1.0/sites/S1/drives?$select=id,name,driveType,webUrl",
-            json!({"value": [{"id": "1", "name": "Documents"}, {"id": "2", "name": "Twin"},
-                             {"id": "3", "name": "Twin"}]}),
+            json!({"value": [
+                {"id": "1", "name": "Documents",
+                 "webUrl": format!("https://{TENANT}{SITE}/Shared%20Documents")},
+                {"id": "2", "name": "Twin"}, {"id": "3", "name": "Twin"}]}),
         )
         .await;
     let run = harness
         .run(&["file", "list", "--site", SITE])
         .await
         .expect(1);
-    assert!(run.stderr().contains("Documents, Twin"), "{}", run.stderr());
+    // By the path to type; by the title alone where Graph gave no address.
+    assert!(
+        run.stderr().contains(
+            "/sites/finance/Shared Documents (its title is Documents); a library with the \
+             title Twin; a library with the title Twin"
+        ),
+        "{}",
+        run.stderr()
+    );
     for (library, code) in [("documents", "NotFound"), ("Twin", "Ambiguous")] {
         let run = harness
             .run(&[

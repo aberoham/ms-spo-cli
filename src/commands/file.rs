@@ -1,5 +1,5 @@
-//! `file list`, `get`, `versions` and `download`, and finding the item
-//! that a target names.
+//! `file list`, `get`, `versions` and `download`, the entry to the `file`
+//! commands that write, and finding the item that a target names.
 
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
@@ -19,7 +19,7 @@ use crate::hosts::Resource;
 use crate::model::wire::{Drive, Item, ItemKind, Version};
 use crate::output::{untrusted_id, untrusted_notice, write_json_line, OutputOptions};
 use crate::path::{Named, Place, ServerRelativePath, Typed};
-use crate::routes::ReadRoute;
+use crate::routes::{ReadRoute, Securable};
 use crate::safety::Approval;
 use crate::surface::{graph, rest};
 use crate::token::Access;
@@ -230,8 +230,8 @@ the command shows its plan and asks first. It sends the request once, then \
 looks whether the file is gone.
 
 If the file has changed since the plan was made, nothing is deleted. \
-'spo recycle-bin restore' brings a file back. spo cannot delete anything for \
-good.",
+'spo recycle-bin restore' brings a file back. This command deletes nothing \
+for good.",
         after_help = "\
 Examples:
   spo file delete '/sites/finance/Shared Documents/2027/draft.docx' --dry-run
@@ -613,12 +613,15 @@ pub async fn locate(env: &mut Env, session: &Session, target: &Target) -> Result
     }
     // Whatever stops the second way, the first refusal is the answer about
     // the target itself, unless the second way learnt something better.
-    match in_library(env, session, &place).await {
-        Ok(Within::Library(drive, parts)) => {
+    match survey(env, session, &place).await {
+        Ok((Within::Library(drive, parts), _)) => {
             graph::item_by_path(transport, &drive, parts, &mut env.stderr).await
         }
-        Ok(Within::Site(web)) => Err(name_a_library(env, session, &web).await),
-        Ok(Within::Nothing) => Err(first),
+        Ok((Within::Site(web), _)) => Err(name_a_library(env, session, &web).await),
+        Ok((Within::Nothing, Some((web, drives)))) => {
+            Err(in_no_library(env, session, &place, &web, &drives, first).await)
+        }
+        Ok((Within::Nothing, None)) => Err(first),
         Err(error) => Err(clearer(first, error)),
     }
 }
@@ -635,13 +638,22 @@ pub enum Within {
 
 /// Finds the library that holds `place`, whether or not anything is there.
 pub async fn in_library(env: &mut Env, session: &Session, place: &Place) -> Result<Within> {
+    survey(env, session, place).await.map(|(within, _)| within)
+}
+
+/// As `in_library`, with the site and its libraries when they were read.
+async fn survey(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+) -> Result<(Within, Option<(Place, Vec<Drive>)>)> {
     let hosts = session.hosts()?;
     let web = rest::web_of(&session.transport, place, &mut env.stderr).await?;
     let Some(below) = place.path.below(&web.path) else {
-        return Ok(Within::Nothing);
+        return Ok((Within::Nothing, None));
     };
     if below.is_empty() {
-        return Ok(Within::Site(web));
+        return Ok((Within::Site(web), None));
     }
     let drives = libraries(env, session, &web).await?;
     let found = drives
@@ -649,24 +661,123 @@ pub async fn in_library(env: &mut Env, session: &Session, place: &Place) -> Resu
         .filter_map(|drive| {
             let root = Place::from_address(drive.web_url.as_deref()?, hosts)?;
             (root.resource == place.resource).then_some(())?;
-            Some((drive.id.as_deref()?, place.path.below(&root.path)?))
+            let rest = place.path.below(&root.path)?;
+            Some((
+                drive.id.clone()?,
+                rest.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+            ))
         })
         .min_by_key(|(_, rest)| rest.len());
     Ok(match found {
-        Some((drive, rest)) => Within::Library(
-            drive.to_owned(),
-            rest.into_iter().map(str::to_owned).collect(),
-        ),
-        None => Within::Nothing,
+        Some((drive, rest)) => (Within::Library(drive, rest), None),
+        None => (Within::Nothing, Some((web, drives))),
     })
 }
 
-/// The first refusal, unless the second says that the whole site is locked.
+/// Where a library is, if that is in `site`: on its host and below its path.
+/// Graph's word for the address is not taken for more than that.
+fn root_of(drive: &Drive, site: &Place, hosts: &crate::hosts::TenantHosts) -> Option<Place> {
+    let root = Place::from_address(drive.web_url.as_deref()?, hosts)?;
+    (root.resource == site.resource && root.path.below(&site.path).is_some()).then_some(root)
+}
+
+/// The error for a path in a site that could be read, where no library that
+/// Graph shows holds the path. Graph's `/shares` answers 403 for an address
+/// where nothing is (Observed), so its refusal alone says little.
+///
+/// SharePoint is asked about the path itself, as each kind of thing that can
+/// be there. Only if each of the three answers is a 404 is the answer
+/// "missing or hidden". Anything else, a 400 too, leaves the first refusal,
+/// with the causes that fit a site that answered. A library is often typed by
+/// its title, which is not its path: either answer then says where the
+/// library with that title is. It does not replace the answer, because
+/// something else can be at the path that was typed.
+async fn in_no_library(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+    web: &Place,
+    drives: &[Drive],
+    mut first: SpoError,
+) -> SpoError {
+    let mut absent = None;
+    for kind in [Securable::File, Securable::Folder, Securable::List] {
+        let asked =
+            rest::my_permissions(&session.transport, web, kind, &place.path, &mut env.stderr).await;
+        match asked {
+            Err(error) if error.is_absent() => {
+                absent.get_or_insert(error);
+            }
+            // Something is there, or SharePoint did not say.
+            _ => {
+                absent = None;
+                break;
+            }
+        }
+    }
+    let error = match absent {
+        Some(absent) => absent.context(
+            "Microsoft Graph refused the address, and SharePoint shows nothing at that path",
+        ),
+        None => {
+            if let Some(refusal) = first.api_mut() {
+                if refusal.kind == ErrorKind::AccessDenied {
+                    refusal.kind = ErrorKind::RefusedInOpenSite;
+                }
+            }
+            first
+        }
+    };
+    match titled(session, place, web, drives) {
+        Some(hint) => error.context(hint),
+        None => error,
+    }
+}
+
+/// What to say besides when the first part of a path below the site is the
+/// title of a library and not its address, such as `Documents` for
+/// `Shared Documents`.
+fn titled(session: &Session, place: &Place, web: &Place, drives: &[Drive]) -> Option<String> {
+    let hosts = session.hosts().ok()?;
+    let below = place.path.below(&web.path)?;
+    let (typed, rest) = below.split_first()?;
+    let mut roots = drives.iter().filter_map(|drive| {
+        let title = drive.name.as_deref()?;
+        (title.to_lowercase() == typed.to_lowercase()).then_some(())?;
+        Some(root_of(drive, web, hosts)?.path)
+    });
+    let root = roots.next()?;
+    // Two libraries can have one title.
+    if roots.next().is_some() {
+        return None;
+    }
+    let meant = if rest.is_empty() {
+        root.clone()
+    } else {
+        root.join(&rest.join("/")).ok()?
+    };
+    let typed = crate::output::sanitize(typed);
+    // The rest of the path is the person's own, and is not shown again.
+    Some(match showable(root.as_str()) {
+        Some(root) if showable(meant.as_str()).is_some() => format!(
+            "{typed} is also the title of the library at {root}. If you meant that one, its path \
+             is {}. For the path as it was typed",
+            meant.as_str()
+        ),
+        _ => format!(
+            "{typed} is also the title of a library whose path is another one, and holds \
+             characters that cannot be shown. For the path as it was typed"
+        ),
+    })
+}
+
+/// The first refusal, unless the second says more: that the whole site is
+/// locked, or that the site itself is missing or hidden.
 fn clearer(first: SpoError, second: SpoError) -> SpoError {
     let locked = second
         .api()
         .is_some_and(|refusal| refusal.kind == ErrorKind::SiteLocked);
-    if locked {
+    if locked || second.is_absent() {
         second
     } else {
         first
@@ -704,21 +815,65 @@ async fn libraries(env: &mut Env, session: &Session, site: &Place) -> Result<Vec
 }
 
 /// The error for a site where a library or a file is needed. It lists the
-/// libraries when they can be read.
+/// libraries when they can be read, each by its path.
 async fn name_a_library(env: &mut Env, session: &Session, site: &Place) -> SpoError {
     match libraries(env, session, site).await {
         Err(error) => error,
-        Ok(drives) => SpoError::message(format!(
-            "that is a site, and this command needs a library, folder or file in it. Its \
-             libraries: {}",
-            drives
+        Ok(drives) => {
+            let hosts = session.hosts().ok();
+            let shown: Vec<String> = drives
                 .iter()
-                .filter_map(|drive| drive.name.as_deref())
-                .map(crate::output::sanitize)
-                .collect::<Vec<_>>()
-                .join(", ")
-        )),
+                .filter_map(|drive| shown_library(drive, site, hosts))
+                .collect();
+            SpoError::message(format!(
+                "that is a site, and this command needs a library, folder or file in it. {}",
+                if shown.is_empty() {
+                    "Microsoft Graph shows no library in it".to_owned()
+                } else {
+                    format!("Its libraries, by path: {}", shown.join("; "))
+                }
+            ))
+        }
     }
+}
+
+/// A library by its path, and by its title when the last part of the path is
+/// not the title. A library named `Documents` is at `Shared Documents`
+/// (Observed). The path is shown as it is, without quotes: what quotes a
+/// shell needs depends on the shell and on the path.
+fn shown_library(
+    drive: &Drive,
+    site: &Place,
+    hosts: Option<&crate::hosts::TenantHosts>,
+) -> Option<String> {
+    let title = drive.name.as_deref().map(crate::output::sanitize);
+    let root = hosts.and_then(|hosts| root_of(drive, site, hosts));
+    let Some(root) = root else {
+        // Graph gave no address in this site: the title is all there is.
+        return title.map(|title| format!("a library with the title {title}"));
+    };
+    let Some(path) = showable(root.path.as_str()) else {
+        return Some(match title {
+            Some(title) => format!(
+                "a library with the title {title}, whose path holds characters that cannot be \
+                 shown"
+            ),
+            None => "a library whose path holds characters that cannot be shown".to_owned(),
+        });
+    };
+    Some(match title {
+        Some(title) if root.path.name() != Some(title.as_str()) => {
+            format!("{path} (its title is {title})")
+        }
+        _ => path.to_owned(),
+    })
+}
+
+/// A path as it can be printed for somebody to use: itself, when making it
+/// safe to print changes nothing. A no-break space would become a space, and
+/// a hidden character would go, and the text would name another path.
+fn showable(path: &str) -> Option<&str> {
+    (crate::output::sanitize(path) == path).then_some(path)
 }
 
 /// The id of the library with exactly this name.

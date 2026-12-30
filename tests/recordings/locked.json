@@ -2879,6 +2879,42 @@
       "status": "unknown"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.ReadWrite.All",
+       "Files.ReadWrite.All",
+       "SharePointTenantSettings.ReadWrite.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "AllSites.FullControl",
      "graph": "Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.ReadWrite.All",
@@ -3970,6 +4006,42 @@
       "status": "unknown"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.ReadWrite.All",
+       "Files.ReadWrite.All",
+       "SharePointTenantSettings.ReadWrite.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "AllSites.FullControl",
      "graph": "Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.ReadWrite.All",

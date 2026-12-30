@@ -666,7 +666,7 @@ async fn mine(
     // control, so without it a no is not known to be one.
     let credential = session.provider.credential().await;
     let scope = credential.scope(web.resource).unwrap_or_default();
-    let full = scope_holds(scope, SHAREPOINT_ADMIN) == Some(true);
+    let full = scope_holds(scope, SHAREPOINT_ADMIN, credential.is_app()) == Some(true);
     let site_admin = user
         .get("IsSiteAdmin")
         .and_then(Value::as_bool)

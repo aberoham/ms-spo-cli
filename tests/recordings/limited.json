@@ -822,6 +822,40 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -2996,6 +3030,40 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -5506,6 +5574,40 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -8034,6 +8136,40 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "namedByTheToken": true,
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
