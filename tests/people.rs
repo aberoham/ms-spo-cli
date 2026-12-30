@@ -595,7 +595,11 @@ async fn an_older_guest_is_found_by_their_own_address_too() {
         let harness = ready().await;
         harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
         harness
-            .on(TENANT, &by_email(PAT_MAIL), list(&[old.clone()]))
+            .on(
+                TENANT,
+                &by_email(PAT_MAIL),
+                list(std::slice::from_ref(&old)),
+            )
             .await;
         search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
         allow(&harness, &login, old).await;
