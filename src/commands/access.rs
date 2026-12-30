@@ -343,6 +343,25 @@ impl Ready {
     }
 }
 
+/// The permissions that `spo` knows and the mask lacks, for `access mine` and
+/// `doctor --site`. Somebody with nearly everything is told what is missing.
+/// `None` when nothing is, and when more than five are: for a reader the list
+/// would be most of the names.
+pub fn not_held(mask: PermissionMask) -> Option<String> {
+    let missing = mask.missing();
+    if mask.lacks_only_custom_pages() {
+        Some(
+            "AddAndCustomizePages. Everything else that spo knows is held. A site that does not \
+             allow custom scripts takes this one from everybody"
+                .to_owned(),
+        )
+    } else if !missing.is_empty() && missing.len() <= 5 {
+        Some(missing.join(", "))
+    } else {
+        None
+    }
+}
+
 /// A mask for output, with the raw halves: which numbers SharePoint sends
 /// is one of the things the first live session records.
 /// `everyKnownPermission` alone would leave a `false` unexplained: `missing`
@@ -834,18 +853,8 @@ async fn mine(
         ("You can", mask.summary().to_owned()),
         ("Permissions", mask.names().join(", ")),
     ];
-    // Somebody with nearly everything is told what is missing; for a reader
-    // the list would be most of the names.
-    let missing = mask.missing();
-    if mask.lacks_only_custom_pages() {
-        fields.push((
-            "Not held",
-            "AddAndCustomizePages. Everything else that spo knows is held. A site that does not \
-             allow custom scripts takes this one from everybody"
-                .to_owned(),
-        ));
-    } else if !missing.is_empty() && missing.len() <= 5 {
-        fields.push(("Not held", missing.join(", ")));
+    if let Some(missing) = not_held(mask) {
+        fields.push(("Not held", missing));
     }
     fields.push(("Mask", format!("High {}, Low {}", mask.high(), mask.low())));
     deliver(

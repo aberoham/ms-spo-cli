@@ -620,6 +620,17 @@ async fn site(
             },
             permissions.unwrap_or_else(|| "SharePoint's answer did not hold them".to_owned()),
         ));
+        // As 'spo access mine' says it: only for somebody with nearly
+        // everything, whom the summary alone would tell too much.
+        let mask = seen.web.as_ref().ok().and_then(rest::mask);
+        if let Some(missing) = mask.and_then(super::access::not_held) {
+            checks.push(Check::new(
+                "Site",
+                "permissions not held",
+                Status::Missing,
+                missing,
+            ));
+        }
         // Facts about the site, not things to have or lack.
         let known = |key: &str| yes_no(details.get(key).and_then(Value::as_bool));
         let word = |key: &str| text(&details, &[key]).unwrap_or_else(|| "not shown".to_owned());

@@ -320,6 +320,69 @@ async fn doctor_knows_what_access_show_needs() {
     }
 }
 
+/// Somebody with nearly everything is told what they lack on the site, as
+/// `access mine` tells them. With more than five lacking, or none, there is
+/// no such line.
+#[tokio::test]
+async fn doctor_names_the_few_permissions_that_are_not_held_on_the_site() {
+    let all = "2147483647";
+    for (high, low, expected) in [
+        (all, "4294967295", None),
+        ("176", "138612833", None),
+        (
+            all,
+            "4294705151",
+            Some(
+                "AddAndCustomizePages. Everything else that spo knows is held. A site that does \
+                 not allow custom scripts takes this one from everybody",
+            ),
+        ),
+        // Without kinds 19, 26 and 31.
+        (
+            all,
+            "3187408895",
+            Some("AddAndCustomizePages, ManagePermissions, ManageWeb"),
+        ),
+        // Without kinds 19, 20, 21, 24, 25 and 26: six are too many to list.
+        (all, "4234412031", None),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, false, high, low).await;
+        let args = ["doctor", "--site", SITE];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let value = run.expect(0).json();
+        let found: Vec<(&str, &str)> = value["results"]["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|check| check["check"] == "permissions not held")
+            .map(|check| {
+                assert_eq!(check["section"], "Site");
+                (
+                    check["status"].as_str().unwrap(),
+                    check["evidence"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        let wanted: Vec<(&str, &str)> = expected.iter().map(|text| ("missing", *text)).collect();
+        assert_eq!(found, wanted, "{low}");
+        // The same words as 'spo access mine' has in its JSON.
+        if let Some(text) = expected {
+            let missing = &value["results"]["siteFacts"]["permissions"]["missing"];
+            let first = missing[0].as_str().unwrap();
+            assert!(text.starts_with(first), "{missing}");
+            let table = harness.run(&args).await.expect(0);
+            assert!(
+                table.stdout().contains("permissions not held"),
+                "{}",
+                table.stdout()
+            );
+            assert!(table.stdout().contains(text), "{}", table.stdout());
+        }
+    }
+}
+
 #[tokio::test]
 async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     for (admin, high, low, summary) in [

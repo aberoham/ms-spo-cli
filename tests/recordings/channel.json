@@ -2223,7 +2223,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 85,
+   "count": 86,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2292,6 +2292,12 @@
       "evidence": "manage permissions and the site",
       "section": "Site",
       "status": "have"
+     },
+     {
+      "check": "permissions not held",
+      "evidence": "AddAndCustomizePages. Everything else that spo knows is held. A site that does not allow custom scripts takes this one from everybody",
+      "section": "Site",
+      "status": "missing"
      },
      {
       "check": "read-only",
