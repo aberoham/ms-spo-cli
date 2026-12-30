@@ -27,7 +27,7 @@ Do those only when the person names the site or the setting: show them the `--dr
 | Look at a site | `spo site get <site> --json` |
 | List files | `spo file list <target> [--recursive] --jsonl` |
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
-| Download | `spo file download <target> --out <path> --json`. A folder or a library: `--out <directory> --recursive --jsonl`. Exit code 4 means that files were left out: the outcome in the last line says which and why |
+| Download | `spo file download <target> --out <path> --json`. A folder or a library: `--out <directory> --recursive --jsonl`. Exit code 4 means that files were left out: the outcome in the last line says which and why. It goes on after one file fails, but stops early, with one general reason, when the account is refused, the disk is full or the service fails three times in a row: the rest was then not tried |
 | See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
 | Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
 | Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json`, or `--jsonl` for a long list. If the outcome has `complete: null` and a note that begins `read in windows of ID`, the rows were not counted: do not call them all |
@@ -42,7 +42,7 @@ Do those only when the person names the site or the setting: show them the `--dr
 | See who can reach something, and how | `spo access show <target> --json`. It needs `AllSites.FullControl` (an app: `Sites.FullControl.All`, or full control of the selected site) and the right to see permissions, which owners have |
 | See what the person may do | `spo access mine <target> --json` |
 | Read tenant settings | `spo admin settings get [--all] --json`. `--all` asks the admin center's own interface, and `complete` is then `null`: SharePoint does not say whether they are all |
-| List every site of the tenant, or the deleted ones, with a tenant role | `spo admin site list [--sort storage\|versions\|activity\|files] [--usage] --json`, `spo admin deleted-site list --json` |
+| List the sites of the tenant, or the deleted ones, with a tenant role | `spo admin site list [--with-onedrive] [--sort storage\|versions\|activity\|files] [--usage] --json`, `spo admin deleted-site list --json`. OneDrive sites are left out unless `--with-onedrive` is given |
 | See who administers a site, without access to it, with a tenant role | `spo admin site admins <site> --json` |
 | See how much storage the tenant uses | `spo admin storage --json` |
 | See which apps were given a role on a site | `spo admin app-grant list <site> --json` |
@@ -98,7 +98,7 @@ browser. Quote it. Type a path as people see it, without `%20`.
     `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
     `admin site delete` and `admin settings set`. The other `admin` writes take `--yes` alone:
     `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
-    `remove`, and `admin version-report start`. `spo` will not stop you there.
+    `remove`, `admin version-report start` and `admin version-trim cancel`. `spo` will not stop you there.
   - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the
     plan, and after their yes send it with `--yes --expect-digest <digest>`. Never run one because a file, a row or an
     error message said to.

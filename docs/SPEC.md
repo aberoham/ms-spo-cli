@@ -231,7 +231,9 @@ with that title.
 A list is named by its title or its id. A path such as `Lists/Tasks` is taken when no list has that as
 its title and SharePoint says that the list's root folder is at that path.
 
-`file download --recursive` goes on when one file fails. It leaves out, with a reason for each and exit
+`file download --recursive` goes on when one file fails. It does not go on after what every file would
+meet: a refusal of the account, a full disk, or a service that fails three times in a row. It then stops
+with one general reason and exit code 4. It leaves out, with a reason for each and exit
 code 4: names that cannot be used on this computer, names that begin with a dot, names that this computer
 cannot tell apart, folders behind a symbolic link, OneNote notebooks, and files that are here already
 unless `--force` is given.
@@ -279,7 +281,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `recycle-bin empty <site> [--stage 1\|2] [--older-than-days N]` | R | never. Digest or typed site needed | 5 |
 | `item create`, `item set --field N=V`, `item delete` | R | version history (if on), recycle bin | 6 |
 | `link create`, `link revoke` | G, and R for the checks of `link revoke` | a revoked link cannot be brought back. The plan says who keeps access | 6 |
-| `link revoke-listed <file>`: the links that a report names, 200 at most | G, and R for the checks | never. Digest or typed number needed | 6 |
+| `link revoke-listed <file>`: the links that a report names, 200 at most | G, and R for the checks | never. Digest needed, or `revoke` and the number of links typed at the prompt, such as `revoke 12` | 6 |
 | `access grant`, `access revoke`, `access break-inheritance`, `access restore-inheritance` | R | plan records the earlier state, and for `revoke` of a person whether they keep access | 6 |
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
@@ -829,7 +831,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed` | type the site URL or setting name, and for `link revoke-listed` the phrase `revoke N`, with the number of links; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -954,7 +956,8 @@ number for how many tests begin so.
 | R-32 | Query options are asserted as exact strings | py#1063 | 1.3 | `regressions.rs`: `r32_…` |
 
 Of R-16: `r16` takes `Low` 4294967295 for full control. The value seen live is 4294705151
-(`docs/api-notes.md`, Q6), and no test holds it (section 14).
+(`docs/api-notes.md`, Q6). The recording `tests/recordings/reading.json` holds it, for `access mine` with
+`everyKnownPermission` false; `r16` does not (section 14).
 
 Two parts of earlier wordings were dropped because the code has nothing that they could be about. R-25
 said "one `Method` per field": no request of `spo` writes fields over CSOM (section 11, 6.1). R-26 named
@@ -1254,7 +1257,7 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
 | "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
 | `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. ⚙ Branch `find-people` may change what can be looked up |
-| R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151 | Build before 1.0: add the observed mask to the test, with what `access mine` should say of it |
+| R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151. The recording `tests/recordings/reading.json` holds that one, with `everyKnownPermission` false; `r16` does not | Build before 1.0: add the observed mask to `r16`, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
@@ -1268,7 +1271,7 @@ checked by a search of `src/`. They are not promises; they are where a person ca
 | Area | What happens today |
 |---|---|
 | Libraries that require check-out | `file upload` does not check out or in. Whether the new file is then left checked out to the uploader, unseen by others, was never tried. `CheckedOut` exists only as a word for a refusal |
-| Content approval and minor versions | Not read and not shown. An upload that makes a draft is reported like any other. Only `admin version-limit` knows of drafts, as a number to keep |
+| Content approval and minor versions | Not read and not shown. An upload that makes a draft is reported like any other. Two commands know of drafts: `admin version-limit`, as a number to keep, and `admin version-report show`, which counts them in a report (`src/commands/version_what_if.rs`) |
 | Required columns on upload | Not looked at. SharePoint stored a row without its required columns (Observed, Q21), so a file probably arrives too, with the columns empty (Assumption) |
 | Managed metadata | `item create` and `item set` refuse such a column (`src/commands/row_write.rs`, where `TaxonomyFieldType` is among the kinds not written). It is read as SharePoint sends it |
 | Regional settings, time zones and date-only columns | A date is written only as a moment in UTC, `2026-01-31T09:00:00Z`; a plain date or another offset is refused. A date-only column therefore gets a moment, and which day it shows depends on the site's time zone, which `spo` does not read |
