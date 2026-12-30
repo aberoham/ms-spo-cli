@@ -1404,6 +1404,11 @@ async fn download_folder(
                         return Err(error);
                     }
                     if error.metadata().0 == "TargetExists" {
+                        // Seen only when the content had arrived and another
+                        // program put a file there meanwhile: the service answers.
+                        if asked != Asked::Nothing {
+                            unreachable = 0;
+                        }
                         skip("a file of that name is here already; --force replaces it");
                         continue;
                     }
