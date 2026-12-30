@@ -180,10 +180,13 @@ pub enum ReadRoute {
     ItemByAddress {
         address: String,
     },
-    /// What is given on an item, its links among it, by the item's own
-    /// address: one request, and nothing of the item or its site first.
-    PermissionsByAddress {
-        address: String,
+    /// What is given on a file or folder, its links among it, by its row in
+    /// the library: one request, and nothing of the item or its site first.
+    /// By the address of the item, Graph leaves out its main link (Observed).
+    PermissionsOfRow {
+        web: Place,
+        list: Uuid,
+        row: u64,
     },
     ItemByPath {
         drive: String,
@@ -364,7 +367,7 @@ impl ReadRoute {
             | Self::SiteByPath(_)
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
-            | Self::PermissionsByAddress { .. }
+            | Self::PermissionsOfRow { .. }
             | Self::ItemByPath { .. }
             | Self::Item { .. }
             | Self::ChildByName { .. }
@@ -434,8 +437,14 @@ impl ReadRoute {
                 // `u!` and base64url: nothing in it needs encoding.
                 format!("v1.0/shares/{}/driveItem", share_id(address))
             }
-            Self::PermissionsByAddress { address } => {
-                format!("v1.0/shares/{}/driveItem/permissions", share_id(address))
+            Self::PermissionsOfRow { web, list, row } => {
+                let host = hosts.ok_or_else(hosts::unknown)?.host(web.resource);
+                let site = if web.path.is_root() {
+                    host.to_string()
+                } else {
+                    format!("{host}:{}:", web.path.encoded())
+                };
+                format!("v1.0/sites/{site}/lists/{list}/items/{row}/driveItem/permissions")
             }
             Self::ItemByPath { drive, parts } => {
                 let parts: Vec<String> = parts.iter().map(|part| encode(part)).collect();

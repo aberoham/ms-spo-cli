@@ -1004,8 +1004,9 @@ as `$filter`. Two are kept only in a form that holds nobody's text: `$count` as 
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
 - `access outside --include-organization` cannot tell from the name of a link's group whether a link of the kind `Flexible` is
-  for the whole organisation (Observed). It asks Graph for the permissions of each item that has one, by the item's address:
-  one request for an item, and none for an item whose links are all known from another one. What Graph does not tell about is
+  for the whole organisation (Observed). It asks Graph for the permissions of each file or folder that has one, by its
+  row in the library: one request for an item, and none for an item whose links are all known from another one. It shows every
+  link for the organisation or anyone that Graph names there, because the main link of an item has no group. What Graph does not tell about is
   in `linksNotChecked` and is a reason for exit 4. Without the option nothing is asked, `linksNotChecked` is `null`, and
   Graph stays optional for the command.
 - `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list

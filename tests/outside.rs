@@ -178,10 +178,9 @@ fn many(ids: &[u32]) -> String {
 
 /// Where Microsoft Graph has what is given on a file of the library.
 fn links_of(file: u32) -> String {
-    let address = format!("https://contoso.sharepoint.com/sites/finance/Docs/{file}.txt");
     format!(
-        "/v1.0/shares/{}/driveItem/permissions",
-        ms_spo_cli::path::share_id(&address)
+        "/v1.0/sites/contoso.sharepoint.com:/sites/finance:/lists/{LIST}/items/{file}\
+         /driveItem/permissions"
     )
 }
 
@@ -1185,6 +1184,80 @@ async fn what_graph_says_of_another_link_is_not_used() {
         "{answer:#}"
     );
     assert_eq!(asked_about(&harness.asked(GRAPH).await), [2, 3]);
+}
+
+/// The main link of an item has no group, so only Graph names it. It is shown
+/// where Graph was asked, once, and the report does not pass for whole.
+#[tokio::test]
+async fn a_link_that_only_graph_names_is_shown() {
+    let from_above = json!({"id": link_id(8), "roles": ["read"], "inheritedFrom": {"id": "F"},
+                            "link": {"type": "view", "scope": "organization"}});
+    let mut wide = scope(&link_id(7), "organization");
+    wide["roles"] = json!(["write"]);
+    let first = values(&[
+        scope(&link_id(1), "users"),
+        // Its group is on the other file.
+        scope(&link_id(2), "organization"),
+        wide.clone(),
+        wide,
+        scope(&link_id(6), "existingAccess"),
+        from_above,
+    ]);
+    let second = values(&[scope(&link_id(2), "users"), scope(&link_id(9), "anonymous")]);
+    let (_, answer) = two(first, second).await;
+    let access = answer["results"]["access"].as_array().unwrap();
+    let links: Vec<Value> = access
+        .iter()
+        .filter(|one| one["via"] == "link")
+        .map(|one| json!([one["path"], one["linkId"], one["audience"], one["roles"]]))
+        .collect();
+    let docs = "/sites/finance/Docs";
+    let organisation = "the organisation, with the link";
+    assert_eq!(
+        links,
+        [
+            json!([format!("{docs}/2.txt"), link_id(7), organisation, ["write"]]),
+            json!([
+                format!("{docs}/3.txt"),
+                link_id(9),
+                "anyone with the link",
+                ["read"]
+            ]),
+        ],
+        "{answer:#}"
+    );
+    assert_eq!(answer["outcome"]["complete"], Value::Null);
+    let note = answer["outcome"]["note"].as_str().unwrap();
+    assert!(note.contains("has a main link"), "{note}");
+
+    // Without the option nothing is said of them.
+    let harness = flexible([&[1], &[2], &[]]).await;
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    assert!(!answer["outcome"].to_string().contains("main link"));
+}
+
+/// Graph refuses the links of whatever is no file or folder, so it is not
+/// asked, and one line tells of all of them.
+#[tokio::test]
+async fn nothing_is_asked_about_links_on_lists_and_rows() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(1));
+    site(&harness, &[given(101, &title, &title, 8, READ)], true).await;
+    members(&harness, 101, &[]).await;
+    let none = [2, 3, 4].map(|id| json!({"Id": id, "RoleAssignments": []}));
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&none))
+        .await;
+    let answer = harness.run(WHOLE).await.expect(4).json();
+    let left = answer["results"]["linksNotChecked"].as_array().unwrap();
+    assert_eq!(left.len(), 1, "{answer:#}");
+    assert_eq!(left[0]["linkId"], link_id(1));
+    let why = left[0]["why"].as_str().unwrap();
+    assert!(why.contains("only for files and folders"), "{why}");
+    let reasons = answer["outcome"]["reasons"].as_array().unwrap();
+    assert_eq!(reasons.len(), 1, "{reasons:?}");
+    assert!(harness.asked(GRAPH).await.is_empty());
 }
 
 /// A group that says `Flexible` and not which link it is for is named, and

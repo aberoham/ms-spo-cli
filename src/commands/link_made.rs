@@ -537,6 +537,7 @@ impl Ready {
                 reasons,
                 note: Some(NOTE),
                 unknown: windows.or(no_total.then_some(NO_TOTAL)),
+                also: None,
             },
             Human::Table {
                 about,

@@ -14,7 +14,7 @@ labels are those of [the specification](SPEC.md).
 | One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
-| What is given on an item, its links among it, by its address | Graph `GET /shares/{id}/driveItem/permissions` | Observed for a file, as an app: 200, with the links that `/drives/{id}/items/{id}/permissions` gives |
+| What is given on a file or folder, its links among it, by its row in the library | Graph `GET /sites/{host}:{path}:/lists/{id}/items/{row}/driveItem/permissions` | Observed for files and a folder, as an app: 200, with the links that `/drives/{id}/items/{id}/permissions` gives, the main link among them |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Observed: 200, and 404 for a free name |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
@@ -636,8 +636,21 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - `access outside / --include-organization` found such a link that way, beside one for a guest, which it did not count as one
   for the organisation (Observed, as an app with full control on the tenant made for tests, 30 December 2026; recorded in
   `tests/recordings/outside.json`).
-- Not tried yet: what Graph answers here for a person who may read the item and not manage it, for a library that is not a drive,
-  and for a row of a list. An item that it does not answer for is named, with exit code 4. Graph is not asked about the rest after
+- **Every file and folder has a main link, and it has no group** (Observed). Graph lists it with the id that the item has at
+  SharePoint (`UniqueId`), and with the scope `existingAccess` until somebody opens it to more. At work there were main
+  links that Graph lists with the scope `organization` (Observed). An app could not widen one: SharePoint answered
+  "Updating a main link is not supported through this api".
+- **Which address Graph is asked at decides whether it names the main link** (Observed on the tenant made for tests for files
+  and a folder, and at work). `/drives/{id}/items/{id}/permissions`, `/drives/{id}/root:/{path}:/permissions` and
+  `/sites/{site}/lists/{id}/items/{row}/driveItem/permissions` name it. `/shares/{id}/driveItem/permissions` does not, and neither
+  does `$expand=permissions`. Whether the site forbids links for the organisation makes no difference. So `access outside` asks
+  by the row, with one request for an item, and shows every link for the organisation or for anyone that Graph names there.
+  An item with no other link is not asked about, so a main link that is open to the organisation can stay unseen: the command
+  says so, and `complete` is `null`.
+- Graph refuses the question for a row of a list ("Only a File or a Folder in a DocumentLibrary can be accessed as a DriveItem"),
+  for a list and for a site page, each with 400 `invalidRequest` (Observed at work). Rows and lists are not asked about.
+- Not tried yet: what Graph answers here for a person who may read the item and not manage it, and for a library that is not
+  a drive. An item that it does not answer for is named, with exit code 4. Graph is not asked about the rest after
   a failure that is not about one item, or when it refuses the first five.
 - Beside the group, a link for anyone has an entry of its own among the roles of the file: a security group `SLinkClaim.…` with
   the login `c:0u.c|tenant|a.<id of the link>` (Observed). `access outside` leaves it out, unless the
