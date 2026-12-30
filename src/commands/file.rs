@@ -1169,15 +1169,27 @@ async fn download(
 /// `MAX_ATTEMPTS` times already.
 const UNREACHABLE_IN_A_ROW: u32 = 3;
 
+/// What a request that failed was sent as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    /// With the account's token: a listing, or Graph asked where a file's
+    /// content is.
+    AsAccount,
+    /// Without it: the address of a file's content, and whatever came after
+    /// Graph gave that address. A 401 from there says nothing about the
+    /// sign-in.
+    ForContent,
+    /// Nothing was sent: this computer refused first.
+    Nothing,
+}
+
 /// Whether a failure would be every later file's too. `unreachable` counts
-/// the failures to reach the service since something last worked. `as_account`
-/// is whether the request carried the account's token: the address of a
-/// file's content carries none, so a 401 from there says nothing about the
-/// sign-in.
-fn ends_the_run(error: &SpoError, as_account: bool, unreachable: &mut u32) -> bool {
+/// the failures to reach the service, or to get more from it than "later",
+/// since it last answered with anything else.
+fn ends_the_run(error: &SpoError, asked: Asked, unreachable: &mut u32) -> bool {
     let refused =
         error.is_token_unavailable() || error.api().is_some_and(|refusal| refusal.status == 401);
-    if as_account && refused {
+    if asked == Asked::AsAccount && refused {
         return true;
     }
     // No answer, or one that says to come back later, after every attempt.
@@ -1185,8 +1197,9 @@ fn ends_the_run(error: &SpoError, as_account: bool, unreachable: &mut u32) -> bo
         *unreachable += 1;
         return *unreachable >= UNREACHABLE_IN_A_ROW;
     }
-    // The service answered, whatever it said.
-    if error.api().is_some() {
+    // Any other failure of something that was sent shows that the service
+    // answers: a refusal, or content that arrived and did not pass its check.
+    if asked != Asked::Nothing {
         *unreachable = 0;
     }
     // A full disk takes no other file either.
@@ -1234,25 +1247,24 @@ async fn download_folder(
             .await?;
         let (prefix, items) = match step {
             Step::Folder(prefix, items, ended) => {
-                // A list that broke off on a later page says so in words
-                // alone, so what broke it is not known, and words are not
-                // read for it. It counts as one failure that may pass: lists
-                // that keep breaking off end the run. A sign-in that is gone
-                // ends it at the next request, which meets that itself.
+                // A list that was read to its end shows that Graph
+                // answers. One that broke off neither clears the count nor
+                // adds to it: it says why in words alone, which are not read
+                // for it, and the reasons are as often a link that is no
+                // good or an entry that cannot be read as a service that is
+                // away. What came of it is downloaded. If the service is
+                // away, or the sign-in gone, the next request meets that
+                // itself.
                 if ended {
                     unreachable = 0;
-                } else {
-                    unreachable += 1;
-                    if unreachable >= UNREACHABLE_IN_A_ROW {
-                        stopped = true;
-                        break;
-                    }
                 }
                 (prefix, items)
             }
             Step::Unread(error) => {
                 skipped += 1;
-                if error.is_some_and(|error| ends_the_run(&error, true, &mut unreachable)) {
+                if error
+                    .is_some_and(|error| ends_the_run(&error, Asked::AsAccount, &mut unreachable))
+                {
                     stopped = true;
                     break;
                 }
@@ -1381,17 +1393,22 @@ async fn download_folder(
                         saved.push(record);
                     }
                 }
-                Err(
-                    Failed::Asking(SpoError::Interrupted) | Failed::Saving(SpoError::Interrupted),
-                ) => return Err(SpoError::Interrupted),
-                Err(Failed::Saving(error)) if error.metadata().0 == "TargetExists" => {
-                    skip("a file of that name is here already; --force replaces it");
-                }
                 Err(failed) => {
-                    let as_account = matches!(failed, Failed::Asking(_));
+                    let asked = match failed {
+                        Failed::Before(_) => Asked::Nothing,
+                        Failed::Asking(_) => Asked::AsAccount,
+                        Failed::Saving(_) => Asked::ForContent,
+                    };
                     let error = failed.into_error();
+                    if matches!(error, SpoError::Interrupted) {
+                        return Err(error);
+                    }
+                    if error.metadata().0 == "TargetExists" {
+                        skip("a file of that name is here already; --force replaces it");
+                        continue;
+                    }
                     skip(&error.to_string());
-                    if ends_the_run(&error, as_account, &mut unreachable) {
+                    if ends_the_run(&error, asked, &mut unreachable) {
                         stopped = true;
                         break 'walk;
                     }

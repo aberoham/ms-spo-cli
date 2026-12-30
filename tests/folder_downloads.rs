@@ -565,7 +565,9 @@ async fn a_folder_without_recursive_is_refused_and_the_flag_is_named() {
     assert!(!out.exists());
     assert!(!harness.asked(GRAPH).await.contains(&children("TREE")));
 
-    // `--jsonl` is of a folder download alone.
+    // `--jsonl` is of a folder download alone: refused before anything is
+    // asked, whatever the target is.
+    let harness = Harness::signed_in(Access::Read).await;
     let run = harness
         .run(&[
             "file",
@@ -577,6 +579,12 @@ async fn a_folder_without_recursive_is_refused_and_the_flag_is_named() {
         ])
         .await;
     assert_ne!(run.code(), 0);
+    let said = run.stderr();
+    assert!(
+        said.contains("--jsonl") && said.contains("--recursive"),
+        "{said}"
+    );
+    assert!(harness.asked(GRAPH).await.is_empty());
     assert!(!out.exists());
 }
 
@@ -803,9 +811,10 @@ async fn a_401_ends_the_run_only_where_the_account_was_refused() {
     assert!(all[1].contains("stopped"), "{all:?}");
 }
 
-/// A list that breaks off on its second page says so in words alone. It
-/// counts as a failure like those before it, so it is the third in a row and
-/// ends the run before any file of that folder is asked for.
+/// A list that breaks off on its second page says so in words alone, so it
+/// is not counted as a failure to reach the service. Nor does it clear the
+/// failures before it: the next one is the third in a row and ends the run.
+/// What came of the list is still downloaded.
 #[tokio::test]
 async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     let harness = Harness::signed_in(Access::Read).await;
@@ -834,7 +843,7 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     harness
         .on(GRAPH, &page, graph_error(503, "serviceNotAvailable"))
         .await;
-    for item in ["F1", "F2"] {
+    for item in ["F1", "F2", "F3"] {
         harness
             .on(
                 GRAPH,
@@ -847,7 +856,7 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     let run = harness.run(&args(&out, &["--json"])).await.expect(4);
     let asked = harness.asked(GRAPH).await;
     assert!(asked.contains(&page), "{asked:?}");
-    assert!(!asked.contains(&content("F3")), "{asked:?}");
+    assert!(asked.contains(&content("F3")), "{asked:?}");
     assert!(!asked.contains(&content("F4")), "{asked:?}");
     let all = reasons(&run.json());
     assert!(all.last().unwrap().contains("stopped"), "{all:?}");
@@ -857,37 +866,42 @@ async fn a_list_that_breaks_off_does_not_clear_the_failures_before_it() {
     );
 }
 
-/// Lists that keep breaking off end the run by themselves.
+/// Content that arrives and fails its check shows that the service is
+/// there, as a saved file does: the failures before it are not counted on.
 #[tokio::test]
-async fn lists_that_keep_breaking_off_end_the_run() {
+async fn content_that_arrived_clears_the_failures_before_it() {
     let harness = Harness::signed_in(Access::Read).await;
-    let folders = ["S1", "S2", "S3", "S4"];
-    mount_folder(
-        &harness,
-        4,
-        folders.iter().map(|id| folder(id, id, 2)).collect(),
-    )
-    .await;
-    for id in &folders[..3] {
-        let page = format!("/v1.0/drives/{DRIVE}/items/{id}/children?$skiptoken=p2");
+    let items = ["F1", "F2", "F3", "F4", "F5", "F6"];
+    let mut listed: Vec<Value> = items
+        .iter()
+        .map(|id| file(id, &format!("{id}.txt"), 3))
+        .collect();
+    // Three bytes will come where Graph says nine.
+    listed[2] = file("F3", "F3.txt", 9);
+    mount_folder(&harness, 6, listed).await;
+    for item in ["F1", "F2", "F4", "F5"] {
+        let served = format!("/served/{item}?tempauth=canary-tempauth-{item}");
         harness
-            .json(
+            .on(
                 GRAPH,
-                &children(id),
-                json!({"value": [], "@odata.nextLink": format!("https://{GRAPH}{page}")}),
+                &content(item),
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("https://{TENANT}{served}").as_str()),
             )
             .await;
         harness
-            .on(GRAPH, &page, graph_error(503, "serviceNotAvailable"))
+            .on(TENANT, &served, ResponseTemplate::new(503))
             .await;
     }
+    mount_content(&harness, "F3", b"abc").await;
+    mount_content(&harness, "F6", b"abc").await;
     let out = harness.file("out");
     let run = harness.run(&args(&out, &["--json"])).await.expect(4);
-    let asked = harness.asked(GRAPH).await;
-    assert!(asked.contains(&children("S3")), "{asked:?}");
-    assert!(!asked.contains(&children("S4")), "{asked:?}");
+    // Two, the mismatch, two: never three in a row.
+    assert_eq!(below(&out), names(&["F6.txt"]));
     let all = reasons(&run.json());
-    assert!(all.last().unwrap().contains("stopped"), "{all:?}");
+    assert_eq!(all.len(), 5, "{all:?}");
+    assert!(!all.iter().any(|reason| reason.contains("stopped")));
 }
 
 /// Another program puts a link where a directory was, while a file of that

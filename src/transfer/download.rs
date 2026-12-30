@@ -321,23 +321,34 @@ impl Below<'_> {
     }
 }
 
-/// Why a file was not saved, by the request that failed.
+/// Why a file was not saved, by how far it came.
 #[derive(Debug)]
 pub enum Failed {
+    /// This computer refused before anything was asked, so nothing is known
+    /// about the service.
+    Before(SpoError),
     /// Graph, asked as the account where the content is. A refusal of the
     /// sign-in here is one of the sign-in.
     Asking(SpoError),
-    /// Anything else: the server of the content, which is asked without a
-    /// token, the check, or this computer.
+    /// Anything after Graph answered: the server of the content, which is
+    /// asked without a token, the check, or this computer.
     Saving(SpoError),
 }
 
 impl Failed {
     pub fn into_error(self) -> SpoError {
         match self {
-            Self::Asking(error) | Self::Saving(error) => error,
+            Self::Before(error) | Self::Asking(error) | Self::Saving(error) => error,
         }
     }
+}
+
+/// How far `save` has come.
+#[derive(Debug, Clone, Copy)]
+enum Stage {
+    Before,
+    Asking,
+    Saving,
 }
 
 pub async fn download(
@@ -365,28 +376,19 @@ pub async fn fetch(
     below: Option<&Below<'_>>,
     log: Log<'_>,
 ) -> std::result::Result<Saved, Failed> {
-    let mut asking = false;
+    let mut stage = Stage::Before;
     let saved = save(
-        transport,
-        content,
-        expected,
-        path,
-        force,
-        below,
-        &mut asking,
-        log,
+        transport, content, expected, path, force, below, &mut stage, log,
     )
     .await;
-    saved.map_err(|error| {
-        if asking {
-            Failed::Asking(error)
-        } else {
-            Failed::Saving(error)
-        }
+    saved.map_err(|error| match stage {
+        Stage::Before => Failed::Before(error),
+        Stage::Asking => Failed::Asking(error),
+        Stage::Saving => Failed::Saving(error),
     })
 }
 
-/// `asking` is set when the error is that of the request to Graph.
+/// `stage` is where it was when it failed.
 #[allow(clippy::too_many_arguments)]
 async fn save(
     transport: &Transport,
@@ -395,7 +397,7 @@ async fn save(
     path: &Path,
     force: bool,
     below: Option<&Below<'_>>,
-    asking: &mut bool,
+    stage: &mut Stage,
     log: Log<'_>,
 ) -> Result<Saved> {
     if let Some(below) = below {
@@ -409,13 +411,9 @@ async fn save(
     let mut attempt = 1;
     let (file, quick_xor, sha256, length, served_from) = loop {
         // Asked for each time: the address lives for minutes only.
-        let address = match transport.content_address(content, &mut *log).await {
-            Ok(address) => address,
-            Err(error) => {
-                *asking = true;
-                return Err(error);
-            }
-        };
+        *stage = Stage::Asking;
+        let address = transport.content_address(content, &mut *log).await?;
+        *stage = Stage::Saving;
         let part = match transport.open_content(&address, &mut *log).await {
             Opened::Refused(error) => return Err(error),
             Opened::Again(error, asked) => Part::Again(error, asked),
