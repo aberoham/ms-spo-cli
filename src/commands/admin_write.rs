@@ -19,7 +19,7 @@ use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
-use crate::model::admin::{deleted_site, site_json, Administrator};
+use crate::model::admin::{deleted_site, sharing_name, site_json, Administrator};
 use crate::model::group::Member;
 use crate::model::wire::text;
 use crate::output::{sanitize, OutputOptions};
@@ -197,8 +197,112 @@ impl Lock {
     }
 }
 
+/// The kind of link that is offered first when somebody shares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum LinkType {
+    /// What the tenant has set
+    None,
+    /// For the people that the link names
+    People,
+    /// For everybody in the organisation who has the link
+    Organization,
+    /// For anyone who has the link, without signing in
+    Anyone,
+}
+
+/// What a link that is offered first allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum LinkPermission {
+    /// What the tenant has set
+    None,
+    /// Read only
+    View,
+    /// Read and change
+    Edit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Switch {
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CompanyLinks {
+    /// The site does not forbid links for everybody in the organisation
+    Enabled,
+    /// It forbids them
+    Disabled,
+}
+
+impl LinkType {
+    /// The administration's number for it: the place of Microsoft's name
+    /// among None, Direct, Internal and AnonymousAccess, as
+    /// `model::admin::sharing_name` reads it (Community).
+    fn number(self) -> i64 {
+        match self {
+            Self::None => 0,
+            Self::People => 1,
+            Self::Organization => 2,
+            Self::Anyone => 3,
+        }
+    }
+}
+
+impl LinkPermission {
+    /// The same among None, View and Edit (Community).
+    fn number(self) -> i64 {
+        match self {
+            Self::None => 0,
+            Self::View => 1,
+            Self::Edit => 2,
+        }
+    }
+}
+
+impl CompanyLinks {
+    fn number(self) -> i64 {
+        match self {
+            Self::Disabled => 1,
+            Self::Enabled => 2,
+        }
+    }
+}
+
+/// Microsoft's name for a number of `DisableCompanyWideSharingLinks`. The
+/// names are those of `Set-SPOSite`, where Unknown cannot be set (Docs). The
+/// numbers are those of PnP Core's `CompanyWideSharingLinksPolicy`
+/// (Community); 0 and 2 were seen on sites, without their meaning.
+fn company_links_name(number: i64) -> Option<&'static str> {
+    Some(match number {
+        0 => "Unknown",
+        1 => "Disabled",
+        2 => "NotDisabled",
+        _ => return None,
+    })
+}
+
+/// The settings for sharing links, by the names that `admin site get` has
+/// for them in `sharingDefaults`, each with its option here.
+const LINK_SETTINGS: [(&str, &str); 4] = [
+    ("defaultSharingLinkType", "--default-link-type"),
+    ("defaultLinkPermission", "--default-link-permission"),
+    (
+        "defaultLinkToExistingAccess",
+        "--default-link-existing-access",
+    ),
+    ("disableCompanyWideSharingLinks", "--company-wide-links"),
+];
+
+fn is_link_setting(name: &str) -> bool {
+    LINK_SETTINGS.iter().any(|(known, _)| *known == name)
+}
+
 #[derive(Debug, Clone, Args)]
-#[group(required = true, multiple = true, args = ["sharing", "lock", "storage_limit_mb", "storage_warning_mb"])]
+#[group(required = true, multiple = true, args = [
+    "sharing", "lock", "storage_limit_mb", "storage_warning_mb", "default_link_type",
+    "default_link_permission", "default_link_existing_access", "company_wide_links",
+])]
 pub struct SiteSetArgs {
     #[arg(
         value_name = "SITE",
@@ -231,6 +335,34 @@ pub struct SiteSetArgs {
         help = "When its administrators are warned, in megabytes"
     )]
     storage_warning_mb: Option<i64>,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "KIND",
+        help = "The kind of link that is offered first when somebody shares"
+    )]
+    default_link_type: Option<LinkType>,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "PERMISSION",
+        help = "What a link that is offered first allows"
+    )]
+    default_link_permission: Option<LinkPermission>,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "ON|OFF",
+        help = "Offer first a link for people who have access already, which gives nobody access"
+    )]
+    default_link_existing_access: Option<Switch>,
+    #[arg(
+        long,
+        value_enum,
+        value_name = "ENABLED|DISABLED",
+        help = "Whether the site forbids links for everybody in the organisation"
+    )]
+    company_wide_links: Option<CompanyLinks>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -1067,17 +1199,49 @@ impl Run<'_> {
                 changes.push((name, property, megabytes.to_string().into()));
             }
         }
+        // SharePoint took these here from an app, two and four in one
+        // request (Observed).
+        if let Some(kind) = args.default_link_type {
+            let number = kind.number().into();
+            changes.push(("defaultSharingLinkType", "DefaultSharingLinkType", number));
+        }
+        if let Some(permission) = args.default_link_permission {
+            let number = permission.number().into();
+            changes.push(("defaultLinkPermission", "DefaultLinkPermission", number));
+        }
+        if let Some(switch) = args.default_link_existing_access {
+            changes.push((
+                "defaultLinkToExistingAccess",
+                "DefaultLinkToExistingAccess",
+                (switch == Switch::On).into(),
+            ));
+        }
+        if let Some(links) = args.company_wide_links {
+            changes.push((
+                "disableCompanyWideSharingLinks",
+                "DisableCompanyWideSharingLinks",
+                links.number().into(),
+            ));
+        }
+        let links_asked: Vec<&'static str> = changes
+            .iter()
+            .map(|(name, _, _)| *name)
+            .filter(|name| is_link_setting(name))
+            .collect();
         let mut asked = Map::new();
         for (_, property, value) in &changes {
             asked.insert((*property).to_owned(), value.clone());
         }
         let (wanted, _) = site_json(&Value::Object(asked.clone()));
-        if let Some((name, _, _)) = changes.iter().find(|(name, _, _)| before[*name].is_null()) {
+        if let Some((name, _, _)) = changes
+            .iter()
+            .find(|(name, _, _)| at(&before, name).is_null())
+        {
             return refuse(&format!(
                 "SharePoint did not say what the site has now for {name}"
             ));
         }
-        changes.retain(|(name, _, _)| before[*name] != wanted[*name]);
+        changes.retain(|(name, _, _)| at(&before, name) != at(&wanted, name));
         if changes.is_empty() {
             return Err(SpoError::AlreadyExists(
                 "nothing was sent, because the site is set like that already".to_owned(),
@@ -1092,8 +1256,8 @@ impl Run<'_> {
         for (name, _, value) in &changes {
             effects.push(format!(
                 "{name}: {} -> {}",
-                word(&before[*name]),
-                word(&wanted[*name])
+                said(name, at(&before, name)),
+                said(name, at(&wanted, name))
             ));
             match (*name, value.as_str(), value.as_i64()) {
                 ("lockState", Some("NoAccess"), _) => warnings.push(
@@ -1111,13 +1275,31 @@ impl Run<'_> {
                 _ => {}
             }
         }
+        let names: Vec<&str> = changes.iter().map(|(name, _, _)| *name).collect();
+        // The site as the request would leave it.
+        let mut will = site.clone();
+        for (property, value) in &body {
+            will[property.as_str()] = value.clone();
+        }
+        let (will_be, _) = site_json(&will);
+        let (said_too, warned) = link_words(&names, &before, &will_be, capability(&will));
+        effects.extend(said_too);
+        warnings.extend(warned);
         effects.push(format!("To undo it: {}", undo(&address, &changes, &site)));
-        let seen = |site: &Value| -> Value {
-            let (site, _) = site_json(site);
-            changes
+        // What the plan stands on: the values that it changes, and for a
+        // setting for sharing links everything that its sentences rest on,
+        // changed or not. The other options keep the digest that they had.
+        let with_links = names.iter().any(|name| is_link_setting(name));
+        let seen = |now: &Value| -> Value {
+            let (site, _) = site_json(now);
+            let mut all: Vec<Value> = changes
                 .iter()
-                .map(|(name, _, _)| site[*name].clone())
-                .collect()
+                .map(|(name, _, _)| at(&site, name).clone())
+                .collect();
+            if with_links {
+                all.push(json!([capability(now), site["sharingDefaults"]]));
+            }
+            all.into()
         };
         let state = seen(&site);
         let plan = WritePlan::new(
@@ -1161,11 +1343,27 @@ impl Run<'_> {
             ),
             Ok((_, site)) => {
                 let (after, _) = site_json(&site);
-                let mut wrong: Vec<String> = changes
-                    .iter()
-                    .filter(|(name, _, _)| after[*name] != wanted[*name])
-                    .map(|(name, _, _)| format!("{name} is {}", word(&after[*name])))
+                // Only what was sent is judged. What SharePoint did not
+                // send, or sent in a form that cannot be read, is not known.
+                let sent_names = || changes.iter().map(|(name, _, _)| *name);
+                let unread: Vec<&str> = sent_names()
+                    .filter(|name| at(&after, name).is_null())
                     .collect();
+                let differs = |name: &str| {
+                    !at(&after, name).is_null() && at(&after, name) != at(&wanted, name)
+                };
+                let mut wrong: Vec<String> = sent_names()
+                    .filter(|name| differs(name))
+                    .map(|name| format!("{name} is {}", said(name, at(&after, name))))
+                    .collect();
+                if sent_names().any(|name| is_link_setting(name) && differs(name)) {
+                    wrong.push(
+                        "when it was tried, SharePoint showed a new setting for sharing links at \
+                         once. Look with 'spo admin site get' before you run the command again: it \
+                         sends nothing if the site is as asked by then"
+                            .to_owned(),
+                    );
+                }
                 if wrong.iter().any(|name| name.starts_with("storage")) {
                     wrong.push(
                         "SharePoint takes no notice of a limit while the tenant manages the storage \
@@ -1174,7 +1372,22 @@ impl Run<'_> {
                             .to_owned(),
                     );
                 }
-                (judge(&sent.answer, &wrong), after)
+                let check = if unread.is_empty() {
+                    judge(&sent.answer, &wrong)
+                } else {
+                    let mut reason = format!(
+                        "{}, but SharePoint did not say afterwards what the site has for {}, or \
+                         said it in a form that this tool cannot read",
+                        taken(&sent.answer),
+                        unread.join(", ")
+                    );
+                    for one in &wrong {
+                        reason.push_str("; ");
+                        reason.push_str(one);
+                    }
+                    Check::Unverified(reason)
+                };
+                (check, after)
             }
         };
         let now = |name: &str| {
@@ -1184,13 +1397,38 @@ impl Run<'_> {
                 word(&after[name])
             }
         };
-        let fields = vec![
+        let mut fields = vec![
             ("Site", address),
             ("Sharing outside", now("sharing")),
             ("Lock", now("lockState")),
             ("Storage limit", now("storageLimitMegabytes")),
             ("Storage warning", now("storageWarningMegabytes")),
         ];
+        // What was asked about, as `admin site get` calls it. `before` and
+        // `after` have every setting for sharing links in `sharingDefaults`,
+        // as SharePoint sent it.
+        for (name, label) in [
+            ("defaultSharingLinkType", "Default link type"),
+            ("defaultLinkPermission", "Default link permission"),
+            (
+                "defaultLinkToExistingAccess",
+                "Default link to existing access",
+            ),
+            (
+                "disableCompanyWideSharingLinks",
+                "Organisation links disabled",
+            ),
+        ] {
+            if links_asked.contains(&name) {
+                let value = at(&after, name);
+                let shown = if value.is_null() {
+                    String::new()
+                } else {
+                    said(name, value)
+                };
+                fields.push((label, shown));
+            }
+        }
         let result = json!({"before": before, "after": after});
         safety::report(env, self.options, sent, &check, Some(result), fields)
     }
@@ -1732,12 +1970,219 @@ fn same_setting(now: &Value, wanted: &Value) -> bool {
     }
 }
 
+/// What a site may share with people outside, by the administration's
+/// number, which can come as text. The one reading of it for the warnings of
+/// a plan, its version and the last check before the request.
+fn capability(site: &Value) -> Option<i64> {
+    let sent = &site["SharingCapability"];
+    sent.as_i64().or_else(|| sent.as_str()?.parse().ok())
+}
+
+/// A setting of a site as `site_json` shows it: one for sharing links is in
+/// `sharingDefaults`.
+fn at<'a>(shown: &'a Value, name: &str) -> &'a Value {
+    if is_link_setting(name) {
+        &shown["sharingDefaults"][name]
+    } else {
+        &shown[name]
+    }
+}
+
+/// A value for a plan. A setting for sharing links is the number or the flag
+/// that SharePoint has, with Microsoft's name for it in brackets where one is
+/// known.
+fn said(name: &str, value: &Value) -> String {
+    if !is_link_setting(name) {
+        return word(value);
+    }
+    if let Some(on) = value.as_bool() {
+        return format!("{on} ({})", if on { "on" } else { "off" });
+    }
+    let Some(number) = value.as_i64() else {
+        return word(value);
+    };
+    let known = match name {
+        "disableCompanyWideSharingLinks" => company_links_name(number),
+        name => sharing_name(name, number),
+    };
+    match known {
+        Some(known) => format!("{number} ({known})"),
+        None => format!("{number} (number as SharePoint sent it)"),
+    }
+}
+
+/// What a plan says about new settings for sharing links: lines for what it
+/// does, and warnings. `had` is the site as it is and `will` as the request
+/// would leave it, both as `site_json` reads them, and `sharing` is what it
+/// may then share (`capability`): the plan's version is made of the same
+/// readings, so that what changes a warning changes the approval. The
+/// warnings are about all the settings together, whichever of them the
+/// request names. Nothing is taken for a value that SharePoint did not send.
+fn link_words(
+    names: &[&str],
+    had: &Value,
+    will: &Value,
+    sharing: Option<i64>,
+) -> (Vec<String>, Vec<String>) {
+    let mut effects = Vec::new();
+    let mut warnings = Vec::new();
+    let has = |name: &str| names.contains(&name);
+    let (kind, permission, existing, company) = (
+        "defaultSharingLinkType",
+        "defaultLinkPermission",
+        "defaultLinkToExistingAccess",
+        "disableCompanyWideSharingLinks",
+    );
+    if !(has(kind) || has(permission) || has(existing) || has(company)) {
+        return (effects, warnings);
+    }
+    let to = |name: &str| at(will, name).as_i64();
+    let raw = |key: &str| word(&had["sharingDefaults"][key]);
+    let mut warn = |text: &str| warnings.push(text.to_owned());
+    if has(kind) || has(permission) || has(existing) {
+        effects.push(
+            "It changes what people on the site are offered first when they share. They can still \
+             choose another kind of link that the site allows"
+                .to_owned(),
+        );
+    }
+    // What comes first, said once: a link to existing access goes before the
+    // default link type (Docs).
+    let kind_to = to(kind);
+    if has(kind) || has(existing) {
+        let by_kind = match kind_to {
+            Some(0) => {
+                "new links will be of the kind that the tenant has set by default".to_owned()
+            }
+            Some(1) => "new links will be for the people that they name by default".to_owned(),
+            Some(2) => format!(
+                "new links will be for {} by default",
+                crate::model::link::ORGANISATION
+            ),
+            Some(3) => "new links will be for anyone who has the link, without signing in, by \
+                        default"
+                .to_owned(),
+            _ => "which kind of link new links will be by default is not known: SharePoint did \
+                  not say what the default link type of the site is, or this tool has no name \
+                  for it"
+                .to_owned(),
+        };
+        match at(will, existing).as_bool() {
+            Some(true) if has(kind) => warn(
+                "people will be offered first a link for those who have access already, which \
+                 gives nobody access (defaultLinkToExistingAccess is true): SharePoint puts that \
+                 before the default link type, so the new default link type is not what they \
+                 are offered first",
+            ),
+            Some(true) => warn(
+                "people will be offered first a link for those who have access already, which \
+                 gives nobody access. SharePoint puts that before the default link type",
+            ),
+            Some(false) if has(kind) => warn(&by_kind),
+            Some(false) => warn(&format!(
+                "people will no longer be offered first a link for those who have access already: \
+                 {by_kind}"
+            )),
+            None => warn(&format!(
+                "{by_kind}, unless the site offers first a link for people who have access \
+                 already: SharePoint did not say whether it does"
+            )),
+        }
+    }
+    if has(kind) {
+        effects.push(format!(
+            "Microsoft is replacing DefaultSharingLinkType with DefaultShareLinkScope, which spo \
+             does not set. The site has {} there. Which of the two SharePoint follows is not known",
+            raw("defaultShareLinkScope")
+        ));
+    }
+    // A default that the site may not allow.
+    if kind_to == Some(3) {
+        warn(match sharing {
+            Some(2) => {
+                "the tenant has to allow links for anyone as well as the site. If it does not, \
+                 what SharePoint offers first is not known"
+            }
+            Some(_) => {
+                "the site will not allow links for anyone (see 'sharing'), and they are the \
+                 default link type. What SharePoint offers first then is not known"
+            }
+            None => {
+                "whether the site allows links for anyone is not known, because SharePoint did \
+                 not say what its 'sharing' is. If it does not, what SharePoint offers first is \
+                 not known either"
+            }
+        });
+    }
+    let company_to = to(company);
+    if kind_to == Some(2) {
+        match company_to {
+            Some(1) => warn(
+                "the default link type will be a link for the organisation, and the site will \
+                 forbid such links (disableCompanyWideSharingLinks 1, Disabled). What SharePoint \
+                 offers first then is not known",
+            ),
+            Some(_) => {}
+            None => warn(
+                "the default link type will be a link for the organisation, and whether the \
+                 site forbids such links is not known: SharePoint did not say",
+            ),
+        }
+    }
+    if has(permission) {
+        warn(match to(permission) {
+            Some(1) => "new links will let people read by default",
+            Some(2) => "new links will let people change things by default",
+            _ => "new links will allow what the tenant has set by default",
+        });
+        effects.push(format!(
+            "Microsoft is replacing DefaultLinkPermission with DefaultShareLinkRole, which spo \
+             does not set. The site has {} there. Which of the two SharePoint follows is not known",
+            raw("defaultShareLinkRole")
+        ));
+    }
+    if has(company) {
+        if company_to == Some(1) {
+            warn(
+                "people on this site can no longer make links for everybody in the organisation. \
+                 They may have to name people, at most 50 for a link. Whether links for the \
+                 organisation that exist go on working is not known: Microsoft's documentation \
+                 does not say",
+            );
+        } else {
+            warn(
+                "the site will no longer forbid links for everybody in the organisation. That \
+                 does not promise that people can make them: a part of the site may still not \
+                 allow them",
+            );
+        }
+        if at(had, company).as_i64() == Some(0) {
+            warn(
+                "this cannot be undone with spo: the site has 0 (Unknown) for \
+                 disableCompanyWideSharingLinks now, and Microsoft says that this value cannot be \
+                 set. Whether 0 means the same for the people of the site as 2 (NotDisabled) is \
+                 not known",
+            );
+        }
+    }
+    (effects, warnings)
+}
+
 /// The command that gives a site the values it had.
 fn undo(address: &str, changes: &[(&'static str, &'static str, Value)], site: &Value) -> String {
     let mut command = format!("spo admin site set {address}");
+    // What no option puts back.
+    let mut lost = "";
     for (name, property, _) in changes {
         let old = &site[*property];
         let number = old.as_i64().or_else(|| old.as_str()?.parse().ok());
+        // Microsoft says that 0 cannot be set, and nothing shows that 2 is
+        // the same.
+        if *name == "disableCompanyWideSharingLinks" && number == Some(0) {
+            lost = "disableCompanyWideSharingLinks cannot be put back to 0 (Unknown): no option \
+                    sets that value";
+            continue;
+        }
         let word = |options: &[(&'static str, bool)]| {
             options
                 .iter()
@@ -1763,6 +2208,34 @@ fn undo(address: &str, changes: &[(&'static str, &'static str, Value)], site: &V
                 ]),
             ),
             "storageLimitMegabytes" => ("--storage-limit-mb", number.map(|n| n.to_string())),
+            "defaultSharingLinkType" => (
+                "--default-link-type",
+                word(&[
+                    ("none", number == Some(0)),
+                    ("people", number == Some(1)),
+                    ("organization", number == Some(2)),
+                    ("anyone", number == Some(3)),
+                ]),
+            ),
+            "defaultLinkPermission" => (
+                "--default-link-permission",
+                word(&[
+                    ("none", number == Some(0)),
+                    ("view", number == Some(1)),
+                    ("edit", number == Some(2)),
+                ]),
+            ),
+            "defaultLinkToExistingAccess" => (
+                "--default-link-existing-access",
+                word(&[("on", old == true), ("off", old == false)]),
+            ),
+            "disableCompanyWideSharingLinks" => (
+                "--company-wide-links",
+                word(&[
+                    ("enabled", number == Some(2)),
+                    ("disabled", number == Some(1)),
+                ]),
+            ),
             _ => ("--storage-warning-mb", number.map(|n| n.to_string())),
         };
         match value {
@@ -1770,7 +2243,11 @@ fn undo(address: &str, changes: &[(&'static str, &'static str, Value)], site: &V
             None => return "in the SharePoint admin center".to_owned(),
         }
     }
-    command
+    match (lost, changes.len()) {
+        ("", _) => command,
+        (lost, 1) => format!("not possible. {lost}"),
+        (lost, _) => format!("{command}. {lost}"),
+    }
 }
 
 /// Refuses an address that a site or a deleted site has.

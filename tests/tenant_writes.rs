@@ -695,6 +695,698 @@ async fn a_busy_site_is_waited_for_and_an_ignored_limit_is_reported() {
     assert!(run.stderr().contains("already"));
 }
 
+/// A site with these settings for sharing links: the default link type and
+/// permission, whether a link to existing access comes first, and whether
+/// links for the organisation are disabled, as SharePoint numbers them.
+fn shares(kind: i64, permission: i64, existing: bool, links: i64) -> Value {
+    json!({
+        "DefaultSharingLinkType": kind, "DefaultLinkPermission": permission,
+        "DefaultLinkToExistingAccess": existing, "DisableCompanyWideSharingLinks": links,
+        "DefaultShareLinkScope": -1, "DefaultShareLinkRole": 0, "DefaultMainLinkScope": 1,
+    })
+}
+
+/// Sets something about sharing links: the plan of a dry run, then the
+/// request with the digest, against a site that reads `before`, `before`
+/// again and then `after`. Gives the plan and the run.
+async fn set_links(
+    options: &[&str],
+    before: &Value,
+    body: &Value,
+    answer: ResponseTemplate,
+    after: Option<&Value>,
+    code: i32,
+) -> (Value, Run) {
+    let args = [&["admin", "site", "set", SITE][..], options].concat();
+    let asked = Harness::signed_in(Access::Admin).await;
+    sites(&asked, vec![site(before)]).await;
+    let run = asked
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let plan = run.json()["results"]["plan"].clone();
+    let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+    assert_eq!(times(&asked, ADMIN, "PATCH", &target).await, 0);
+
+    let harness = Harness::signed_in(Access::Admin).await;
+    let then = match after {
+        Some(after) => site(after),
+        None => sharepoint_error(500, "-1, System.Exception"),
+    };
+    // Read once by the run that is refused, then for the plan, before the
+    // request and after it.
+    let now = || site(before);
+    sites(&harness, vec![now(), now(), now(), then]).await;
+    change(&harness, "PATCH", ADMIN, &target, body, answer).await;
+    // Without the digest nothing is sent.
+    let refused = harness
+        .run(&[&args[..], &["--yes", "--json"]].concat())
+        .await
+        .expect(3);
+    assert_eq!(refused.json()["error"]["code"], "DigestRequired");
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+    let known = plan["digest"].as_str().unwrap();
+    let with = ["--yes", "--json", "--expect-digest", known];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(code);
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 1);
+    (plan, run)
+}
+
+fn lines(plan: &Value, key: &str) -> String {
+    let all = plan[key].as_array().unwrap();
+    let all: Vec<&str> = all.iter().map(|one| one.as_str().unwrap()).collect();
+    all.join("\n")
+}
+
+const TENANTS: &str = "0 (None: the default of the organisation)";
+
+/// What the run says the site has afterwards for a setting for sharing links.
+fn after<'a>(run: &'a Value, name: &str) -> &'a Value {
+    &run["results"]["result"]["after"]["sharingDefaults"][name]
+}
+
+#[tokio::test]
+async fn the_default_link_type_of_a_site_is_set_and_read_back() {
+    let done = || ResponseTemplate::new(204);
+    let name = "defaultSharingLinkType";
+    for (word, number, named, warning) in [
+        (
+            "people",
+            1,
+            "1 (Direct: specific people)",
+            "for the people that they name by default",
+        ),
+        (
+            "organization",
+            2,
+            "2 (Internal: the organisation)",
+            "for anyone signed in to your organisation who has the link by default",
+        ),
+        (
+            "anyone",
+            3,
+            "3 (AnonymousAccess: anyone with the link)",
+            "for anyone who has the link, without signing in",
+        ),
+    ] {
+        let options = ["--default-link-type", word];
+        let body = json!({"DefaultSharingLinkType": number});
+        let then = shares(number, 0, false, 2);
+        let before = shares(0, 0, false, 2);
+        let (plan, run) = set_links(&options, &before, &body, done(), Some(&then), 0).await;
+        let effects = lines(&plan, "effects");
+        let change = format!("{name}: {TENANTS} -> {named}");
+        assert!(effects.contains(&change), "{effects}");
+        assert!(effects.contains("for everybody who uses it"), "{effects}");
+        assert!(effects.contains("offered first when they share"));
+        // The newer setting, which is not changed, with what the site has.
+        assert!(effects.contains("DefaultShareLinkScope, which spo does not set. The site has -1"));
+        let undo = format!(
+            "To undo it: spo admin site set {} --default-link-type none",
+            address()
+        );
+        assert!(effects.contains(&undo), "{effects}");
+        let warnings = lines(&plan, "warnings");
+        assert!(warnings.contains(warning), "{warnings}");
+        // The site allows no links for anyone, and the plan says so.
+        assert_eq!(
+            warnings.contains("will not allow links for anyone"),
+            word == "anyone"
+        );
+        assert_eq!(plan["typeToApprove"], address());
+        let run = run.json();
+        assert_eq!(run["results"]["check"], "verified");
+        let had = &run["results"]["result"]["before"]["sharingDefaults"];
+        assert_eq!(had[name], 0);
+        assert_eq!(*after(&run, name), number);
+        assert_eq!(*after(&run, "defaultShareLinkScope"), -1);
+    }
+
+    // Back to what the tenant has set, from a number that has no name here.
+    let before = shares(7, 0, true, 2);
+    let body = json!({"DefaultSharingLinkType": 0});
+    let options = ["--default-link-type", "none"];
+    let then = shares(0, 0, true, 2);
+    let (plan, _) = set_links(&options, &before, &body, done(), Some(&then), 0).await;
+    let effects = lines(&plan, "effects");
+    let change = format!("7 (number as SharePoint sent it) -> {TENANTS}");
+    assert!(effects.contains(&change), "{effects}");
+    assert!(effects.contains("To undo it: in the SharePoint admin center"));
+    let warnings = lines(&plan, "warnings");
+    // One thing is said about what comes first: not the new default.
+    assert!(!warnings.contains("of the kind that the tenant has set"));
+    assert!(
+        warnings.contains("so the new default link type is not what they are offered first"),
+        "{warnings}"
+    );
+
+    // SharePoint accepted it and still shows the old value.
+    let before = shares(0, 0, false, 2);
+    let body = json!({"DefaultSharingLinkType": 2});
+    let options = ["--default-link-type", "organization"];
+    let (_, run) = set_links(&options, &before, &body, done(), Some(&before), 4).await;
+    assert_eq!(run.json()["results"]["check"], "different");
+    let still = format!("{name} is {TENANTS}");
+    assert!(run.stdout().contains(&still), "{}", run.stdout());
+    assert!(run.stdout().contains("before you run the command again"));
+    assert_eq!(*after(&run.json(), name), 0);
+
+    // It could not be read afterwards.
+    let (_, run) = set_links(&options, &before, &body, done(), None, 4).await;
+    let run = run.json();
+    assert_eq!(run["results"]["check"], "unverified");
+    assert_eq!(run["results"]["result"]["after"], Value::Null);
+}
+
+#[tokio::test]
+async fn the_default_link_permission_of_a_site_is_set_and_read_back() {
+    let done = || ResponseTemplate::new(204);
+    let name = "defaultLinkPermission";
+    let before = shares(0, 0, false, 2);
+    for (word, number, named, warning) in [
+        (
+            "view",
+            1,
+            "1 (View)",
+            "new links will let people read by default",
+        ),
+        (
+            "edit",
+            2,
+            "2 (Edit)",
+            "new links will let people change things by default",
+        ),
+    ] {
+        let options = ["--default-link-permission", word];
+        let body = json!({"DefaultLinkPermission": number});
+        let then = shares(0, number, false, 2);
+        let (plan, run) = set_links(&options, &before, &body, done(), Some(&then), 0).await;
+        let effects = lines(&plan, "effects");
+        let change = format!("{name}: {TENANTS} -> {named}");
+        assert!(effects.contains(&change), "{effects}");
+        assert!(effects.contains("DefaultShareLinkRole, which spo does not set. The site has 0"));
+        assert!(effects.contains("--default-link-permission none"));
+        assert!(lines(&plan, "warnings").contains(warning));
+        let run = run.json();
+        assert_eq!(run["results"]["check"], "verified");
+        assert_eq!(*after(&run, name), number);
+    }
+
+    let body = json!({"DefaultLinkPermission": 0});
+    let options = ["--default-link-permission", "none"];
+    let had = shares(0, 2, false, 2);
+    let (plan, _) = set_links(&options, &had, &body, done(), Some(&before), 0).await;
+    let change = format!("{name}: 2 (Edit) -> {TENANTS}");
+    assert!(lines(&plan, "effects").contains(&change));
+    assert!(lines(&plan, "effects").contains("--default-link-permission edit"));
+    assert!(lines(&plan, "warnings").contains("what the tenant has set"));
+
+    let body = json!({"DefaultLinkPermission": 1});
+    let options = ["--default-link-permission", "view"];
+    let (_, run) = set_links(&options, &before, &body, done(), Some(&before), 4).await;
+    assert_eq!(run.json()["results"]["check"], "different");
+    assert!(run.stdout().contains(&format!("{name} is {TENANTS}")));
+    let (_, run) = set_links(&options, &before, &body, done(), None, 4).await;
+    assert_eq!(run.json()["results"]["check"], "unverified");
+}
+
+#[tokio::test]
+async fn a_link_to_existing_access_is_put_first_or_not() {
+    let done = || ResponseTemplate::new(204);
+    let name = "defaultLinkToExistingAccess";
+    let off = shares(2, 0, false, 2);
+    let on = shares(2, 0, true, 2);
+    let options = ["--default-link-existing-access", "on"];
+    let body = json!({"DefaultLinkToExistingAccess": true});
+    let (plan, run) = set_links(&options, &off, &body, done(), Some(&on), 0).await;
+    let effects = lines(&plan, "effects");
+    let change = format!("{name}: false (off) -> true (on)");
+    assert!(effects.contains(&change), "{effects}");
+    assert!(effects.contains("--default-link-existing-access off"));
+    let warnings = lines(&plan, "warnings");
+    assert!(warnings.contains("which gives nobody access"), "{warnings}");
+    assert!(warnings.contains("before the default link type"));
+    let run = run.json();
+    assert_eq!(run["results"]["check"], "verified");
+    assert_eq!(*after(&run, name), true);
+
+    let options = ["--default-link-existing-access", "off"];
+    let body = json!({"DefaultLinkToExistingAccess": false});
+    let (plan, _) = set_links(&options, &on, &body, done(), Some(&off), 0).await;
+    assert!(lines(&plan, "effects").contains("true (on) -> false (off)"));
+    assert!(lines(&plan, "effects").contains("--default-link-existing-access on"));
+    let warnings = lines(&plan, "warnings");
+    assert!(warnings.contains("will no longer be offered first a link for those who have access"));
+    // And what they get in its place: the type that the site has.
+    assert!(
+        warnings.contains("anyone signed in to your organisation"),
+        "{warnings}"
+    );
+
+    let (_, run) = set_links(&options, &on, &body, done(), Some(&on), 4).await;
+    assert_eq!(run.json()["results"]["check"], "different");
+    assert!(run.stdout().contains(&format!("{name} is true (on)")));
+    let (_, run) = set_links(&options, &on, &body, done(), None, 4).await;
+    assert_eq!(run.json()["results"]["check"], "unverified");
+}
+
+#[tokio::test]
+async fn links_for_the_organisation_are_disabled_or_enabled_in_a_site() {
+    let done = || ResponseTemplate::new(204);
+    let name = "disableCompanyWideSharingLinks";
+    let enabled = shares(0, 0, false, 2);
+    let disabled = shares(0, 0, false, 1);
+    let options = ["--company-wide-links", "disabled"];
+    let body = json!({"DisableCompanyWideSharingLinks": 1});
+    let (plan, run) = set_links(&options, &enabled, &body, done(), Some(&disabled), 0).await;
+    let effects = lines(&plan, "effects");
+    let change = format!("{name}: 2 (NotDisabled) -> 1 (Disabled)");
+    assert!(effects.contains(&change), "{effects}");
+    assert!(effects.contains("--company-wide-links enabled"));
+    // Not a default, so nothing is said about what is offered first.
+    assert!(!effects.contains("offered first"));
+    let warnings = lines(&plan, "warnings");
+    assert!(warnings.contains("can no longer make links for everybody in the organisation"));
+    assert!(warnings.contains("at most 50"));
+    assert!(warnings
+        .contains("Whether links for the organisation that exist go on working is not known"));
+    let run = run.json();
+    assert_eq!(run["results"]["check"], "verified");
+    assert_eq!(*after(&run, name), 1);
+
+    let options = ["--company-wide-links", "enabled"];
+    let body = json!({"DisableCompanyWideSharingLinks": 2});
+    let (plan, _) = set_links(&options, &disabled, &body, done(), Some(&enabled), 0).await;
+    assert!(lines(&plan, "effects").contains("1 (Disabled) -> 2 (NotDisabled)"));
+    assert!(lines(&plan, "effects").contains("--company-wide-links disabled"));
+    let warnings = lines(&plan, "warnings");
+    assert!(
+        warnings.contains("will no longer forbid links"),
+        "{warnings}"
+    );
+    assert!(warnings.contains("does not promise that people can make them"));
+
+    // A site that has 0 cannot be given 0 again.
+    let unset = shares(0, 0, false, 0);
+    let options = ["--company-wide-links", "disabled"];
+    let body = json!({"DisableCompanyWideSharingLinks": 1});
+    let (plan, run) = set_links(&options, &unset, &body, done(), Some(&unset), 4).await;
+    let effects = lines(&plan, "effects");
+    let change = format!("{name}: 0 (Unknown) -> 1 (Disabled)");
+    assert!(effects.contains(&change), "{effects}");
+    // 0 is not known to be the same as 2, so no command is offered for it.
+    assert!(effects.contains("To undo it: not possible."), "{effects}");
+    assert!(!effects.contains("--company-wide-links"), "{effects}");
+    assert!(lines(&plan, "warnings").contains("this cannot be undone with spo"));
+    assert_eq!(run.json()["results"]["check"], "different");
+    assert!(run.stdout().contains(&format!("{name} is 0 (Unknown)")));
+    let (_, run) = set_links(&options, &unset, &body, done(), None, 4).await;
+    assert_eq!(run.json()["results"]["check"], "unverified");
+
+    // From 0 to enabled, the way back is not the same command; and beside
+    // another change, the rest of the way back is still given.
+    let options = ["--company-wide-links", "enabled"];
+    let body = json!({"DisableCompanyWideSharingLinks": 2});
+    let (plan, _) = set_links(&options, &unset, &body, done(), Some(&enabled), 0).await;
+    let effects = lines(&plan, "effects");
+    assert!(
+        effects.contains("0 (Unknown) -> 2 (NotDisabled)"),
+        "{effects}"
+    );
+    assert!(effects.contains("To undo it: not possible."), "{effects}");
+    assert!(!effects.contains("--company-wide-links"), "{effects}");
+    let options = [
+        "--company-wide-links",
+        "enabled",
+        "--default-link-permission",
+        "view",
+    ];
+    let body = json!({"DisableCompanyWideSharingLinks": 2, "DefaultLinkPermission": 1});
+    let then = shares(0, 1, false, 2);
+    let (plan, _) = set_links(&options, &unset, &body, done(), Some(&then), 0).await;
+    let effects = lines(&plan, "effects");
+    let undo = format!(
+        "To undo it: spo admin site set {} --default-link-permission none. \
+         disableCompanyWideSharingLinks cannot be put back to 0 (Unknown)",
+        address()
+    );
+    assert!(effects.contains(&undo), "{effects}");
+    assert!(!effects.contains("--company-wide-links"), "{effects}");
+}
+
+/// A request that SharePoint accepted, and a site that then does not say
+/// what it has, or says it in a form that cannot be read: that is not known,
+/// and it is not called different.
+#[tokio::test]
+async fn a_setting_that_is_not_read_back_is_unverified() {
+    let before = shares(0, 0, false, 2);
+    let options = [
+        "--default-link-type",
+        "organization",
+        "--default-link-existing-access",
+        "on",
+    ];
+    let body = json!({"DefaultSharingLinkType": 2, "DefaultLinkToExistingAccess": true});
+    let mut left_out = shares(2, 0, true, 2);
+    left_out
+        .as_object_mut()
+        .unwrap()
+        .remove("DefaultSharingLinkType");
+    let mut null = shares(2, 0, true, 2);
+    null["DefaultLinkToExistingAccess"] = Value::Null;
+    let mut odd = shares(2, 0, true, 2);
+    odd["DefaultSharingLinkType"] = "Internal".into();
+    for (then, name) in [
+        (left_out, "defaultSharingLinkType"),
+        (null, "defaultLinkToExistingAccess"),
+        (odd, "defaultSharingLinkType"),
+    ] {
+        let done = ResponseTemplate::new(204);
+        let (_, run) = set_links(&options, &before, &body, done, Some(&then), 4).await;
+        let results = &run.json()["results"];
+        assert_eq!(results["check"], "unverified", "{name}");
+        let said = run.stdout();
+        let reason = format!("did not say afterwards what the site has for {name}");
+        assert!(said.contains(&reason), "{said}");
+        assert!(!said.contains("is nothing"), "{said}");
+        assert!(!said.contains("run the command again"), "{said}");
+    }
+    // One came back as before and the other not at all: both are said.
+    let mut half = shares(0, 0, true, 2);
+    half.as_object_mut()
+        .unwrap()
+        .remove("DefaultLinkToExistingAccess");
+    let done = ResponseTemplate::new(204);
+    let (_, run) = set_links(&options, &before, &body, done, Some(&half), 4).await;
+    assert_eq!(run.json()["results"]["check"], "unverified");
+    let said = run.stdout();
+    assert!(
+        said.contains("the site has for defaultLinkToExistingAccess"),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!("defaultSharingLinkType is {TENANTS}")),
+        "{said}"
+    );
+}
+
+/// A contradiction between the settings is named whichever option the
+/// request has: here it only takes away the link to existing access.
+#[tokio::test]
+async fn a_default_that_the_site_does_not_allow_is_named_whatever_is_changed() {
+    let off = [
+        "--default-link-existing-access",
+        "off",
+        "--dry-run",
+        "--json",
+    ];
+    let args = [&["admin", "site", "set", SITE][..], &off].concat();
+    // Anyone is the default, and the site shares with guests only.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(3, 0, true, 2))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("will not allow links for anyone"),
+        "{warnings}"
+    );
+    assert!(warnings.contains("What SharePoint offers first then is not known"));
+    // The organisation is the default, and the site forbids such links.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(2, 0, true, 1))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(warnings.contains("will forbid such links"), "{warnings}");
+    // Without a contradiction there is no such warning.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(2, 0, true, 2))]).await;
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(!warnings.contains("is not known"), "{warnings}");
+}
+
+/// A setting that was named and is so already is not sent, and so it is not
+/// judged afterwards either.
+#[tokio::test]
+async fn only_what_was_sent_is_judged_afterwards() {
+    let options = [
+        "--default-link-type",
+        "organization",
+        "--default-link-permission",
+        "view",
+    ];
+    let before = shares(0, 1, false, 2);
+    let body = json!({"DefaultSharingLinkType": 2});
+    // Somebody else changed the permission meanwhile.
+    let then = shares(2, 2, false, 2);
+    let done = ResponseTemplate::new(204);
+    let (_, run) = set_links(&options, &before, &body, done, Some(&then), 0).await;
+    assert_eq!(run.json()["results"]["check"], "verified");
+}
+
+/// The plan stands on more than what it changes: on every setting for
+/// sharing links and on what the site may share. If one of them is another
+/// when the request would go, nothing is sent.
+#[tokio::test]
+async fn a_plan_made_before_another_setting_changed_is_refused() {
+    let args = [
+        "admin",
+        "site",
+        "set",
+        SITE,
+        "--default-link-type",
+        "anyone",
+    ];
+    let before = shares(0, 0, false, 2);
+    let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+    let mut shut = before.clone();
+    shut["SharingCapability"] = 0.into();
+    let mut newer = before.clone();
+    newer["DefaultShareLinkScope"] = 1.into();
+    // What the site may share, as a number in text: read in one way for the
+    // warning and for the approval.
+    let mut text = before.clone();
+    text["SharingCapability"] = "2".into();
+    let mut text_shut = before.clone();
+    text_shut["SharingCapability"] = "0".into();
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&text), site(&text), site(&text_shut)]).await;
+    let run = harness
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let plan = run.json()["results"]["plan"].clone();
+    let warnings = lines(&plan, "warnings");
+    assert!(
+        warnings.contains("the tenant has to allow links for anyone"),
+        "{warnings}"
+    );
+    let with = ["--yes", "--expect-digest", plan["digest"].as_str().unwrap()];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(1);
+    assert!(run.stderr().contains("changed since the plan"));
+    assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+    // And the plan of the site as it is then says the other thing.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&text_shut)]).await;
+    let run = harness
+        .run(&[&args[..], &["--dry-run", "--json"]].concat())
+        .await
+        .expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("will not allow links for anyone"),
+        "{warnings}"
+    );
+
+    for moved in [
+        shares(0, 0, true, 2),
+        shares(0, 0, false, 1),
+        shares(0, 2, false, 2),
+        shut,
+        newer,
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&before), site(&before), site(&moved)]).await;
+        let known = digest(&harness, &args).await;
+        let with = ["--yes", "--expect-digest", known.as_str()];
+        let run = harness.run(&[&args[..], &with].concat()).await.expect(1);
+        assert!(run.stderr().contains("changed since the plan"));
+        assert_eq!(times(&harness, ADMIN, "PATCH", &target).await, 0);
+    }
+}
+
+/// Several at once go in one request, and only what would change is sent.
+#[tokio::test]
+async fn settings_for_sharing_links_go_together_and_one_that_is_so_is_left_out() {
+    let options = [
+        "--default-link-type",
+        "organization",
+        "--default-link-permission",
+        "view",
+        "--company-wide-links",
+        "enabled",
+        "--sharing",
+        "nobody",
+    ];
+    let before = shares(0, 1, false, 1);
+    // SharePoint took the type and not yet the rest.
+    let mut then = shares(2, 1, false, 1);
+    then["SharingCapability"] = 0.into();
+    let body = json!({
+        "SharingCapability": 0, "DefaultSharingLinkType": 2, "DisableCompanyWideSharingLinks": 2,
+    });
+    let done = ResponseTemplate::new(204);
+    let (plan, run) = set_links(&options, &before, &body, done, Some(&then), 4).await;
+    let effects = lines(&plan, "effects");
+    assert!(!effects.contains("defaultLinkPermission"), "{effects}");
+    let undo = format!(
+        "To undo it: spo admin site set {} --sharing guests --default-link-type none \
+         --company-wide-links disabled",
+        address()
+    );
+    assert!(effects.contains(&undo), "{effects}");
+    // Links for the organisation are no longer forbidden, by the same request.
+    assert!(!lines(&plan, "warnings").contains("will forbid such links"));
+    let results = &run.json()["results"];
+    assert_eq!(results["check"], "different");
+    let said = run.stdout();
+    assert!(
+        said.contains("disableCompanyWideSharingLinks is 1 (Disabled)"),
+        "{said}"
+    );
+    assert!(!said.contains("defaultSharingLinkType is"), "{said}");
+    assert_eq!(results["result"]["after"]["sharing"], "nobody outside");
+
+    // The table has what was asked about, with the numbers.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&before), site(&before), site(&then)]).await;
+    let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+    let done = ResponseTemplate::new(204);
+    change(&harness, "PATCH", ADMIN, &target, &body, done).await;
+    let args = [&["admin", "site", "set", SITE][..], &options].concat();
+    let known = plan["digest"].as_str().unwrap();
+    let with = ["--yes", "--expect-digest", known];
+    let run = harness.run(&[&args[..], &with].concat()).await.expect(4);
+    let said = run.stdout();
+    assert!(said.contains("2 (Internal: the organisation)"), "{said}");
+    assert!(said.contains("Organisation links disabled"), "{said}");
+
+    // A site that allows links for anyone, by the same request or already.
+    let mut open = shares(0, 0, false, 2);
+    for sharing in [1, 2] {
+        open["SharingCapability"] = sharing.into();
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&open)]).await;
+        let both = ["--default-link-type", "anyone", "--sharing", "anyone"];
+        let dry = ["--dry-run", "--json"];
+        let args = [&["admin", "site", "set", SITE][..], &both, &dry].concat();
+        let run = harness.run(&args).await.expect(0);
+        let warnings = lines(&run.json()["results"]["plan"], "warnings");
+        assert!(
+            warnings.contains("the tenant has to allow links for anyone"),
+            "{warnings}"
+        );
+        assert!(!warnings.contains("will not allow links for anyone"));
+    }
+    // What the site may share did not come: that is not known, and it is not
+    // taken for "no links for anyone".
+    open["SharingCapability"] = Value::Null;
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&open)]).await;
+    let dry = ["--default-link-type", "anyone", "--dry-run", "--json"];
+    let args = [&["admin", "site", "set", SITE][..], &dry].concat();
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("whether the site allows links for anyone is not known"),
+        "{warnings}"
+    );
+    assert!(!warnings.contains("will not allow links for anyone"));
+
+    // The default is the organisation, where such links cannot be made.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&before)]).await;
+    let kind = ["--default-link-type", "organization", "--dry-run", "--json"];
+    let args = [&["admin", "site", "set", SITE][..], &kind].concat();
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(warnings.contains("will forbid such links"), "{warnings}");
+    // The same when one request sets both, and when it only forbids them
+    // where they are the default already.
+    for (options, site_now) in [
+        (
+            &[
+                "--default-link-type",
+                "organization",
+                "--company-wide-links",
+                "disabled",
+            ][..],
+            shares(0, 0, false, 2),
+        ),
+        (
+            &["--company-wide-links", "disabled"][..],
+            shares(2, 0, false, 2),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&site_now)]).await;
+        let dry = ["--dry-run", "--json"];
+        let args = [&["admin", "site", "set", SITE][..], options, &dry].concat();
+        let run = harness.run(&args).await.expect(0);
+        let warnings = lines(&run.json()["results"]["plan"], "warnings");
+        assert!(warnings.contains("will forbid such links"), "{warnings}");
+    }
+    // A new type beside a link to existing access, in one request: one thing
+    // is said about what comes first.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&shares(0, 0, false, 2))]).await;
+    let both = [
+        "--default-link-type",
+        "people",
+        "--default-link-existing-access",
+        "on",
+        "--dry-run",
+        "--json",
+    ];
+    let args = [&["admin", "site", "set", SITE][..], &both].concat();
+    let run = harness.run(&args).await.expect(0);
+    let warnings = lines(&run.json()["results"]["plan"], "warnings");
+    assert!(
+        warnings.contains("not what they are offered first"),
+        "{warnings}"
+    );
+    assert!(
+        !warnings.contains("for the people that they name by default"),
+        "{warnings}"
+    );
+
+    // Nothing to do, and a site that does not say what it has.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&before)]).await;
+    let same = [
+        "admin",
+        "site",
+        "set",
+        SITE,
+        "--default-link-permission",
+        "view",
+    ];
+    let run = harness
+        .run(&[&same[..], &["--yes"]].concat())
+        .await
+        .expect(1);
+    assert!(run.stderr().contains("already"));
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let run = harness
+        .run(&[&same[..], &["--dry-run"]].concat())
+        .await
+        .expect(1);
+    assert!(run
+        .stderr()
+        .contains("did not say what the site has now for defaultLinkPermission"));
+}
+
 #[tokio::test]
 async fn a_new_site_is_the_one_that_was_made() {
     let made = |id: &str, status: u32| {

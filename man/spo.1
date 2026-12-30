@@ -609,12 +609,25 @@ Take one person or group away from the administrators of a site.
 The last one is never taken away.
 .Fl Fl gone
 is for an account that was deleted or disabled, and needs you to be an administrator of the site.
-.It Cm admin site set Ar site Oo Fl Fl sharing Ar who Oc Oo Fl Fl lock Ar lock Oc Oo Fl Fl storage\-limit\-mb Ar MB Oc Oo Fl Fl storage\-warning\-mb Ar MB Oc
+.It Cm admin site set Ar site Oo Fl Fl sharing Ar who Oc Oo Fl Fl lock Ar lock Oc Oo Fl Fl storage\-limit\-mb Ar MB Oc Oo Fl Fl storage\-warning\-mb Ar MB Oc Oo Fl Fl default\-link\-type Ar kind Oc Oo Fl Fl default\-link\-permission Ar permission Oc Oo Fl Fl default\-link\-existing\-access Cm on | off Oc Oo Fl Fl company\-wide\-links Cm enabled | disabled Oc
 Change who outside the organisation can be given access
 .Pq Cm nobody , existing\-guests , guests No or Cm anyone ,
 the lock
 .Pq Cm none , read\-only No or Cm no\-access ,
 or the storage limit of a site.
+.Fl Fl default\-link\-type
+.Pq Cm none , people , organization No or Cm anyone ,
+.Fl Fl default\-link\-permission
+.Pq Cm none , view No or Cm edit
+and
+.Fl Fl default\-link\-existing\-access
+choose what people on the site are offered first when they share;
+.Cm none
+follows the tenant.
+.Fl Fl company\-wide\-links
+says whether the site forbids links for everybody in the organisation.
+The plan shows each of these as the number that SharePoint has, with the name that Microsoft has for it.
+A value that SharePoint still reports as before, or does not report, gives exit code 4.
 It is approved by typing the address of the site.
 .It Cm admin site create Ar site Fl Fl title Ar title Oo Fl Fl template Ar kind Oc Oo Fl Fl owner Ar person Oc Oo Fl Fl language Ar LCID Oc
 Make a communication site, or a team site without a Microsoft 365 group.

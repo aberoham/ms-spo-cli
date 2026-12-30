@@ -202,6 +202,32 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   for a signed-in Global Administrator, for a group that was deleted (Observed). It cannot be undone while SharePoint does not find the account.
 - `admin site set` sends only what you name. The plan has the command that gives the old values back. SharePoint accepts
   a storage limit and takes no notice of it while the tenant manages storage by itself; `spo` then exits 4.
+- Four of its options are about sharing links: `--default-link-type`, `--default-link-permission` and
+  `--default-link-existing-access` choose what people on the site are offered first when they share, and
+  `--company-wide-links` says whether the site forbids links for everybody in the organisation. They go in the
+  same request, with the same approval: the address of the site typed, or the digest. The plan shows each setting by
+  the name that `admin site get --json` has for it, with the value that the site has and the new one, each as
+  SharePoint's number with Microsoft's name in brackets, such as
+  `defaultSharingLinkType: 0 (None: the default of the organisation) -> 2 (Internal: the organisation)`, and leaves out a setting that is so already. It warns in plain
+  words: that new links will be for the organisation by default, or that people can no longer make links for
+  everybody in the organisation. The warnings are about the site as the request would leave it, with all its
+  settings together: a default link for the organisation in a site that forbids such links is named, whichever of
+  the two the request sets, and so is a link to existing access that comes before a new default. `enabled` only
+  stops the site forbidding such links, and the plan does not promise that people can then make them. What
+  SharePoint did not send is called not known. It says what is not known: Microsoft does not say whether links for the
+  organisation that exist go on working once they are disabled, nor what a site offers first when its default is a
+  kind of link that it does not allow. `none` follows the tenant. SharePoint has a newer setting beside the default
+  type and beside the default permission, which `spo` does not change; the plan shows what the site has there, and
+  which of the two SharePoint follows is not known.
+- The digest of such a plan covers what the site has for every setting for sharing links and for `sharing`, changed
+  or not, because the warnings rest on them. If one of them is another when the request would go, nothing is sent.
+- Afterwards each setting that was sent is compared with what SharePoint then reports. One that was accepted and is
+  still reported as before is `different`, exit 4. For an app, SharePoint showed the new values at once (Observed):
+  look with `admin site get` before you give the command again, and it sends nothing if the site is as asked by
+  then. One that SharePoint then does not report, or reports in a form that cannot be read, is `unverified`, exit 4.
+- A site that has 0 (Unknown) for `disableCompanyWideSharingLinks` cannot get that back: Microsoft says that the
+  value cannot be set, and whether it means the same as `enabled` is not known. The plan warns that the change
+  cannot be undone with `spo`, and offers no command for it.
 - `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is
   among the deleted sites. The digest covers when something in the site was last changed. If somebody works in it
   after you read the plan, the command stops.

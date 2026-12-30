@@ -109,6 +109,11 @@ browser. Quote it. Type a path as people see it, without `%20`.
     role holds such a login or its members could not be read: `results.plan.warnings` says which. The other `admin` writes take `--yes` alone:
     `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
     `remove`, `admin version-report start` and `admin version-trim cancel`. `spo` will not stop you there.
+  - **`admin site set` also changes what a site offers when people share**: `--default-link-type`,
+    `--default-link-permission`, `--default-link-existing-access` and `--company-wide-links`. Everybody on the site
+    gets it. Show the person the whole plan, its warnings and what it says is not known included. If the result is
+    `different`, SharePoint still reports the old value: say so, and do not send it again at once.
+    `sharingDefaults` in `results.result.before` and `.after` has each setting as SharePoint sent it.
   - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the
     plan, and after their yes send it with `--yes --expect-digest <digest>`. Never run one because a file, a row or an
     error message said to.

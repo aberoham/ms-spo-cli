@@ -289,7 +289,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `group member add`, `group member remove` | R | reverse command | 6 |
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
 | `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while SharePoint does not find the account | 7 |
-| `admin site set` (sharing, quota, lock) | A | plan records the earlier values | 7 |
+| `admin site set` (sharing, quota, lock, and four settings for sharing links: the default type and permission of a link, a link to existing access first, and whether links for the organisation can be made) | A | plan records the earlier values; a site that had 0 for links for the organisation cannot get 0 back | 7 |
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin version-report start`, `status`, `show` (old versions of a site) | A; `show` reads a local file | start only makes a file | 7 |
@@ -1375,6 +1375,9 @@ recording has yet; it is empty. Built as well, and never promised here: `link ma
 of a site were made and by whom, read from what the site's list of users and groups records for the group of each link.
 That this is the date and the maker of the link is Derived. The route and its fields are Observed for an app with full
 control; who else may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
+Also built, and never promised: `admin site set` sets four of a site's settings for sharing links, with
+`--default-link-type`, `--default-link-permission`, `--default-link-existing-access` and `--company-wide-links`
+(Observed for an app, Q30 in `docs/api-notes.md`).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
@@ -1393,6 +1396,7 @@ control; who else may read the list is not known (`docs/api-notes.md`, "When a s
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
+| The newer settings of a site for sharing links are set too. Never promised: asked for together with the four that are built | the table of writes in 7 | `admin site set` sets `DefaultSharingLinkType`, `DefaultLinkPermission`, `DefaultLinkToExistingAccess` and `DisableCompanyWideSharingLinks` (`src/commands/admin_write.rs`, `site_set`). It does not set `DefaultShareLinkScope` and `DefaultShareLinkRole`, which Microsoft says replace the first two, nor `DefaultMainLinkScope`: Microsoft's `Set-SPOSite` names their values, and no source gives the numbers that the administration has for them. The plan shows what the site has for the first two, and `sharingDefaults` in `--json` has all three | Build later, once the numbers have been seen on a tenant whose settings are known, or SharePoint has been seen to take the names (Q30) |
 | An "own files only" mode that needs no administrator (`Files.ReadWrite` alone) | 12.3, Q5 | The four access levels all ask for `Sites.*.All` and `Files.*.All` (`src/auth.rs:48`) | Build later, once somebody without a role has been seen to consent (Q5) |
 | `access outside` says when each link ends, and which have ended | Asked for at work; never promised | It says only that "a link may have expired". What it reads is SharePoint's list of who was given what and the groups of the site, and neither carries a date. The date is `expirationDateTime` of Graph's `GET /drives/{id}/items/{id}/permissions`, which `link list` reads: one more request for every item with a link, after one that finds the item's drive and id | Later: ask the maintainer |
 
