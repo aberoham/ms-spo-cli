@@ -557,10 +557,24 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   and by `access grant`, in dry runs, and each plan said that it is a guest (Observed). An
   older guest there has the login name `…|urn%3aspo%3aguest#` and then their own address; that form counts as a
   login name that holds the address, and as a guest's, too.
-- Not yet seen: a hit of the search for a member with a person's token, a person without rights on the site, an app for selected
-  sites that asks the search, and how a group looks in the search.
+- At work, by `spo` 0.1.0-rc.22 as a person (Observed, one tenant, one sign-in):
+  - Four members whom the site did not know, each named by the address that they sign in with, typed in capital
+    letters, were each found by the search. So a hit of the search for a member with a person's token has been
+    seen.
+  - The address of a mail-enabled security group: the search resolved it and gave `EntityType` `FormsRole`, with
+    no `PrincipalType` in `EntityData`. 0.1.0-rc.22 refused it as "not a user but: FormsRole", which is right
+    and read badly. What the login name (`Key`) was in that answer was not noted.
+- Not yet seen: a person without rights on the site, an app for selected sites that asks the search, and how a
+  security group without mail, a Microsoft 365 group and a SharePoint group look in the search. The words
+  `SecGroup`, `SPGroup`, `SecurityGroup`, `SharePointGroup` and `DistributionList` for them are Community.
 
 What `spo` makes of it:
+
+- What the search calls something else than a user is said in plain words: "a security group" or "a Microsoft 365
+  group" when the login name has the form of one (Community, as for `access people`) or the search uses its word for
+  one (Community); for `FormsRole` alone "a group or role, which SharePoint's search calls FormsRole"; any other
+  word as it came. `--verbose` has the place and the word as they came, such as `EntityType FormsRole`. The error
+  code is `NotAPerson`. When nobody was found it is `PersonNotFound`, with status 0, because no answer said so.
 
 - Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
   address as their email is then not looked for.

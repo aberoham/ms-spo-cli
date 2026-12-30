@@ -417,7 +417,10 @@ async fn the_email_on_a_site_is_not_taken_against_the_search() {
         (
             pat(),
             in_text(&entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "")),
-            vec!["search for people says that", "is not a user but: SecGroup"],
+            vec![
+                "search for people says that",
+                "is not a user but a security group",
+            ],
         ),
         (
             pat(),
@@ -662,6 +665,65 @@ async fn an_older_guest_is_found_by_their_own_address_too() {
     }
 }
 
+/// The address of a mail-enabled security group: the search for people gave
+/// `EntityType` `FormsRole` and no `PrincipalType` in `EntityData` (Observed,
+/// as a person, on one tenant). The refusal says what it is in plain words,
+/// `--verbose` has the word of the search, and the code is not that of
+/// "nobody was found". The login name stays in the hint. No write is mounted.
+#[tokio::test]
+async fn the_address_of_a_group_is_refused_in_plain_words_with_a_code_of_its_own() {
+    const MAIL: &str = "all.staff@contoso.example";
+    let role = "c:0-.f|rolemanager|all.staff@contoso.example";
+    for (login, plain) in [
+        // The form of the login name says that it is a security group.
+        (STAFF, "is not a user but a security group."),
+        // Without that, only what the search calls it is known.
+        (
+            role,
+            "is not a user but a group or role, which SharePoint's search calls FormsRole.",
+        ),
+    ] {
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        site(&harness, MAIL, &[]).await;
+        let found = entry_of(login, "All Staff", MAIL, "FormsRole", "");
+        search(&harness, MAIL, in_text(&found)).await;
+        let loud = [&add(MAIL)[..], &["--verbose"]].concat();
+        let run = harness.run(&loud).await.expect(1);
+        let said = run.stderr();
+        let error = run.json();
+        assert_eq!(error["error"]["code"], "NotAPerson", "{error}");
+        assert_eq!(error["error"]["status"], 0);
+        let message = message(&error);
+        assert!(
+            message.starts_with("nothing was sent, because"),
+            "{message}"
+        );
+        assert!(message.contains(plain), "{message}");
+        let hint = format!("\"All Staff\" ({login})");
+        assert!(message.contains(&hint), "{message}");
+        assert!(
+            message.contains("Give that login name if you mean it"),
+            "{message}"
+        );
+        // The word itself is in the message only where nothing better is known.
+        assert_eq!(message.contains("FormsRole"), login == role, "{message}");
+        let word = "[verbose] SharePoint's search for people gave EntityType FormsRole";
+        assert!(said.contains(word), "{said}");
+        assert_eq!(posts(&harness).await, [SEARCH]);
+    }
+    // In the other place of the answer, it is said from where.
+    let harness = ready().await;
+    harness.on(TENANT, &members(), list(&[])).await;
+    site(&harness, MAIL, &[]).await;
+    let found = entry_of(STAFF, "All Staff", MAIL, "", "FormsRole");
+    search(&harness, MAIL, in_text(&found)).await;
+    let loud = [&add(MAIL)[..], &["--verbose"]].concat();
+    let run = harness.run(&loud).await.expect(1);
+    let word = "[verbose] SharePoint's search for people gave EntityData.PrincipalType FormsRole";
+    assert!(run.stderr().contains(word), "{}", run.stderr());
+}
+
 /// Every answer of the search that does not name one user stops the command.
 /// No write is mounted, so sending one would fail the test.
 #[tokio::test]
@@ -765,7 +827,7 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
                 true,
                 &[entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "")],
             ),
-            vec!["is not a user but: SecGroup", "\"Pat Guest\" (i:0#.f|"],
+            vec!["is not a user but a security group", "\"Pat Guest\" (i:0#.f|"],
         ),
         (
             deep(
@@ -773,7 +835,7 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
                 2,
                 entry_of(PAT, "Pat Guest", PAT_MAIL, "User", "SecurityGroup"),
             ),
-            vec!["is not a user but: SecurityGroup"],
+            vec!["is not a user but a security group"],
         ),
         // Not resolved, and neither the typed text nor a login name comes
         // back: not the form in which "nobody" was seen.
@@ -804,7 +866,7 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
         (
             staff_found(PAT_MAIL),
             vec![
-                "is not a user but: SecGroup",
+                "is not a user but a security group",
                 "\"All Staff\" (c:0t.c|tenant|",
             ],
         ),
@@ -812,15 +874,15 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
         // is something else, in one of its two places or in the other.
         (
             entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "User"),
-            vec!["is not a user but: SecGroup", "\"Pat Guest\" (i:0#.f|"],
+            vec!["is not a user but a security group", "\"Pat Guest\" (i:0#.f|"],
         ),
         (
             entry_of(PAT, "Pat Guest", PAT_MAIL, "User", "SecurityGroup"),
-            vec!["is not a user but: SecurityGroup"],
+            vec!["is not a user but a security group"],
         ),
         (
             entry_of(PAT, "Pat Guest", PAT_MAIL, "", "UNVALIDATED_EMAIL_ADDRESS"),
-            vec!["is not a user but: UNVALIDATED_EMAIL_ADDRESS"],
+            vec!["is not a user but something that SharePoint's search calls UNVALIDATED_EMAIL_ADDRESS"],
         ),
         // It says "user", and the login name is not one person's.
         (
@@ -842,9 +904,20 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
         search(&harness, PAT_MAIL, in_text(&answer)).await;
         let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
         let message = message(&error);
-        for part in says {
+        for part in &says {
             assert!(message.contains(part), "{part}: {message}");
         }
+        // A script can tell "nobody" from "it is no person", and both from
+        // an answer that did not settle on anybody.
+        let code = if says.contains(&"search for people knows nobody by it") {
+            "PersonNotFound"
+        } else if says.iter().any(|part| part.contains("is not a user but") || *part == "not one person") {
+            "NotAPerson"
+        } else {
+            "CommandFailed"
+        };
+        assert_eq!(error["error"]["code"], code, "{message}");
+        assert_eq!(error["error"]["status"], 0, "{message}");
         // Only the search, which reads.
         assert_eq!(posts(&harness).await, [SEARCH]);
     }
@@ -1021,14 +1094,14 @@ async fn what_the_site_says_is_not_a_user_is_not_added_as_one() {
             vec![signs_in],
             vec![],
             "the site says that \"Pat Guest\" (i:0#.f|membership|pat.guest@fabrikam.example) is \
-             not a user but: security group",
+             not a user but a security group",
             false,
         ),
         (
             vec![],
             vec![odd],
             "the site says that \"Pat Guest\" (i:0#.f|membership|pat.guest_fabrikam.example#ext#\
-             @contoso.example) is not a user but: security group",
+             @contoso.example) is not a user but a security group",
             true,
         ),
         (

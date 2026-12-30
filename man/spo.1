@@ -1169,6 +1169,17 @@ SharePoint returns 404 both when an object does not exist and when the signed-in
 never probes a site before reading a file inside it.
 .It Li PersonNotFound No (HTTP 404)
 Nobody has the sign-in address or login name in the request.
+With status 0 it comes from
+.Cm group member add
+or
+.Cm access grant Fl Fl person
+before anything was sent: neither the site nor SharePoint's search for people knew anybody by the address.
+.It Li NotAPerson
+The address given for a person stands for something else, such as a security group or a Microsoft 365 group.
+Nothing was sent.
+The message says what it is and shows the login name to give if the group is meant;
+.Fl Fl verbose
+shows what SharePoint's search called it.
 .It Li AccessDenied No (HTTP 403)
 Lists the identity, host, correlation identifier and only the causes matching the evidence: missing consent on that host, no permission on the site, a
 .Li Sites.Selected

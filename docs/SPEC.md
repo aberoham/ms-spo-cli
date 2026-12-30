@@ -509,7 +509,8 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 | Error | Recognised by | Message must say |
 |---|---|---|
 | `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent. Also given in place of Graph's 403 when SharePoint answers 404 for the path as a file, a folder and a list (section 3.5) | missing, **or** hidden from this identity |
-| `PersonNotFound` | 404 with `-2130575276` | that it is the person who was not found |
+| `PersonNotFound` | 404 with `-2130575276`. With status 0, set by `group member add` and `access grant --person` themselves when the site and SharePoint's search for people know nobody by the address: no answer said it, and nothing was sent | that it is the person who was not found |
+| `NotAPerson` | status 0, set by the same two commands when what the address stands for is no person: the site or the search calls it something else than a user, or its login name is not one person's. By the fields of the answers, never by their words | what it is in plain words, such as a security group, and the login name to give if that is meant. `--verbose` has the word that SharePoint used |
 | `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4. A refusal in a site that answered has the same code and fewer causes |
 | `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. `item list` with a filter does not stop there: it reads in windows of ID (section 4.8), and if those are refused too, the error names the columns that the filter looks at, as the ones to index |
 | `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` (Community: never seen live) | that it is locked or checked out; no bypass. It does not say by whom (section 14) |
@@ -928,7 +929,8 @@ and a redactor on every output including `--trace`. The redactor also knows pre-
 URLs. It knows no CSOM digest, because none is asked for or sent (section 4.4). Addresses in a command's results are printed whole, sharing links included:
 the caller asked for them and may open them. In errors, `--verbose` and `--trace` an address loses
 the values in its query, because those get pasted into tickets. `redact.rs` lists the few it keeps, such
-as `$filter`.
+as `$filter`. Two are kept only in a form that holds nobody's text: `$count` as `true` or `false`, and
+`$orderby` as names of columns (ASCII letters, digits, `_` and `/`) with `asc` or `desc` or neither.
 
 ---
 

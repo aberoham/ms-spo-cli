@@ -124,6 +124,10 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   spo can see" is not a promise. SharePoint does not show who is in a security group or a Microsoft 365 group, and whether guests count as "everyone"
   is up to the tenant (Docs: its setting `ShowEveryoneClaim`, which these commands do not read), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
   administrator of the site. `link revoke-listed` counts on how many of its links each person is named, but not who keeps access.
+  Graph can name one person of a link twice, with a login name and without (Observed for guests, as a person, on one
+  tenant). The plan of `link revoke` names each person once: two entries are one person when they have the same id in the
+  directory, or else the same address, and nothing that both have differs. Two with one address and two ids stay two. For a
+  person, what holds for several is said once, with their names below it; `--json` and the digest keep a line for each.
 - `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
   each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and
   the plan says so. One that cannot be revoked where the file names it stops the whole list before anything is sent. `spo`

@@ -1735,7 +1735,7 @@
   "files": {},
   "stdout": {
    "error": {
-    "code": "CommandFailed",
+    "code": "PersonNotFound",
     "message": "nothing was sent, because nobody on the site signs in with the address nobody.here@contoso.example, nobody there has it as their email, and SharePoint's search for people knows nobody by it. That does not prove that nobody has it: the search can leave somebody out, such as a guest who was invited a moment ago. If you know their login name, give that",
     "status": 0
    }

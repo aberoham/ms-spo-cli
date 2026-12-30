@@ -15,6 +15,7 @@ use crate::error::{CorrelationId, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::access::{self, Assignment};
+use crate::model::directory::{Claim, Part};
 use crate::model::group::{Group, Member};
 use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::{Place, Typed};
@@ -228,39 +229,101 @@ fn entry(value: &Value) -> Member {
 
 /// Whether a principal is said to be a user: `Ok(false)` when nothing is
 /// said, and `Err` with what it is said to be instead.
-type Kind = std::result::Result<bool, String>;
+type Kind = std::result::Result<bool, Other>;
+
+/// What a principal is said to be that is no user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Other {
+    /// In plain words, to follow "is not a user but".
+    plain: String,
+    /// Where it was said and the word that was said, when the plain words
+    /// are not just that: for `--verbose`.
+    said: Option<String>,
+}
 
 /// What the site says somebody is.
 fn site_kind(member: &Member) -> Kind {
-    match member.principal_type {
-        Some(1) => Ok(true),
-        None => Ok(false),
-        Some(_) => Err(member.kind().to_owned()),
+    let plain = match member.principal_type {
+        Some(1) => return Ok(true),
+        None => return Ok(false),
+        Some(2) => "a distribution list".to_owned(),
+        Some(4) => "a security group".to_owned(),
+        Some(8) => "a SharePoint group".to_owned(),
+        Some(other) => format!("something that the site gives the principal type {other}"),
+    };
+    Err(Other { plain, said: None })
+}
+
+/// The word of SharePoint's search for people for a group or a role of the
+/// directory. It gave this as `EntityType` for the address of a mail-enabled
+/// security group, with no `PrincipalType` in `EntityData` (Observed, as a
+/// person, on one tenant).
+const FORMS_ROLE: &str = "FormsRole";
+
+/// In plain words, what the search for people calls something that is no
+/// user. `word` is what it said, and `login` the login name that it gave.
+/// The login name of a group of the directory says which kind it is
+/// (Community, as `Claim::read` has it), and so do the words that the search
+/// has for a security group, a SharePoint group and a distribution list
+/// (Community; none was seen). `FormsRole` alone says only "a group or role".
+/// Any other word is given as it came.
+fn plain_kind(word: &str, login: Option<&str>) -> String {
+    let is = |names: &[&str]| names.iter().any(|name| word.eq_ignore_ascii_case(name));
+    let known = match login.and_then(Claim::read) {
+        Some(_) if login.is_some_and(Claim::is_security) => Some("a security group"),
+        Some(Claim {
+            part: Part::Owners, ..
+        }) => Some("the owners of a Microsoft 365 group"),
+        Some(_) => Some("a Microsoft 365 group"),
+        None if is(&["SecGroup", "SecurityGroup"]) => Some("a security group"),
+        None if is(&["SPGroup", "SharePointGroup"]) => Some("a SharePoint group"),
+        None if is(&["DistributionList"]) => Some("a distribution list"),
+        None => None,
+    };
+    match known {
+        Some(known) => known.to_owned(),
+        None if is(&[FORMS_ROLE]) => {
+            format!("a group or role, which SharePoint's search calls {FORMS_ROLE}")
+        }
+        None => format!("something that SharePoint's search calls {word}"),
     }
 }
 
 /// What the search for people says an entry is. For a member it gave
 /// `EntityType` `User`, and no `PrincipalType` in `EntityData` (Observed, as
 /// an app); for a guest whom it finds it says `GUEST_USER` (Observed on
-/// another tenant, as a person). Anything else that is said in either place is taken as "not a
-/// user".
+/// another tenant, as a person); for a mail-enabled security group it gave
+/// `EntityType` `FormsRole` (Observed on a third, as a person). Anything else
+/// that is said in either place is taken as "not a user", and `plain_kind`
+/// has the words for it.
 fn search_kind(value: &Value) -> Kind {
     let said = [
-        value.get("EntityType"),
-        value
-            .get("EntityData")
-            .and_then(|data| data.get("PrincipalType")),
+        ("EntityType", value.get("EntityType")),
+        (
+            "EntityData.PrincipalType",
+            value
+                .get("EntityData")
+                .and_then(|data| data.get("PrincipalType")),
+        ),
     ];
+    let login = value.get("Key").and_then(Value::as_str);
     let mut any = false;
-    for one in said.into_iter().flatten() {
-        match one {
-            Value::Null => {}
-            Value::String(text) if text.trim().is_empty() => {}
-            Value::String(text) if text.trim().eq_ignore_ascii_case("user") => any = true,
-            // A guest is a user: the search calls them this (Observed).
-            Value::String(text) if text.trim().eq_ignore_ascii_case("GUEST_USER") => any = true,
-            Value::String(text) => return Err(text.trim().to_owned()),
-            other => return Err(other.to_string()),
+    for (place, one) in said {
+        let word = match one {
+            None | Some(Value::Null) => continue,
+            Some(Value::String(text)) => text.trim().to_owned(),
+            Some(other) => other.to_string(),
+        };
+        // A guest is a user: the search calls them this (Observed).
+        if word.eq_ignore_ascii_case("user") || word.eq_ignore_ascii_case("GUEST_USER") {
+            any = true;
+        } else if !word.is_empty() {
+            return Err(Other {
+                plain: plain_kind(&word, login),
+                said: Some(format!(
+                    "SharePoint's search for people gave {place} {word}"
+                )),
+            });
         }
     }
     Ok(any)
@@ -547,6 +610,34 @@ fn unknown_form<T>(correlation: &CorrelationId) -> Result<T> {
     })
 }
 
+/// The refusal of an address that stands for something which is no person.
+/// Its code is `NotAPerson`: nothing in its words is for a script.
+fn no_person<T>(what: &str) -> Result<T> {
+    Err(SpoError::NotAPerson(format!(
+        "nothing was sent, because {what}"
+    )))
+}
+
+/// `no_person` for what the site or the search for people calls something
+/// else than a user. `--verbose` has the word that was said, where the plain
+/// words are not that word.
+fn not_a_user<T>(
+    env: &mut Env,
+    session: &Session,
+    one: &Member,
+    by: &str,
+    what: &Other,
+) -> Result<T> {
+    if let Some(said) = &what.said {
+        session.transport.note(&mut env.stderr, said);
+    }
+    no_person(&format!(
+        "{by} says that {} is not a user but {}. Give that login name if you mean it",
+        listed(std::slice::from_ref(one)),
+        sanitize(&what.plain)
+    ))
+}
+
 /// What the search names without settling on one, for an error.
 fn names_text(named: &[Member]) -> String {
     match named {
@@ -564,18 +655,12 @@ fn names_text(named: &[Member]) -> String {
 /// people does not name somebody else; then the search for people alone.
 /// Several, nobody, or evidence that does not agree is an error.
 async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Person> {
-    let not_a_user = |one: &Member, by: &str, what: &str| {
-        refuse(&format!(
-            "{by} says that {} is not a user but: {}. Give that login name if you mean it",
-            listed(std::slice::from_ref(one)),
-            sanitize(what)
-        ))
-    };
+    const SEARCH: &str = "SharePoint's search for people";
     let unsaid = |said: bool| if said { "" } else { NOT_SAID };
     if let Some(member) = on_site(env, session, web, &who.login).await? {
         let said = match site_kind(&member) {
             Ok(said) => said,
-            Err(what) => return not_a_user(&member, "the site", &what),
+            Err(what) => return not_a_user(env, session, &member, "the site", &what),
         };
         return Ok(Person {
             member,
@@ -680,10 +765,10 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
     if let Some(known) = on_the_site {
         let said = match site_kind(known) {
             Ok(said) => said,
-            Err(what) => return not_a_user(known, "the site", &what),
+            Err(what) => return not_a_user(env, session, known, "the site", &what),
         };
         if !Who::is_person(known.login.as_deref().unwrap_or_default()) {
-            return refuse(&format!(
+            return no_person(&format!(
                 "on the site that address is the email of {}, which is not one person. Give \
                  that login name if you mean it",
                 listed(std::slice::from_ref(known))
@@ -698,7 +783,7 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             {
                 match kind {
                     Ok(said) => user_in_search = said,
-                    Err(what) => return not_a_user(&one, "SharePoint's search for people", &what),
+                    Err(what) => return not_a_user(env, session, &one, SEARCH, &what),
                 }
                 if guest {
                     "SharePoint's search for people gave the same login name; SharePoint's \
@@ -768,10 +853,10 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
         Searched::One(one, kind, guest) => {
             let said = match kind {
                 Ok(said) => said,
-                Err(what) => return not_a_user(&one, "SharePoint's search for people", &what),
+                Err(what) => return not_a_user(env, session, &one, SEARCH, &what),
             };
             if !Who::is_person(one.login.as_deref().unwrap_or_default()) {
-                return refuse(&format!(
+                return no_person(&format!(
                     "SharePoint's search for people takes that address for {}, which is not one \
                      person. Give that login name if you mean it",
                     listed(std::slice::from_ref(&one))
@@ -804,18 +889,19 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             names_text(&named)
         )),
         // No more is said than is known: the search can leave somebody out.
-        Searched::Nobody => refuse(&format!(
-            "nobody on the site signs in with the address {}, {}, and SharePoint's search for \
-             people knows nobody by it. That does not prove that nobody has it: the search can \
-             leave somebody out, such as a guest who was invited a moment ago. If you know their \
-             login name, give that",
+        // The code is that of a person who was not found.
+        Searched::Nobody => Err(SpoError::PersonNotFound(format!(
+            "nothing was sent, because nobody on the site signs in with the address {}, {}, and \
+             SharePoint's search for people knows nobody by it. That does not prove that nobody \
+             has it: the search can leave somebody out, such as a guest who was invited a moment \
+             ago. If you know their login name, give that",
             sanitize(&who.typed),
             if asked_email {
                 "nobody there has it as their email"
             } else {
                 EMAIL_UNASKED
             }
-        )),
+        ))),
         // As it was before anybody was looked up: SharePoint decides.
         Searched::Unasked(why) => Ok(Person {
             member: Member {
@@ -882,11 +968,11 @@ pub async fn known(env: &mut Env, session: &Session, web: &Place, who: &Who) -> 
     // Found by an address, they have to be a user for the site as well.
     if person.way == Way::Search {
         if let Err(what) = site_kind(&member) {
-            return refuse(&format!(
+            return no_person(&format!(
                 "SharePoint's search for people takes that address for a user, and the site says \
-                 that {} is not a user but: {}. Give that login name if you mean it",
+                 that {} is not a user but {}. Give that login name if you mean it",
                 listed(std::slice::from_ref(&member)),
-                sanitize(&what)
+                sanitize(&what.plain)
             ));
         }
     }
@@ -1184,6 +1270,8 @@ impl Ready {
                     SpoError::Message(text) if text.starts_with("nothing was sent") => {
                         SpoError::Message(text)
                     }
+                    // These say it too, and keep their codes.
+                    SpoError::PersonNotFound(_) | SpoError::NotAPerson(_) => error,
                     SpoError::UnknownAnswer {
                         message,
                         correlation_id,
