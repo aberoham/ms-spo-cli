@@ -1347,6 +1347,17 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
                          the group with 'spo group members'"
                     ));
                 }
+                // Somebody new to the site gets their number with this
+                // answer, so the plan had none to compare: the group has to
+                // show the same one.
+                if said.id.is_some() {
+                    if let Some(why) = says_otherwise(&said, members, "in the group") {
+                        return Check::Different(format!(
+                            "{sent} and named whom it added, but {why}. Look at the group with \
+                             'spo group members'"
+                        ));
+                    }
+                }
             }
             true
         }

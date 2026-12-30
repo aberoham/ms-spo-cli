@@ -493,7 +493,7 @@ What `spo` makes of it:
   (`group member add` and `remove`), on everything that is given on the target, Limited Access included
   (`access grant`), and on the rows of the site's two answers by email; when the plan is made, when all is read again
   before the write, and after the write. After a write that SharePoint accepted it makes the check `different`, and
-  for `group member add` it runs on the member in the answer to the write as well, whatever is read later; after a
+  for `group member add` it runs on the member in the answer to the write as well, when the group could be read afterwards, and the number in that answer has to be the one the group then shows; after a
   write without a clear answer, and after `group member remove`, the check is `unverified` (Derived: a site gives each principal
   one number and knows each login name once; no such mismatch has been seen).
 - `MultipleMatches` is followed down: the matches of a match count like the matches of the answer, to four levels
