@@ -29,9 +29,30 @@ to list the commands present in this copy, and add
 to a command for its options.
 .Pp
 .Nm
-does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing, bulk writes or file synchronization.
+does not support SharePoint Server on-premises, password sign-in, Azure Access Control Service (ACS) app-only credentials, SharePoint Add-ins, SharePoint Framework (SPFx) tooling, page editing or file synchronization.
 It sends no telemetry.
-It does not offer permanent deletion of a file, folder or row that is not in a recycle bin, purging a deleted site, or checking in or discarding another user's check-out.
+Most writes change one thing.
+Three act on many things under one plan:
+.Cm link revoke\-listed
+revokes the sharing links that a file names,
+.Cm recycle\-bin empty
+deletes what is in the recycle bin of a site collection, and
+.Cm admin version\-trim start
+deletes old versions of the files of a site or of one library.
+.Pp
+.Cm file delete , folder delete
+and
+.Cm item delete
+move what they delete to the recycle bin of the site.
+Two commands delete for good:
+.Cm recycle\-bin empty ,
+what is in that recycle bin, and
+.Cm admin version\-trim start ,
+old versions of files, which go to no recycle bin.
+.Cm admin version\-limit set
+with a lower limit makes SharePoint delete old versions for good as well.
+.Nm
+does not offer purging a deleted site, or checking in or discarding another user's check-out.
 .Sh COMMANDS
 .Ss Identity and sign-in
 .Bl -tag -width Ds -compact
@@ -174,6 +195,14 @@ including hidden columns with
 .Fl Fl include\-hidden ,
 or without the ones that every list of that kind has with
 .Fl Fl own .
+INDEXED says whether a column has an index, and
+.Li unknown
+when SharePoint does not say;
+.Fl Fl json
+has it as
+.Li indexed ,
+which is then
+.Li null .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
 Here and in the
@@ -207,7 +236,10 @@ stops after
 rows, and
 .Fl Fl jsonl
 streams JSON Lines, so that a list of any size is read without holding it in memory.
-A filter that SharePoint refuses because the list is over the list view threshold is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
+With an index on the column, SharePoint can answer a filter on a long list itself, which is quick;
+.Cm list fields
+shows which columns have one.
+A filter that SharePoint refuses because the list is over the list view threshold, as one on a column without an index is, is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list
@@ -235,6 +267,37 @@ alone and exits 4, or fails with
 Unless SharePoint treats the sign-in as an administrator of the site, the command exits 4, because SharePoint may leave out what other people deleted.
 .El
 .Ss Who has access
+Which command answers which question:
+.Bl -column "The people inside groups of the directory" "access show XXincludeXlimited" -compact
+.It Whom SharePoint lists on a target Ta Cm access show
+.It With Limited Access as well Ta Cm access show Fl Fl include\-limited
+.It The people inside groups of the directory Ta Cm access people
+.It People from outside the organisation Ta Cm access outside
+.It My own rights Ta Cm access mine
+.It Who is in one SharePoint group Ta Cm group members
+.It The administrators of the site Ta Cm site admins
+.It The same, as a tenant administrator Ta Cm admin site admins
+.El
+.Pp
+.Cm access show , access outside
+and
+.Cm access people
+read who was given what, and three separate things are needed for that.
+The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with HTTP 403.
+The app that
+.Nm
+signs in through must have been granted
+.Li AllSites.FullControl
+for SharePoint, or for an application
+.Li Sites.FullControl.All
+or full control of the selected site.
+The access level of the sign-in
+.Pq Cm read , No the default, is enough
+decides which permissions for Microsoft Graph a person's sign\-in asks for, and which commands
+.Nm
+agrees to run.
+It is not the account's rights on the site, and a higher level gives no more of them.
+.Pp
 .Bl -tag -width Ds -compact
 .It Cm access show Ar target Oo Fl Fl include\-limited Oc
 Show who has access to
@@ -625,6 +688,19 @@ Confirm a write without a prompt.
 .It Fl Fl expect\-digest Ar digest
 Send a write only if the plan's SHA-256 digest equals
 .Ar digest .
+The digest is in the plan that
+.Fl Fl dry\-run
+prints: the line
+.Li digest ,
+or
+.Li results.plan.digest
+with
+.Fl Fl json .
+It names a plan and does not approve it:
+.Fl Fl yes
+or an answer at the prompt is still needed.
+.Sx EXAMPLES
+has one.
 .It Fl h , Fl Fl help
 Print usage help and the command's declared permission needs.
 .It Fl V , Fl Fl version
@@ -643,6 +719,25 @@ with
 .Fl Fl library Ar name
 and optionally
 .Fl Fl path Ar path .
+.Pp
+A library has a title and a path, which can differ: the library with the title Documents is at the path
+.Li Shared Documents .
+The
+.Cm file , folder , link
+and
+.Cm access
+commands name what they act on by its path, as in
+.Pa /sites/finance/Shared Documents .
+The
+.Ar list
+of
+.Cm list get , list fields
+and the
+.Cm item
+commands takes the title, as do
+.Fl Fl list
+and
+.Fl Fl library .
 .Pp
 A pasted sharing link is never redeemed silently:
 .Nm
@@ -780,16 +875,24 @@ Where the service offers no ETag,
 reads the object again just before sending.
 Files are never overwritten without
 .Fl Fl replace ,
-an error other than "not found" never counts as absent, deletes move items to the recycle bin, and no write redeems a link or checks out a file as a side effect.
+an error other than "not found" never counts as absent,
+.Cm file delete , folder delete
+and
+.Cm item delete
+move items to the recycle bin, and no write redeems a link or checks out a file as a side effect.
 Side effects that SharePoint can add are named in the plan: a sharing link can give an item permissions of its own, a restore can make the folder that held the item again, and a move can change who can open a file.
 After an upload or a copy, Office files rewritten by SharePoint report
 .Li rewritten\-by\-service
 rather than corruption or retry, and exit 0.
 .Pp
-Every change accepts
+Most changes accept
 .Ql y
 at the prompt or
 .Fl Fl yes .
+A change that everybody on a site or in the tenant can feel is approved by typing the word that its plan names, such as the address of the site, and
+.Fl Fl yes
+approves it only together with
+.Fl Fl expect\-digest .
 The plan of a replacement, delete or revocation states what is lost, and the plan of a change to permissions states what changes for whom, as far as
 .Nm
 can tell.
@@ -820,6 +923,13 @@ Errors with
 .Fl Fl json
 use
 .Li {\(dqerror\(dq: {\(dqcode\(dq: ..., \(dqstatus\(dq: ..., \(dqmessage\(dq: ...}} .
+Two more fields are in
+.Li error
+only when there is something to put there:
+.Li correlationId ,
+the text of the correlation identifier when the failure is about an answer of Microsoft Graph or SharePoint that had one, and
+.Li retryAfterSeconds ,
+a number, when the server asked for a wait.
 .Fl Fl jsonl
 streams one JSON object per line followed by a final outcome line and overrides
 .Fl Fl json
@@ -836,6 +946,33 @@ A read that only
 cut short exits 0, and
 .Li outcome.limited
 says so.
+.Pp
+.Li outcome.complete
+is
+.Li null
+when a list came to its end and the service gave no total to compare it with: the service stopped sending, and nothing shows whether something is missing.
+That is not a failure and not a claim, the exit code is 0, and
+.Li outcome.note
+gives the reason.
+.Pp
+The words for a result that may not be whole, and the exit code that each leads to when nothing else is wrong.
+The states are those of a group of the directory, in
+.Li groups
+of
+.Cm access people
+.Fl Fl json :
+.Bl -column "not found or hidden" "0 or 4" "meaning"
+.It Sy State or value Ta Sy Exit Ta Sy Meaning
+.It Li complete: true Ta 0 Ta Read to its end, and nothing shows that something is missing.
+.It Li complete: false Ta 4 or 0 Ta Something is missing. With exit code 4, outcome.reasons says what. With exit code 0, outcome.limited is true and there is no reason.
+.It Li complete: null Ta 0 Ta Nobody can tell whether it is whole; outcome.note says why.
+.It Li limited: true Ta 0 Ta Only \-\-limit left out the rest; complete is false.
+.It Li read Ta 0 Ta Everybody in the group was read, by name.
+.It Li maybe incomplete Ta 0 Ta Nothing shows that those read are everybody, or some came as ids without a name; complete is null.
+.It Li incomplete Ta 4 Ta Some are known to be missing or were not read; complete is false.
+.It Li not known Ta 0 or 4 Ta Nothing was read. 0 and complete null without the permission, when Microsoft Graph refused, or when the login name is not that of a group of the directory that spo knows, as for a distribution list, and Microsoft Graph is not asked; 4 and complete false when the read failed or was no longer tried.
+.It Li not found or hidden Ta 0 Ta Microsoft Graph answered that there is no such group; complete is null.
+.El
 .Pp
 Control characters and invisible direction marks are stripped from terminal output.
 With
@@ -946,7 +1083,7 @@ when no check reported an incomplete result.
 .It Sy 1
 Failure, including argument errors and refusals.
 .It Sy 3
-Write not applied: not confirmed, declined or digest mismatch.
+Write not applied: not confirmed, declined, digest mismatch, or a digest that was needed and not given.
 .It Sy 4
 Finished, but incomplete or unverified;
 .Li outcome.reasons
@@ -984,6 +1121,16 @@ spo access mine \(aq/sites/finance/Shared Documents/Q1 report.xlsx\(aq
 spo admin settings get \-\-json \-\-results\-only
 spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-dry\-run
 .Ed
+.Pp
+Approve exactly the plan that was read.
+The dry run changes nothing and prints the plan, whose digest is at
+.Li results.plan.digest ;
+the second command makes the plan again and sends the change if it has that digest; a plan that differs is not sent, and the exit code is 3:
+.Bd -literal -offset indent
+spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-dry\-run \-\-json
+spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-yes \e
+  \-\-expect\-digest <digest>
+.Ed
 .Sh DIAGNOSTICS
 Start troubleshooting with
 .Nm
@@ -1012,7 +1159,9 @@ with the site's address.
 .It Administrator denied access to content
 SharePoint Administrator and Global Administrator roles manage site settings and have no automatic access to site content.
 .Nm
-never adds an administrator to a site, and has no command for it yet; use the SharePoint admin center if policy allows it.
+never adds an administrator to a site as a side effect;
+.Cm admin site admin add
+does it as a planned change, if policy allows it.
 .It Li ListViewThreshold
 The list exceeds 5,000 items and the request cannot use an indexed column or ID filter; the error arrives as HTTP 500 and is never retried.
 .It Li ConsentRequired , Li ClaimsChallenge , Li AcsNotSupported

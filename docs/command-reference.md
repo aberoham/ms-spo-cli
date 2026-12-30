@@ -504,6 +504,8 @@ Show the columns of a list, with the names that 'spo item list' takes.
 
 BUILT-IN says whether every list of that kind has the column. With --own the command leaves those out. SharePoint adds a few others by itself, which are shown, and so are columns of unknown origin. LOOKS IN is the list that a lookup column takes its values from, or its id if the title cannot be read.
 
+INDEXED says whether the column has an index, and 'unknown' when SharePoint does not say. It matters for 'spo item list --filter' on a list of more than 5,000 rows. With an index on the column, SharePoint can answer the filter itself, which is quick. It refuses a filter that would make it look through more than 5,000 rows, as one on a column without an index does there. spo then reads the list in windows of ID instead, each with the filter: one request or more for every 4,000 IDs.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
@@ -530,7 +532,7 @@ Read the rows of a list or library, to the end. If the command cannot reach the 
 
 A list of any size is read, page by page. With --jsonl each row is printed as its page arrives, and the rows are never all in memory.
 
-SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at.
+SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at. 'spo list fields' shows under INDEXED which columns have an index.
 
 Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
 
@@ -975,7 +977,9 @@ Show who can reach a site, library, folder, file or list: their rights, every wa
 
 A security group or Microsoft 365 group is shown as one entry; the people in it are not. A sharing link is an entry of its own, which says who can use it, beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, such as an owner of the site, and only if spo was granted full control. It may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+SharePoint may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
 
 | Option | |
 |---|---|
@@ -1064,6 +1068,8 @@ SharePoint does not show who is in a security group or a Microsoft 365 group, su
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
@@ -1089,6 +1095,20 @@ Show the people who get into a site through a security group or a Microsoft 365 
 SharePoint does not say who is in such a group; Microsoft Graph does, and only to a sign-in that holds GroupMember.ReadBasic.All. That it says who is a guest and whose account is enabled takes User.Read.All as well. An administrator consents to both for the app, and 'spo doctor' shows whether the token holds them. Without them the command still lists the groups, says 'not known' for each with the reason, and exits 0. A group that Microsoft Graph answers 'not found' for shows as not found or hidden: it was deleted in the directory, is a role of the directory, or is hidden from the account. One that hides its members, or has more than 5000, or has groups more than 5 levels deep, is incomplete, and the command exits 4. One that does not say whether it hides anybody, or whose people came as ids without a name, is 'maybe incomplete': the result is then not called complete, and the exit code stays 0.
 
 An enabled account says only that somebody can sign in with it, and not that the person still works for the organisation. What has permissions of its own below the site is not looked at: 'spo access outside' reads that, and looks inside the groups it meets for guests.
+
+With --json, each group has a 'state':
+  read                 everybody in it was read, by name                exit 0
+  maybe incomplete     nothing shows that those read are everybody,
+                       or some came as ids without a name               exit 0
+  incomplete           some are known to be missing or were not read    exit 4
+  not known            no permission, or Microsoft Graph refused        exit 0
+                       not a group of the directory that spo knows,
+                       such as a distribution list: not asked           exit 0
+                       the read failed, or spo had stopped asking       exit 4
+  not found or hidden  Microsoft Graph answered 'not found'             exit 0
+'reasons' says why. Any state but 'read' keeps outcome.complete from being true: it is null with exit code 0, and false with exit code 4.
+
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
 
 | Option | |
 |---|---|
@@ -1863,6 +1883,6 @@ Needs:
 | `--no-write` | Refuse every command that changes the tenant [env: SPO_NO_WRITE=true] |
 | `--dry-run` | For a command that changes the tenant: show the plan and change nothing, even with --yes |
 | `--yes` | Approve the change without being asked |
-| `--expect-digest <DIGEST>` | Send the change only if its plan has this digest; it still needs approval |
+| `--expect-digest <DIGEST>` | Send the change only if its plan has this digest, which --dry-run shows; it still needs approval |
 
 Give `--json` or `--plain`, not both. No option or variable changes which service is called.

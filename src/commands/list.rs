@@ -66,7 +66,15 @@ Show the columns of a list, with the names that 'spo item list' takes.
 BUILT-IN says whether every list of that kind has the column. With --own the \
 command leaves those out. SharePoint adds a few others by itself, which are \
 shown, and so are columns of unknown origin. LOOKS IN is the list that a \
-lookup column takes its values from, or its id if the title cannot be read.",
+lookup column takes its values from, or its id if the title cannot be read.
+
+INDEXED says whether the column has an index, and 'unknown' when SharePoint \
+does not say. It matters for 'spo item list --filter' on a list of more than \
+5,000 rows. With an index on the column, SharePoint can answer the filter \
+itself, which is quick. It refuses a filter that would make it look through \
+more than 5,000 rows, as one on a column without an index does there. spo \
+then reads the list in windows of ID instead, each with the filter: one \
+request or more for every 4,000 IDs.",
         after_help = "\
 Examples:
   spo list fields /sites/finance Invoices
@@ -387,6 +395,7 @@ async fn fields(
                 yes_no(column.required),
                 yes_no(column.read_only),
                 yes_no(column.built_in),
+                yes_no(column.indexed),
                 cell(&column.looks_in.as_ref().or(column.looks_in_id.as_ref())),
             ]
         })
@@ -410,6 +419,7 @@ async fn fields(
                 "REQUIRED",
                 "READ-ONLY",
                 "BUILT-IN",
+                "INDEXED",
                 "LOOKS IN",
             ],
             rows,

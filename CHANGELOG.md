@@ -36,6 +36,22 @@
   and every reason is printed as before.
 - The note of `access show` and of `site admins` points to `spo access people <site>` when a security group or
   Microsoft 365 group of the directory is among what they show.
+- `list fields` shows which columns have an index: a column INDEXED in the table and `indexed` in JSON, `null` when
+  SharePoint does not say. A filter on a long list depends on it, and the help of `list fields` and `item list` says how.
+  The request asks for `Indexed` as well.
+- `spo access --help` and the manual page have a table of which command answers "who can get in?": `access show`,
+  `access people`, `access outside`, `access mine`, `group members`, `site admins` and `admin site admins`.
+- The help of `access show`, `access outside` and `access people` says who may run them: the account must be allowed
+  to see permissions on the site, the app must have been granted full control, and the access level of the sign-in is
+  neither of the two.
+- `spo access people --help` has a table of the states of a group of the directory with the exit code of each, and
+  the manual page has it under OUTPUT with `complete` true, false and null and `limited`.
+- `spo --help` and the manual page show where the digest for `--expect-digest` comes from, with an example, and say
+  which commands take the path of a library and which its title.
+- The manual page no longer says that there are no bulk writes and no permanent deletion: it names
+  `link revoke-listed`, `recycle-bin empty` and `admin version-trim start`. It gives `correlationId` and
+  `retryAfterSeconds` of an error in JSON, explains `complete: null`, says which changes `--yes` alone does not
+  approve, and no longer says that there is no command to add an administrator to a site.
 
 ## v0.1.0-rc.22 - 2026-12-30
 
