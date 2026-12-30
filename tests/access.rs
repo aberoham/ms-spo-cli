@@ -1451,6 +1451,22 @@ async fn taking_a_role_away_says_who_keeps_access() {
         assert!(effects.contains(&said), "{said}\n{effects}");
         assert_eq!(harness.written(TENANT).await, 0);
     }
+    // The group asked for on its own, and only a part of it came: nobody who
+    // was seen there is them, and that proves nothing.
+    let harness = ready().await;
+    let held = [owners(), sam(&[READ])];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    harness.on(TENANT, &admins_target(), all(&plain)).await;
+    let no = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    harness.on(TENANT, &members_target(5), no).await;
+    let one = format!("{API}/sitegroups(5)/users?$select={}", Member::SELECT);
+    let part = json!({"value": [boss], "odata.nextLink": format!("https://{FOREIGN}/more")});
+    harness.json(TENANT, &one, part).await;
+    let args = [&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat();
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    let said = format!("{unknown}who is in \\\"Finance Owners\\\" could not be read");
+    assert!(effects.contains(&said), "{effects}");
     // Another role, and a link for named people.
     let harness = ready().await;
     let held = [sam(&[READ, EDIT]), given(12, &named_link, 8, &[READ])];

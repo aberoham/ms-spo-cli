@@ -2177,3 +2177,44 @@ async fn r30_a_group_is_never_taken_for_a_part_of_its_site() {
         json!({"id": GROUP, "state": "not checked"})
     );
 }
+
+/// What a change does to the people of a site is said before it is approved.
+/// A warning is not part of the digest, so nothing else holds these.
+#[tokio::test]
+async fn a_plan_warns_of_a_lock_and_of_what_sharing_opens_or_ends() {
+    let locked = "nobody will be able to open the site, its administrators included";
+    let read_only = "nobody will be able to change anything in the site";
+    let ends = "people outside the organisation may lose the access that they have";
+    let opens = "links that open for anyone, without signing in, will be possible";
+    let all = [locked, read_only, ends, opens];
+    for (option, value, wanted) in [
+        ("--lock", "no-access", Some(locked)),
+        ("--lock", "read-only", Some(read_only)),
+        ("--sharing", "nobody", Some(ends)),
+        ("--sharing", "anyone", Some(opens)),
+        ("--sharing", "existing-guests", None),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({}))]).await;
+        let args = [
+            "admin",
+            "site",
+            "set",
+            SITE,
+            option,
+            value,
+            "--dry-run",
+            "--json",
+        ];
+        let run = harness.run(&args).await.expect(0);
+        let warnings = lines(&run.json()["results"]["plan"], "warnings");
+        for warning in all {
+            let said = warnings.contains(warning);
+            assert_eq!(
+                said,
+                wanted == Some(warning),
+                "{option} {value}: {warnings}"
+            );
+        }
+    }
+}

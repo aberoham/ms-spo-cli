@@ -1562,3 +1562,44 @@ async fn doctor_shows_whether_groups_of_the_directory_can_be_looked_into() {
         assert_eq!(harness.asked(GRAPH).await.len(), 1);
     }
 }
+
+/// No recording has this command. Who was given access, who is in a group of
+/// the site and who administers it: each list is cut short once.
+#[tokio::test]
+async fn a_list_of_the_site_that_was_cut_short_is_not_whole() {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let given_there =
+        format!("{API}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
+    let in_the_group = format!("{API}/sitegroups(5)/users?$select={}", Member::SELECT);
+    let admins = format!(
+        "{API}/siteusers?$select={}&$filter=IsSiteAdmin%20eq%20true",
+        Member::SELECT
+    );
+    let visitors = [given(5, "Visitors", "Visitors", 8, "Read")];
+    let alex = json!({"Id": 1, "Title": "Alex Wilber", "Email": ALEX, "PrincipalType": 1,
+                      "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": true});
+    for (cut, items) in [
+        (None, vec![]),
+        (Some(&given_there), visitors.to_vec()),
+        (Some(&in_the_group), vec![]),
+        (Some(&admins), vec![alex]),
+    ] {
+        let harness = site(&directory_scope(Access::Read), &visitors, &[]).await;
+        harness.json(TENANT, &in_the_group, counted(&[])).await;
+        if let Some(target) = cut {
+            let mut part = values(&items);
+            part["odata.nextLink"] = format!("https://{FOREIGN}/more").into();
+            let answer = json_response(200, part);
+            harness.first(TENANT, target, 1, answer).await;
+        }
+        let code = if cut.is_some() { 4 } else { 0 };
+        let outcome = harness.run(&ARGS).await.expect(code).json()["outcome"].clone();
+        let reasons = outcome["reasons"].to_string();
+        assert_eq!(outcome["complete"], cut.is_none(), "{cut:?}: {outcome}");
+        assert_eq!(
+            reasons.contains("leads to another host"),
+            cut.is_some(),
+            "{reasons}"
+        );
+    }
+}

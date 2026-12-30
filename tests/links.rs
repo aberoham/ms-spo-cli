@@ -193,6 +193,7 @@ async fn a_link_that_may_have_been_made_is_looked_for_and_not_made_again() {
     let body = json!({"type": "view", "scope": "organization", "retainInheritedPermissions": true});
     let target = format!("{ITEM}/permissions");
     let made = json!({"value": [link("L1", "view", "organization")]});
+    let cut = json!({"value": [], "@odata.nextLink": format!("https://{FOREIGN}/more")});
     for (answer, after, says) in [
         (
             ResponseTemplate::new(503),
@@ -208,6 +209,12 @@ async fn a_link_that_may_have_been_made_is_looked_for_and_not_made_again() {
             ResponseTemplate::new(503),
             graph_error(403, "accessDenied"),
             "could not be read",
+        ),
+        // "No new link" would be more than the part that came can say.
+        (
+            ResponseTemplate::new(503),
+            json_response(200, cut),
+            "could not all be read",
         ),
         (
             json_response(201, json!({"id": "L1"})),

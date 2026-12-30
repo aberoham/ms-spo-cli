@@ -401,7 +401,18 @@ const OTHER: &str = "00000000-0000-4000-8000-000000000072";
 /// Somebody whom the site knows, or nobody.
 async fn known(harness: &Harness, address: &str, id: Option<u32>) {
     let login = format!("i:0#.f|membership|{address}");
-    let target = format!(
+    let found: Vec<Value> = id
+        .map(|id| json!({"Id": id, "Title": address.split('@').next(), "LoginName": login, "PrincipalType": 1}))
+        .into_iter()
+        .collect();
+    harness
+        .json(TENANT, &by_login(&login), json!({ "value": found }))
+        .await;
+}
+
+/// The question who on the site has this login name.
+fn by_login(login: &str) -> String {
+    format!(
         "/sites/finance/_api/web/siteusers?$select={}&$filter=LoginName%20eq%20%27{}%27",
         Member::SELECT,
         login
@@ -409,14 +420,7 @@ async fn known(harness: &Harness, address: &str, id: Option<u32>) {
             .replace('|', "%7C")
             .replace(':', "%3A")
             .replace('@', "%40")
-    );
-    let found: Vec<Value> = id
-        .map(|id| json!({"Id": id, "Title": address.split('@').next(), "LoginName": login, "PrincipalType": 1}))
-        .into_iter()
-        .collect();
-    harness
-        .json(TENANT, &target, json!({ "value": found }))
-        .await;
+    )
 }
 
 /// Where the lookups point, and one row there.
@@ -597,6 +601,13 @@ async fn a_person_or_row_that_is_not_there_is_not_written() {
         said.contains("nobody on the site who signs in as sam@contoso.example"),
         "{said}"
     );
+    // Nobody in the part that came is not "nobody".
+    let harness = ready(0).await;
+    let login = "i:0#.f|membership|sam@contoso.example";
+    let cut = json!({"value": [], "odata.nextLink": format!("https://{FOREIGN}/more")});
+    harness.json(TENANT, &by_login(login), cut).await;
+    let said = message(&harness, &create("Owner=sam@contoso.example")).await;
+    assert!(said.contains("did not say clearly who"), "{said}");
 
     let harness = ready(0).await;
     let missing = sharepoint_error(404, "-2130575338, System.ArgumentException");
