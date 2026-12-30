@@ -54,16 +54,26 @@ async fn site(harness: &Harness, on_the_site: &[Value], administers: bool) {
 
 /// The same with this many files, all but the first with their own.
 async fn site_of(harness: &Harness, on_the_site: &[Value], administers: bool, files: u32) {
+    let on_docs = [given_to_everyone()];
+    site_with(harness, on_the_site, administers, files, 1, &on_docs).await;
+}
+
+/// The same with a list of this kind, 1 for a library, and what is given on it.
+async fn site_with(
+    harness: &Harness,
+    on_the_site: &[Value],
+    administers: bool,
+    files: u32,
+    kind: u32,
+    on_docs: &[Value],
+) {
     let select = Assignment::SELECT.replace('/', "%2F");
     let given = |at: &str| {
         format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
     };
     harness.json(TENANT, &given(API), values(on_the_site)).await;
     let docs = format!("{API}/GetList('%2Fsites%2Ffinance%2FDocs')");
-    let everyone = given_to_everyone();
-    harness
-        .json(TENANT, &given(&docs), values(&[everyone]))
-        .await;
+    harness.json(TENANT, &given(&docs), values(on_docs)).await;
     let groups = [
         json!({"Id": 5, "Title": "Finance Visitors"}),
         json!({"Id": 21, "Title": link("AnonymousView")}),
@@ -89,7 +99,7 @@ async fn site_of(harness: &Harness, on_the_site: &[Value], administers: bool, fi
          LastItemModifiedDate,RootFolder%2FServerRelativeUrl,HasUniqueRoleAssignments\
          &$expand=RootFolder&$filter=Hidden%20eq%20false"
     );
-    let list = json!({"Id": LIST, "Title": "Docs", "BaseType": 1, "ItemCount": files,
+    let list = json!({"Id": LIST, "Title": "Docs", "BaseType": kind, "ItemCount": files,
                       "Hidden": false, "HasUniqueRoleAssignments": true,
                       "RootFolder": {"ServerRelativeUrl": "/sites/finance/Docs"}});
     harness.json(TENANT, &target, values(&[list])).await;
@@ -1196,7 +1206,7 @@ async fn a_link_that_only_graph_names_is_shown() {
     wide["roles"] = json!(["write"]);
     let first = values(&[
         scope(&link_id(1), "users"),
-        // Its group is on the other file.
+        // A group on the other file has this id, which says nothing here.
         scope(&link_id(2), "organization"),
         wide.clone(),
         wide,
@@ -1216,6 +1226,7 @@ async fn a_link_that_only_graph_names_is_shown() {
     assert_eq!(
         links,
         [
+            json!([format!("{docs}/2.txt"), link_id(2), organisation, ["read"]]),
             json!([format!("{docs}/2.txt"), link_id(7), organisation, ["write"]]),
             json!([
                 format!("{docs}/3.txt"),
@@ -1237,26 +1248,104 @@ async fn a_link_that_only_graph_names_is_shown() {
     assert!(!answer["outcome"].to_string().contains("main link"));
 }
 
+/// What Graph says of a link without a group is not taken for more than it
+/// is: two answers that differ, or a word that nobody knows, stay unknown.
+#[tokio::test]
+async fn a_link_that_only_graph_names_can_stay_unknown() {
+    let known = || scope(&link_id(1), "users");
+    for (odd, says) in [
+        (
+            vec![
+                scope(&link_id(7), "organization"),
+                scope(&link_id(7), "anonymous"),
+            ],
+            "said two things",
+        ),
+        (vec![scope(&link_id(7), "everybody")], "everybody"),
+        (
+            vec![json!({"id": link_id(7), "link": {"type": "view"}})],
+            "did not say who can use it",
+        ),
+    ] {
+        let harness = flexible([&[1], &[], &[]]).await;
+        let first = values(&[vec![known()], odd].concat());
+        harness.json(GRAPH, &links_of(2), first).await;
+        let answer = harness.run(WHOLE).await.expect(4).json();
+        let left = answer["results"]["linksNotChecked"].as_array().unwrap();
+        assert_eq!(left.len(), 1, "{answer:#}");
+        assert_eq!(left[0]["linkId"], link_id(7));
+        assert!(left[0]["why"].as_str().unwrap().contains(says), "{left:?}");
+        assert!(!found(&answer).iter().any(|one| one.contains("| link |")));
+    }
+}
+
+/// A link for anyone that SharePoint tells of without its id gets the id from
+/// Graph, and shows once.
+#[tokio::test]
+async fn an_entry_for_anyone_gets_its_id_from_graph() {
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    members(&harness, 101, &[]).await;
+    let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(1));
+    let login = format!("c:0u.c|tenant|a.{}", link_id(7).replace('-', ""));
+    let all = [
+        given(101, &title, &title, 8, READ),
+        given(40, "SLinkClaim.a.b", &login, 4, READ),
+    ];
+    let rows = [
+        json!({"Id": 2, "RoleAssignments": all}),
+        json!({"Id": 3, "RoleAssignments": []}),
+        json!({"Id": 4, "RoleAssignments": []}),
+    ];
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let links = [scope(&link_id(1), "users"), scope(&link_id(7), "anonymous")];
+    harness.json(GRAPH, &links_of(2), values(&links)).await;
+    let answer = harness.run(WHOLE).await.expect(0).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let links: Vec<&Value> = access.iter().filter(|one| one["via"] == "link").collect();
+    assert_eq!(links.len(), 1, "{answer:#}");
+    assert_eq!(links[0]["linkId"], link_id(7));
+}
+
 /// Graph refuses the links of whatever is no file or folder, so it is not
-/// asked, and one line tells of all of them.
+/// asked about a list or its rows, and one line tells of all of them.
 #[tokio::test]
 async fn nothing_is_asked_about_links_on_lists_and_rows() {
     let harness = Harness::signed_in(Access::Read).await;
-    let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(1));
-    site(&harness, &[given(101, &title, &title, 8, READ)], true).await;
+    let on = |number: u32| {
+        let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(number));
+        given(100 + number, &title, &title, 8, READ)
+    };
+    site_with(&harness, &[], true, 4, 0, &[on(1)]).await;
     members(&harness, 101, &[]).await;
-    let none = [2, 3, 4].map(|id| json!({"Id": id, "RoleAssignments": []}));
+    members(&harness, 102, &[]).await;
+    let rows = [
+        json!({"Id": 2, "RoleAssignments": [on(2)]}),
+        json!({"Id": 3, "RoleAssignments": []}),
+        json!({"Id": 4, "RoleAssignments": []}),
+    ];
     harness
-        .json(TENANT, &batch(&[2, 3, 4]), values(&none))
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
         .await;
     let answer = harness.run(WHOLE).await.expect(4).json();
     let left = answer["results"]["linksNotChecked"].as_array().unwrap();
-    assert_eq!(left.len(), 1, "{answer:#}");
-    assert_eq!(left[0]["linkId"], link_id(1));
-    let why = left[0]["why"].as_str().unwrap();
-    assert!(why.contains("only for files and folders"), "{why}");
+    let of: Vec<Value> = left
+        .iter()
+        .map(|one| json!([one["type"], one["linkId"]]))
+        .collect();
+    assert_eq!(
+        of,
+        [json!(["list", link_id(1)]), json!(["row", link_id(2)])]
+    );
+    for one in left {
+        let why = one["why"].as_str().unwrap();
+        assert!(why.contains("only for files and folders"), "{why}");
+    }
     let reasons = answer["outcome"]["reasons"].as_array().unwrap();
     assert_eq!(reasons.len(), 1, "{reasons:?}");
+    assert!(reasons[0].as_str().unwrap().contains("links of 2 things"));
     assert!(harness.asked(GRAPH).await.is_empty());
 }
 

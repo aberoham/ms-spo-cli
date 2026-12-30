@@ -234,8 +234,6 @@ struct Search<'a> {
     without_a_group: Vec<(usize, Link)>,
     /// Links that were met on something.
     met: BTreeSet<u32>,
-    /// Their ids, in small letters.
-    links_met: BTreeSet<String>,
     unread: usize,
     /// How many of the files, folders and rows are done, of how many, and when
     /// that was last told.
@@ -447,8 +445,6 @@ impl Search<'_> {
             let title = member.title.as_deref().unwrap_or_default();
             // Whoever names a group can write anything where the id should be.
             let link = LinkName::exact(title).map(|name| name.link);
-            self.links_met
-                .extend(link.as_ref().map(|link| link.to_lowercase()));
             if self.organization && LinkName::title_is_flexible(title) {
                 self.flexible.push(Flexible {
                     link: link.clone(),
@@ -547,11 +543,14 @@ impl Search<'_> {
     /// one request for each file or folder that has one, for all the links on
     /// it. An answer about one of them holds for the same link wherever it was
     /// met, because what gets permissions of its own can keep the link of the
-    /// folder above. Another link that Graph names there is kept when
-    /// SharePoint showed it nowhere: the main link of an item has no group
-    /// (Observed).
+    /// folder above. Another link that Graph names there is kept too: the
+    /// main link of an item has no group (Observed).
     async fn ask_about_links(&mut self, env: &mut Env, places: &[Own]) {
         let flexible = std::mem::take(&mut self.flexible);
+        let asked_for: BTreeSet<(usize, String)> = flexible
+            .iter()
+            .filter_map(|one| Some((one.place, one.link.as_ref()?.to_lowercase())))
+            .collect();
         // By `Flexible::key`. `None` if Graph said nothing of use.
         let mut scopes: BTreeMap<String, Option<String>> = BTreeMap::new();
         let mut why: BTreeMap<usize, String> = BTreeMap::new();
@@ -725,7 +724,7 @@ impl Search<'_> {
                 directory_id: None,
             });
         }
-        self.add_without_a_group();
+        self.add_without_a_group(&asked_for, &mut unchecked);
         // One line for all of them: nothing can be done about one.
         let others: BTreeSet<usize> = unchecked
             .iter()
@@ -765,29 +764,72 @@ impl Search<'_> {
         self.unchecked = Some(unchecked);
     }
 
-    /// Adds the links for the organisation or anyone that only Graph named.
-    fn add_without_a_group(&mut self) {
-        let mut added = BTreeSet::new();
-        for (place, link) in std::mem::take(&mut self.without_a_group) {
-            let audience = match link.scope.as_deref() {
-                Some("organization") => Audience::Organization,
-                Some("anonymous") => Audience::Anyone,
-                _ => continue,
+    /// Adds the links for the organisation or anyone that only Graph named on
+    /// an item. `asked_for` has those that the questions were about. What a
+    /// group elsewhere is called says nothing of a link here.
+    fn add_without_a_group(
+        &mut self,
+        asked_for: &BTreeSet<(usize, String)>,
+        unchecked: &mut Vec<(Flexible, String)>,
+    ) {
+        let mut all: BTreeMap<(usize, String), Vec<Link>> = BTreeMap::new();
+        for (number, (place, link)) in std::mem::take(&mut self.without_a_group)
+            .into_iter()
+            .enumerate()
+        {
+            let id = match &link.id {
+                Some(id) => id.to_lowercase(),
+                // Never taken for another one.
+                None => format!("#{number}"),
             };
-            let id = link.id.as_deref().unwrap_or_default().to_lowercase();
-            // An entry for anyone told of the link without its id.
+            all.entry((place, id)).or_default().push(link);
+        }
+        for ((place, id), mut links) in all {
+            if asked_for.contains(&(place, id.clone())) {
+                continue;
+            }
+            let same = links.iter().all(|link| link.scope == links[0].scope);
+            let link = links.swap_remove(0);
+            let audience = match link.scope.as_deref() {
+                _ if !same => Err("Microsoft Graph said two things of who can use it".to_owned()),
+                Some("organization") => Ok(Audience::Organization),
+                Some("anonymous") => Ok(Audience::Anyone),
+                Some("users" | "existingAccess") => continue,
+                Some(other) => Err(format!("Microsoft Graph calls its audience \"{other}\"")),
+                None => Err("Microsoft Graph did not say who can use it".to_owned()),
+            };
+            let audience = match audience {
+                Ok(audience) => audience,
+                Err(why) => {
+                    let unknown = Flexible {
+                        link: link.id,
+                        group: Member::default(),
+                        roles: link.roles,
+                        place,
+                    };
+                    unchecked.push((unknown, why));
+                    continue;
+                }
+            };
+            // SharePoint told of it as well, of one for anyone perhaps
+            // without its id.
             let entry = id.replace('-', "");
-            let told = self.openings.iter().any(|known| {
+            if let Some(known) = self.openings.iter_mut().find(|known| {
                 known.place == place
-                    && known.audience == Audience::Anyone
-                    && !entry.is_empty()
-                    && known
-                        .who
-                        .login
-                        .as_deref()
-                        .is_some_and(|login| login.to_lowercase().ends_with(&entry))
-            });
-            if told || self.links_met.contains(&id) || !added.insert((place, id)) {
+                    && known.audience == audience
+                    && match &known.link {
+                        Some(link) => link.to_lowercase() == id,
+                        None => {
+                            audience == Audience::Anyone
+                                && known
+                                    .who
+                                    .login
+                                    .as_deref()
+                                    .is_some_and(|login| login.to_lowercase().ends_with(&entry))
+                        }
+                    }
+            }) {
+                known.link = known.link.take().or(link.id);
                 continue;
             }
             self.openings.push(Opening {
@@ -962,7 +1004,6 @@ impl Ready {
             unchecked: None,
             without_a_group: Vec::new(),
             met: BTreeSet::new(),
-            links_met: BTreeSet::new(),
             unread: 0,
             looked_at: 0,
             to_look_at: 0,
