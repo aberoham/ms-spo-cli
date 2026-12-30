@@ -564,7 +564,7 @@ for almost four years (m365#7552).
   in these places, and a shortfall exits 4:
   - any list whose answer carries `@odata.count` or `odata.count` (`http.rs`). No request asks for
     one, so this works only where the service sends it unasked. When pages give different counts, the highest counts.
-    A count shows that a list is whole only if no entry came twice and the first page brought it: otherwise
+    A count shows that a list is whole only if no entry came twice (the same `id`, or without one the same entry) and the first page brought it: otherwise
     `complete` is `null`, as without a count, and `--verbose` says how many entries came twice. They stay in the output;
   - a collection that came expanded inside an entry, such as the roles of an assignment, what was given on a row, or
     the members of a group: a link to more of it, or a count above what arrived, under the name of the collection

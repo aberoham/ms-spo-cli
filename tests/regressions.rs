@@ -1800,11 +1800,16 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
     // The same entry on two pages reaches the count, and one that should be
     // there may be missing: the count shows nothing, and nothing is known
     // to be lost.
-    for (last, complete) in [("S", Value::Null), ("T", json!(true))] {
+    // So does the same id with another name beside it.
+    for (last, name, complete) in [
+        ("S", "a", Value::Null),
+        ("S", "b", Value::Null),
+        ("T", "a", json!(true)),
+    ] {
         let harness = Harness::signed_in(Access::Read).await;
-        let first = json!({"@odata.count": 2, "value": [{"id": "S"}], "@odata.nextLink": link});
+        let first = json!({"@odata.count": 2, "value": [{"id": "S", "displayName": "a"}], "@odata.nextLink": link});
         harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
-        let second = json!({"@odata.count": 2, "value": [{"id": last}]});
+        let second = json!({"@odata.count": 2, "value": [{"id": last, "displayName": name}]});
         harness.json(GRAPH, next, second).await;
         let args = ["site", "list", "--json", "--verbose"];
         let run = harness.run(&args).await.expect(0);

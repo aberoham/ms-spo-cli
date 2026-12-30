@@ -2006,8 +2006,19 @@ fn counted(body: &Value) -> Option<u64> {
         .or_else(|| count.as_str().and_then(|text| text.parse().ok()))
 }
 
-/// A number for an entry as it was sent, to tell whether one came twice.
+/// A number for an entry, to tell whether one came twice: for its `id`
+/// where it has one, so that the same thing with another name on a later
+/// page is still the same thing, and else for the whole entry as it was sent.
 fn fingerprint(entry: &Value) -> u64 {
+    let named = entry.as_object().and_then(|fields| {
+        fields
+            .iter()
+            .find(|(key, value)| {
+                key.eq_ignore_ascii_case("id") && (value.is_string() || value.is_number())
+            })
+            .map(|(_, value)| value)
+    });
+    let entry = named.unwrap_or(entry);
     use std::hash::Hasher;
     struct Into(std::collections::hash_map::DefaultHasher);
     impl std::io::Write for Into {
