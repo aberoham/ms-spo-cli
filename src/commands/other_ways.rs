@@ -80,6 +80,19 @@ pub async fn lines(
     given: &[Assignment],
     losers: &[Loser],
 ) -> Vec<String> {
+    let all = verdicts(env, session, web, given, losers).await;
+    all.iter().map(Kept::line).collect()
+}
+
+/// The same as `lines`, with what is said of each kept apart from their
+/// name, so that `together` can say it once for several.
+pub async fn verdicts(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    given: &[Assignment],
+    losers: &[Loser],
+) -> Vec<Kept> {
     if losers.is_empty() {
         return Vec::new();
     }
@@ -306,7 +319,7 @@ pub async fn lines(
             ways.dedup();
             doubts.sort_unstable();
             doubts.dedup();
-            verdict(
+            let verdict = verdict(
                 loser,
                 &ways,
                 is_admin,
@@ -317,9 +330,170 @@ pub async fn lines(
                     everyone,
                     older,
                 },
-            )
+            );
+            Kept {
+                name: loser.name.clone(),
+                verdict,
+            }
         })
         .collect()
+}
+
+/// What is said of one loser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Verdict {
+    /// The ways in that stay, and whether there may be more.
+    Keeps {
+        more: bool,
+        ways: String,
+    },
+    /// A group: what its members have was not looked up.
+    Group,
+    Nothing,
+    /// Why it is not known.
+    Unknown(String),
+}
+
+/// One loser with what is said of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Kept {
+    name: String,
+    verdict: Verdict,
+}
+
+const MORE: &str = ", and may have more than this";
+const A_GROUP: &str = "what its members have was not looked up";
+
+impl Kept {
+    /// The whole of it in one sentence.
+    pub fn line(&self) -> String {
+        let name = &self.name;
+        match &self.verdict {
+            Verdict::Keeps { more, ways } => format!(
+                "{name} keeps access here{}: {ways}",
+                if *more { MORE } else { "" }
+            ),
+            Verdict::Group => format!(
+                "Whether {name} keeps access here is not known: it is a group, and {A_GROUP}"
+            ),
+            Verdict::Nothing => format!("{name} has no other way in here that spo can see"),
+            Verdict::Unknown(why) => {
+                format!("Whether {name} keeps access here is not known: {why}")
+            }
+        }
+    }
+}
+
+/// The same for `count` of them, whose names follow.
+fn of_several(verdict: &Verdict, count: usize) -> String {
+    match verdict {
+        Verdict::Keeps { more, ways } => format!(
+            "These {count} keep access here{}: {ways}",
+            if *more { MORE } else { "" }
+        ),
+        Verdict::Group => format!(
+            "Whether these {count} keep access here is not known: each is a group, and {A_GROUP}"
+        ),
+        Verdict::Nothing => format!("These {count} have no other way in here that spo can see"),
+        Verdict::Unknown(why) => {
+            format!("Whether these {count} keep access here is not known: {why}")
+        }
+    }
+}
+
+/// The lines for a person to read: what is said of several in the same
+/// words is said once, with their names below it, each on a line of its
+/// own. The order is that of `all`, by the first of each. Nothing is left
+/// out: every name is there once for every entry of `all`.
+pub fn together(all: &[Kept]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut done = vec![false; all.len()];
+    for (at, one) in all.iter().enumerate() {
+        if done[at] {
+            continue;
+        }
+        let alike: Vec<usize> = (at..all.len())
+            .filter(|&other| !done[other] && all[other].verdict == one.verdict)
+            .collect();
+        for &other in &alike {
+            done[other] = true;
+        }
+        if let [_] = alike.as_slice() {
+            lines.push(one.line());
+            continue;
+        }
+        lines.push(of_several(&one.verdict, alike.len()));
+        lines.extend(alike.iter().map(|&other| format!("  {}", all[other].name)));
+    }
+    lines
+}
+
+/// What tells somebody from others: of each kind, what is known.
+pub(super) type Known = BTreeMap<String, BTreeSet<String>>;
+
+/// Whether two are one person. An address can pass to another, so it only
+/// counts where nothing else speaks against it.
+pub(super) fn are_one(one: &Known, other: &Known) -> bool {
+    let mut same = false;
+    for (kind, values) in one {
+        let Some(others) = other.get(kind) else {
+            continue;
+        };
+        if !values.is_disjoint(others) {
+            same = true;
+        } else if kind != "email" {
+            return false;
+        }
+    }
+    same
+}
+
+/// The people of one link, each once. Graph can name one person twice, as
+/// an account of the directory and as one of the site, the second without a
+/// login name (Observed for guests, as a person, on one tenant). Two entries
+/// are one person when they have the same id in the directory, or else the
+/// same address, in any letter case, and nothing that both have differs: not
+/// the id in the directory, the id on the site or the login name. Anything
+/// else stays two, and so does a group or an app.
+pub fn people(people: &[Person]) -> Vec<Loser> {
+    let known = |person: &Person| -> Known {
+        [
+            ("email", &person.email),
+            ("login", &person.login),
+            ("directory", &person.ids[0]),
+            ("site", &person.ids[1]),
+        ]
+        .into_iter()
+        .filter_map(|(kind, value)| {
+            let value = value.as_ref()?.trim().to_lowercase();
+            (!value.is_empty()).then(|| (kind.to_owned(), BTreeSet::from([value])))
+        })
+        .collect()
+    };
+    let mut found: Vec<(Known, Loser)> = Vec::new();
+    for person in people {
+        let (facts, loser) = (known(person), Loser::of_a_link(person));
+        let same = found
+            .iter_mut()
+            .find(|(other, earlier)| !loser.is_many && !earlier.is_many && are_one(other, &facts));
+        match same {
+            Some((other, earlier)) => {
+                for (kind, values) in facts {
+                    other.entry(kind).or_default().extend(values);
+                }
+                // The entry with the login name is the account of the site,
+                // and is shown as the lines of others like it are.
+                if earlier.login.is_none() && loser.login.is_some() {
+                    earlier.name = loser.name;
+                }
+                earlier.login = earlier.login.take().or(loser.login);
+                earlier.id = earlier.id.or(loser.id);
+                earlier.directory_id = earlier.directory_id.take().or(loser.directory_id);
+            }
+            None => found.push((facts, loser)),
+        }
+    }
+    found.into_iter().map(|(_, loser)| loser).collect()
 }
 
 /// What lets more than named people in at the place, which a line cannot
@@ -338,13 +512,12 @@ fn verdict(
     blind: &Blind,
     doubts: &[String],
     wide: Wide,
-) -> String {
+) -> Verdict {
     let Wide {
         open_links,
         everyone,
         older,
     } = wide;
-    let name = &loser.name;
     let mut why: Vec<String> = Vec::new();
     if loser.login.is_none() {
         why.push("Microsoft Graph did not say which account that is on the site".into());
@@ -379,25 +552,18 @@ fn verdict(
     if !ways.is_empty() {
         // What is not known can be a larger role, but not than that of an
         // administrator.
-        let more = match !is_admin && (loser.is_many || !why.is_empty()) {
-            true => ", and may have more than this",
-            false => "",
+        return Verdict::Keeps {
+            more: !is_admin && (loser.is_many || !why.is_empty()),
+            ways: ways.join("; "),
         };
-        return format!("{name} keeps access here{more}: {}", ways.join("; "));
     }
     if loser.is_many {
-        return format!(
-            "Whether {name} keeps access here is not known: it is a group, and what its members \
-             have was not looked up"
-        );
+        return Verdict::Group;
     }
     if why.is_empty() {
-        format!("{name} has no other way in here that spo can see")
+        Verdict::Nothing
     } else {
-        format!(
-            "Whether {name} keeps access here is not known: {}",
-            why.join("; ")
-        )
+        Verdict::Unknown(why.join("; "))
     }
 }
 
@@ -451,4 +617,113 @@ async fn members(
         }
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn person(email: Option<&str>, login: Option<&str>, ids: [Option<&str>; 2]) -> Person {
+        Person {
+            email: email.map(str::to_owned),
+            login: login.map(str::to_owned),
+            ids: ids.map(|id| id.map(str::to_owned)),
+            ..Person::default()
+        }
+    }
+
+    const PAT: &str = "i:0#.f|membership|pat_fabrikam.example#ext#@contoso.example";
+    const ONE: &str = "00000000-0000-4000-8000-000000000901";
+    const TWO: &str = "00000000-0000-4000-8000-000000000902";
+
+    #[test]
+    fn two_entries_for_one_person_are_one_and_two_people_stay_two() {
+        let mail = Some("pat@fabrikam.example");
+        let count = |all: &[Person]| people(all).len();
+        // The same address, in other letters, and one has the login name.
+        let both = [
+            person(Some("Pat@Fabrikam.example"), None, [None, None]),
+            person(mail, Some(PAT), [Some(ONE), Some("12")]),
+        ];
+        let merged = people(&both);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].name, "pat@fabrikam.example");
+        assert_eq!(merged[0].login.as_deref(), Some(PAT));
+        assert_eq!(merged[0].id, Some(12));
+        assert_eq!(merged[0].directory_id.as_deref(), Some(ONE));
+        // The same id in the directory, whatever else is known.
+        let upper = ONE.to_uppercase();
+        assert_eq!(
+            count(&[
+                person(None, None, [Some(&upper), None]),
+                person(mail, Some(PAT), [Some(ONE), None])
+            ]),
+            1
+        );
+        for two in [
+            // Two ids in the directory, two ids on the site, two login names.
+            [
+                person(mail, None, [Some(ONE), None]),
+                person(mail, None, [Some(TWO), None]),
+            ],
+            [
+                person(mail, None, [None, Some("12")]),
+                person(mail, None, [None, Some("13")]),
+            ],
+            [
+                person(mail, Some(PAT), [None, None]),
+                person(
+                    mail,
+                    Some("i:0#.f|membership|pat@contoso.example"),
+                    [None, None],
+                ),
+            ],
+            // Nothing in common, or nothing known at all.
+            [
+                person(mail, None, [None, None]),
+                person(Some("lee@fabrikam.example"), None, [None, None]),
+            ],
+            [
+                person(None, None, [None, None]),
+                person(None, None, [None, None]),
+            ],
+        ] {
+            assert_eq!(count(&two), 2, "{two:?}");
+        }
+        // A group is never one with anything.
+        let mut group = person(mail, None, [None, None]);
+        group.is_many = true;
+        assert_eq!(count(&[group, person(mail, None, [None, None])]), 2);
+    }
+
+    #[test]
+    fn what_is_said_of_several_is_said_once_and_of_one_as_before() {
+        let kept = |name: &str, verdict: Verdict| Kept {
+            name: name.to_owned(),
+            verdict,
+        };
+        let why = || Verdict::Unknown("SharePoint does not show who is in Partners".into());
+        let all = [
+            kept("a", why()),
+            kept("b", Verdict::Nothing),
+            kept("c", why()),
+            kept("d", Verdict::Unknown("another link is open".into())),
+            kept("e", why()),
+        ];
+        assert_eq!(
+            together(&all),
+            [
+                "Whether these 3 keep access here is not known: SharePoint does not show who is \
+                 in Partners",
+                "  a",
+                "  c",
+                "  e",
+                "b has no other way in here that spo can see",
+                "Whether d keeps access here is not known: another link is open",
+            ]
+        );
+        // One alone reads as its own line does.
+        assert_eq!(together(&all[1..2]), [all[1].line()]);
+        assert!(together(&[]).is_empty());
+    }
 }

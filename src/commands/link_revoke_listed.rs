@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use super::file::{ids, locate, Target};
 use super::link_write::{current, gone, has_its_own, unseen};
+use super::other_ways::{are_one, Known};
 use super::Session;
 use crate::capability::Need;
 use crate::cli::Outcome;
@@ -368,26 +369,6 @@ async fn find(env: &mut Env, session: &Session, path: &str, id: &str) -> Result<
         item,
         link,
     })
-}
-
-/// What tells somebody from others: of each kind, what is known.
-type Known = BTreeMap<String, BTreeSet<String>>;
-
-/// Whether two are one person. An address can pass to another, so it only
-/// counts where nothing else speaks against it.
-fn are_one(one: &Known, other: &Known) -> bool {
-    let mut same = false;
-    for (kind, values) in one {
-        let Some(others) = other.get(kind) else {
-            continue;
-        };
-        if !values.is_disjoint(others) {
-            same = true;
-        } else if kind != "email" {
-            return false;
-        }
-    }
-    same
 }
 
 /// Whom to warn, those with the most links first.

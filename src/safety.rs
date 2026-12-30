@@ -73,6 +73,9 @@ pub struct WritePlan {
     preflight: Vec<String>,
     /// What a person has to type to approve it, where `y` is not enough.
     to_type: Option<String>,
+    /// The effects as a person reads them, where they are not the same lines:
+    /// see `read_as`.
+    read: Option<Vec<String>>,
 }
 
 impl WritePlan {
@@ -140,7 +143,17 @@ impl WritePlan {
             warnings: input.warnings,
             preflight: input.preflight,
             to_type: None,
+            read: None,
         })
+    }
+
+    /// The effects as a person reads them: `lines` say the same as the
+    /// effects, with what holds for several people said once and their names
+    /// below it. `--json` has the effects themselves, one for each person, and
+    /// the digest is of those.
+    pub fn read_as(mut self, lines: Vec<String>) -> Self {
+        self.read = (lines != self.effects).then_some(lines);
+        self
     }
 
     /// For a change that everybody on a site or in the tenant can feel. A
@@ -307,7 +320,7 @@ impl WritePlan {
     fn write_text(&self, out: &mut dyn Write, redactor: &Redactor) -> Result<()> {
         let clean = |text: &str| sanitize(&redactor.redact_encoded(text));
         writeln!(out, "Plan: spo {}", self.command)?;
-        for effect in &self.effects {
+        for effect in self.read.as_ref().unwrap_or(&self.effects) {
             writeln!(out, "  {}", clean(effect))?;
         }
         for (label, value) in [
@@ -1115,6 +1128,7 @@ mod tests {
             warnings: Vec::new(),
             preflight: Vec::new(),
             to_type: None,
+            read: None,
         }
     }
 
