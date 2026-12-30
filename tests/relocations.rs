@@ -1058,6 +1058,35 @@ async fn r23_a_wait_that_the_status_address_asks_for_ends_at_the_deadline_too() 
     assert_eq!(harness.written(GRAPH).await, 1);
 }
 
+/// R-23, the deadline to the second. After a pause of 150 seconds half of
+/// the wait is left. A second pause of 150 would end at the deadline and not
+/// before it, so it is not made. One of 149 ends a second before it, and is
+/// made. A deadline of 299 seconds would not make the second, and one of 301
+/// would make the first.
+#[tokio::test]
+async fn r23_the_deadline_for_a_copy_is_five_minutes_to_the_second() {
+    let half = COPY_WAIT / 2;
+    let short = half - Duration::from_secs(1);
+    for (then, pauses) in [(half, vec![half]), (short, vec![half, short])] {
+        let harness = copying("b.pdf", started(TENANT), absent()).await;
+        let asks = |wait: Duration| {
+            state("inProgress").insert_header("retry-after", wait.as_secs().to_string().as_str())
+        };
+        harness.first(TENANT, MONITOR, 1, asks(half)).await;
+        harness.on(TENANT, MONITOR, asks(then)).await;
+        harness
+            .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+            .await;
+        let run = harness.run(COPY_ARGS).await.expect(4);
+        assert_eq!(run.json()["results"]["check"], "unverified");
+        assert_eq!(harness.clock.sleeps(), pauses, "{then:?}");
+        // A question before each pause, and one before the pause that was
+        // not made.
+        let polls = methods(&harness, TENANT).await;
+        assert_eq!(polls.len(), pauses.len() + 1, "{then:?}");
+    }
+}
+
 /// R-23, the original. After a copy that ended well the original is asked
 /// for by its id, with a read, and has to be the file that it was, in the
 /// place where it was. Otherwise the copy is not called verified.
@@ -1065,8 +1094,15 @@ async fn r23_a_wait_that_the_status_address_asks_for_ends_at_the_deadline_too() 
 async fn r23_a_copy_leaves_the_source_in_place() {
     let moved = file("F1", "a.pdf", "NEW");
     let renamed = file("F1", "b.pdf", "ROOT");
+    // An answer with the old name and place that is about something else:
+    // another file, or one in another library.
+    let another = file("F9", "a.pdf", "ROOT");
+    let mut elsewhere = file("F1", "a.pdf", "ROOT");
+    elsewhere["parentReference"]["driveId"] = "D9".into();
     for (after, code, check) in [
         (ok(file("F1", "a.pdf", "ROOT")), 0, "verified"),
+        (ok(another), 4, "unverified"),
+        (ok(elsewhere), 4, "unverified"),
         (absent(), 4, "different"),
         (ok(moved), 4, "different"),
         (ok(renamed), 4, "different"),

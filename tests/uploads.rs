@@ -1246,42 +1246,86 @@ impl Default for Replacing {
     }
 }
 
+/// What reached Graph and the session, in the order in which it arrived at
+/// either: each mock writes its word here as it answers. `spo` sends one
+/// request at a time, so this is the order in which it sent them.
+type Order = Arc<std::sync::Mutex<Vec<&'static str>>>;
+
+/// Mounts an answer that is given `times` times and writes `word` to `order`.
+async fn mount_in_order(
+    server: &wiremock::MockServer,
+    request: wiremock::MockBuilder,
+    (times, answer): &(u64, ResponseTemplate),
+    word: &'static str,
+    order: &Order,
+) {
+    let (order, answer) = (order.clone(), answer.clone());
+    request
+        .respond_with(move |_: &Request| {
+            order.lock().unwrap().push(word);
+            answer.clone()
+        })
+        .up_to_n_times(*times)
+        .with_priority(1)
+        .mount(server)
+        .await;
+}
+
 impl Replacing {
     /// A harness that answers so, and the local file.
     async fn mount(&self) -> (Harness, String) {
+        let (harness, file, _) = self.mount_in_order().await;
+        (harness, file)
+    }
+
+    /// `mount`, and the order across both hosts of the looks at the file
+    /// (`child`), the parts (`put0`, `put1`, `put2`) and the questions to the
+    /// session (`ask`).
+    async fn mount_in_order(&self) -> (Harness, String, Order) {
         let harness = Harness::signed_in(Access::Write).await;
+        let order = Order::default();
         let (bytes, ranges) = long();
         let file = local(&harness, &bytes);
         for (host, target, answers) in [
             (GRAPH, holder_target(), &self.holder),
-            (GRAPH, child_target("a.pdf"), &self.child),
             (TENANT, SITE_OF_HOLDER.to_owned(), &self.site),
             (
                 TENANT,
                 format!("/sites/finance{SITE_OF_HOLDER}"),
                 &self.site,
             ),
-            (TENANT, SESSION.to_owned(), &self.status),
         ] {
             for (times, answer) in answers {
                 harness.first(host, &target, *times, answer.clone()).await;
             }
         }
+        let get = |target: &str| Mock::given(method("GET")).and(Exactly(target.to_owned()));
+        for answer in &self.child {
+            let look = get(&child_target("a.pdf"));
+            mount_in_order(&harness.graph, look, answer, "child", &order).await;
+        }
+        for answer in &self.status {
+            mount_in_order(&harness.tenant, get(SESSION), answer, "ask", &order).await;
+        }
         let (target, behaviour, answer) = &self.open;
         harness
             .on_write(GRAPH, target, &body(behaviour), answer.clone())
             .await;
-        for (range, answers) in ranges.iter().zip(&self.parts) {
-            for (times, answer) in answers {
-                harness
-                    .on_session("PUT", Some(range), *times, answer.clone())
-                    .await;
+        let session = (TENANT.to_owned(), SESSION.to_owned());
+        harness.writes.lock().unwrap().push(session);
+        let words = ["put0", "put1", "put2"];
+        for ((range, answers), word) in ranges.iter().zip(&self.parts).zip(words) {
+            for answer in answers {
+                let part = Mock::given(method("PUT"))
+                    .and(Exactly(SESSION.to_owned()))
+                    .and(header("content-range", range.as_str()));
+                mount_in_order(&harness.tenant, part, answer, word, &order).await;
             }
         }
         harness
             .on_session("DELETE", None, 1, self.cancel.clone())
             .await;
-        (harness, file)
+        (harness, file, order)
     }
 }
 
@@ -1729,7 +1773,7 @@ async fn r22_a_fault_at_any_step_of_a_replacement_leaves_the_file() {
     for (name, change, code, graph, session, said) in cases {
         let mut answers = Replacing::default();
         change(&mut answers);
-        let (harness, file) = answers.mount().await;
+        let (harness, file, order) = answers.mount_in_order().await;
         let run = harness.run(&args(&file, &["--yes", "--replace"])).await;
         let (out, notes) = (run.stdout(), run.stderr());
         assert_eq!(run.code(), code, "{name}: {out}{notes}");
@@ -1737,6 +1781,35 @@ async fn r22_a_fault_at_any_step_of_a_replacement_leaves_the_file() {
         let sent = session_trace(&harness).await;
         assert_eq!(sent, session, "{name}");
         assert!(out.contains(said), "{name}: {out}");
+        // The two traces above are one per host. Across both: the version is
+        // looked at once before anything is sent, then not again until the
+        // last part but one has gone, and then immediately before every
+        // attempt at the last part, with nothing in between.
+        let order = order.lock().unwrap().clone();
+        let first = order.iter().position(|word| *word == "put0");
+        let last_but_one = order.iter().rposition(|word| *word == "put1");
+        if let Some(first) = first {
+            let looks = |words: &[&str]| words.iter().filter(|word| **word == "child").count();
+            assert_eq!(looks(&order[..first]), 1, "{name}: {order:?}");
+            let early = last_but_one.unwrap_or(first);
+            assert_eq!(looks(&order[first..early]), 0, "{name}: {order:?}");
+        }
+        for (at, _) in order
+            .iter()
+            .enumerate()
+            .filter(|(_, word)| **word == "put2")
+        {
+            assert_eq!(order[at - 1], "child", "{name}: {order:?}");
+            assert!(last_but_one.is_some_and(|part| part < at - 1), "{name}");
+        }
+        // A look at the version that follows the parts was made after the
+        // last but one of them, and after the session had said that it has
+        // that part, also where the look then stopped the upload.
+        let looked_late = graph.matches("child").count() > 1;
+        if let (true, Some(part)) = (looked_late, last_but_one) {
+            let next = order[part + 1..].iter().find(|word| **word != "ask");
+            assert_eq!(next, Some(&"child"), "{name}: {order:?}");
+        }
         // Exit 1 says that the file is as it was, so the request that
         // replaces it was not sent, or the mock refused it.
         let ended = sent.contains("put2");
