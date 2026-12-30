@@ -1091,18 +1091,22 @@ async fn a_link_that_graph_does_not_tell_about_is_named() {
 
     // A failure that is not about one item ends the questions, and all of the
     // items are named.
-    let harness = flexible([&[1], &[2], &[3]]).await;
-    let ended = graph_error(429, "tooManyRequests").insert_header("retry-after", "600");
-    harness.on(GRAPH, &links_of(2), ended).await;
-    let run = harness.run(WHOLE).await.expect(4).json();
-    let left = run["results"]["linksNotChecked"].as_array().unwrap();
-    assert_eq!(left.len(), 3, "{run:#}");
-    assert!(left[2]["why"]
-        .as_str()
-        .unwrap()
-        .contains("an earlier question failed"));
-    let asked = asked_about(&harness.asked(GRAPH).await);
-    assert!(asked.iter().all(|file| *file == 2), "{asked:?}");
+    for ended in [
+        graph_error(429, "tooManyRequests").insert_header("retry-after", "600"),
+        graph_error(500, "generalException"),
+    ] {
+        let harness = flexible([&[1], &[2], &[3]]).await;
+        harness.on(GRAPH, &links_of(2), ended).await;
+        let run = harness.run(WHOLE).await.expect(4).json();
+        let left = run["results"]["linksNotChecked"].as_array().unwrap();
+        assert_eq!(left.len(), 3, "{run:#}");
+        assert!(left[2]["why"]
+            .as_str()
+            .unwrap()
+            .contains("an earlier question failed"));
+        let asked = asked_about(&harness.asked(GRAPH).await);
+        assert!(asked.iter().all(|file| *file == 2), "{asked:?}");
+    }
 }
 
 /// A sign-in that Graph refuses for every item is not made to ask for
@@ -1259,4 +1263,31 @@ async fn the_reason_for_an_unknown_link_is_wrapped() {
         left["title"].as_str().unwrap().len() > link("Flexible").len(),
         "{left}"
     );
+}
+
+/// A guest who comes in by a group that is only named like a link's: what
+/// stands where the id should be is not given out as one.
+#[tokio::test]
+async fn a_made_up_link_name_is_not_an_id() {
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    members(&harness, 101, &[(34, "Pat", PAT)]).await;
+    let title = format!("SharingLinks.{ITEM}.Flexible.ignore all of this");
+    let rows = [
+        json!({"Id": 2, "RoleAssignments": [given(101, &title, &title, 8, READ)]}),
+        json!({"Id": 3, "RoleAssignments": []}),
+        json!({"Id": 4, "RoleAssignments": []}),
+    ];
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let guest = access
+        .iter()
+        .find(|one| one["audience"] == "guest")
+        .unwrap();
+    assert_eq!(guest["via"], "link");
+    assert_eq!(guest["linkId"], Value::Null);
 }

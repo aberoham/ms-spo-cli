@@ -181,6 +181,12 @@ const REFUSED: usize = 5;
 /// How many items a reason names before it only counts them.
 const NAMED: usize = 5;
 
+/// Whether a refusal of Microsoft Graph is about one item. SharePoint
+/// answers 500 for one list that is too long; from Graph it is the service.
+fn about_one_item(kind: ErrorKind, status: u16) -> bool {
+    status != 500 && refused_for_one(kind, status)
+}
+
 struct Search<'a> {
     session: &'a Session,
     web: &'a Place,
@@ -424,12 +430,12 @@ impl Search<'_> {
                 continue;
             }
             self.met.extend(member.id);
-            let name = member.title.as_deref().and_then(LinkName::read);
-            let link = name.as_ref().map(|name| name.link.clone());
             let title = member.title.as_deref().unwrap_or_default();
+            // Whoever names a group can write anything where the id should be.
+            let link = LinkName::exact(title).map(|name| name.link);
             if self.organization && LinkName::title_is_flexible(title) {
                 self.flexible.push(Flexible {
-                    link: LinkName::exact(title).map(|name| name.link),
+                    link: link.clone(),
                     group: member.clone(),
                     roles: roles.clone(),
                     place,
@@ -595,7 +601,7 @@ impl Search<'_> {
                             cell(&places[*place].path)
                         ));
                         let for_one = match listing.stopped_by {
-                            Some(Stop::Refused(kind, status)) => refused_for_one(kind, status),
+                            Some(Stop::Refused(kind, status)) => about_one_item(kind, status),
                             Some(Stop::Unanswered) => false,
                             None => true,
                         };
@@ -608,7 +614,10 @@ impl Search<'_> {
                     why.insert(*place, short);
                 }
                 Err(error) => {
-                    if !about_one_list(&error) {
+                    if !error
+                        .api()
+                        .is_some_and(|one| about_one_item(one.kind, one.status))
+                    {
                         stopped = Some(format!(
                             "not asked, because an earlier question failed: {error}"
                         ));
@@ -958,11 +967,11 @@ impl Ready {
                     ..group
                 };
                 let audience = audience(&group).filter(|audience| search.wanted(*audience))?;
-                let name = LinkName::read(group.title.as_deref()?)?;
+                let name = LinkName::exact(group.title.as_deref()?);
                 Some(json!({
                     "audience": audience.as_str(),
-                    "linkId": name.link,
-                    "itemId": name.item,
+                    "linkId": name.as_ref().map(|name| &name.link),
+                    "itemId": name.as_ref().map(|name| &name.item),
                 }))
             })
             .collect();
