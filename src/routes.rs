@@ -627,6 +627,9 @@ impl ReadPost {
     }
 
     pub fn url(&self, hosts: Option<&TenantHosts>) -> Result<Url> {
+        // A request whose body cannot be written has no address either, so
+        // it is refused before a token is asked for.
+        self.client_body()?;
         let path = match self {
             Self::Search { .. } => "v1.0/search/query",
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
@@ -672,27 +675,11 @@ impl ReadPost {
             }
             Self::SiteProperties { address } => json!({"url": address, "includeDetail": true}),
             Self::SiteAdministrators { site } => json!({"siteId": site.to_string()}),
-            // 0 leaves OneDrive to the service, and 1 includes it (Community).
-            Self::Sites {
-                with_onedrive,
-                start,
-            } => pages_of(
-                "GetSitePropertiesFromSharePointByFilters",
-                &format!(
-                    "<Parameter TypeId=\"{{b92aeee2-c92c-4b67-abcc-024e471bc140}}\">\
-                     <Property Name=\"Filter\" Type=\"String\"></Property>\
-                     <Property Name=\"IncludeDetail\" Type=\"Boolean\">false</Property>\
-                     <Property Name=\"IncludePersonalSite\" Type=\"Enum\">{}</Property>\
-                     <Property Name=\"StartIndex\" Type=\"String\">{}</Property>\
-                     <Property Name=\"Template\" Type=\"String\"></Property></Parameter>",
-                    u8::from(*with_onedrive),
-                    xml(start)
-                ),
-            ),
-            Self::DeletedSites { start } => pages_of(
-                "GetDeletedSitePropertiesFromSharePoint",
-                &format!("<Parameter Type=\"String\">{}</Parameter>", xml(start)),
-            ),
+            // Null stands for a text that XML cannot carry, which `url`
+            // has refused before.
+            Self::Sites { .. } | Self::DeletedSites { .. } | Self::VersionReport { .. } => {
+                self.client_body().unwrap_or_default()
+            }
             Self::SiteUse { after } => {
                 let mut asked = json!({"ViewXml": SITE_USE, "DatesInUtc": true});
                 if let Some(after) = after {
@@ -707,9 +694,38 @@ impl ReadPost {
             Self::TrimState { site, library } => {
                 crate::surface::admin::trim_scope(site, library.as_deref())
             }
+        }
+    }
+
+    /// The XML of a request over the older client protocol, as one string.
+    /// It is an error if a text in it holds what XML cannot carry.
+    fn client_body(&self) -> Result<Value> {
+        match self {
+            // 0 leaves OneDrive to the service, and 1 includes it (Community).
+            Self::Sites {
+                with_onedrive,
+                start,
+            } => Ok(pages_of(
+                "GetSitePropertiesFromSharePointByFilters",
+                &format!(
+                    "<Parameter TypeId=\"{{b92aeee2-c92c-4b67-abcc-024e471bc140}}\">\
+                     <Property Name=\"Filter\" Type=\"String\"></Property>\
+                     <Property Name=\"IncludeDetail\" Type=\"Boolean\">false</Property>\
+                     <Property Name=\"IncludePersonalSite\" Type=\"Enum\">{}</Property>\
+                     <Property Name=\"StartIndex\" Type=\"String\">{}</Property>\
+                     <Property Name=\"Template\" Type=\"String\"></Property></Parameter>",
+                    u8::from(*with_onedrive),
+                    xml(start)?
+                ),
+            )),
+            Self::DeletedSites { start } => Ok(pages_of(
+                "GetDeletedSitePropertiesFromSharePoint",
+                &format!("<Parameter Type=\"String\">{}</Parameter>", xml(start)?),
+            )),
             Self::VersionReport { site, file } => {
                 tenant_method("GetFileVersionExpirationReportJobProgress", &[site, file])
             }
+            _ => Ok(Value::Null),
         }
     }
 }
@@ -726,23 +742,40 @@ const SITE_USE: &str = "<View><ViewFields><FieldRef Name=\"SiteId\"/>\
 /// The older client protocol, which takes XML and answers in JSON.
 const PROCESS_QUERY: &str = "_vti_bin/client.svc/ProcessQuery";
 
-/// Text as XML has it. It must not hold control characters.
-pub fn xml(text: &str) -> String {
-    text.replace('&', "&amp;")
+/// Text as XML has it, between two tags or in an attribute. This is the one
+/// place that writes text into XML.
+///
+/// A control character is refused, a line break and a tab too. XML cannot
+/// carry most of them at all. It can carry a line break, but a reader turns a
+/// carriage return into one, so the text would arrive changed. Nothing that
+/// goes this way holds one: an address, a login name, and the place where a
+/// page starts.
+pub fn xml(text: &str) -> Result<String> {
+    let lost = |c: char| c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}');
+    if text.chars().any(lost) {
+        return Err(SpoError::message(
+            "an address, a login name or the start of a page holds a control character, which \
+             the request cannot carry. Nothing was sent",
+        ));
+    }
+    Ok(text
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-        .replace('"', "&quot;")
+        .replace('"', "&quot;"))
 }
 
-/// The request that Microsoft's client libraries send for a list of sites
-/// (Community; Observed). It reads, and changes nothing.
-/// A call of one function of the administration, with texts.
-fn tenant_method(function: &str, texts: &[&str]) -> Value {
-    let parameters: String = texts
-        .iter()
-        .map(|text| format!("<Parameter Type=\"String\">{}</Parameter>", xml(text)))
-        .collect();
-    format!(
+/// A call of one function of the administration, with texts, as Microsoft's
+/// client libraries send it (Community; Observed).
+fn tenant_method(function: &str, texts: &[&str]) -> Result<Value> {
+    let mut parameters = String::new();
+    for text in texts {
+        parameters.push_str(&format!(
+            "<Parameter Type=\"String\">{}</Parameter>",
+            xml(text)?
+        ));
+    }
+    Ok(format!(
         "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
          LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
          xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
@@ -751,14 +784,17 @@ fn tenant_method(function: &str, texts: &[&str]) -> Value {
          <Constructor Id=\"1\" TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" />\
          </ObjectPaths></Request>"
     )
-    .into()
+    .into())
 }
 
 /// The request for a list of the old versions of a site, in a new file.
-pub fn version_report_job(site: &str, file: &str) -> Value {
+pub fn version_report_job(site: &str, file: &str) -> Result<Value> {
     tenant_method("NewFileVersionExpirationReportJob", &[site, file])
 }
 
+/// The request that Microsoft's client libraries send for a list of sites
+/// (Community; Observed). It reads, and changes nothing. `parameters` is XML
+/// already.
 fn pages_of(function: &str, parameters: &str) -> Value {
     format!(
         "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
@@ -1198,6 +1234,209 @@ mod tests {
         for id in ["", ".", ".."] {
             let route = ReadRoute::SiteDrives { site: id.into() };
             assert!(route.url(None, &[]).is_err(), "{id:?}");
+        }
+    }
+
+    /// Every element of a request, as its depth, name and attributes, and
+    /// the text of each element that holds no other. A real XML reader says
+    /// so, not this crate.
+    fn shape(body: &str) -> std::result::Result<(Vec<String>, Vec<String>), roxmltree::Error> {
+        let document = roxmltree::Document::parse(body)?;
+        let mut elements = Vec::new();
+        let mut texts = Vec::new();
+        for node in document.descendants().filter(roxmltree::Node::is_element) {
+            let attributes: Vec<String> = node
+                .attributes()
+                .map(|one| format!("{}={:?}", one.name(), one.value()))
+                .collect();
+            elements.push(format!(
+                "{} {} {}",
+                node.ancestors().count(),
+                node.tag_name().name(),
+                attributes.join(" ")
+            ));
+            if !node.children().any(|child| child.is_element()) {
+                texts.push(node.children().filter_map(|child| child.text()).collect());
+            }
+        }
+        Ok((elements, texts))
+    }
+
+    /// What `xml` refuses, written out again so that the test does not ask
+    /// the code: Unicode's control characters (Cc), and the two code points
+    /// of the first plane that are no characters.
+    fn cannot_be_carried(text: &str) -> bool {
+        text.chars()
+            .any(|c| matches!(u32::from(c), 0..=0x1F | 0x7F..=0x9F | 0xFFFE | 0xFFFF))
+    }
+
+    /// The requests that put text into XML, each from two texts. Those that
+    /// take one use the first. `None` is a refusal.
+    type Builder = fn(&str, &str) -> Option<String>;
+
+    fn text_of(body: Value) -> Option<String> {
+        body.as_str().map(str::to_owned)
+    }
+
+    /// A page of sites through the route, as `http.rs` uses it: the address
+    /// first, then the body.
+    fn through(route: &ReadPost) -> Option<String> {
+        let hosts = TenantHosts::parse("contoso.sharepoint.com").unwrap();
+        let refused = route.url(Some(&hosts)).is_err();
+        let body = text_of(route.body());
+        // The address is refused exactly when no body can be written.
+        assert_eq!(refused, body.is_none(), "{route:?}");
+        body
+    }
+
+    const BUILDERS: &[(&str, Builder)] = &[
+        ("tenant_method", |a, b| {
+            tenant_method("AnyFunction", &[a, b]).ok().and_then(text_of)
+        }),
+        ("version_report_job", |a, b| {
+            version_report_job(a, b).ok().and_then(text_of)
+        }),
+        ("VersionReport", |a, b| {
+            through(&ReadPost::VersionReport {
+                site: a.to_owned(),
+                file: b.to_owned(),
+            })
+        }),
+        ("Sites", |a, _| {
+            through(&ReadPost::Sites {
+                with_onedrive: true,
+                start: a.to_owned(),
+            })
+        }),
+        ("DeletedSites", |a, _| {
+            through(&ReadPost::DeletedSites {
+                start: a.to_owned(),
+            })
+        }),
+        ("pages_of", |a, _| {
+            let parameter = format!("<Parameter Type=\"String\">{}</Parameter>", xml(a).ok()?);
+            text_of(pages_of("AnyFunction", &parameter))
+        }),
+    ];
+
+    /// Either the request is refused, because XML cannot carry the text, or
+    /// a reader of XML finds the same elements as for plain words, and in
+    /// the same places exactly the texts that went in.
+    fn refused_or_whole(first: &str, second: &str) -> std::result::Result<(), String> {
+        for (name, build) in BUILDERS {
+            let plain = build("FIRST-TEXT", "SECOND-TEXT").ok_or("plain words were refused")?;
+            let (elements, texts) = shape(&plain).map_err(|error| format!("{name}: {error}"))?;
+            let Some(body) = build(first, second) else {
+                if !cannot_be_carried(first) && !cannot_be_carried(second) {
+                    return Err(format!("{name} refused {first:?} and {second:?}"));
+                }
+                continue;
+            };
+            // `Sites` and its like take one text only.
+            let takes_both = texts.iter().any(|text| text == "SECOND-TEXT");
+            if cannot_be_carried(first) || takes_both && cannot_be_carried(second) {
+                return Err(format!("{name} did not refuse {first:?} and {second:?}"));
+            }
+            let (got_elements, got_texts) =
+                shape(&body).map_err(|error| format!("{name} is not XML: {error}: {body}"))?;
+            if got_elements != elements {
+                return Err(format!("{name} has other elements: {body}"));
+            }
+            let wanted: Vec<String> = texts
+                .iter()
+                .map(|text| match text.as_str() {
+                    "FIRST-TEXT" => first.to_owned(),
+                    "SECOND-TEXT" => second.to_owned(),
+                    other => other.to_owned(),
+                })
+                .collect();
+            if got_texts != wanted {
+                return Err(format!("{name} carried {got_texts:?}, not {wanted:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The signs of XML and of a login name, with what any text can hold.
+    fn awkward() -> impl proptest::strategy::Strategy<Value = String> {
+        use proptest::prelude::*;
+        prop_oneof![
+            any::<String>(),
+            "[&<>\"'\\]\\[!?/=;#|a-z0-9 \u{5d0}\u{1f4ca}]{0,24}",
+            "[&<>\"'a-z\\t\\n\\r\u{0}-\u{1f}\u{7f}\u{85}\u{9f}\u{2028}\u{fffd}\u{fffe}\u{ffff}]{0,12}",
+        ]
+    }
+
+    #[test]
+    fn the_signs_of_xml_arrive_as_text_in_every_request() {
+        for text in [
+            "",
+            " ",
+            "  two  spaces  ",
+            "&",
+            "&amp;",
+            "&#10;",
+            "<",
+            ">",
+            "\"",
+            "'",
+            "a & b < c > d \" e ' f",
+            "x</Parameter><Parameter Type=\"String\">y",
+            "]]>",
+            "<![CDATA[x]]>",
+            "<!-- x -->",
+            "<?x y?>",
+            "i:0#.f|membership|o'brien@contoso.example",
+            "https://contoso.sharepoint.com/sites/R&D",
+            "דוח שנתי",
+            "📊 report",
+            "\u{2028}",
+        ] {
+            assert_eq!(refused_or_whole(text, text), Ok(()), "{text:?}");
+            assert!(xml(text).is_ok(), "{text:?}");
+        }
+    }
+
+    /// A line break and a tab are refused like the others: a reader of XML
+    /// changes a carriage return, and nothing that goes this way has one.
+    #[test]
+    fn a_control_character_is_refused_in_every_request() {
+        for text in [
+            "a\nb",
+            "a\rb",
+            "a\r\nb",
+            "a\tb",
+            "\0",
+            "a\u{1}",
+            "\u{1b}[2J",
+            "\u{7f}",
+            "\u{85}",
+            "\u{9f}",
+            "\u{fffe}",
+            "\u{ffff}",
+        ] {
+            assert!(xml(text).is_err(), "{text:?}");
+            assert_eq!(refused_or_whole(text, "plain"), Ok(()), "{text:?}");
+            assert_eq!(refused_or_whole("plain", text), Ok(()), "{text:?}");
+            for (name, build) in BUILDERS {
+                assert_eq!(build(text, "plain"), None, "{name} {text:?}");
+            }
+        }
+        // Why: a reader does not take most of them, and changes this one.
+        let between = |text: &str| format!("<a>{text}</a>");
+        assert!(roxmltree::Document::parse(&between("\u{1}")).is_err());
+        let read = roxmltree::Document::parse(&between("a\rb"))
+            .map(|document| document.root_element().text().map(str::to_owned));
+        assert_eq!(read.unwrap().as_deref(), Some("a\nb"));
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn any_text_is_refused_or_arrives_whole_in_every_request(
+            first in awkward(),
+            second in awkward(),
+        ) {
+            proptest::prop_assert_eq!(refused_or_whole(&first, &second), Ok(()));
         }
     }
 

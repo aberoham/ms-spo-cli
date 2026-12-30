@@ -1535,11 +1535,17 @@ impl Transport {
     /// the parse (R-13).
     fn json(&self, url: &Url, reply: Reply) -> Result<Value> {
         match self.any_json(url, &reply)? {
-            // An error sent as a success.
+            // An error sent as a success: Graph's and SharePoint's have a
+            // code, which is a text. A row of a list can have a column called
+            // `error`, and a link, a person or a lookup in it is an object
+            // of another form (Assumption: nobody has read such a row from a
+            // tenant).
             Value::Object(object)
-                if ["error", "odata.error"]
-                    .iter()
-                    .any(|key| object.get(*key).is_some_and(Value::is_object)) =>
+                if ["error", "odata.error"].iter().any(|key| {
+                    object
+                        .get(*key)
+                        .is_some_and(|error| error.get("code").is_some_and(Value::is_string))
+                }) =>
             {
                 Err(SpoError::Api(Box::new(self.refusal(&host_of(url), &reply))))
             }

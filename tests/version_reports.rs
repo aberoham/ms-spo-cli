@@ -57,7 +57,7 @@ async fn mount(harness: &Harness, body: &str, all: Vec<ResponseTemplate>) {
 
 async fn start(harness: &Harness, answer: ResponseTemplate) {
     let (site, file) = addresses();
-    let body = version_report_job(&site, &file);
+    let body = version_report_job(&site, &file).unwrap();
     mount(harness, body.as_str().unwrap(), vec![answer]).await;
 }
 
