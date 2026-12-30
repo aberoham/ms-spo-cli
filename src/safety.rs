@@ -892,7 +892,7 @@ impl Asked {
 
     /// Whether `error` means that the question got no answer about the
     /// thing at all: the service refused it with a status of refusal, or
-    /// nothing came, or no token was to be had. It goes by the kind of the
+    /// no token was to be had. It goes by the kind of the
     /// error and never by its words. Everything else is an answer that came
     /// and could not be used, such as a success without the body that
     /// belongs to it, an error inside a success, one that is too large or a
@@ -902,10 +902,10 @@ impl Asked {
         match error {
             SpoError::Context { source, .. } => Self::no_answer(source),
             SpoError::Api(refusal) => refusal.status >= 400,
-            SpoError::Unreachable { .. }
-            | SpoError::TokenUnavailable { .. }
-            | SpoError::Http(_)
-            | SpoError::Io(_) => true,
+            SpoError::TokenUnavailable { .. } => true,
+            // A connection that broke may have broken in the middle of a
+            // success: whether an answer had begun is not known, so it does
+            // not count as none.
             _ => false,
         }
     }

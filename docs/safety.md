@@ -292,7 +292,7 @@ the roles. Only an answer with all of them shows that the role is not among them
 The result is `verified` only then, or when the question was refused or failed and the list did come with a total that
 is the number of different entries in it. **Such a total does not outweigh an answer that came and does not fit:** one
 about somebody else, one that is a part, one with the same role twice, one that contradicts itself, or a success whose
-body could not be read. "Refused or failed" means a status of refusal, or no answer at all. The two reads then disagree about what is
+body could not be read. "Refused or failed" means a status of refusal, or that no token was to be had. A connection that broke does not count: it may have broken in the middle of a success. The two reads then disagree about what is
 there, so the result is `unverified`. If the one thing is still there, the result is `different`. If the question is refused, fails or is answered in
 any other way, the result is `unverified` and the exit code 4: the request was accepted, and nothing shows that it
 worked. The reason says so, and names the status and the code that came. Look with `group members`, `access show`,
