@@ -2380,6 +2380,9 @@ async fn who_can_reach_a_file_and_how() {
         given(8, "Everyone except external users", everyone, 4, "Read", 2),
         given(9, "Visitors", "Visitors", 8, "Limited Access", 1),
         {"PrincipalId": 10},
+        given(12, "Everyone", "c:0(.s|true", 4, "Read", 2),
+        given(13, "All Users (windows)", "c:0!.s|windows", 4, "Read", 2),
+        given(14, "All Users (membership)", "c:0!.s|forms:membership", 4, "Read", 2),
     ]});
     mount(format!("{base}/{at}/RoleAssignments?{select}"), assignments).await;
     mount(
@@ -2423,7 +2426,7 @@ async fn who_can_reach_a_file_and_how() {
     let run = harness.run(&["access", "show", &file, "--json"]).await;
     let answer = run.expect(4).json();
     let results = &answer["results"];
-    assert_eq!(answer["count"], 4);
+    assert_eq!(answer["count"], 7);
     let sam = &results["principals"][0];
     assert_eq!(sam["email"], "sam@contoso.example");
     assert_eq!(sam["roles"], json!(["Read", "Full Control", "Edit"]));
@@ -2447,8 +2450,45 @@ async fn who_can_reach_a_file_and_how() {
             "user",
             "link for the organization",
             "SharePoint group",
-            "everyone except guests"
+            "everyone except guests",
+            "everyone",
+            "all users (windows)",
+            "all users (forms)",
         ]
+    );
+    // Each claim says what is known of guests: for the organisation's own
+    // people that they are not among them, for the others that the setting
+    // of the tenant was not read. Somebody else has no such part.
+    let said: Vec<Value> = results["principals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            let claim = &one["everyone"];
+            json!([
+                claim["guestsIncluded"],
+                claim["setting"],
+                claim["settingRead"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            json!([null, null, null]),
+            json!([null, null, null]),
+            json!([null, null, null]),
+            json!([false, null, null]),
+            json!([null, "ShowEveryoneClaim", false]),
+            json!([null, "ShowAllUsersClaim", false]),
+            json!([null, "ShowAllUsersClaim", false]),
+        ]
+    );
+    assert_eq!(results["principals"][0]["everyone"], Value::Null);
+    assert_eq!(
+        results["principals"][4]["everyone"]["says"],
+        "everyone in the organisation; whether guests are included depends on a tenant setting \
+         that was not read (ShowEveryoneClaim)"
     );
     let args = ["access", "show", &file, "--json", "--wrap-untrusted"];
     let wrapped = harness.run(&args).await.expect(4).json()["results"]["principals"][0].clone();
@@ -2470,6 +2510,16 @@ async fn who_can_reach_a_file_and_how() {
         text.contains("direct; group Finance Owners; link; site admin"),
         "{text}"
     );
+    for line in [
+        "whether guests are included depends on a tenant setting that was not read \
+         (ShowEveryoneClaim)",
+        "by the older claim \"All Users (windows)\"; whether guests are included depends on a \
+         tenant setting that was not read (ShowAllUsersClaim)",
+        "by the older claim \"All Users (membership)\"",
+    ] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+    assert!(!text.contains("guests included"), "{text}");
 }
 
 /// Who was given what, who is in a group and who administers the site are

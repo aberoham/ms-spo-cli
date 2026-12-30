@@ -577,9 +577,9 @@ struct Draft {
 }
 
 fn warn_of(warnings: &mut Vec<String>, member: &Member) {
-    let kind = access::kind(member);
-    if kind.starts_with("everyone") {
-        warnings.push(format!("this login stands for {kind}"));
+    if let Some(claim) = access::EveryoneClaim::of_member(member) {
+        let whom = claim.describe(&access::ClaimSettings::NOT_READ);
+        warnings.push(format!("this login stands for {whom}"));
     }
     let hidden = hidden_characters(&named(member));
     if !hidden.is_empty() {

@@ -1196,9 +1196,9 @@ impl Ready {
             .to_owned(),
         );
         let mut warnings = Vec::new();
-        let kind = access::kind(&wanted);
-        if kind.starts_with("everyone") {
-            warnings.push(format!("this login stands for {kind}"));
+        if let Some(claim) = access::EveryoneClaim::of_member(&wanted) {
+            let whom = claim.describe(&access::ClaimSettings::NOT_READ);
+            warnings.push(format!("this login stands for {whom}"));
         }
         if !self.add && login.to_lowercase().ends_with(&own_ending(session)) {
             warnings.push("this is the account that you are signed in with".to_owned());

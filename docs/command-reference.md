@@ -1051,7 +1051,7 @@ Needs:
 
 ## `spo access outside`
 
-Show what of a site is open to people outside the organisation, and how: the site itself, its lists and libraries, folders, files and rows. It shows guests, links that open for anyone, and roles given to everyone, guests included. What a guest may open through a group or through a library shows there, and not again for each file in it.
+Show what of a site is open to people outside the organisation, and how: the site itself, its lists and libraries, folders, files and rows. It shows guests, links that open for anyone, and roles given to everyone. Whether guests count as everyone is a setting of the tenant (ShowEveryoneClaim), which this command does not read; it shows such a role and says so. What a guest may open through a group or through a library shows there, and not again for each file in it.
 
 With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
 

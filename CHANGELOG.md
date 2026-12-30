@@ -25,6 +25,17 @@
   other writes that need a whole list send nothing, and the link to the rest is not followed.
 - When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
   only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+- "Everyone" is no longer called "everyone, guests included". Whether a guest counts is the tenant's setting
+  `ShowEveryoneClaim`, which `access show`, `access outside` and the plans that warn of such a login do not read: they
+  now say "everyone in the organisation; whether guests are included depends on a tenant setting that was not read
+  (ShowEveryoneClaim)". In `--json` the `type` of such a principal is `everyone`, the `audience` in `access outside` is
+  `everyone; guests if the tenant says so`, and both have an object `everyone` with `claim`, `guestsIncluded` (`null`
+  when not known), `setting`, `settingRead`, `settingValue` and `says`; it is `null` for anybody else. A script that
+  compared either text has to change. `spo admin settings get --all` shows the setting.
+- The older claims `c:0!.s|windows` ("All Users (windows)") and `c:0!.s|forms:membership` are known, and no longer
+  shown as a plain security group. Their setting is `ShowAllUsersClaim`. `access outside` lists a role given to
+  them. When `link revoke` or `access revoke` says who keeps access, such a role makes it "not known".
+
 - An error in `--json` has the field `correlationId`: the id that Graph or SharePoint gave the answer which the error
   is about. It is still in `message`. The field is absent when no id came, as `retryAfterSeconds` is absent without a
   wait, and for an error that is not about an answer of theirs. A refusal of the older client protocol (HTTP 200 with

@@ -14,7 +14,9 @@ use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
-use crate::model::access::{is_link, kind as principal_kind, Assignment, Report, Via, Way};
+use crate::model::access::{
+    is_link, kind as principal_kind, Assignment, ClaimSettings, EveryoneClaim, Report, Via, Way,
+};
 use crate::model::group::Member;
 use crate::model::list::List;
 use crate::model::permission::PermissionMask;
@@ -616,6 +618,9 @@ async fn show(
             format!("{hidden} entries, not shown"),
         ));
     }
+    about.extend(everyone_lines(
+        report.reachers.iter().map(|reacher| &reacher.who),
+    ));
     let count = report.reachers.len();
     let results = json!({
         "site": web.address(hosts),
@@ -647,6 +652,31 @@ async fn show(
             rows,
         },
     )
+}
+
+/// A line above a table for each claim in it that stands for everybody,
+/// with what is known of guests. No command reads the setting of the tenant
+/// that decides it, so each says that it was not read.
+pub fn everyone_lines<'a>(
+    members: impl Iterator<Item = &'a Member>,
+) -> Vec<(&'static str, String)> {
+    let mut claims: Vec<EveryoneClaim> = Vec::new();
+    for claim in members.filter_map(EveryoneClaim::of_member) {
+        if claim.setting().is_some() && !claims.contains(&claim) {
+            claims.push(claim);
+        }
+    }
+    claims
+        .into_iter()
+        .map(|claim| {
+            let label = match claim {
+                EveryoneClaim::Everyone | EveryoneClaim::ExceptExternal => "Everyone",
+                EveryoneClaim::AllUsersWindows => "All users (windows)",
+                EveryoneClaim::AllUsersForms => "All users (forms)",
+            };
+            (label, claim.describe(&ClaimSettings::NOT_READ))
+        })
+        .collect()
 }
 
 async fn mine(

@@ -13,7 +13,9 @@ use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
-use crate::model::access::{audience, is_link, stands_for_a_link, Assignment, Audience, LinkName};
+use crate::model::access::{
+    audience, is_link, stands_for_a_link, Assignment, Audience, ClaimSettings, LinkName,
+};
 use crate::model::group::Member;
 use crate::output::OutputOptions;
 use crate::path::{Place, ServerRelativePath, Typed};
@@ -28,8 +30,9 @@ pub const OUTSIDE: Need = Need {
 pub const ABOUT: &str = "\
 Show what of a site is open to people outside the organisation, and how: the \
 site itself, its lists and libraries, folders, files and rows. It shows \
-guests, links that open for anyone, and roles given to everyone, guests \
-included. What a guest may open through a group or through a library shows \
+guests, links that open for anyone, and roles given to everyone. Whether \
+guests count as everyone is a setting of the tenant (ShowEveryoneClaim), which \
+this command does not read; it shows such a role and says so. What a guest may open through a group or through a library shows \
 there, and not again for each file in it.
 
 With --include-organization it also shows what is open to the whole \
@@ -608,6 +611,9 @@ impl Ready {
             };
             ("Guest", format!("{}, {places}", cell(name)))
         }));
+        about.extend(super::access::everyone_lines(
+            search.openings.iter().map(|opening| &opening.who),
+        ));
         if !search.unknown.is_empty() {
             let names: Vec<String> = search
                 .unknown
@@ -648,6 +654,8 @@ impl Ready {
                 let place = &places[one.place];
                 json!({
                     "audience": one.audience.as_str(),
+                    "everyone": one.audience.claim()
+                        .map(|claim| claim.to_json(&ClaimSettings::NOT_READ)),
                     "title": one.who.title,
                     "email": one.who.email,
                     "loginName": one.who.login,

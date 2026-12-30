@@ -632,7 +632,13 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
         given(12, &me, 1, &[READ]),
         given(6, link, 8, &[EDIT]),
     ];
-    let site = [owners(), given(13, everyone, 4, &[READ])];
+    let site = [
+        owners(),
+        given(13, everyone, 4, &[READ]),
+        given(14, "c:0(.s|true", 4, &[READ]),
+        given(15, "c:0!.s|windows", 4, &[READ]),
+        given(16, "c:0!.s|forms:membership", 4, &[READ]),
+    ];
     let harness = Harness::signed_in(Access::Write).await;
     above(&harness).await;
     nobody_else(&harness).await;
@@ -651,7 +657,14 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
     for says in [
         "you lose",
         "a sharing link can stop",
-        "everyone except guests",
+        "this login stands for everyone in the organisation except guests",
+        // Whether guests count is a setting of the tenant, which is not read.
+        "this login stands for everyone in the organisation; whether guests are included depends \
+         on a tenant setting that was not read (ShowEveryoneClaim)",
+        "by the older claim \\\"All Users (windows)\\\"; whether guests are included depends on a \
+         tenant setting that was not read (ShowAllUsersClaim)",
+        "by the older claim \\\"All Users (membership)\\\"; whether guests are included depends on \
+         a tenant setting that was not read (ShowAllUsersClaim)",
         // The plan is the only record of what is lost.
         "It gives no total to compare",
     ] {
@@ -1027,6 +1040,20 @@ async fn taking_a_role_away_says_who_keeps_access() {
             plain.clone(),
             "keeps access here, and may have more than this: Full Control, through".into(),
         ),
+        // That the older claims count for one of the organisation's people
+        // was never seen, so they are not called a way in.
+        (
+            vec![given(12, "c:0!.s|windows", 4, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            format!("{unknown}access was given to an older claim for all users, which may or"),
+        ),
+        (
+            vec![given(12, "C:0!.S|Forms%3AMembership", 4, &[READ])],
+            Some(vec![]),
+            plain.clone(),
+            format!("{unknown}access was given to an older claim for all users, which may or"),
+        ),
         // Nobody has more than an administrator.
         (
             vec![given(12, sales, 4, &[READ])],
@@ -1130,6 +1157,44 @@ async fn taking_a_role_away_says_who_keeps_access() {
     let effects = value["results"]["plan"]["effects"].to_string();
     let said = "keeps access here: Edit, given to them directly; Read, through another link";
     assert!(effects.contains(said), "{effects}");
+}
+
+/// Taking a role from "Everyone", or from the older claim, says in the plan
+/// whom the login stands for and what is not known of guests.
+#[tokio::test]
+async fn the_plan_of_a_revoke_names_the_claim_for_everyone() {
+    for (login, says) in [
+        (
+            "c:0(.s|true",
+            "this login stands for everyone in the organisation; whether guests are included \
+             depends on a tenant setting that was not read (ShowEveryoneClaim)",
+        ),
+        (
+            "c:0!.s|windows",
+            "this login stands for everyone in the organisation, by the older claim \\\"All Users \
+             (windows)\\\"; whether guests are included depends on a tenant setting that was not \
+             read (ShowAllUsersClaim)",
+        ),
+    ] {
+        let harness = ready().await;
+        nobody_else(&harness).await;
+        let held = [owners(), given(12, login, 4, &[READ])];
+        states(&harness, &file(), (true, &held), (true, &held)).await;
+        let args = [
+            "access",
+            "revoke",
+            FILE,
+            "--person",
+            login,
+            "--dry-run",
+            "--json",
+        ];
+        let value = harness.run(&args).await.expect(0).json();
+        let warnings = value["results"]["plan"]["warnings"].to_string();
+        assert!(warnings.contains(says), "{warnings}");
+        assert!(!warnings.contains("guests included"), "{warnings}");
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
 }
 
 /// "Everyone" in a group may count for a guest or not.

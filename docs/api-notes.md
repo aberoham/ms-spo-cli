@@ -416,9 +416,33 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   and `spo` asks for none (Observed: none came). That each sends everything, or a link to the rest, is an Assumption.
   So what is read from them has `complete: null` and a note, and exit code 0. `/sitegroups`, `/lists` and the recycle
   bin were seen to come at once and stay `complete: true`.
-- Since March 2018, guests count as "everyone" only if the tenant says so (Docs, support article 4089534).
-- `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
-  `spo-grid-all-users` is everyone except guests (Community).
+- `RoleTypeKind` 1 and 9 are Limited Access (Docs).
+- **The claims that stand for everybody.** What each login is, and what is known of guests:
+
+  | Login name | SharePoint shows it as | Label |
+  |---|---|---|
+  | `c:0(.s\|true` | Everyone | Observed: the login with that title, among the users of a site. Docs: everybody who signs in, and guests only if the tenant's `ShowEveryoneClaim` is true |
+  | `c:0-.f\|rolemanager\|spo-grid-all-users/<tenant id>` | Everyone except external users | Observed: the login with that title. Docs: the organisation's own people and no guests. Assumption: the part after the slash is the tenant's id; `spo` does not compare it |
+  | `c:0!.s\|windows` | All Users (windows) | Community: the login, and that it is what Microsoft calls All Authenticated Users. Never seen by `spo`. Docs, for that group: guests only if `ShowAllUsersClaim` is true |
+  | `c:0!.s\|forms:membership`, also written `forms%3amembership` | All Users (membership) | Community: the login, and that it is Microsoft's All Forms Users. Never seen by `spo`. Docs, for that group: guests only if `ShowAllUsersClaim` is true |
+
+  - Since 23 March 2018 a guest is no longer given Everyone, All Authenticated Users or All Forms Users, unless the
+    tenant says so: `Set-SPOTenant -ShowEveryoneClaim $true` for the first, `-ShowAllUsersClaim $true` for the
+    other two (Docs: "Grant Everyone claim to external users in Microsoft 365", once support article 4089534).
+    The same two settings decide whether the people picker offers the claim (Docs: `Set-SPOTenant`). The
+    third, `ShowEveryoneExceptExternalUsersClaim`, only hides or shows that claim in the picker (Docs).
+  - `ShowEveryoneClaim`, `ShowAllUsersClaim` and `ShowEveryoneExceptExternalUsersClaim` are fields of
+    `_api/SPO.Tenant` on the `-admin` host, as flags (Observed: false, false and true on the test tenant, in
+    `tests/recordings/settings.json`). `admin settings get --all` prints them.
+  - Not observed: whether a guest is really shut out of a role of Everyone while `ShowEveryoneClaim` is false.
+    Microsoft's article says that the value can be unset, and that only support can tell what then holds
+    (Docs), so the flag as read may not be the last word. Assumption, in `ClaimSettings`: a flag that was read
+    decides it.
+  - Assumption: one of the organisation's own people holds the two older claims in SharePoint Online. `spo`
+    does not count them as a way in when it says who keeps access; it says "not known".
+  - No `access` command reads these settings: an ordinary account cannot, and an administrator's sign-in would
+    send a request that the recordings do not hold. So the output says that the setting was not read, and
+    `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.
 - A link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`. The kinds seen are `AnonymousView`,
   `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`, which is for named people, or for those
   who have access already. Its members are those it was made for, a guest included (Observed). Assumption: also those who have used it.

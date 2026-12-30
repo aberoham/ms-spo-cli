@@ -101,7 +101,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
 - `link revoke`, and `access revoke` for a person, say in the plan who still gets in without what goes: through a role of their own, a SharePoint group,
   another link, or as an administrator of the site. That is about the target itself, and only informs. "No other way in here that
   spo can see" is not a promise. SharePoint does not show who is in a security group or a Microsoft 365 group, and whether guests count as "everyone"
-  is up to the tenant (Docs), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
+  is up to the tenant (Docs: its setting `ShowEveryoneClaim`, which these commands do not read), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
   administrator of the site. `link revoke-listed` counts on how many of its links each person is named, but not who keeps access.
 - `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
   each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and

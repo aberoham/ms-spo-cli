@@ -35,7 +35,7 @@ Do those only when the person names the site or the setting: show them the `--dr
 | See who administers a site | `spo site admins <site> --json` |
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |
 | See the sharing links of a file or folder | `spo link list <target> --json`. A link can open the file: do not repeat it without need |
-| See what of a site is open to guests, or to anyone with a link | `spo access outside <site> [--include-organization] --json`. `groupsNotLookedInto` names groups that can have guests in them: say so. It reads every row |
+| See what of a site is open to guests, or to anyone with a link | `spo access outside <site> [--include-organization] --json`. `groupsNotLookedInto` names groups that can have guests in them: say so. An entry with `everyone.guestsIncluded: null` is a role given to everyone: whether guests count is a tenant setting that was not read, so say "not known", never "guests have access". It reads every row |
 | Find what has permissions of its own | `spo access broken <site> [--list <list>] --json`. It reads every row, so prefer `--list` on a large site |
 | See a site's owner, storage, sharing and lock, with a tenant role | `spo admin site get <site> --json` |
 | Search for content | `spo search '<KQL>' --json`. What is missing may still exist |

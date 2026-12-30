@@ -928,12 +928,21 @@ as `$filter`.
   `everyKnownPermission`, which is `false` for that mask, and its summary goes by `ManagePermissions`
   and `ManageWeb`.
 - Principals keep SharePoint's login name (`i:0#.f|membership|…`, `c:0t.c|tenant|…`) beside a
-  friendly form. Four kinds are told by the login name, because they matter most in an access
-  report (Community): `c:0(.s|true` is "everyone, guests included"; a login with `spo-grid-all-users` is
-  "everyone except guests"; a Microsoft 365 group; and the owners of one. Whether guests really count
-  as everyone depends on a setting of the tenant (Docs), which `spo` does not read for this. The older
-  claim for all users, `c:0!.s|windows`, is not known to it and shows as a plain security group
-  (section 14).
+  friendly form. Some kinds are told by the login name, because they matter most in an access
+  report: a Microsoft 365 group, the owners of one (Community), and the claims that stand for everybody.
+- **The claims for everybody have a type of their own**, `EveryoneClaim` in `src/model/access.rs`:
+  `c:0(.s|true` is "Everyone", `c:0!.s|windows` and `c:0!.s|forms:membership` are the older "All Users
+  (windows)" and "All Users (membership)", and a login with `spo-grid-all-users` is "Everyone except
+  external users". Whether a guest is given the first is the tenant's setting `ShowEveryoneClaim`, and the
+  two older ones `ShowAllUsersClaim` (Docs). Both are fields of `_api/SPO.Tenant`, which only an
+  administrator can read, so no `access` command asks for them. `access show`, `access outside` and the
+  plans of `access grant`, `access revoke`, `access restore-inheritance` and `group member add` therefore
+  say "everyone in the organisation; whether guests are included depends on a tenant setting that was not
+  read (ShowEveryoneClaim)", and `--json` has `everyone.guestsIncluded: null`. The type also knows the
+  setting as read, on and off, and as read without an answer; no command gives it one yet. Nothing ever
+  says "guests included" without the setting. `access outside` counts such a role as open to the outside,
+  because not known is not "no". The labels of each claim are in `docs/api-notes.md`, "Site users and
+  SharePoint groups".
 - `access show` gives, per principal: the rights, **each way by which they arrive** and where the
   assignment is defined. The ways are `direct`, `group` (a SharePoint group, whose members are read),
   `link` and `site admin`. A security group or a Microsoft 365 group of the directory is one entry with
@@ -1295,8 +1304,9 @@ Built since this section was first written, and so no longer here: `item list --
 the list-view threshold, read in windows of ID, with the columns to index named when that fails too (an
 Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
 R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
-characters in every CSOM request; `file download --recursive`, which was never promised; and the field
-`correlationId` of an error in JSON (section 4.6).
+characters in every CSOM request; `file download --recursive`, which was never promised; the field
+`correlationId` of an error in JSON (section 4.6); and a type for the claims that stand for everybody, which
+no longer says "guests included" of a tenant whose setting it has not read (section 8).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
@@ -1313,7 +1323,6 @@ characters in every CSOM request; `file download --recursive`, which was never p
 | The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
 | A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
-| "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
 | `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. Looking up whose address it is (3.5) reads one person, and not who is in a group of the directory |
 | R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151. The recording `tests/recordings/reading.json` holds that one, with `everyKnownPermission` false; `r16` does not | Build before 1.0: add the observed mask to `r16`, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |

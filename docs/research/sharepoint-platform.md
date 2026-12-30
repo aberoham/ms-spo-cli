@@ -248,8 +248,8 @@ contradict or settle these points. The line numbers are those of this file.
   SharePoint groups"). Still no description by Microsoft, so the naming can change.
 - **Line 114, "Everyone except external users … excludes guests".** True of that claim. For the other
   one, "Everyone", guests count only if the tenant says so, since March 2018 (Docs, support article
-  4089534, in `docs/api-notes.md`). `spo` calls `c:0(.s|true` "everyone, guests included" without reading
-  that setting, which can say too much (`docs/SPEC.md` section 14).
+  4089534, in `docs/api-notes.md`). `spo` does not read that setting in its `access` commands, and says
+  so where it names the claim (`docs/SPEC.md` section 8).
 - **Line 162, "parse RateLimit only if present".** `spo` does not read `RateLimit` headers at all. It
   waits as `Retry-After` says (`docs/SPEC.md` section 4.5).
 - **"Not confirmed", at the end.** Since answered in `docs/api-notes.md`: 403 against 404 by surface (Q2),

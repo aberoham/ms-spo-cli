@@ -361,8 +361,24 @@ async fn the_plan_warns_and_the_safety_options_hold() {
     let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
     let shouted = everyone.to_uppercase();
     for (verb, who, says) in [
-        ("add", everyone, "everyone except guests"),
-        ("add", shouted.as_str(), "everyone except guests"),
+        ("add", everyone, "everyone in the organisation except guests"),
+        (
+            "add",
+            shouted.as_str(),
+            "everyone in the organisation except guests",
+        ),
+        (
+            "add",
+            "c:0(.s|true",
+            "everyone in the organisation; whether guests are included depends on a tenant \
+             setting that was not read (ShowEveryoneClaim)",
+        ),
+        (
+            "add",
+            "c:0!.s|windows",
+            "the older claim \\\"All Users (windows)\\\"; whether guests are included depends on a \
+             tenant setting that was not read (ShowAllUsersClaim)",
+        ),
         ("remove", ALEX, "signed in with"),
     ] {
         let harness = ready().await;
