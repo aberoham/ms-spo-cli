@@ -4,3 +4,4 @@
 pub mod admin;
 pub mod graph;
 pub mod rest;
+pub mod spans;

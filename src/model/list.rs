@@ -149,6 +149,13 @@ TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList,Index
         }
     }
 
+    /// Whether this is `ID`, the number that the list gives each row. A
+    /// filter on it can always use an index, although SharePoint says
+    /// `Indexed: false` for it (Observed): it is the key of the list.
+    pub fn is_key(&self) -> bool {
+        self.internal_name.as_deref() == Some("ID") && self.kind.as_deref() == Some("Counter")
+    }
+
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,
@@ -163,6 +170,7 @@ TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList,Index
             "looksInId": self.looks_in_id,
             "looksIn": self.looks_in,
             "indexed": self.indexed,
+            "key": self.is_key(),
         })
     }
 }
@@ -216,6 +224,25 @@ mod tests {
             assert_eq!((list.items, list.kind()), (None, "other"));
             assert!(list.reference().is_err());
             assert_eq!(Column::read(&value).choices, None);
+        }
+    }
+
+    #[test]
+    fn only_the_id_of_a_list_is_its_key() {
+        let column = |name: &str, kind: &str| {
+            Column::read(&json!({"InternalName": name, "TypeAsString": kind, "Indexed": false}))
+        };
+        let id = column("ID", "Counter");
+        assert!(id.is_key());
+        // What SharePoint said stays as it said it.
+        assert_eq!(id.to_json()["indexed"], false);
+        assert_eq!(id.to_json()["key"], true);
+        for other in [
+            column("Id", "Counter"),
+            column("ID", "Number"),
+            column("Title", "Text"),
+        ] {
+            assert_eq!(other.to_json()["key"], false);
         }
     }
 

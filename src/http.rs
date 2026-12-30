@@ -358,6 +358,11 @@ impl Transport {
         self.settings.hosts.as_ref()
     }
 
+    /// The present, by the clock that the run was given.
+    pub fn now(&self) -> jiff::Timestamp {
+        self.clock.now()
+    }
+
     /// How long this run waited because a server asked it to, or between
     /// attempts.
     pub fn waited(&self) -> Duration {

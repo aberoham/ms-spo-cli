@@ -513,7 +513,7 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 | `PersonNotFound` | 404 with `-2130575276`. With status 0, set by `group member add` and `access grant --person` themselves when the site and SharePoint's search for people know nobody by the address: no answer said it, and nothing was sent | that it is the person who was not found |
 | `NotAPerson` | status 0, set by the same two commands when what the address stands for is no person: the site or the search calls it something else than a user, or its login name is not one person's. By the fields of the answers, never by their words | what it is in plain words, such as a security group, and the login name to give if that is meant. `--verbose` has the word that SharePoint used |
 | `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4. A refusal in a site that answered has the same code and fewer causes |
-| `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. `item list` with a filter does not stop there: it reads in windows of ID (section 4.8), and if those are refused too, the error names the columns that the filter looks at, as the ones to index |
+| `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. `item list` with a filter does not stop there: it reads in windows of ID (section 4.8). If those are refused too, it reads the columns of the list: a range on one indexed column of dates or numbers is read in windows of that column, and otherwise the error says which columns of the filter have an index, and advises one only for a column that is not known to have one |
 | `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` (Community: never seen live) | that it is locked or checked out; no bypass. It does not say by whom (section 14) |
 | `SiteLocked` | 423 with Graph's code `notAllowed`, to a question about a site, or `-2130575247` from SharePoint | the site itself is locked, and may be archived; not a file in it. Derived from two archived sites |
 | `Changed` | 412 | the item changed since the plan; run it again |
@@ -650,7 +650,28 @@ for almost four years (m365#7552).
   complete: `complete` is `null` when every window answered, and a window that fails gives exit 4. **That
   SharePoint answers such a window is an Assumption.** It has not been tried on a tenant, and
   `docs/api-notes.md` ("Long lists, and a filter past the threshold") has the commands that would show it.
-  `spo` does not choose an indexed column itself.
+  A window of IDs has since been answered for a filter on a column without an index (Observed, one list).
+- A filter on a column **with** an index that matches more rows than the threshold is refused whole and within
+  every window of IDs (Observed, one list, one sign-in). When the smallest window of IDs is refused, `spo` reads
+  the columns of the list once, with the request of `list fields`. The message then goes by them: it advises an
+  index only for a column that is not known to have one, and for one that has an index it says that SharePoint
+  refused all the same, that the filter most likely matches too many rows, and to narrow it. A column that the answer does not show, or a read of the columns
+  that failed, is "not known" (rule 8), and the advice then says "if it has none".
+- If no row was given out, and the filter is one comparison with `ge`, `gt`, `lt` or `le`, or two of them joined
+  by `and`, on one indexed column of dates or numbers, the rows are read **in windows of that column**. The
+  range is cut at a whole second or whole number, `lt` below the cut and `ge` above it; the outermost windows
+  keep the borders of the filter, or stay open. A window that the threshold refuses is cut in two again, each
+  half another request, down to one second or one whole number, and at most 20,000 windows are asked for. At the
+  floor or the ceiling the read ends with exit 4 and what was read, or with the error if nothing was. A row that
+  comes in two windows is given out once and is a reason; a row without an id that a row can have ends the
+  read with a reason. A number of more than 15 digits, and a range that is empty or has no cut in it, are
+  declined. Such a read is never called complete. Every other
+  filter is declined and not rewritten. **That SharePoint answers such a window is an Assumption**, derived from
+  one list; `outcome.read` (`whole`, `windows of ID`, `windows of the column <name>`) and `--verbose` show which
+  way a read went. `docs/api-notes.md` ("A filter on a column with an index") has the reasoning for the borders
+  and the commands that would show it.
+- `list fields` shows `always` under INDEXED for `ID`, for which SharePoint says `Indexed: false` although a
+  filter on it can always use an index. `--json` keeps `indexed` as it was sent and adds `key`.
 
 ### 4.9 Transfer
 
@@ -1348,7 +1369,7 @@ v1.0 they should replace `-admin` routes.
 | 9.2 | Every rule's test in `tests/regressions.rs` | Some are beside their commands. The table says where |
 | 10 | Persona suites: six identities against one site | One sign-in a test, and recordings of several kinds of account |
 | 4.8 | A list stops after 500 pages | The rows of a list are read up to the largest list that SharePoint allows |
-| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and never called complete. Not yet tried on a tenant |
+| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and one range on an indexed column of dates or numbers in windows of that column when those are refused. Neither is called complete. Windows of ID were answered on one list; windows of a column have not been tried on a tenant |
 | 3.5 | A refused address is reported with its first refusal | Three 404s from SharePoint for the path make it "missing or hidden" |
 | 3.5 | One file a download | `file download --recursive` |
 

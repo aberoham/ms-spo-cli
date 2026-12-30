@@ -355,7 +355,7 @@ All Observed:
 | No list with that title | 404, `-1, System.ArgumentException` |
 | No row with that id | 404, `-2130575338, System.ArgumentException` |
 | No group with that id | 404, `-2146232832, Microsoft.SharePoint.SPException` |
-| A filter on a column without an index, past the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
+| A filter on a column without an index, past the threshold; and one on a column with an index that matches more rows than the threshold | 500, `-2147024860, Microsoft.SharePoint.SPQueryThrottledException` |
 
 In a library with 5,150 files directly in it (Observed): `file upload`, also with `--replace`, `folder create`, `file rename`,
 `file delete`, `link create`, `access break-inheritance` and `access restore-inheritance` on the whole library all worked and were
@@ -373,7 +373,7 @@ How `item list` reads a list of any size. Nothing here has been tried on a tenan
 | That read is not refused past 5,000 rows, as far as the list goes | Community: PnP's `getAll` and office365-rest-python-client's `get_all` read large lists this way. Not Observed through `item list`; the library of 5,150 files above was read through Graph |
 | A list or library holds at most 30 million items | Docs (SharePoint limits) |
 | `$select=Id&$orderby=ID desc&$top=1` gives the newest row and is not refused past the threshold, because ID has an index | Assumption |
-| `$filter=(ID ge a and ID lt b) and (<filter>)`, with at most 4,000 ids from `a` to `b`, is not refused, whatever columns `<filter>` looks at | Assumption. Community reports go both ways: some say that the range of ids must come first, some that a column without an index is refused all the same |
+| `$filter=(ID ge a and ID lt b) and (<filter>)`, with at most 4,000 ids from `a` to `b`, is not refused, whatever columns `<filter>` looks at | Observed on one list for a filter on a column without an index. Not so for a column with an index: there it was refused down to 500 ids ("A filter on a column with an index", below) |
 | The threshold refuses a query that looks through more than 5,000 rows, so that one over exactly 5,000 passes | Docs for the number; on which side 5,000 itself falls is an Assumption, and the reason that a window is 4,000 |
 | A link to the next page of a window keeps its `$filter` | Derived from what is Observed of a filter without windows |
 | The id of a row is a signed number of 32 bits, so none is above 2,147,483,647 | Docs (`SPListItem.ID` is an `Int32`) |
@@ -391,10 +391,12 @@ What `spo` does with them:
   after it in brackets. A window that gets the threshold error is followed by one of half as many ids, down to
   500, so that no request is sent twice. If a window of 500 ids or fewer is refused, the read ends there.
   A newest row that is not one row with an id of at most 2,147,483,647 is a failure, and no window is read.
-- **Either answer is accepted.** If the windows work, the outcome has `complete: null` and a note that begins
-  `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, the error or the
-  reason for exit 4 says `SharePoint refused the filter even within 500 IDs`, names the ids that were not read
-  and the columns that the filter looks at. A row from outside its window ends the read with a reason too; it is not printed, and no later page is asked for.
+- **Either answer is accepted.** If the windows work, the outcome has `complete: null`, `read: "windows of ID"` and a
+  note that begins `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, the
+  error or the reason for exit 4 says `SharePoint refused the filter even within 500 IDs` and names the ids that were
+  not read. The columns of the list are then read, once, and the advice goes by them: an index is advised only for a
+  column that is not known to have one ("A filter on a column with an index", below). A row from outside its window
+  ends the read with a reason too; it is not printed, and no later page is asked for.
 - A read in windows is never called complete. Every window ended, and no row can be in two windows or between
   two; but nobody has seen SharePoint answer such a window, and nothing counts the rows that match a filter.
 
@@ -412,6 +414,78 @@ is then `true`, not `null`). The second shows the threshold error, the read of t
 windows are answered. A list with exactly 5,000 rows in ids 1 to 5,000 and a `--filter` on ID over all of them
 would show on which side the line is.
 
+### A filter on a column with an index
+
+Observed on one long list, with one sign-in, as a person, on 30 December 2026:
+
+| Claim | Label |
+|---|---|
+| `Modified` had `Indexed: true`, and `Created` `false` | Observed |
+| `$filter=Modified ge datetime'…'` that matched far more than 5,000 rows answered 500 with the threshold error | Observed |
+| So did `(ID ge 1 and ID lt b) and (Modified ge datetime'…')` for `b` of 4001, 2001, 1001 and 501 | Observed |
+| A filter of the same kind on `Created` was answered in windows of ID | Observed |
+| A filter on `Modified` that matched few rows or none was answered at once | Observed |
+| With an index on the column of the filter, SharePoint goes by that index and not by the one on ID, so that a range of IDs does not make it look through fewer rows; what counts is how many rows the comparison on that column matches | Derived from the four lines above. Not proven: one list, one column |
+| `COLUMN ge a and COLUMN lt b` on such a column is answered when fewer rows than the threshold lie between `a` and `b`, although more lie above `a` | Assumption. Docs ("Use filtering to modify a SharePoint view", read 30 December 2026): "The first column of the filter should return fewer items than the List View Threshold", and further indexes are not used. They do not say whether two comparisons on that first column count together |
+| `COLUMN lt m` holds for exactly the rows with a value for which `COLUMN ge m` does not, for the same `m` | Assumption. It is what makes two windows that meet at `m` hold each row once, also if SharePoint compares a date by its day alone |
+| A comparison does not match a row with no value in the column; if it does, the outermost windows match it as the filter does | Assumption, and either answer gives the rows of the filter |
+| A link to the next page of such a window keeps its `$filter` | Derived, as for windows of ID |
+
+What `spo` does with them:
+
+- The requests up to there are those of every filter that the threshold refuses: the filter, the newest row, and
+  windows of 4,000, 2,000, 1,000 and 500 IDs. Only when the smallest is refused are the columns of the list read,
+  with the request of `list fields`, once. If rows were printed before a window of IDs was refused, the read ends
+  with exit 4 as before, and the reason says what the columns say.
+- If nothing was printed and the filter is **one comparison with `ge`, `gt`, `lt` or `le`, or two of them joined by
+  `and`, on one column** that has an index and is `DateTime` (compared with `datetime'2026-01-31T00:00:00Z'`, or the
+  same in quotes alone) or `Number`, `Currency` or `Integer` (compared with digits), the rows are read in windows of
+  that column. `src/odata.rs` reads exactly these forms (`Range::parse`) and declines every other: brackets, `eq`,
+  a function, a second column, a date without a time or with an offset, and a number of more than 15 digits.
+  SharePoint may compare a number as a double, and a longer one need not be the number that was typed:
+  `0.99999999999999999` is 1 as a double, and a cut at 1 would give a row that `gt` leaves out. With 15 digits
+  or fewer, a number that is not whole stays apart from the whole numbers beside it. A range that is empty, the
+  wrong way round, or one second or one whole number already is not read in windows either.
+- The whole range was refused, so it is not asked for again: it is cut in two. A cut is at a whole second or a whole
+  number `m`; the window below ends `COLUMN lt m` and the one above starts `COLUMN ge m`. The lowest window keeps the
+  filter's lower border as it was typed, or none, and the highest its upper border, or none. So the windows together
+  ask for what the filter asks for. A window that gets the threshold error is cut in two again, and each half is
+  another request: nothing is sent twice.
+- **An open range needs no upper border to be sound**, because the highest window stays open. Where the first cut
+  is made only changes how many requests it takes. For a date with a lower border alone it is the present, by the
+  clock of the computer: rows are seldom dated later, so `ge <now>` is one small request, and what lies below is
+  halved. A wrong clock costs requests and loses no row. For a date with an upper border alone, the cuts are one
+  year below it, then two more, then four; for a number, at the size of the border or 1,024 from it, then doubling.
+  No cut is outside 1900 to 8900 or beyond 2^53, which is all that SharePoint keeps (Docs).
+- **The floor** is a window of one second, or of the numbers from one whole number to the next. If SharePoint
+  refuses that, more rows than the threshold have a value there, and no smaller window exists. **The ceiling** is
+  20,000 windows asked for in one read, refused ones included; 30 million rows are 6,000 windows of 5,000. At
+  either, the read ends: with exit 4 and what was read, or with the error if no row was read.
+- The IDs of the rows do not rise from one window to the next. Every ID that was given out is kept, one bit each,
+  and a row that comes in a second window is not given out again; it is a reason for exit 4, because it means that
+  the row changed during the read. A row whose `Id` is not a number from 1 to 2,147,483,647 cannot be told from
+  the rows of other windows: it is not given out, and it ends the read with a reason and exit 4. A row whose value moved into a window that was read already is missing, as in
+  any read in pages; the note says so.
+- **Either answer is accepted.** `outcome.read` is `whole`, `windows of ID` or `windows of the column <name>`, with
+  `--json` and `--jsonl`, and `--verbose` says the same on stderr, with the number of windows. If the windows of the
+  column are refused down to the floor, the message says that the column has an index, that SharePoint refused all the
+  same and that the filter most likely matches more rows than the threshold allows, and never advises an index
+  for it. How many rows match is not known: nothing counts them.
+
+To turn the Derived and the Assumptions into Observed, on a tenant made for tests, in a list of more than 5,000 rows
+with an index on `Modified`:
+
+```
+spo list fields <site> <list> --plain --select NAME,TYPE,INDEXED
+spo item list <site> <list> --field Title,Modified --filter "Modified ge datetime'2015-01-01T00:00:00Z'" --jsonl --verbose
+spo item list <site> <list> --field Title,Modified --filter "Modified ge datetime'2015-01-01T00:00:00Z'" --limit 10 --json --verbose
+spo item list <site> <list> --field Title,Modified --filter "Modified eq datetime'2015-01-01T00:00:00Z'" --json --verbose
+```
+
+The second shows whether a window of `Modified` is answered where the whole filter is not: the last line has
+`read`, and the log each window with its answer. Count its rows against a read without `--filter`. The fourth is a
+shape that is declined; it is refused only if that many rows match.
+
 ## Columns and dates of a list
 
 - `FromBaseType` is true for the columns that every list of a kind has, and false for those that somebody added, and for a few
@@ -421,7 +495,10 @@ would show on which side the line is.
 - `Indexed` says whether a column has an index (Docs: `SP.Field.Indexed`). Observed on 30 December 2026, as an app: the
   field comes with `$select`, as `true` or `false`, and was `false` for every column that `list fields` showed of a new list. `list fields` asks for it in `$select` and shows
   it as INDEXED, `indexed` in JSON, and `null` when the answer leaves it out. It was `false` for `ID` too,
-  which `list fields` shows and only `--own` leaves out (Observed). Not yet Observed: a column with an index.
+  which `list fields` shows and only `--own` leaves out (Observed). ID is the key of the list, and a filter on it
+  can always use an index (Community; Observed for windows of ID on one list), so `list fields` shows `always` for it under INDEXED; `--json` keeps `indexed` as
+  SharePoint sent it and has `key`, which is `true` for the column with the internal name `ID` and the type `Counter`
+  and `false` for every other. `Modified` had `true` on one long list (Observed, as a person).
 - `LastItemModifiedDate` of a list can be days old while the newest change of a row is years old (Observed, on one large site).
   What changes it is not known. `LastItemUserModifiedDate` was the same to a second or two on a new site (Observed).
 - `ItemCount` can be more than the rows that SharePoint sends to an administrator of the site (Observed, for one library of site
@@ -585,7 +662,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   not follow it, and the result has a reason and exit code 4.
 - Whether the filter on `Title` gets the list-view threshold error on a site with more than 5,000 users and
   groups is not known. If it does, the list is read in windows of ID like any other, and the request that
-  was refused is not sent again. Nobody can give this list an index, so none is advised.
+  was refused is not sent again. Nobody can give this list an index, so none is advised. If a window of IDs is refused
+  too, its columns are not read and it is not read in windows of a column: that is for the lists that `item list` reads.
 - Assumption, for `--with-paths`: the id of the item in the name is the id that `GetFileById` and
   `GetFolderById` take, and both answer 404 for an id that the web does not have. Whether they find an item
   in a subsite, when asked at the site above it, is not known. `pathState` says what came: `found`, `not

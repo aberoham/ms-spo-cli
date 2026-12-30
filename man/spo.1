@@ -205,6 +205,16 @@ has it as
 .Li indexed ,
 which is then
 .Li null .
+For ID it says
+.Li always :
+ID is the key of the list, and a filter on it can always use an index, although SharePoint answers
+.Li false
+for it;
+.Fl Fl json
+keeps that answer and has
+.Li key ,
+which is true for ID alone.
+On a list of more than 5,000 rows, a filter on a column without an index is refused, and so is one on a column with an index that matches more than 5,000 rows.
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
 Here and in the
@@ -242,6 +252,18 @@ With an index on the column, SharePoint can answer a filter on a long list itsel
 .Cm list fields
 shows which columns have one.
 A filter that SharePoint refuses because the list is over the list view threshold, as one on a column without an index is, is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
+If SharePoint refuses those windows too, the columns of the list are read, and the message advises an index only for a column that is not known to have one.
+A filter on a column with an index is refused when it matches more than 5,000 rows; if it is one comparison with ge, gt, lt or le, or two joined by
+.Li and ,
+on one such column of dates or numbers, and no row was printed yet, the rows are read in windows of that column, each refused window halved down to one second or one whole number, with at most 20,000 windows and no request sent twice, exiting 4 with what was read when the smallest window is refused.
+With a filter,
+.Li outcome.read
+is
+.Li whole ,
+.Li windows of ID
+or
+.Li windows of the column
+and its name.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list
