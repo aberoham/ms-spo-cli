@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.20 - 2026-12-30
+
 - `group member add` and `access grant` look up whose address it is before they plan, with reads only: whoever signs in
   with it on the site, then whoever has it as their email there, then SharePoint's search for people. A guest is found by
   their own address, and somebody by an email that is not what they sign in with. The plan shows the login name that was
