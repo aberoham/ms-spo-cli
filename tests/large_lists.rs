@@ -333,12 +333,14 @@ async fn a_filter_that_the_threshold_refuses_is_read_in_windows_of_id() {
         let note = outcome["note"].as_str().unwrap();
         assert!(note.contains("read in windows of ID"), "{note}");
         assert!(note.contains("Every window"), "{note}");
-        // The way is said at once, with the column to index.
+        // The way is said at once, and the column to index once it worked.
         let said = run.stderr();
         assert!(said.contains("windows of ID, up to ID 9000"), "{said}");
         // Whether Status has an index is not known here, and nothing asks.
         let advice = "give the column Status an index in the settings of the list if it has none";
-        assert!(said.contains(advice), "{said}");
+        let (started, ended) = said.split_once("The windows of ID were answered").unwrap();
+        assert!(!started.contains("give the column"), "{said}");
+        assert!(ended.contains(advice), "{said}");
         assert_eq!(asked_columns(&harness).await, 0);
         assert_eq!(outcome["read"], "windows of ID");
         // The refused filter went once, and nothing waited for it.
@@ -670,9 +672,16 @@ async fn windows_need_the_newest_row() {
     let harness = ready(9000).await;
     harness.on(TENANT, &whole, threshold()).await;
     harness.json(TENANT, &target(NEWEST), page(&[], None)).await;
-    let run = harness.run(&args).await.expect(0);
+    let verbose = [&args[..], &["--verbose"]].concat();
+    let run = harness.run(&verbose).await.expect(0);
     assert_eq!(run.json()["count"], 0);
     assert_eq!(run.json()["outcome"]["complete"], Value::Null);
+    // No window was asked for, so none was answered.
+    assert!(
+        !run.stderr().contains("give the column"),
+        "{}",
+        run.stderr()
+    );
 }
 
 #[tokio::test]
@@ -748,6 +757,12 @@ async fn a_limit_holds_across_windows() {
         assert_eq!(last["outcome"]["complete"], false);
         assert_eq!(last["outcome"]["limited"], true);
         assert_eq!(last["outcome"]["reasons"], json!([]));
+        // Not all of them were asked for.
+        assert!(
+            !run.stderr().contains("give the column"),
+            "{}",
+            run.stderr()
+        );
         assert_eq!(asked_rows(&harness).await.len(), 4);
     }
 
@@ -1004,10 +1019,9 @@ async fn a_filter_on_an_indexed_column_is_read_in_windows_of_that_column() {
             said.contains("The filter was read: windows of the column Modified (4 windows"),
             "{said}"
         );
-        // Nobody is told to give Modified an index for certain: before the
-        // columns were read, only "if it has none".
-        assert_eq!(said.matches("give the column").count(), 1, "{said}");
-        assert_eq!(said.matches("if it has none").count(), 1, "{said}");
+        // Nobody is told to give Modified an index: it has one.
+        assert!(!said.contains("give the column"), "{said}");
+        assert!(!said.contains("if it has none"), "{said}");
         let mut asked = observed(SINCE_SENT);
         asked.extend([
             span(START, Some(PRESENT)),

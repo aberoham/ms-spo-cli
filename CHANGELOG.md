@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`admin site admin remove --me` ends `verified`, exit code 0, when the site shuts you out afterwards.** It worked before too,
+  and ended `unverified`, because a site does not answer an account that may not open it. The site is now asked about you just
+  before the request as well. If it called you an administrator then and afterwards refuses you with the code for "no access",
+  that shows that you are none any more: `removal.asked` in `--json` is `shutOut`. In every other case the result stays
+  `unverified`, and the reason now says when a refusal is to be expected and how to look. It is one more request, and only when
+  you take yourself away. `signedInAccount` is `true` also when you name your own address instead of `--me`.
+- `item list --filter` on a long list says once, and not before it knows, what to do about the filter. The line printed when the
+  windows of ID start no longer advises an index "if it has none"; the advice comes when those windows were answered. If they are
+  refused, the columns are read and the message goes by them, as before.
 - `spo link made` and `spo doctor --site` say that a member of a site, who is no administrator of it, has read the list of
   users and groups that `link made` uses. That was seen on one site, so `doctor` still says `unknown` for a sign-in
   without full control of the site.

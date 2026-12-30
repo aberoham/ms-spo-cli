@@ -315,7 +315,7 @@ removal that the list no longer shows, `spo` asks for the one thing that was rem
 | `access revoke` | what the person or group was given there, alone | the answer is a 404 with the code `-1, System.ArgumentException`, or has their other roles and not this one |
 | `admin app-grant remove` | the permission, by its id | Microsoft Graph answers 404 with the code `itemNotFound` |
 | `admin site admin remove --gone` | the entry of the site that was changed | it says that they are no administrator, or the answer is a 404 with the code of the first row |
-| `admin site admin remove` | whoever has the login name among the people of the site | the site shows them, and says that they are no administrator |
+| `admin site admin remove` | whoever has the login name among the people of the site | the site shows them, and says that they are no administrator; or it was yourself, and the site shuts you out (below) |
 
 Those codes are what a tenant made for tests answered an app on 30 December 2026 (`docs/api-notes.md`). They are
 compared whole, number and name, never by the words beside them. **A 404 with any other code does not count:** it may
@@ -338,7 +338,7 @@ After a request that got no clear answer, such as a timeout or a 503, the same q
 changes nothing. The result is then `unverified` whatever it shows: if the thing is gone, this request may have done
 it, or somebody else.
 
-`--json` has `removal` in `results.result`: `asked` is `notFound`, `without`, `there` or `unknown`; `status` and `code`
+`--json` has `removal` in `results.result`: `asked` is `notFound`, `without`, `shutOut`, `there` or `unknown`; `status` and `code`
 are those of a refusal; `listHadTotal` says whether the list had a total that agrees; and `proof` is `asked`, `total` or
 `null`. `--verbose` has the same in one line.
 
@@ -346,8 +346,13 @@ Three things to know:
 
 - **`admin site admin remove` asks the site itself**, on the tenant's host, because the administration has no address for
   one administrator. A site does not answer somebody who may not open it. So when a tenant administrator takes
-  themselves away with `--me`, or takes somebody away from a site that they cannot open, the result is `unverified`,
-  although the administration no longer lists the person. An app with full control of every site gets an answer.
+  somebody away from a site that they cannot open, the result is `unverified`,
+  although the administration no longer lists the person.
+  When you take **yourself** away, `spo` asks the site who you are just before the request too. If it called you an
+  administrator then, and afterwards refuses the question with 403 and the code
+  `-2147024891, System.UnauthorizedAccessException`, the result is `verified`: a site does not refuse its own administrators
+  (Derived), and the administration's list lacks you as well. Any other code, or no such answer before, leaves it `unverified`. Something else
+  that shuts out administrators too and begins in those seconds would be taken for it. An app with full control of every site gets an answer.
 - **These answers were seen for an app, and for a person who is a tenant administrator** except those of `access revoke`
   and `admin site admin remove --gone`. Microsoft documents the read of one permission of a site for apps only; a person
   was answered all the same. If a tenant answers otherwise than

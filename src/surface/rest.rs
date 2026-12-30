@@ -1365,10 +1365,6 @@ async fn in_windows(
         Some(_) => Indexes::of(&filter_columns(filter.as_str()), None).advice(),
         None => OWN_LIST.to_owned(),
     };
-    let to_avoid = match asked.list() {
-        Some(_) => format!("; to avoid that, {advice}"),
-        None => String::new(),
-    };
     // The newest row. Ordering by ID uses the index that every list has.
     let newest = transport
         .pages(
@@ -1427,7 +1423,7 @@ async fn in_windows(
     let _ = writeln!(
         log,
         "The list is over SharePoint's list view threshold, and the filter could not be answered \
-         at once. Reading it in windows of ID, up to ID {highest}{to_avoid}."
+         at once. Reading it in windows of ID, up to ID {highest}."
     );
     let mut size = WINDOW;
     let mut from = 1;
@@ -1521,6 +1517,14 @@ async fn in_windows(
         }
     }
     let whole = listing.stopped.is_none() && !listing.limited;
+    // Said only now: had the windows been refused, the columns would have been
+    // read, and one of them might have an index already.
+    if whole && highest > 0 && asked.list().is_some() {
+        let _ = writeln!(
+            log,
+            "The windows of ID were answered. To do without them another time, {advice}."
+        );
+    }
     let windows = Windows {
         highest,
         size,

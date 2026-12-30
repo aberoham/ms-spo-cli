@@ -1438,7 +1438,7 @@ Take one person or group away from the administrators of a site. The others stay
 
 SharePoint does not do it for an account that was deleted or disabled, and says that it does not know the person. For that there is --gone, which changes the entry that the site itself keeps. For that you have to be an administrator of the site: add yourself first with 'spo admin site admin add SITE --me'. Somebody whose account was deleted cannot be added again. SharePoint does not find a disabled one either, so expect the same until somebody enables it.
 
-Afterwards the site itself is asked whether they are still an administrator: the administration's list of them has no total, so it does not show that somebody is gone. A site does not answer an account that may not open it. So after --me, or on a site that you cannot open, the result is unverified and the exit code 4, with the reason.
+Afterwards the site itself is asked whether they are still an administrator: the administration's list of them has no total, so it does not show that somebody is gone. A site does not answer an account that may not open it. When you take yourself away, the site is asked just before as well: if it called you an administrator then and refuses you afterwards, that shows that it worked. On a site that you cannot open, the result for somebody else is unverified and the exit code 4, with the reason.
 
 | Option | |
 |---|---|
