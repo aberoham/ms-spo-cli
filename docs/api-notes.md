@@ -486,8 +486,12 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   people of the site by their email, with the login name in a guest's form, added to a group and verified.
 - On another tenant, by `spo` 0.1.0-rc.20 as a person, in dry runs (Observed, 30 December 2026): the search does
   find ordinary guests whom the site knows, by their own address, gives their login name with `#ext#`, and calls
-  them `GUEST_USER`; 0.1.0-rc.20 refused that as "not a user". `GUEST_USER` is taken as a user now. In which of
-  `EntityType` and `EntityData.PrincipalType` it stands was not written down (Assumption: either is taken). An
+  them `GUEST_USER`; 0.1.0-rc.20 refused that as "not a user". `GUEST_USER` is taken as a user now. It stands in
+  `EntityData.PrincipalType`, and `EntityType` is `User` (Observed there for one guest, from a trace: the answer is
+  resolved, `MultipleMatches` is empty, the provider is `Tenant`, and `EntityData` also has `OtherMails`, `IsExternal`
+  and `UserIdentityType`, whose values were not noted). In `EntityType` it is taken too (Assumption). With
+  0.1.0-rc.21 the two ordinary guests and the older one were planned by their own address, by `group member add`
+  and by `access grant`, in dry runs, and each plan said that it is a guest (Observed). An
   older guest there has the login name `…|urn%3aspo%3aguest#` and then their own address; that form counts as a
   login name that holds the address, and as a guest's, too.
 - Not yet seen: a hit of the search for a member with a person's token, a person without rights on the site, an app for selected
