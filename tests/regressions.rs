@@ -1934,7 +1934,16 @@ async fn r14_a_list_without_a_total_is_not_called_complete() {
     // The note that was there before is still said.
     let note = run.json()["outcome"]["note"].to_string();
     assert!(note.contains("search result"), "{note}");
+    // A table says it only with `--verbose`: it holds for every answer,
+    // and is no warning. The other note is said either way.
     let run = harness.run(&["site", "list"]).await.expect(0);
+    let said = run.stderr();
+    assert!(!said.contains("sent its list to the end"), "{said}");
+    assert!(
+        said.contains("note: ") && said.contains("search result"),
+        "{said}"
+    );
+    let run = harness.run(&["site", "list", "--verbose"]).await.expect(0);
     assert!(run
         .stderr()
         .contains("note: Microsoft Graph sent its list to the end"));

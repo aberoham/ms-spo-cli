@@ -105,7 +105,7 @@ case (default: the default account) [env: SPO_ACCOUNT]"
         short,
         long,
         global = true,
-        help = "Log each request and token refresh on stderr, without secrets [env: SPO_VERBOSE=true]"
+        help = "Log each request and token refresh on stderr, without secrets, and say when a list has no total to compare [env: SPO_VERBOSE=true]"
     )]
     verbose: bool,
     #[arg(
@@ -693,6 +693,7 @@ fn output_options(cli: &GlobalArgs, defaults: &FlagDefaults) -> Result<OutputOpt
         select,
         results_only: cli.results_only || defaults.results_only,
         wrap_untrusted: cli.wrap_untrusted || defaults.wrap_untrusted,
+        verbose: cli.verbose || defaults.verbose,
     })
 }
 

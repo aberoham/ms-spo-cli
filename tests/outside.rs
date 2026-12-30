@@ -682,6 +682,53 @@ async fn a_guest_in_a_group_of_the_directory_is_found() {
     assert!(run.stderr().contains(said), "{}", run.stderr());
 }
 
+/// A group that answers without its name or whether it hides its members
+/// (Observed: 200 with both `null`) is not looked into to the end, though
+/// its members came with a count that holds and each says what they are.
+#[tokio::test]
+async fn a_group_that_graph_does_not_name_stays_among_those_not_looked_into() {
+    let harness = site_of_a_team().await;
+    let kept_back = json!({"id": TEAM, "displayName": null, "visibility": null});
+    harness.json(GRAPH, &directory_group(TEAM), kept_back).await;
+    let people = [
+        directory_user(1, "Kim", "kim@contoso.example", false),
+        directory_user(3, "Lee", "lee@contoso.example", false),
+    ];
+    let target = directory_people(TEAM, "members");
+    harness
+        .json(GRAPH, &target, directory_listing(&people))
+        .await;
+
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let results = &answer["results"];
+    // No guest was named, which is no all clear.
+    assert_eq!(results["guests"], json!([]));
+    assert_eq!(
+        results["groupsNotLookedInto"][0]["title"], "Finance team Members",
+        "{answer:#}"
+    );
+    let group = &results["directoryGroups"][0];
+    assert_eq!(group["state"], "maybe incomplete");
+    assert_eq!(group["directoryName"], Value::Null);
+    assert_eq!(group["directoryNameSent"], false);
+    assert_eq!(group["userFields"], "sent");
+    let reasons = group["reasons"].to_string();
+    assert!(
+        reasons.contains("did not send this sign-in the group's name or whether it hides its")
+            && reasons.contains("GroupMember.Read.All or Group.Read.All"),
+        "{reasons}"
+    );
+    assert_eq!(answer["outcome"]["complete"], Value::Null);
+    let note = answer["outcome"]["note"].as_str().unwrap();
+    assert!(note.contains("for the reason given with each"), "{note}");
+
+    let run = harness.run(&["access", "outside", "/sites/finance"]).await;
+    let shown = run.expect(0).stdout();
+    assert!(shown.contains("Groups not looked into"), "{shown}");
+    assert!(shown.contains("maybe not everybody"), "{shown}");
+}
+
 /// Without `userType`, somebody whose name is not a guest's may still be
 /// one: the group is not looked into to the end, and nothing is a failure.
 #[tokio::test]

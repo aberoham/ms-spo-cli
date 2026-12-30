@@ -955,6 +955,18 @@ async fn revoking_a_link_says_who_keeps_access() {
 /// from everybody in a group for certain, whatever they sign in with now.
 #[tokio::test]
 async fn who_keeps_access_through_a_group_of_the_directory_is_told_by_id() {
+    told_by_id(true).await;
+}
+
+/// The same group, when Graph keeps back its name and whether it hides its
+/// members (Observed: 200, both `null`): who was found in it keeps access,
+/// and nobody is said to have no other way in.
+#[tokio::test]
+async fn nobody_is_out_of_a_group_that_graph_does_not_name() {
+    told_by_id(false).await;
+}
+
+async fn told_by_id(named_by_graph: bool) {
     use ms_spo_cli::model::access::Assignment;
     use ms_spo_cli::model::group::Member;
     const API: &str = "/sites/finance/_api/web";
@@ -1013,7 +1025,10 @@ async fn who_keeps_access_through_a_group_of_the_directory_is_told_by_id() {
     harness
         .json(TENANT, &target, json!({"value": [alex]}))
         .await;
-    let named = json!({"id": SALES, "displayName": "Sales", "visibility": null});
+    let named = match named_by_graph {
+        true => json!({"id": SALES, "displayName": "Sales", "visibility": null}),
+        false => json!({"id": SALES, "displayName": null, "visibility": null}),
+    };
     harness.json(GRAPH, &directory_group(SALES), named).await;
     let in_it = [
         directory_user(1, "Samantha", "samantha@contoso.example", false),
@@ -1030,6 +1045,21 @@ async fn who_keeps_access_through_a_group_of_the_directory_is_told_by_id() {
     let args = ["link", "revoke", FILE, "--id", gone, "--dry-run", "--json"];
     let value = harness.run(&args).await.expect(0).json();
     let effects = value["results"]["plan"]["effects"].to_string();
+    if !named_by_graph {
+        for said in [
+            "sam keeps access here, and may have more than this: Read, through the directory group \\\"Sales\\\"",
+            "max keeps access here, and may have more than this: Read, through the directory group \\\"Sales\\\"",
+            "Whether kim keeps access here is not known: not everybody in \\\"Sales\\\" is known: \
+             Microsoft Graph did not send this sign-in the group's name or whether it hides its \
+             members",
+            "Whether robin keeps access here is not known",
+            "Whether lee keeps access here is not known",
+        ] {
+            assert!(effects.contains(said), "{said}\n{effects}");
+        }
+        assert!(!effects.contains("no other way in"), "{effects}");
+        return;
+    }
     for said in [
         "sam keeps access here: Read, through the directory group \\\"Sales\\\"",
         "kim has no other way in here that spo can see",

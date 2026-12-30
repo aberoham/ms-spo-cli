@@ -241,6 +241,9 @@ Show who has access to
 .Ar target :
 each person and group that SharePoint lists there, their roles, how the access arrives and where it is defined.
 The members of security groups and Microsoft 365 groups are not listed, and the command exits 4 when a part could not be read.
+When a group of the directory is among them, the note points to
+.Cm access people ,
+which lists who is in it.
 It needs the SharePoint permission
 .Li AllSites.FullControl ,
 or for an application
@@ -268,6 +271,14 @@ This asks Microsoft Graph, which answers a sign-in that holds GroupMember.ReadBa
 Without them each group is shown as not known, with the reason, and the exit code is 0.
 A group that hides its members, or has more than 5000, is incomplete, exit code 4.
 A group that does not say whether it hides anybody, or whose people came as ids without a name, is maybe incomplete: the result is not called complete, and the exit code stays 0.
+Microsoft Graph can answer for a group without its name or whether it hides its members, to a sign-in that may list the members and may not read the group itself.
+Such a group is maybe incomplete too, its reason names GroupMember.Read.All and Group.Read.All, which Microsoft documents for reading a group, and with
+.Fl Fl json
+it has
+.Li directoryNameSent
+false.
+Wherever the members of a group are asked for, the owners of a Microsoft 365 group are asked for too, each group for itself: Microsoft documents GroupMember.Read.All for them, and they have been read without it.
+A group that was read and has nobody in it is shown as read, nobody in it; one that holds only devices, apps or contacts as read, no people in it, with their number.
 A group that Microsoft Graph does not find is shown as not found or hidden, never as empty or deleted.
 With
 .Fl Fl json ,
@@ -579,6 +590,13 @@ Never prompt; fail instead when input is needed
 .It Fl v , Fl Fl verbose
 Log each request and token refresh to standard error without secrets
 .Pq Ev SPO_VERBOSE .
+Beside a table it also prints the note that a list was sent to its end with no total to compare, which holds for most lists and is left out otherwise;
+.Fl Fl json
+always has it, in
+.Li outcome.note ,
+with
+.Li complete
+.Li null .
 .It Fl Fl timeout Ar secs
 Set the timeout in seconds per request and per download data wait; 0 means 60, and the maximum is 600.
 A sign-in or token request waits at most 30 seconds

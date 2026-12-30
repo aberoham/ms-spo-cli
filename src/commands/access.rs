@@ -18,6 +18,7 @@ use crate::error::{ErrorKind, Result, SpoError};
 use crate::model::access::{
     is_link, kind as principal_kind, Assignment, ClaimSettings, EveryoneClaim, Report, Via, Way,
 };
+use crate::model::directory::Claim;
 use crate::model::group::Member;
 use crate::model::list::List;
 use crate::model::permission::PermissionMask;
@@ -642,6 +643,11 @@ async fn show(
         report.reachers.iter().map(|reacher| &reacher.who),
     ));
     let count = report.reachers.len();
+    // Only then is there a group that `access people` could look into.
+    let in_directory = report
+        .reachers
+        .iter()
+        .any(|reacher| Claim::of(&reacher.who).is_some());
     let results = json!({
         "site": web.address(hosts),
         "path": place.path.as_str(),
@@ -659,10 +665,11 @@ async fn show(
         count,
         &Completeness {
             reasons,
-            note: Some(
-                "the people inside a security group or Microsoft 365 group are not shown, and a \
-                 policy can still refuse somebody who is",
-            ),
+            note: Some(if in_directory {
+                INSIDE_LISTED_ELSEWHERE
+            } else {
+                INSIDE_NOT_SHOWN
+            }),
             unknown: no_total.then_some(NO_TOTAL),
             ..Completeness::default()
         },
@@ -673,6 +680,16 @@ async fn show(
         },
     )
 }
+
+/// The note of `access show`.
+const INSIDE_NOT_SHOWN: &str =
+    "the people inside a security group or Microsoft 365 group are not shown, and a policy can \
+still refuse somebody who is";
+/// The same, when one of those shown is such a group.
+const INSIDE_LISTED_ELSEWHERE: &str =
+    "the people inside a security group or Microsoft 365 group are not shown, and a policy can \
+still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the \
+directory that have access to the site itself, when the sign-in may ask Microsoft Graph";
 
 /// A line above a table for each claim in it that stands for everybody,
 /// with what is known of guests. No command reads the setting of the tenant
@@ -801,8 +818,12 @@ impl Own {
 pub(super) struct Scan {
     pub found: Vec<Own>,
     pub reasons: Vec<String>,
-    /// Lists that hold more rows than SharePoint sent.
+    /// Lists that count more rows than SharePoint sent, each with what it
+    /// counted and what came.
     short: Vec<String>,
+    /// Whether SharePoint treats the sign-in as an administrator of the
+    /// site, when that was read.
+    admin: Option<bool>,
     /// How many things came without a clear yes or no.
     unsaid: usize,
     /// Whether it stopped for something that would only happen again.
@@ -869,11 +890,13 @@ impl Scan {
                 "SharePoint did not say how many rows the list \"{title}\" holds, so hidden ones \
                  would not be noticed"
             ));
-        } else if super::item::shortfall(env, session, place, list, sent as u64)
-            .await
-            .is_some()
+        } else if let Some(now) =
+            super::item::counted_more(env, session, place, list, sent as u64).await
         {
-            self.short.push(title);
+            // The count when it could not be read again is the first one.
+            let counted = now.or(list.items).unwrap_or_default();
+            self.short
+                .push(format!("{title} (counts {counted}, {sent} came)"));
         }
         Ok(())
     }
@@ -886,10 +909,23 @@ pub(super) async fn lists_left_out(
     session: &Session,
     place: &Place,
 ) -> Option<String> {
+    administers(env, session, place).await.1
+}
+
+/// Whether SharePoint treats the sign-in as an administrator of the site,
+/// and the reason of `lists_left_out`.
+async fn administers(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+) -> (Option<bool>, Option<String>) {
     let user = rest::current_user(&session.transport, place, &mut env.stderr).await;
-    match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
-        Ok(Some(true)) => None,
-        Ok(Some(false)) => Some(
+    let admin = user
+        .ok()
+        .and_then(|user| user.get("IsSiteAdmin").and_then(Value::as_bool));
+    let reason = match admin {
+        Some(true) => None,
+        Some(false) => Some(
             "SharePoint does not treat this sign-in as an administrator of the site, so it may \
              have left out whole lists; for an administrator of the site, that can mean that spo \
              was granted less than full control",
@@ -899,7 +935,8 @@ pub(super) async fn lists_left_out(
              SharePoint may have left out whole lists",
         ),
     }
-    .map(str::to_owned)
+    .map(str::to_owned);
+    (admin, reason)
 }
 
 /// Whether an error says something about one list, and not about the sign-in,
@@ -953,8 +990,9 @@ pub(super) async fn scan(
         let listing =
             rest::lists_with_inheritance(transport, place, hidden, &mut env.stderr).await?;
         scan.reasons.extend(listing.stopped);
-        scan.reasons
-            .extend(lists_left_out(env, session, place).await);
+        let (admin, left_out) = administers(env, session, place).await;
+        scan.admin = admin;
+        scan.reasons.extend(left_out);
         listing.items
     };
     let lists: Vec<(&Value, List)> = values
@@ -1005,9 +1043,25 @@ pub(super) async fn scan(
     }
     if !scan.short.is_empty() {
         let more = scan.short.len().saturating_sub(NAMED);
+        // What was counted and what came, and no cause: the read asks for
+        // every row and leaves none out itself, folders come with the rows
+        // (Observed), and a list has counted more than it sent to an
+        // administrator of its site (Observed, cause not known). Rows that the
+        // account may not see are left out without a word (Observed), which
+        // is not said of a sign-in that SharePoint calls an administrator.
+        let cause = match scan.admin {
+            Some(true) => {
+                "Why is not known: SharePoint treats this sign-in as an administrator of the \
+                 site, and a list has been seen to count more than it sends to one"
+            }
+            _ => {
+                "Why is not known: SharePoint leaves out rows that the account may not see, \
+                 without a word, and a list has also been seen to count more than it sends to \
+                 an administrator of the site"
+            }
+        };
         scan.reasons.push(format!(
-            "SharePoint did not show every row of {} of {count} lists, probably because this \
-             account may not see them: {}{}",
+            "{} of {count} lists count more rows than SharePoint sent: {}{}. {cause}",
             scan.short.len(),
             scan.short[..scan.short.len() - more].join(", "),
             if more > 0 {

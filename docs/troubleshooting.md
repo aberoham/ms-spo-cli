@@ -73,8 +73,10 @@ result could not be printed; then only a warning on stderr says so. Look before 
 
 **`"complete": null` with exit code 0** is not an error. SharePoint sent the list to its end and gives no total to
 compare, so `spo` does not call it whole: the members of a group, who was given what, links, versions and columns are
-such lists. `outcome.note` says so, and in a table it is a line on stderr that begins `note:`. A script that needs
-proof of a whole list should test for `true`, not for "not `false`".
+such lists. `outcome.note` says so in `--json`, always. Beside a table it is a line on stderr that begins `note:`,
+and only with `--verbose`: it holds for nearly every answer of these commands and is no warning. Every other note,
+and every line that begins `incomplete:`, is printed without `--verbose` as before. A script that needs proof of a
+whole list should test for `true`, not for "not `false`".
 
 **Exit code 3** means that a change was not approved, so nothing was changed.
 

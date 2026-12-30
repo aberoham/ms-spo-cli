@@ -372,7 +372,12 @@ fn directory(credential: &Credential) -> Check {
     };
     let owners = match scope_holds(scope, GRAPH_DIRECTORY_OWNERS, app) {
         Some(true) => "",
-        _ => "; the owners of a Microsoft 365 group may need GroupMember.Read.All",
+        // Not a lack: owners are asked for without it, and have been read so.
+        _ => {
+            "; it does not name GroupMember.Read.All, which Microsoft documents for the owners \
+             of a Microsoft 365 group: spo asks for them all the same, and they have been read \
+             without it"
+        }
     };
     let (status, evidence) = match scope_holds(scope, GRAPH_DIRECTORY, app) {
         Some(true) => (

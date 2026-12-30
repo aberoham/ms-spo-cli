@@ -3485,6 +3485,7 @@
     "directoryGroups": [
      {
       "directoryName": null,
+      "directoryNameSent": null,
       "guestOrMemberNotSaid": null,
       "guests": null,
       "id": "00000000-0000-4000-8000-00000000001b",
@@ -3501,6 +3502,7 @@
      },
      {
       "directoryName": null,
+      "directoryNameSent": null,
       "guestOrMemberNotSaid": null,
       "guests": null,
       "id": "00000000-0000-4000-8000-00000000001c",
@@ -6295,6 +6297,7 @@
     "directoryGroups": [
      {
       "directoryName": null,
+      "directoryNameSent": null,
       "guestOrMemberNotSaid": null,
       "guests": null,
       "id": "00000000-0000-4000-8000-00000000001b",
@@ -6311,6 +6314,7 @@
      },
      {
       "directoryName": null,
+      "directoryNameSent": null,
       "guestOrMemberNotSaid": null,
       "guests": null,
       "id": "00000000-0000-4000-8000-00000000001c",

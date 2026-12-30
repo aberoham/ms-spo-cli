@@ -1084,7 +1084,7 @@ Needs:
 
 ## `spo access people`
 
-Show the people who get into a site through a security group or a Microsoft 365 group of the directory: their name and address, whether they are a guest or a member of the organisation, whether their account is enabled, through which group, and what that group was given. The groups are those that have a role on the site itself, those that are in a SharePoint group with such a role, and those that administer the site. Groups inside a group are followed, and the owners of a Microsoft 365 group are read where SharePoint gave access to them alone.
+Show the people who get into a site through a security group or a Microsoft 365 group of the directory: their name and address, whether they are a guest or a member of the organisation, whether their account is enabled, through which group, and what that group was given. The groups are those that have a role on the site itself, those that are in a SharePoint group with such a role, and those that administer the site. Groups inside a group are followed, and the owners of a Microsoft 365 group are read where SharePoint gave access to them alone. Wherever the members of a group are asked for, the owners of one are asked for too, each group for itself: Microsoft documents GroupMember.Read.All for owners, and they have been read without it.
 
 SharePoint does not say who is in such a group; Microsoft Graph does, and only to a sign-in that holds GroupMember.ReadBasic.All. That it says who is a guest and whose account is enabled takes User.Read.All as well. An administrator consents to both for the app, and 'spo doctor' shows whether the token holds them. Without them the command still lists the groups, says 'not known' for each with the reason, and exits 0. A group that Microsoft Graph answers 'not found' for shows as not found or hidden: it was deleted in the directory, is a role of the directory, or is hidden from the account. One that hides its members, or has more than 5000, or has groups more than 5 levels deep, is incomplete, and the command exits 4. One that does not say whether it hides anybody, or whose people came as ids without a name, is 'maybe incomplete': the result is then not called complete, and the exit code stays 0.
 
@@ -1855,7 +1855,7 @@ Needs:
 | `--select <COLS>` | Table or --plain columns to print, by header name, comma-separated [env: SPO_SELECT] |
 | `--account <EMAIL>` | Stored account to use, by its address or the upn recorded at sign-in, ignoring case (default: the default account) [env: SPO_ACCOUNT] |
 | `--no-input` | Never prompt; a command that needs input fails instead [env: SPO_NO_INPUT=true] |
-| `-v, --verbose` | Log each request and token refresh on stderr, without secrets [env: SPO_VERBOSE=true] |
+| `-v, --verbose` | Log each request and token refresh on stderr, without secrets, and say when a list has no total to compare [env: SPO_VERBOSE=true] |
 | `--timeout <SECS>` | Timeout for each request, and for each wait for data in a download; 0 means 60, at most 600 [env: SPO_TIMEOUT] |
 | `--trace <DIR>` | Record each request and answer as a JSON file in DIR, without tokens or request headers; the files hold tenant data [env: SPO_TRACE_DIR] |
 | `--wrap-untrusted` | In JSON, wrap text that tenant users wrote (names, titles, descriptions, paths, addresses) in [UNTRUSTED:<id>] markers [env: SPO_WRAP_UNTRUSTED=true] |

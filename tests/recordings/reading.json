@@ -645,7 +645,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "the people inside an administrator that is a group are not shown. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "the people inside an administrator that is a group are not shown. 'spo access people <site>' lists who is in a group of the directory, when the sign-in may ask Microsoft Graph. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -1368,7 +1368,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the directory that have access to the site itself, when the sign-in may ask Microsoft Graph. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -1875,7 +1875,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the directory that have access to the site itself, when the sign-in may ask Microsoft Graph. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {

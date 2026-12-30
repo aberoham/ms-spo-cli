@@ -601,7 +601,10 @@ for almost four years (m365#7552).
   `file versions`, `admin app-grant list` and a `file list` of a folder that Graph does not count. The page without a
   next link shows that the service stopped sending, not that nothing is missing. So `complete` is `null`, and the note
   says that the list was sent to its end and that no total is there to compare (`Listing::no_total`, and `NO_TOTAL` in
-  `commands/mod.rs`). They are read by the same function as every list, so a count in the answer itself is compared,
+  `commands/mod.rs`). `--json` always has that note in `outcome.note`. Beside a table it is printed on stderr only with
+  `--verbose` (`Completeness::lines`): it holds for nearly every answer of these commands, and read like a warning.
+  Bare results of `--json --results-only` have no `outcome`, so there it is printed always. No other note, no reason
+  and nothing about a list that is known to be short is left out. They are read by the same function as every list, so a count in the answer itself is compared,
   and `complete` is then `true` or `false`; `spo` asks for none, and none was seen there. That each of them comes whole
   is an Assumption.
 - `complete: null` with nothing else wrong is exit code 0. It is not a failure, and not a claim: exit 4 is for what is
@@ -963,11 +966,12 @@ as `$filter`.
 - `access show` gives, per principal: the rights, **each way by which they arrive** and where the
   assignment is defined. The ways are `direct`, `group` (a SharePoint group, whose members are read),
   `link` and `site admin`. A security group or a Microsoft 365 group of the directory is one entry with
-  the way `direct`; `access show` does not read the people in it, and a note says so. Graph does
+  the way `direct`; `access show` does not read the people in it, and a note says so, which points to
+  `spo access people <site>` when such a group is among what is shown. Graph does
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
 - `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list
-  the people in it.
+  the people in it; its note points to `spo access people <site>` for a group of the directory.
 - **Who is in a group of the directory** is read through Graph by `access people`, by `access outside` (for
   the guests) and for the lines about who keeps access in a plan of `link revoke` and `access revoke`. It
   takes `GroupMember.ReadBasic.All` in the token for Graph, and `User.Read.All` to say who is a guest and
@@ -977,7 +981,8 @@ as `$filter`.
   be a GUID. Groups inside a group are followed five levels down, and the owners are read where the login
   ends in `_o`. A group inside two others is asked about once. Never shown as a smaller whole: a group
   that hides its members and one with more than 5000 (`incomplete`, exit code 4); one that does not say
-  whether it hides anybody, one whose people came as ids without a name, and one whose list of members
+  whether it hides anybody, one that Graph answers for without its name (below), one whose people came as
+  ids without a name, and one whose list of members
   came without a count or with somebody in it twice (`maybe incomplete`: not
   called complete, exit code 0); and one that Graph answers 404 for (`not found or hidden`: rule 7 of
   `AGENTS.md`, so it is not called deleted; a role of the directory gets that too). A number of people
@@ -986,9 +991,22 @@ as `$filter`.
   In a plan, "no other way in" is said about a group only of somebody whose id in the directory is known,
   which a link gives and SharePoint's list of permissions does not; without it, a group with people in it
   that does not show their name leaves the line "not known".
-  It has worked as an app on the test tenant for a security group with one inside; as a person, and for
-  a Microsoft 365 group, its owners, a hidden and a deleted group, it is Docs or Assumption
-  ([api-notes](api-notes.md#who-is-in-a-group-of-the-directory)).
+  A `visibility` of `null` says "hides nobody" only in an answer that carries the group's name, as a
+  security group's does. Graph answers 200 with the name and `visibility` both `null` to a sign-in that
+  may list the members and not read the group (Observed, one tenant, one sign-in): that group is `maybe
+  incomplete`, `directoryName` is `null` with `directoryNameSent` `false`, and the reason names
+  `GroupMember.Read.All` and `Group.Read.All`, which Microsoft documents for reading a group (Docs).
+  One rule for owners: where the members of a group are asked for, the owners of one are asked for too,
+  each group for itself, and a refusal of owners stops nothing. Microsoft documents `GroupMember.Read.All` for them
+  (Docs), and they were read without it (Observed, one tenant, one sign-in): so neither `doctor` nor
+  `directoryLookup.ownerPermission` calls a token without it lacking, and only a refusal names it.
+  What a group answered for itself, its name and what it said of hiding, stays when the list of its
+  people is then refused. A group read whole with nobody in it is `read` with 0 people, and a table says
+  "read, nobody in it"; with only members that are not people it says "read, no people in it" and how
+  many others there are.
+  It has worked as an app on the test tenant for a security group with one inside, and as a person on one
+  tenant for a Microsoft 365 group and its owners; for a hidden and a deleted group it is Docs or
+  Assumption ([api-notes](api-notes.md#who-is-in-a-group-of-the-directory)).
 - There are no typed readers for CSOM (section 14). Answers are read as JSON, field by field. One
   function reads the dates of the `-admin` host, whose months count from zero (m365#7674).
 - Never trust a count over the rows (m365#7674: `TotalUserCount` was 0 while users were returned).

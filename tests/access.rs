@@ -1828,6 +1828,18 @@ async fn who_keeps_access_is_looked_up_inside_a_group_of_the_directory() {
             json_response(200, directory_listing(&[kim()])),
             "did not say whether the group hides some of its members".to_owned(),
         ),
+        // Nor is it said by an answer that keeps the name back too: there
+        // `null` is not the `visibility` of a security group.
+        (
+            json_response(200, json!({"id": ID, "displayName": null, "visibility": null})),
+            json_response(200, directory_listing(&[kim()])),
+            format!("is not known: not everybody in \\\"{sales}\\\" is known: Microsoft Graph did not send this sign-in the group's name or whether it hides its members"),
+        ),
+        (
+            json_response(200, json!({"id": ID, "displayName": null, "visibility": null})),
+            json_response(200, directory_listing(&[])),
+            "that it named no members does not show that it has none".to_owned(),
+        ),
         // Who is hidden may be Sam.
         (
             named("HiddenMembership".into()),
