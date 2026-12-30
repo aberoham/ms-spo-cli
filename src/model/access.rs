@@ -490,11 +490,23 @@ pub struct Report {
 }
 
 impl Report {
-    /// Adds one way in for `who`, whom the login or else the id tells from
-    /// others.
+    /// Adds one way in for `who`. The login tells one from another, and so
+    /// do the id and the kind where both entries have them: a SharePoint
+    /// group can be called what a claim's login is, and is not that claim.
+    /// Without a login on both sides the id alone decides.
     pub fn add(&mut self, who: &Member, way: Way) {
+        fn agree<T: PartialEq>(one: Option<T>, other: Option<T>) -> bool {
+            match (one, other) {
+                (Some(one), Some(other)) => one == other,
+                _ => true,
+            }
+        }
         let same = |known: &Member| match (&known.login, &who.login) {
-            (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+            (Some(a), Some(b)) => {
+                a.eq_ignore_ascii_case(b)
+                    && agree(known.id, who.id)
+                    && agree(known.principal_type, who.principal_type)
+            }
             _ => known.id.is_some() && known.id == who.id,
         };
         match self.reachers.iter_mut().find(|known| same(&known.who)) {
@@ -787,6 +799,72 @@ mod tests {
             };
             assert!(!is_link(&person));
         }
+    }
+
+    /// A SharePoint group whose title is the login of "Everyone" and the
+    /// claim itself are two entries, whichever comes first. One person who
+    /// comes in two ways is still one.
+    #[test]
+    fn a_group_named_like_a_claim_and_the_claim_are_two_entries() {
+        let way = || Way {
+            via: Via::Direct,
+            group: None,
+            roles: vec!["Read".to_owned()],
+        };
+        let group = Member {
+            id: Some(7),
+            login: Some(EVERYONE.into()),
+            title: Some(EVERYONE.into()),
+            principal_type: Some(8),
+            ..Member::default()
+        };
+        let claim = Member {
+            id: Some(12),
+            login: Some("C:0(.S|True".into()),
+            title: Some("Everyone".into()),
+            principal_type: Some(4),
+            ..Member::default()
+        };
+        for order in [[&group, &claim], [&claim, &group]] {
+            let mut report = Report::default();
+            for member in order {
+                report.add(member, way());
+            }
+            // Again, by the same id and kind: one more way, not one more entry.
+            report.add(&claim, way());
+            let mut kinds: Vec<(&str, usize)> = report
+                .reachers
+                .iter()
+                .map(|one| (kind(&one.who), one.ways.len()))
+                .collect();
+            kinds.sort_unstable();
+            assert_eq!(kinds, [("SharePoint group", 1), ("everyone", 2)]);
+            let claims = report
+                .reachers
+                .iter()
+                .map(|one| one.to_json()["everyone"].is_object());
+            assert_eq!(claims.filter(|is| *is).count(), 1);
+        }
+        // The same login with the same kind, and an id on one side only.
+        let mut report = Report::default();
+        report.add(&claim, way());
+        report.add(
+            &Member {
+                id: None,
+                ..claim.clone()
+            },
+            way(),
+        );
+        assert_eq!(report.reachers.len(), 1);
+        // The same kind and login under two ids are two.
+        report.add(
+            &Member {
+                id: Some(13),
+                ..claim.clone()
+            },
+            way(),
+        );
+        assert_eq!(report.reachers.len(), 2);
     }
 
     #[test]

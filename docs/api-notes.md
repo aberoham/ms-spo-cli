@@ -444,7 +444,12 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   - A SharePoint group (principal type 8) is never taken for one of these claims, whatever its title or login name:
     whoever makes a group names it, and its login name is its title (Observed).
   - A role given to or taken from one of the four, and one of them put into or taken out of a SharePoint group, is
-    a change that everybody can feel: `--yes` needs `--expect-digest`.
+    a change that everybody can feel: `--yes` needs `--expect-digest`. So is a role given to or taken from a
+    SharePoint group that one of the four is a member of. `access grant`, `access revoke` and `access
+    restore-inheritance` read `…/sitegroups(<id>)/users` for each SharePoint group that gains or loses a role. A 403
+    there (see `OnlyAllowMembersViewMembership` above), a list that was cut, or a member without login name or kind
+    is "not known", and is approved like a claim (Derived from rule 8; that a claim can be a member of a SharePoint
+    group is Observed, in the answers of `access outside`).
   - No `access` command reads these settings: an ordinary account cannot, and an administrator's sign-in would
     send a request that the recordings do not hold. So the output says that the setting was not read, and
     `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.

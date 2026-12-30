@@ -98,7 +98,8 @@ browser. Quote it. Type a path as people see it, without `%20`.
     `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
     `admin site delete` and `admin settings set`, and by `access grant`, `access revoke`, `access restore-inheritance`,
     `group member add` and `group member remove` when the login stands for everybody ("Everyone", "Everyone except
-    external users", "All Users"). The other `admin` writes take `--yes` alone:
+    external users", "All Users"), and by the three `access` commands when a SharePoint group that gains or loses a
+    role holds such a login or its members could not be read: `results.plan.warnings` says which. The other `admin` writes take `--yes` alone:
     `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
     `remove`, `admin version-report start` and `admin version-trim cancel`. `spo` will not stop you there.
   - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the

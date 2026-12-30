@@ -1092,6 +1092,8 @@ An address after --person is looked up, and nothing is guessed: first among the 
 
 A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
+A SharePoint group that such a login is in counts the same. The members of a group that gains or loses a role are read for the plan. If they cannot be read, it is not known whether such a login is among them, and the stronger approval is asked all the same.
+
 | Option | |
 |---|---|
 | `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
@@ -1125,6 +1127,8 @@ The target must have permissions of its own. Use 'spo link revoke' for a sharing
 An address after --person has to be the one that they sign in with. For a guest, give the login name that 'spo access show' shows.
 
 A login that stands for everybody, such as "Everyone" or "Everyone except external users", is felt by everybody. Then you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
+A SharePoint group that such a login is in counts the same. The members of a group that gains or loses a role are read for the plan. If they cannot be read, it is not known whether such a login is among them, and the stronger approval is asked all the same.
 
 | Option | |
 |---|---|
@@ -1183,6 +1187,8 @@ Make a library, list, folder or file follow the permissions of what holds it aga
 What is inside it and has permissions of its own keeps them.
 
 If a login that stands for everybody, such as "Everyone" or "Everyone except external users", gains or loses a role by it, you type the address of the target to approve it, and --yes works only together with --expect-digest and the digest of the plan.
+
+A SharePoint group that such a login is in counts the same. The members of a group that gains or loses a role are read for the plan. If they cannot be read, it is not known whether such a login is among them, and the stronger approval is asked all the same.
 
 | Option | |
 |---|---|

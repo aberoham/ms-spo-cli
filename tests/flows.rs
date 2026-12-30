@@ -2333,6 +2333,106 @@ async fn the_links_of_an_office_file_in_a_library_are_whole() {
     assert_eq!(answer["results"][0]["scope"], "organization");
 }
 
+/// A SharePoint group that somebody called `c:0(.s|true`, and whose members
+/// are hidden, is listed as itself. The claim "Everyone" has the same login
+/// name and is another entry, whichever of the two SharePoint names first.
+#[tokio::test]
+async fn a_hidden_group_named_like_everyone_is_not_merged_with_the_claim() {
+    let file = format!("{SITE}/Docs/f.txt");
+    let at = "GetFileByServerRelativePath(decodedUrl='%2Fsites%2Ffinance%2FDocs%2Ff.txt')\
+              /ListItemAllFields";
+    let base = format!("{SITE}/_api/web");
+    let select = "$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,\
+                  Member%2FPrincipalType,RoleDefinitionBindings%2FId,\
+                  RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind\
+                  &$expand=Member,RoleDefinitionBindings";
+    let given = |id: u32, title: &str, kind: u32, role: &str, role_kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": "c:0(.s|true",
+                          "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": role_kind, "Name": role,
+                                           "RoleTypeKind": role_kind}]})
+    };
+    let group = given(7, "c:0(.s|true", 8, "Edit", 6);
+    let claim = given(12, "Everyone", 4, "Read", 2);
+    for order in [[&group, &claim], [&claim, &group]] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let mount = async |target: String, answer: Value| {
+            harness.json(TENANT, &target, answer).await;
+        };
+        mount(
+            format!(
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                 sites%2Ffinance%2FDocs%2Ff.txt%27"
+            ),
+            json!({"value": format!("https://{TENANT}{SITE}")}),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}/EffectiveBasePermissions"),
+            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}/RoleAssignments?{select}"),
+            json!({ "value": order }),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
+            json!({"HasUniqueRoleAssignments": true}),
+        )
+        .await;
+        harness
+            .on(
+                TENANT,
+                &format!(
+                    "{base}/sitegroups(7)/users?$select=Id,Title,Email,LoginName,PrincipalType,\
+                     IsSiteAdmin"
+                ),
+                sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+            )
+            .await;
+        mount(
+            format!(
+                "{base}/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+                 &$filter=IsSiteAdmin%20eq%20true"
+            ),
+            json!({"value": []}),
+        )
+        .await;
+        mount(
+            format!("{base}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"),
+            json!({"IsSiteAdmin": true}),
+        )
+        .await;
+        let run = harness.run(&["access", "show", &file, "--json"]).await;
+        let answer = run.expect(4).json();
+        let mut seen: Vec<(String, String, bool)> = answer["results"]["principals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| {
+                (
+                    one["type"].as_str().unwrap().to_owned(),
+                    one["roles"].to_string(),
+                    one["everyone"].is_object(),
+                )
+            })
+            .collect();
+        seen.sort();
+        let entry = |kind: &str, roles: &str, claim| (kind.to_owned(), roles.to_owned(), claim);
+        assert_eq!(
+            seen,
+            [
+                entry("SharePoint group", r#"["Edit"]"#, false),
+                entry("everyone", r#"["Read"]"#, true),
+            ],
+            "{answer:#}"
+        );
+    }
+}
+
 /// One person who has access three ways is one entry, a hidden group is a
 /// reason, and Limited Access is counted and not shown.
 #[tokio::test]

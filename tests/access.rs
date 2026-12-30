@@ -3,6 +3,7 @@
 
 mod support;
 
+use ms_spo_cli::env::ScriptedInput;
 use ms_spo_cli::model::access::{Assignment, Role};
 use ms_spo_cli::model::group::{Group, Member};
 use ms_spo_cli::token::Access;
@@ -348,9 +349,22 @@ async fn only_what_is_plain_is_given_or_taken_away() {
     assert_eq!(posts(&harness).await, [SEARCH]);
 }
 
+/// Who is in a SharePoint group, which a plan asks before the group gains or
+/// loses a role: a login that stands for everybody could be in it.
+async fn in_group(harness: &Harness, group: u32, answer: ResponseTemplate) {
+    let target = format!("{API}/sitegroups({group})/users?$select={}", Member::SELECT);
+    harness.on(TENANT, &target, answer).await;
+}
+
+fn kim() -> Value {
+    json!({"Id": 21, "Title": "Kim", "LoginName": "i:0#.f|membership|kim@contoso.example",
+           "PrincipalType": 1, "IsSiteAdmin": false})
+}
+
 #[tokio::test]
 async fn a_group_is_given_a_role() {
     let harness = ready().await;
+    in_group(&harness, 9, all(&[kim()])).await;
     let visitors = given(9, "Visitors", 8, &[READ]);
     let (before, after) = ([owners()], [owners(), visitors]);
     states(&harness, &file(), (true, &before), (true, &after)).await;
@@ -416,6 +430,7 @@ async fn restoring_inheritance_says_who_loses_and_who_gains() {
     ] {
         let harness = ready().await;
         above(&harness).await;
+        in_group(&harness, 9, all(&[kim()])).await;
         states(&harness, &file(), (true, &mine), (own_after, after)).await;
         states(&harness, &library(), (true, &holder), (true, &holder)).await;
         allow(&harness, RESTORE, done()).await;
@@ -440,6 +455,7 @@ async fn restoring_inheritance_says_who_loses_and_who_gains() {
     // What would be followed changes, or cannot be read.
     let harness = ready().await;
     above(&harness).await;
+    in_group(&harness, 9, all(&[kim()])).await;
     states(&harness, &file(), (true, &mine), (true, &mine)).await;
     harness.on(TENANT, &standing(&library()), own(true)).await;
     let target = assignments(&library());
@@ -1176,7 +1192,8 @@ async fn taking_a_role_away_says_who_keeps_access() {
 
 /// A role given to, or taken from, a login that stands for everybody is felt
 /// by everybody: `--yes` alone sends nothing, and the digest of the plan
-/// approves it. An ordinary person's role needs no digest, as before.
+/// approves it. An ordinary person's role needs no digest, as before. The
+/// prompt has a test of its own below.
 #[tokio::test]
 async fn a_role_of_everyone_needs_the_digest_of_the_plan() {
     const STAFF: &str =
@@ -1219,7 +1236,6 @@ async fn a_role_of_everyone_needs_the_digest_of_the_plan() {
                 "{warnings}"
             );
             assert_eq!(harness.written(TENANT).await, 0);
-            // A person types the address of the target, not "y".
             let digest = plan["digest"].as_str().unwrap().to_owned();
 
             let harness = start().await;
@@ -1262,6 +1278,158 @@ async fn a_role_of_everyone_needs_the_digest_of_the_plan() {
     );
     assert!(!effects.contains("given to everyone"), "{effects}");
     assert!(!plan["warnings"].to_string().contains("stands for"));
+}
+
+/// At the prompt, a person types the address of the target for such a
+/// change. "y" is not enough, and another address is not either.
+#[tokio::test]
+async fn a_role_of_everyone_is_approved_by_typing_the_address() {
+    let address = format!("https://{TENANT}{FILE}");
+    let (without, with) = ([owners()], [owners(), given(12, "c:0(.s|true", 4, &[READ])]);
+    let args = [
+        "access",
+        "revoke",
+        FILE,
+        "--person",
+        "c:0(.s|true",
+        "--role",
+        "read",
+    ];
+    let start = async || {
+        let harness = ready().await;
+        nobody_else(&harness).await;
+        states(&harness, &file(), (true, &with), (true, &without)).await;
+        harness
+    };
+    let other = format!("https://{TENANT}/sites/finance");
+    for typed in ["y", "yes", "", other.as_str(), FILE] {
+        let harness = start().await;
+        let input = std::sync::Arc::new(ScriptedInput::new(&[typed]));
+        let run = harness
+            .run_with(&args, |env, _| {
+                env.input = input;
+                env.stdin_is_terminal = true;
+                env.stderr_is_terminal = true;
+            })
+            .await
+            .expect(3);
+        let asked = format!("Type {address} to apply");
+        assert!(run.stderr().contains(&asked), "{}", run.stderr());
+        assert_eq!(harness.written(TENANT).await, 0, "{typed}");
+    }
+    let harness = start().await;
+    let request = "/roleassignments/removeroleassignment(principalid=12,roledefid=2)";
+    allow(&harness, request, done()).await;
+    let input = std::sync::Arc::new(ScriptedInput::new(&[address.as_str()]));
+    harness
+        .run_with(&args, |env, _| {
+            env.input = input;
+            env.stdin_is_terminal = true;
+            env.stderr_is_terminal = true;
+        })
+        .await
+        .expect(0);
+    assert_eq!(harness.written(TENANT).await, 1);
+}
+
+/// A SharePoint group that holds a login for everybody is the same change as
+/// the login itself: when such a group gains or loses a role, `--yes` alone
+/// sends nothing. A group whose members could not be read, or not in a form
+/// that says what they are, is not known to be without one, and is treated
+/// the same; the plan says which it was.
+#[tokio::test]
+async fn a_group_that_holds_everyone_needs_the_digest_of_the_plan() {
+    let everyone = json!({"Id": 12, "Title": "Everyone", "LoginName": "c:0(.s|true",
+                          "PrincipalType": 4, "IsSiteAdmin": false});
+    let staff = json!({"Id": 13, "Title": "Everyone except external users", "PrincipalType": 4,
+        "LoginName": "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002",
+        "IsSiteAdmin": false});
+    let holds = "(Visitors) holds a login that stands for everyone in the organisation";
+    let not_known = "(Visitors) could not be read";
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    let visitors = given(9, "Visitors", 8, &[READ]);
+    let (without, with) = ([owners()], [owners(), visitors.clone()]);
+    let mine = [owners(), sam(&[READ])];
+    for (members, says) in [
+        (all(&[kim(), everyone.clone()]), holds),
+        (all(std::slice::from_ref(&staff)), holds),
+        (refused(), not_known),
+        // Somebody whose login name or kind did not come could be anybody.
+        (all(&[kim(), json!({"Id": 30, "Title": "?"})]), not_known),
+    ] {
+        for verb in ["grant", "revoke", "gains", "loses"] {
+            let start = async || {
+                let harness = ready().await;
+                in_group(&harness, 9, members.clone()).await;
+                match verb {
+                    "grant" => {
+                        states(&harness, &file(), (true, &without), (true, &with)).await;
+                    }
+                    "revoke" => {
+                        states(&harness, &file(), (true, &with), (true, &without)).await;
+                    }
+                    // Following the library again gives the group its role
+                    // there, or takes away the one that it has here.
+                    "gains" => {
+                        above(&harness).await;
+                        states(&harness, &file(), (true, &without), (false, &with)).await;
+                        states(&harness, &library(), (true, &with), (true, &with)).await;
+                    }
+                    _ => {
+                        above(&harness).await;
+                        states(&harness, &file(), (true, &with), (false, &mine)).await;
+                        states(&harness, &library(), (true, &mine), (true, &mine)).await;
+                    }
+                }
+                if verb == "grant" || verb == "revoke" {
+                    let target = format!(
+                        "{API}/sitegroups/getbyname('Visitors')?$select={}",
+                        Group::SELECT
+                    );
+                    let group = json!({"Id": 9, "Title": "Visitors"});
+                    harness.json(TENANT, &target, group).await;
+                }
+                harness
+            };
+            let by_group = ["--group", "Visitors", "--role", "2"];
+            let (args, request) = match verb {
+                "grant" => (
+                    args("grant", &by_group),
+                    "/roleassignments/addroleassignment(principalid=9,roledefid=2)",
+                ),
+                "revoke" => (
+                    args("revoke", &by_group),
+                    "/roleassignments/removeroleassignment(principalid=9,roledefid=2)",
+                ),
+                _ => (args("restore-inheritance", &[]), RESTORE),
+            };
+            let harness = start().await;
+            let value = harness.run(&args).await.expect(3).json();
+            assert_eq!(value["error"]["code"], "DigestRequired", "{verb} {says}");
+            let plan = &value["results"]["plan"];
+            let warnings = plan["warnings"].to_string();
+            assert!(warnings.contains(says), "{verb}: {warnings}");
+            assert!(
+                warnings.contains("--yes needs --expect-digest with the digest of this plan"),
+                "{warnings}"
+            );
+            if says == not_known {
+                assert!(
+                    warnings.contains("so it is not known whether a login that stands for"),
+                    "{warnings}"
+                );
+            }
+            assert_eq!(harness.written(TENANT).await, 0);
+            let digest = plan["digest"].as_str().unwrap().to_owned();
+
+            let harness = start().await;
+            allow(&harness, request, done()).await;
+            let approved = [&args[..], &["--expect-digest", &digest]].concat();
+            let value = harness.run(&approved).await.expect(0).json();
+            assert_eq!(value["results"]["check"], "verified", "{verb} {says}");
+            assert_eq!(harness.written(TENANT).await, 1);
+        }
+    }
 }
 
 /// Taking a role from "Everyone", or from the older claim, says in the plan

@@ -31,6 +31,13 @@
   login now end with exit 3 and `DigestRequired`, and send nothing, unless `--expect-digest` names the plan. At the
   prompt you type the address of the target, or of the site for a group. A script that did this with `--yes` has to
   pass the digest of the `--dry-run` plan.
+- **The same holds for a SharePoint group that such a login is in.** `access grant` and `access revoke` with
+  `--group`, and `access restore-inheritance` when a SharePoint group gains or loses a role by it, now read the
+  members of that group for the plan, with one more request for each group. If "Everyone" or another of these logins
+  is a member, or if the members could not be read whole, the plan says so in `warnings` and `--yes` alone ends with
+  exit 3 and `DigestRequired`.
+- `access show` no longer makes one entry of a SharePoint group and a claim that have the same login name. They are
+  told apart by id and kind as well.
 
 - `access mine`, `site get` and `doctor --site` say why `everyKnownPermission` is `false`: `permissions.missing` names
   the permissions that `spo` knows and the mask lacks, and `permissions.unnamed` has the numbers of the kinds that the

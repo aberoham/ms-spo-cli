@@ -27,6 +27,12 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
   loses a role by it, and `group member add` and `remove` for such a login: you type the address of the target, or of
   the site for a group, and `--yes` alone is refused with `DigestRequired` and sends nothing. A SharePoint group that
   somebody called "Everyone" is a group like any other.
+- **And a SharePoint group that such a login is in.** When a SharePoint group gains or loses a role by `access grant`,
+  `access revoke` or `access restore-inheritance`, the plan reads who is in it (`…/sitegroups(<id>)/users`, one more
+  request for each such group). If one of these logins is a member, the change is treated as if the login had been
+  named. If the members could not be read, were cut short, or one came without a login name or a kind, the plan says
+  that it is not known, and the stronger approval is asked all the same: what could not be read is not "nobody".
+  A group in a Microsoft 365 or security group is not looked into: those are not SharePoint groups.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
   revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
   that is not clearly accepted.

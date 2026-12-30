@@ -450,15 +450,18 @@ also needs
 Give a person or SharePoint group a role, through SharePoint REST.
 A target that follows the permissions of what holds it is refused; inheritance is never broken as a side effect.
 A role for a login that stands for everybody needs the digest of the plan, or the address of the target typed.
+So does a role for a SharePoint group that holds such a login, or whose members could not be read.
 .It Cm access revoke Ar target Fl Fl person Ar person | Fl Fl group Ar group Oo Fl Fl role Ar role Oc
 Take away a role that was given directly on the target, through SharePoint REST.
 For a person, the plan says whether they keep access in another way, as far as that can be seen.
 A role for a login that stands for everybody needs the digest of the plan, or the address of the target typed.
+So does a role for a SharePoint group that holds such a login, or whose members could not be read.
 .It Cm access break\-inheritance Ar target
 Give a library, list, folder or file permissions of its own, which start as a copy of those it follows.
 .It Cm access restore\-inheritance Ar target
 Make a library, list, folder or file follow the permissions of what holds it again; its own are lost, and the plan lists who loses and who gains access.
 If a login that stands for everybody gains or loses a role by it, approval needs the digest of the plan, or the address of the target typed.
+So it is when a SharePoint group does that holds such a login, or whose members could not be read.
 .It Cm group member add Ar site Ar group Ar person
 Add a person or group to a SharePoint group through SharePoint REST.
 The person is named by an address or by a login name.
