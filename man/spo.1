@@ -868,6 +868,29 @@ A new row whose id SharePoint did not give cannot be read back; look with
 .Cm item list
 before repeating the command.
 .Pp
+A removal is
+.Cm verified
+only when the one thing that was removed was asked for and found gone.
+After
+.Cm group member remove ,
+.Cm access revoke ,
+.Cm admin site admin remove
+and
+.Cm admin app\-grant remove ,
+.Nm
+asks for the one member, principal, person or permission.
+The lists of them have no total, so what such a list lacks is not taken for gone.
+If that question is refused or does not tell, the result is
+.Cm unverified
+and the exit code 4;
+.Li results.result.removal
+in
+.Fl Fl json
+shows what came.
+After
+.Cm admin site admin remove
+the site itself is asked, which does not answer an account that may not open it.
+.Pp
 Writes pin the entity tag (ETag) observed during preflight and never send
 .Li If\-Match: * .
 Where the service offers no ETag,

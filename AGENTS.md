@@ -101,7 +101,8 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 - `tests/recordings.rs` plays back what SharePoint really answered. When a change alters what `spo` prints, run
   `SPO_UPDATE_RECORDINGS=output cargo test --test recordings` and read the difference. When `spo` asks for less than
   before, and should, use `=requests`: it also drops what is no longer asked for. When `spo` sends something else,
-  record again: [tests/live/README.md](tests/live/README.md).
+  record again: [tests/live/README.md](tests/live/README.md). `AWAITED` in `tests/recordings.rs` lists the steps that ask a
+  question which was not recorded yet. Never write an answer for one by hand.
 - Tests never use the real credential store.
 - `docs/command-reference.md` and the table in `docs/auth.md` are generated. After changing a command,
   run `SPO_UPDATE_DOCS=1 cargo test --test documents`.

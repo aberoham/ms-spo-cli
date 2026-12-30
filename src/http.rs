@@ -290,6 +290,12 @@ impl Listing {
         !self.counted && self.stopped.is_none() && !self.limited
     }
 
+    /// Whether it came whole and the server's own count agrees with what
+    /// came. Only then does it show that something is not in it.
+    pub fn has_total(&self) -> bool {
+        self.counted && self.stopped.is_none() && !self.limited
+    }
+
     /// How many different rows of a list it holds.
     pub fn distinct_rows(&self) -> usize {
         let ids: HashSet<String> = self

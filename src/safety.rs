@@ -799,6 +799,172 @@ impl Check {
     }
 }
 
+/// What asking for the one thing that a request took away showed
+/// (`docs/safety.md`, "What `verified` means after a removal").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asked {
+    /// The service said that it has no such thing: HTTP 404, with this code.
+    Gone { code: String },
+    /// It answered, and what was taken away is not there: somebody who is no
+    /// administrator any more, or what a principal was given without the role.
+    Without,
+    /// It is still there.
+    There,
+    /// The question did not tell: why, and the status and the code of a
+    /// refusal.
+    Unknown {
+        why: String,
+        status: Option<u16>,
+        code: Option<String>,
+    },
+}
+
+impl Asked {
+    /// What a refusal of the question says. Only a 404 says that the thing is
+    /// gone, and only by its codes, never by its words. Whoever asks has just
+    /// read what held the thing, so the 404 is not about that.
+    pub fn refused(error: &SpoError) -> Self {
+        use crate::error::ErrorKind::{NotFoundOrHidden, PersonNotFound};
+        match error.api() {
+            Some(refusal)
+                if refusal.status == 404
+                    && matches!(refusal.kind, NotFoundOrHidden | PersonNotFound) =>
+            {
+                Self::Gone {
+                    code: refusal.code.clone(),
+                }
+            }
+            refusal => Self::unknown(error, refusal.map(|refusal| refusal.status)),
+        }
+    }
+
+    /// A question that failed, where a 404 would not be about the thing.
+    pub fn failed(error: &SpoError) -> Self {
+        Self::unknown(error, error.api().map(|refusal| refusal.status))
+    }
+
+    fn unknown(error: &SpoError, status: Option<u16>) -> Self {
+        Self::Unknown {
+            why: error.to_string(),
+            status,
+            code: error.api().map(|refusal| refusal.code.clone()),
+        }
+    }
+
+    /// An answer that was not understood.
+    pub fn unclear(why: &str) -> Self {
+        Self::Unknown {
+            why: why.to_owned(),
+            status: None,
+            code: None,
+        }
+    }
+}
+
+/// How a removal is told from what was read after it, once the list that
+/// was read no longer has the thing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Removal {
+    pub asked: Asked,
+    /// Whether that list came whole, with the service's own total.
+    pub counted: bool,
+}
+
+/// The words of one command for `Removal::check`.
+pub struct RemovalWords<'a> {
+    /// "the member".
+    pub it: &'a str,
+    /// What the list shows: "the members that SharePoint listed no longer
+    /// include them".
+    pub list_lacks: &'a str,
+    /// "they are not in the group".
+    pub gone: &'a str,
+    /// "they are still in the group".
+    pub there: &'a str,
+}
+
+impl Removal {
+    /// What shows that the thing is gone: the question about it alone, or a
+    /// list with a total. `None` if nothing does.
+    pub fn proof(&self) -> Option<&'static str> {
+        match &self.asked {
+            Asked::Gone { .. } | Asked::Without => Some("asked"),
+            Asked::There => None,
+            Asked::Unknown { .. } => self.counted.then_some("total"),
+        }
+    }
+
+    /// `sent` says how the request was taken, and `accepted` whether that
+    /// was clear. A list without a total proves nothing by what it lacks
+    /// (rule 8), so without a proof the removal is `unverified`.
+    pub fn check(&self, sent: &str, accepted: bool, words: &RemovalWords<'_>) -> Check {
+        let RemovalWords {
+            it,
+            list_lacks,
+            gone,
+            there,
+        } = words;
+        match (&self.asked, accepted) {
+            (Asked::There, true) => {
+                Check::Different(format!("{sent}, but asked about {it} alone, {there}"))
+            }
+            (Asked::There, false) => Check::Unverified(format!(
+                "{sent}, and asked about {it} alone, {there}. Look again before you repeat the \
+                 command"
+            )),
+            (Asked::Unknown { why, .. }, _) if !self.counted => Check::Unverified(format!(
+                "{sent}, and {list_lacks}. That list came without a total, so it does not show \
+                 that {gone}, and the question about {it} alone did not tell: {why}"
+            )),
+            (_, true) => Check::Verified,
+            (_, false) => Check::Unverified(format!(
+                "{sent}. Now {gone}. This request may have done it, or someone else"
+            )),
+        }
+    }
+
+    /// A line for `--verbose`: which answer the question about `it` alone
+    /// got, and whether the list had a total.
+    pub fn told(&self, it: &str) -> String {
+        let answer = match &self.asked {
+            Asked::Gone { code } => format!("HTTP 404 (code: {code}), so it is gone"),
+            Asked::Without => "it is there, without what was taken away".to_owned(),
+            Asked::There => "it is still there".to_owned(),
+            Asked::Unknown {
+                status: Some(status),
+                code,
+                ..
+            } => format!(
+                "HTTP {status} (code: {}), which does not tell",
+                code.as_deref().unwrap_or_default()
+            ),
+            Asked::Unknown { .. } => "an answer that does not tell".to_owned(),
+        };
+        format!(
+            "asked about {it} alone: {answer}. The list that no longer has it came {} a total",
+            if self.counted { "with" } else { "without" }
+        )
+    }
+
+    /// For `--json`: what the question about the one thing showed, with the
+    /// status and code where it was refused, and what the report rests on.
+    pub fn to_json(&self) -> Value {
+        let (asked, status, code) = match &self.asked {
+            Asked::Gone { code } => ("notFound", Some(404), Some(code.clone())),
+            Asked::Without => ("without", None, None),
+            Asked::There => ("there", None, None),
+            Asked::Unknown { status, code, .. } => ("unknown", *status, code.clone()),
+        };
+        json!({
+            "asked": asked,
+            "status": status,
+            "code": code,
+            "listHadTotal": self.counted,
+            "proof": self.proof(),
+        })
+    }
+}
+
 /// Prints what became of a write. Anything but `Verified` and
 /// `Rewritten` exits 4 (R-20).
 /// `applied` is `null` in JSON when it is not known.

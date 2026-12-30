@@ -13424,19 +13424,21 @@
     "target": "/sites/spo-live/_api/web/sitegroups(5)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the members that SharePoint listed no longer include them. That list came without a total, so it does not show that they are not in the group, and the question about the member alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:16 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
@@ -13473,6 +13475,13 @@
       "siteAdmin": false,
       "title": "Sam Green",
       "type": "user"
+     },
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
      }
     }
    }
@@ -13836,7 +13845,7 @@
       ]
      },
      "command": "admin app-grant add",
-     "digest": "3f1bd01e8945027417f7ab65ce184b8b0907eaad0447f606b2adbc9b1b156abc",
+     "digest": "0d2f806a076858f25d73c5a93f665275252a54124b7c9b5c6b97efa4401271ef",
      "effects": [
       "Gives the app \"Another\" (00000000-0000-4000-8000-0000000000cb) the role read on https://contoso.sharepoint.com/sites/spo-live",
       "The app can then use everything in the site in that way, without a person",
@@ -13846,11 +13855,13 @@
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions",
      "preflight": [
-      "Microsoft Graph listed 1 apps with a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"c470a82a88fbf4e396e2451e9931b7e41ee1d12fcd241fbfc633f00b54b0885e\"",
-     "warnings": []
+     "version": "\"93e9c8e99ae7a2d9ec0ca7c12740cad743f4b9a8a3780389fe05f436e9cb67a8\"",
+     "warnings": [
+      "Microsoft Graph gave no total for the apps that it listed, so a role that this app has on the site already may have been left out. If one was, the app will have two"
+     ]
     },
     "result": {
      "after": [
@@ -14072,24 +14083,26 @@
     "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "Microsoft Graph accepted the request, and the apps that Microsoft Graph listed no longer include it. That list came without a total, so it does not show that the app has no role on the site, and the question about the role alone did not tell: graph.microsoft.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:16 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "admin app-grant remove",
-     "digest": "3e517d75ad2a9b3d58cae2c4f23dbc1b17e4c4af5c30b1b65af786c9f93954f1",
+     "digest": "af8cc49e3e1da7aa478469d3b48339e19f51867bae737162fad7f384f0632115",
      "effects": [
       "Takes away what the app \"Another\" (00000000-0000-4000-8000-0000000000cb), with the role read has on https://contoso.sharepoint.com/sites/spo-live",
       "It keeps what other permissions give it",
@@ -14099,10 +14112,10 @@
      "method": "DELETE",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "Microsoft Graph listed 2 apps with a role on the site"
+      "Microsoft Graph listed 2 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"5993e8eb56828526fed4ce2ffaa3b9a221c4c76e8c1c0b4d6cf0f045f07472e6\"",
+     "version": "\"9bae20807e78a52ea89f30841b428a1f6ee9861da04a6f31ee8f85bc1a3ae33e\"",
      "warnings": []
     },
     "result": {
@@ -14117,7 +14130,14 @@
         "read"
        ]
       }
-     ]
+     ],
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     }
     }
    }
   }

@@ -793,6 +793,13 @@ mod groups {
         let after = if appeared { &without[..] } else { &with[..] };
         let seen = answer.log.clone();
         let harness = ready(&with, after, &seen).await;
+        // Whoever is no longer listed is asked for alone, after the write.
+        let one = format!(
+            "{BASE}/sitegroups(5)/users/getbyid(11)?$select={}",
+            Member::SELECT
+        );
+        let gone = sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException");
+        then(&harness, TENANT, &one, (ok(sam()), gone), &seen).await;
         let target = format!("{BASE}/sitegroups(5)/users/removebyid(11)");
         harness
             .on_change("POST", TENANT, &target, None, answer)
@@ -969,6 +976,16 @@ mod access {
         let harness = ready().await;
         let seen = answer.log.clone();
         states(&harness, &file(), (true, &with), (true, after), &seen).await;
+        // What Sam was given is asked for alone, after the write, once the
+        // list no longer has the role.
+        let select = Assignment::SELECT.replace('/', "%2F");
+        let one = format!(
+            "{}/RoleAssignments/getbyprincipalid(11)?$select={select}\
+             &$expand=Member,RoleDefinitionBindings",
+            file()
+        );
+        let gone = sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException");
+        then(&harness, TENANT, &one, (ok(sam(&[READ])), gone), &seen).await;
         let request = "/roleassignments/removeroleassignment(principalid=11,roledefid=2)";
         change(harness, "revoke", TO_SAM, request, answer, seen).await
     }
@@ -1153,7 +1170,22 @@ mod admin {
         let both = [alex(), SAM.to_owned()];
         let both: Vec<&str> = both.iter().map(String::as_str).collect();
         let after = if appeared { &both[..1] } else { &both[..] };
-        site_admin("remove", &both, after, answer).await
+        let seen = answer.log.clone();
+        let case = site_admin("remove", &both, after, answer).await;
+        // Once the administration no longer lists Sam, the site is asked
+        // about them, after the write.
+        let who = SAM
+            .replace('#', "%23")
+            .replace(':', "%3A")
+            .replace('|', "%7C")
+            .replace('@', "%40");
+        let one = format!(
+            "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,\
+             IsSiteAdmin&$filter=LoginName%20eq%20%27{who}%27"
+        );
+        let sam = |is: bool| all(&[json!({"Id": 18, "LoginName": SAM, "IsSiteAdmin": is})]);
+        then(&case.harness, TENANT, &one, (sam(true), sam(false)), &seen).await;
+        case
     }
 
     fn no_site() -> ResponseTemplate {
@@ -1258,6 +1290,10 @@ mod admin {
         let known = all(&[entry(6, &alex), entry(18, SAM)]);
         harness.on(TENANT, &users, known).await;
         let change = format!("{SITE}/_api/web/siteusers/getbyid(18)");
+        // The entry that was changed is asked for alone, after the write.
+        let one = format!("{change}?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin");
+        let now = |is: bool| ok(json!({"Id": 18, "LoginName": SAM, "IsSiteAdmin": is}));
+        then(&harness, TENANT, &one, (now(true), now(false)), &seen).await;
         let body = Sent::Json(json!({"IsSiteAdmin": false}));
         on_other_write(&harness, "PATCH", TENANT, &change, body, answer).await;
         let who = "sam@contoso.example";
@@ -1307,6 +1343,10 @@ mod admin {
         let seen = answer.log.clone();
         let harness = apps(&[grant()], &after, &seen).await;
         let target = format!("{GRANTS}/P1");
+        // The permission is asked for by its id, after the write, once the
+        // list no longer has it.
+        let gone = graph_error(404, "itemNotFound");
+        then(&harness, GRAPH, &target, (ok(grant()), gone), &seen).await;
         harness
             .on_change("DELETE", GRAPH, &target, None, answer)
             .await;

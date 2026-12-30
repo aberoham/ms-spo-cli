@@ -50,6 +50,10 @@ pub enum Security {
     Assignments,
     /// The nearest thing above it, or itself, that has its own permissions.
     DefinedAt,
+    /// What the principal with this id was given, asked for alone (Docs, for
+    /// a web: `roleassignments/getbyprincipalid`). It shows whether a role
+    /// that was taken away is gone, which a list without a total cannot.
+    AssignmentOf(u32),
 }
 
 /// What to change about the permissions of a `Securable`.
@@ -202,6 +206,12 @@ pub enum ReadRoute {
     AppGrants {
         site: String,
     },
+    /// One of those roles, by the id of the permission (Docs). It shows
+    /// whether a role that was taken away is gone.
+    AppGrant {
+        site: String,
+        id: String,
+    },
     /// Who was given access to an item, sharing links included.
     ItemPermissions {
         drive: String,
@@ -298,6 +308,12 @@ pub enum ReadRoute {
     },
     /// Everybody whom a site collection knows, groups included.
     SiteUsers(Place),
+    /// One of them, by the number that the site gave them (Observed: it
+    /// says whether they are an administrator of the site).
+    SiteUser {
+        web: Place,
+        id: u32,
+    },
     /// The roles that can be given in a web.
     Roles(Place),
     /// The SharePoint groups of a site collection.
@@ -309,6 +325,13 @@ pub enum ReadRoute {
     Members {
         web: Place,
         group: u32,
+    },
+    /// One member of a group, by the number that the site gave them (Docs).
+    /// It shows whether somebody who was removed is gone.
+    Member {
+        web: Place,
+        group: u32,
+        member: u32,
     },
 }
 
@@ -331,6 +354,7 @@ impl ReadRoute {
             | Self::Children { .. }
             | Self::Versions { .. }
             | Self::AppGrants { .. }
+            | Self::AppGrant { .. }
             | Self::ItemPermissions { .. }
             | Self::ItemPermission { .. }
             | Self::Content { .. }
@@ -359,6 +383,8 @@ impl ReadRoute {
             | Self::Row { web, .. }
             | Self::Group { web, .. }
             | Self::Members { web, .. }
+            | Self::Member { web, .. }
+            | Self::SiteUser { web, .. }
             | Self::RecycleBinEntry { web, .. } => web.resource,
         }
     }
@@ -413,6 +439,10 @@ impl ReadRoute {
             Self::Children { drive, item: i } => item(drive, i, "children")?,
             Self::Versions { drive, item: i } => item(drive, i, "versions")?,
             Self::AppGrants { site } => format!("v1.0/sites/{}/permissions", id(site)?),
+            Self::AppGrant {
+                site,
+                id: permission,
+            } => format!("v1.0/sites/{}/permissions/{}", id(site)?, id(permission)?),
             Self::ItemPermissions { drive, item: i } => item(drive, i, "permissions")?,
             Self::ItemPermission {
                 drive,
@@ -449,10 +479,15 @@ impl ReadRoute {
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
             Self::RecycleBinEntry { web, whole, id } => api(web, &bin_entry(*whole, *id)),
             Self::SiteUsers(place) => api(place, "web/siteusers"),
+            Self::SiteUser { web, id } => api(web, &format!("web/siteusers/getbyid({id})")),
             Self::Roles(place) => api(place, "web/roledefinitions"),
             Self::Groups(place) => api(place, "web/sitegroups"),
             Self::Group { web, group } => api(web, &format!("web/{}", group.segment())),
             Self::Members { web, group } => api(web, &format!("web/sitegroups({group})/users")),
+            Self::Member { web, group, member } => api(
+                web,
+                &format!("web/sitegroups({group})/users/getbyid({member})"),
+            ),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
             Self::MyPermissions { web, on, path } => api(
                 web,
@@ -471,6 +506,10 @@ impl ReadRoute {
                     Security::DefinedAt => {
                         api(web, &format!("{object}/FirstUniqueAncestorSecurableObject"))
                     }
+                    Security::AssignmentOf(principal) => api(
+                        web,
+                        &format!("{object}/RoleAssignments/getbyprincipalid({principal})"),
+                    ),
                 }
             }
         })

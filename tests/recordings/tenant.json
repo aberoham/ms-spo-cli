@@ -2667,23 +2667,25 @@
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:14 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin remove",
-     "digest": "e19891e145bbef6edae79ff91030543184c65d0a1240cc032b49d7a17688d528",
+     "digest": "e83a0066e8029f137db7cc48a6423a12b50ae27e4bb1319a50753e8ec9790831",
      "effects": [
       "Takes i:0#.f|membership|kim.akers@contoso.example away from the administrators of https://contoso.sharepoint.com/sites/spo-live-made",
       "They keep the access that they have in any other way",
@@ -2697,7 +2699,7 @@
       "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"c4f7e3475daed3ed3b492299a84e4436e6ec3a7dceb549c469debe8b39ea35af\"",
+     "version": "\"e10a7a982c09bea9d98a4a24ba9936fd1302c284e637f38559573bd64297c38d\"",
      "warnings": []
     },
     "result": {
@@ -2705,6 +2707,13 @@
       "i:0#.f|membership|alex.wilber@contoso.example"
      ],
      "loginName": "i:0#.f|membership|kim.akers@contoso.example",
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "signedInAccount": false,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
     }
@@ -3184,7 +3193,7 @@
       ]
      },
      "command": "admin app-grant add",
-     "digest": "a3f6dfeeb7ed13bd723f05351b4f7a9b1d3b4b6ff0e0a1d926cf4ad1851e6170",
+     "digest": "8c4521d47d3ab1207c1de2e59dfd9b801c5174518ac08d392698fd39c2d1ed70",
      "effects": [
       "Gives the app \"Made for a test\" (00000000-0000-4000-8000-00000000001f) the role read on https://contoso.sharepoint.com/sites/spo-live-made",
       "The app can then use everything in the site in that way, without a person",
@@ -3194,11 +3203,13 @@
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions",
      "preflight": [
-      "Microsoft Graph listed 0 apps with a role on the site"
+      "Microsoft Graph listed 0 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"",
-     "warnings": []
+     "version": "\"f71e2d20d99e8d96b02d8bd96d928f7c7f2a182b6501b8cd873a254edfa5b726\"",
+     "warnings": [
+      "Microsoft Graph gave no total for the apps that it listed, so a role that this app has on the site already may have been left out. If one was, the app will have two"
+     ]
     },
     "result": {
      "after": [
@@ -3540,23 +3551,25 @@
     "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "Microsoft Graph accepted the request, and the apps that Microsoft Graph listed no longer include it. That list came without a total, so it does not show that the app has no role on the site, and the question about the role alone did not tell: graph.microsoft.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:15 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "admin app-grant remove",
-     "digest": "a54926fd7fe8ead0aed11aa6045757ca8da28d8336c68e8f91125d804a9d84e5",
+     "digest": "262a16ea00643f46f476fb71bc2539f0f2f05fdc81ae03c115b01fff8385af30",
      "effects": [
       "Takes away what the app \"Made for a test\" (00000000-0000-4000-8000-00000000001f), with the role read has on https://contoso.sharepoint.com/sites/spo-live-made",
       "It keeps what other permissions give it",
@@ -3566,10 +3579,10 @@
      "method": "DELETE",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWZAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "Microsoft Graph listed 1 apps with a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"f4ed6ffccd95523e6d30850fcc545b5e5d06fb55acd829a163e393a37e529818\"",
+     "version": "\"d4f140ffe1db0ef27de065c88a5d0aa07def9da8c40bd153226cf2f9aa29d28f\"",
      "warnings": []
     },
     "result": {
@@ -3584,7 +3597,14 @@
         "read"
        ]
       }
-     ]
+     ],
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     }
     }
    }
   }

@@ -27,7 +27,9 @@ use crate::model::permission::PermissionMask;
 use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::Place;
 use crate::routes::{GroupRef, Securable, SecurityChange, WriteRoute};
-use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::safety::{
+    self, Approval, Asked, Check, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+};
 use crate::surface::rest;
 use crate::token::Access;
 
@@ -339,6 +341,51 @@ impl Found {
             given,
             no_total,
         })
+    }
+
+    /// What `principal` was given here, asked for alone, says about `role`.
+    /// With none of their roles left there is nothing to send, and only a
+    /// 404 says so. With others left, the answer has them and not this one.
+    async fn asked_alone(
+        &self,
+        env: &mut Env,
+        session: &Session,
+        principal: u32,
+        role: i64,
+    ) -> Asked {
+        let transport = &session.transport;
+        let path = &self.place.path;
+        let alone = rest::assignment_of(
+            transport,
+            &self.web,
+            self.on,
+            path,
+            principal,
+            &mut env.stderr,
+        )
+        .await;
+        let value = match alone {
+            Ok(value) => value,
+            Err(error) => return Asked::refused(&error),
+        };
+        let about = value.get("PrincipalId").and_then(Value::as_u64) == Some(u64::from(principal));
+        let roles = value
+            .get("RoleDefinitionBindings")
+            .and_then(Value::as_array)
+            .filter(|_| about && !crate::http::cut_inside(&value))
+            .and_then(|roles| {
+                let ids = roles
+                    .iter()
+                    .map(|one| one.get("Id").and_then(Value::as_i64));
+                ids.collect::<Option<Vec<i64>>>()
+            });
+        match roles {
+            Some(roles) if roles.contains(&role) => Asked::There,
+            Some(_) => Asked::Without,
+            None => Asked::unclear(
+                "SharePoint's answer was not plainly what that one person or group was given",
+            ),
+        }
     }
 
     async fn again(&self, env: &mut Env, session: &Session) -> Result<Self> {
@@ -1232,7 +1279,29 @@ impl Ready {
             Progress::Sent(sent) => sent,
         };
         let after = found.again(env, session).await;
-        let check = compare(&sent.answer, &after, found.id, &draft.goal);
+        // A role that was taken away and is not in the list is asked for
+        // with its principal alone: the list has no total, so it does not
+        // show that the role is gone.
+        let removal = match (draft.change, &after) {
+            (SecurityChange::Revoke { principal, role }, Ok(now))
+                if now.id == found.id && draft.goal.missed(now).is_none() =>
+            {
+                let asked = now.asked_alone(env, session, principal, role).await;
+                let counted = !now.no_total;
+                let removal = Removal { asked, counted };
+                let line = removal.told("what they were given there");
+                session.transport.note(&mut env.stderr, &line);
+                Some(removal)
+            }
+            _ => None,
+        };
+        let check = compare(
+            &sent.answer,
+            &after,
+            found.id,
+            &draft.goal,
+            removal.as_ref(),
+        );
         let fields = vec![
             ("Target", address.clone()),
             (
@@ -1245,13 +1314,27 @@ impl Ready {
                 .to_owned(),
             ),
         ];
-        let result = after.ok().map(|after| after.to_json(&address));
+        let result = after.ok().map(|after| {
+            let mut result = after.to_json(&address);
+            if let Some(removal) = &removal {
+                result["removal"] = removal.to_json();
+            }
+            result
+        });
         safety::report(env, options, sent, &check, result, fields)
     }
 }
 
-/// What the permissions after the request say about it.
-fn compare(answer: &WriteAnswer, after: &Result<Found>, id: Uuid, goal: &Goal) -> Check {
+/// What the permissions after the request say about it. `removal` is what
+/// the question about the one principal showed, for a role that was taken
+/// away and that the list no longer has.
+fn compare(
+    answer: &WriteAnswer,
+    after: &Result<Found>,
+    id: Uuid,
+    goal: &Goal,
+    removal: Option<&Removal>,
+) -> Check {
     let sent = match answer {
         WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
@@ -1267,6 +1350,15 @@ fn compare(answer: &WriteAnswer, after: &Result<Found>, id: Uuid, goal: &Goal) -
     };
     if after.id != id {
         return Check::Unverified(format!("{sent}, but something else is at that path now"));
+    }
+    if let (None, Some(removal)) = (goal.missed(after), removal) {
+        let words = RemovalWords {
+            it: "what they were given there",
+            list_lacks: "what SharePoint listed there no longer has the role for them",
+            gone: "they do not have the role there",
+            there: "they still have the role",
+        };
+        return removal.check(&sent, accepted, &words);
     }
     match (accepted, goal.missed(after)) {
         (true, None) => Check::Verified,

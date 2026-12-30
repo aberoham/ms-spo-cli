@@ -269,15 +269,41 @@ throttling limits** that your other tools share.
 
 For `link revoke`, `spo` asks for the one link by its id, and only a 404 counts as gone.
 
-For four other commands it does not yet. `group member remove`, `access revoke`, `admin site admin remove` and
-`admin app-grant remove` say `verified` when two things hold: the service accepted the request, and the member, role,
-administrator or grant is not in the list that `spo` reads afterwards. SharePoint and Microsoft Graph give no total for
-those lists, so a list that ended is not known to be whole. `verified` there means "accepted, and not listed any more",
-not "asked for and found gone". In the same way `admin app-grant add` looks for an earlier grant of the app in a list
-without a total before it sends a new one.
+Four other commands do the same. The lists that they read afterwards have no total: SharePoint and Microsoft Graph
+send them to an end and do not say how many entries there are, so what such a list lacks is not known to be gone. After a
+removal that the list no longer shows, `spo` asks for the one thing that was removed:
 
-A read by id for each of them is planned before 1.0 (`docs/SPEC.md`, section 14). Until then, look with
-`group members`, `access show`, `admin site admins` or `admin app-grant list` when it matters.
+| Command | What it asks for | It is gone when |
+|---|---|---|
+| `group member remove` | the member, by their number in the group | the answer is a 404 |
+| `access revoke` | what the person or group was given there, alone | the answer is a 404, or has their other roles and not this one |
+| `admin app-grant remove` | the permission, by its id | the answer is a 404 |
+| `admin site admin remove --gone` | the entry of the site that was changed | it says that they are no administrator, or the answer is a 404 |
+| `admin site admin remove` | whoever has the login name among the people of the site | the site shows them, and says that they are no administrator |
+
+The result is `verified` only then, or when the list did come with a total that agrees with it. If the one thing is
+still there, the result is `different`. If the question is refused, fails or is answered in a way that `spo` does not
+know, the result is `unverified` and the exit code 4: the request was accepted, and nothing shows that it worked. The
+reason says so, and names the status and the code that came. Look with `group members`, `access show`,
+`admin site admins` or `admin app-grant list`, and do not repeat the command before you have.
+
+`--json` has `removal` in `results.result`: `asked` is `notFound`, `without`, `there` or `unknown`; `status` and `code`
+are those of a refusal; `listHadTotal` says whether the list had a total; and `proof` is `asked`, `total` or `null`.
+`--verbose` has the same in one line.
+
+Two things to know:
+
+- **`admin site admin remove` asks the site itself**, on the tenant's host, because the administration has no address for
+  one administrator. A site does not answer somebody who may not open it. So when a tenant administrator takes
+  themselves away with `--me`, or takes somebody away from a site that they cannot open, the result is `unverified`,
+  although the administration no longer lists the person. An app with full control of every site gets an answer.
+- **What SharePoint and Graph answer about something that is not there has not been seen yet** for these four
+  questions (`docs/api-notes.md`). `spo` takes only a 404 for "gone", by its codes and never by its words. If a tenant
+  answers otherwise, the result is `unverified`, and `code` shows what came.
+
+`admin app-grant add` looks for an earlier role of the app in the same list without a total, and Graph documents no way
+to ask for the roles of one app. Its plan warns that a role may have been left out, and that the app would then have
+two.
 
 `access restore-inheritance` takes away every permission that the target has of its own, whether SharePoint listed it
 or not. Its plan lists who loses and who gains. Without a total it says "nobody who was listed", not "nobody", and

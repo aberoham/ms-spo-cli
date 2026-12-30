@@ -70,6 +70,21 @@ fn assignments(at: &str) -> String {
     format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
 }
 
+/// What one principal was given at `at`, asked for alone.
+fn alone(at: &str, principal: u32) -> String {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    format!(
+        "{at}/RoleAssignments/getbyprincipalid({principal})?$select={select}\
+         &$expand=Member,RoleDefinitionBindings"
+    )
+}
+
+/// What SharePoint answers about a principal that was given nothing there
+/// (Assumption: a 404; the code is its general one).
+fn nothing_given() -> ResponseTemplate {
+    sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException")
+}
+
 fn own(own: bool) -> ResponseTemplate {
     let id = "00000000-0000-4000-8000-000000000007";
     json_response(
@@ -233,6 +248,12 @@ async fn a_role_is_given_and_taken_away_once() {
             let harness = ready().await;
             nobody_else(&harness).await;
             states(&harness, &file(), (true, before), (own_after, after)).await;
+            // Asked only after a revoke that the list no longer shows.
+            if verb == "revoke" && own_after && after == &without[..] {
+                harness
+                    .on(TENANT, &alone(&file(), 11), nothing_given())
+                    .await;
+            }
             allow(&harness, request, answer).await;
             let value = harness.run(&args(verb, TO_SAM)).await.expect(exit).json();
             assert_eq!(value["results"]["check"], check);
@@ -243,6 +264,123 @@ async fn a_role_is_given_and_taken_away_once() {
             assert!(plan["effects"].to_string().contains("sam@contoso.example"));
             assert_eq!(harness.written(TENANT).await, 1);
         }
+    }
+}
+
+/// A role that was taken away is verified by asking for what its principal
+/// was given, alone. The list of who was given what has no total, so a role
+/// that it lacks is not known to be gone (rules 1 and 8). Only a 404 says
+/// that nothing is given to them any more; with other roles left, the answer
+/// has them and not this one.
+#[tokio::test]
+async fn a_role_that_was_taken_away_is_asked_for_alone() {
+    let before = [owners(), sam(&[READ, EDIT])];
+    let after = [owners(), sam(&[EDIT])];
+    let listed = || all(&after);
+    let counted = || json_response(200, json!({"odata.count": "2", "value": after}));
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    let mut cut = sam(&[EDIT]);
+    // The name of the roles, and after it the sign that more of them follow.
+    let more = ["RoleDefinitionBindings", "odata.nextLink"].join("@");
+    cut[more.as_str()] = "https://contoso.sharepoint.com/more".into();
+    for (list, asked, exit, check, removal) in [
+        (
+            listed(),
+            nothing_given(),
+            0,
+            "verified",
+            json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
+                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+        ),
+        (
+            listed(),
+            json_response(200, sam(&[EDIT, LIMITED])),
+            0,
+            "verified",
+            json!({"asked": "without", "status": null, "code": null, "listHadTotal": false,
+                   "proof": "asked"}),
+        ),
+        (
+            listed(),
+            json_response(200, sam(&[READ, EDIT])),
+            4,
+            "different",
+            json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        (
+            listed(),
+            refused(),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
+        ),
+        // Not known to mean "nothing is given": the code is shown.
+        (
+            listed(),
+            sharepoint_error(400, "-2147024809, System.ArgumentException"),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 400, "listHadTotal": false, "proof": null,
+                   "code": "-2147024809, System.ArgumentException"}),
+        ),
+        (
+            listed(),
+            ResponseTemplate::new(503),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 503, "listHadTotal": false, "proof": null,
+                   "code": ""}),
+        ),
+        // About somebody else, or with roles that were cut short.
+        (
+            listed(),
+            json_response(200, given(12, "x|y", 1, &[EDIT])),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        (
+            listed(),
+            json_response(200, cut),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // A list with a total that agrees shows it by itself.
+        (
+            counted(),
+            refused(),
+            0,
+            "verified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": true, "proof": "total",
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
+        ),
+    ] {
+        let harness = ready().await;
+        nobody_else(&harness).await;
+        harness.on(TENANT, &standing(&file()), own(true)).await;
+        let target = assignments(&file());
+        harness.first(TENANT, &target, 2, all(&before)).await;
+        harness.on(TENANT, &target, list).await;
+        harness.on(TENANT, &alone(&file(), 11), asked).await;
+        allow(&harness, REVOKE, done()).await;
+        let value = harness
+            .run(&args("revoke", TO_SAM))
+            .await
+            .expect(exit)
+            .json();
+        assert_eq!(value["results"]["check"], check, "{removal}");
+        assert_eq!(value["results"]["result"]["removal"], removal);
+        if check == "unverified" {
+            let reasons = value["outcome"]["reasons"].to_string();
+            assert!(reasons.contains("without a total"), "{reasons}");
+            assert_eq!(value["results"]["applied"], Value::Null);
+        }
+        assert_eq!(harness.written(TENANT).await, 1);
     }
 }
 
@@ -715,6 +853,9 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
     .await;
     let request = "/roleassignments/removeroleassignment(principalid=12,roledefid=2)";
     allow(&harness, request, done()).await;
+    harness
+        .on(TENANT, &alone(&file(), 12), nothing_given())
+        .await;
     let run = harness
         .run(&[
             "access",
@@ -1243,6 +1384,11 @@ async fn a_role_of_everyone_needs_the_digest_of_the_plan() {
             let harness = start().await;
             let request = format!("/roleassignments/{request}(principalid=12,roledefid=2)");
             allow(&harness, &request, done()).await;
+            if verb == "revoke" {
+                harness
+                    .on(TENANT, &alone(&file(), 12), nothing_given())
+                    .await;
+            }
             let approved = [&args[..], &["--expect-digest", &digest]].concat();
             let value = harness.run(&approved).await.expect(0).json();
             assert_eq!(value["results"]["check"], "verified", "{verb} {login}");
@@ -1322,6 +1468,9 @@ async fn a_role_of_everyone_is_approved_by_typing_the_address() {
     let harness = start().await;
     let request = "/roleassignments/removeroleassignment(principalid=12,roledefid=2)";
     allow(&harness, request, done()).await;
+    harness
+        .on(TENANT, &alone(&file(), 12), nothing_given())
+        .await;
     let input = std::sync::Arc::new(ScriptedInput::new(&[address.as_str()]));
     harness
         .run_with(&args, |env, _| {
@@ -1462,6 +1611,11 @@ async fn a_group_that_holds_everyone_needs_the_digest_of_the_plan() {
 
             let harness = start().await;
             allow(&harness, request, done()).await;
+            if verb == "revoke" {
+                harness
+                    .on(TENANT, &alone(&file(), 9), nothing_given())
+                    .await;
+            }
             let approved = [&args[..], &["--expect-digest", &digest]].concat();
             let value = harness.run(&approved).await.expect(0).json();
             assert_eq!(value["results"]["check"], "verified", "{verb} {says}");

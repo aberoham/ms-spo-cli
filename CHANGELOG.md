@@ -52,6 +52,23 @@
   `link revoke-listed`, `recycle-bin empty` and `admin version-trim start`. It gives `correlationId` and
   `retryAfterSeconds` of an error in JSON, explains `complete: null`, says which changes `--yes` alone does not
   approve, and no longer says that there is no command to add an administrator to a site.
+- **A removal is `verified` only when the one thing that was removed was asked for and found gone.**
+  `group member remove`, `access revoke`, `admin site admin remove` and `admin app-grant remove` said `verified` when
+  the service accepted the request and the member, role, administrator or permission was not in the list read
+  afterwards. Those lists have no total, so that proved nothing. Now each command asks for the one member, for what
+  the one person or group was given, for the person at the site, or for the permission by its id. Only a 404, or an
+  answer that has them without what was taken away, is `verified`; a list with a total that agrees is too. If it is
+  still there the check is `different`. If the question is refused, fails or gets an answer that is not known, the
+  check is `unverified` and **the exit code 4, where it was 0**. `removal` in `results.result` of `--json`, and a line
+  of `--verbose`, show which answer came.
+- What SharePoint and Microsoft Graph answer about something that is gone has not been seen yet for these four
+  questions. Until it has, expect `unverified` where a tenant answers with something other than a 404, and after
+  `admin site admin remove` whenever the site does not answer the account that is signed in: after `--me`, and for a
+  tenant administrator who may not open the site.
+- The plan of `admin app-grant add` warns that a role of the app may have been left out of a list that Microsoft Graph
+  sent without a total, and that the app would then have two. Whether the list had a total is a part of what an
+  approval is for.
+- `admin app-grant` says "Microsoft Graph accepted the request" where it said "SharePoint".
 
 ## v0.1.0-rc.22 - 2026-12-30
 

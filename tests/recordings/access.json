@@ -5937,23 +5937,25 @@
     "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and what SharePoint listed there no longer has the role for them. That list came without a total, so it does not show that they do not have the role there, and the question about what they were given there alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:15 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "0b1b87b90493be641bb032bce9268cdd50c1d830a7b2c31236dd019901c546d9",
+     "digest": "4323a6ee7a1af6a3f2eae9ed07b9e2f8700dc69b9817edf85d0404c43ce0fcf7",
      "effects": [
       "Takes the role Read on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -5971,7 +5973,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Edit, Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"2839985d99e562b7dcf07d5ad5ed4a5ff9aab57265e3e01a35ad1335a61755dc\"",
+     "version": "\"05e84622157af126a6df9629ac54c0671767a6f947b12aac2de86867076717f5\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -6024,6 +6026,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "type": "folder",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access"
     }
@@ -11520,23 +11529,25 @@
     "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FShared%20Documents')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and what SharePoint listed there no longer has the role for them. That list came without a total, so it does not show that they do not have the role there, and the question about what they were given there alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:15 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "d484411abffdaab5d1d13780846255eb7cdb78fee175fb22e0cb14c9b29efe6f",
+     "digest": "b6598abc3b4ebb0c258285d8ab9fc6febb887478beef243a4f6b24bba2730521",
      "effects": [
       "Takes the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -11554,7 +11565,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"e9566400c962aa742d2fe6a4bda701a47819a95c27a97931490af8e596a68a53\"",
+     "version": "\"a75add3ea2621c1c43279caa0b9e65046c5e3b69567b98db14f52a1c5f0fef10\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -11605,6 +11616,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "type": "list",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents"
     }

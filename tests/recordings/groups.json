@@ -2349,18 +2349,20 @@
     "target": "/sites/spo-live/_api/web/sitegroups(4)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the members that SharePoint listed no longer include them. That list came without a total, so it does not show that they are not in the group, and the question about the member alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:12 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "alex.wilber@contoso.example",
      "body": null,
@@ -2397,6 +2399,13 @@
       "siteAdmin": false,
       "title": "Kim Akers",
       "type": "user"
+     },
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
      }
     }
    }

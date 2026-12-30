@@ -160,6 +160,10 @@ fn the_routes_are_exactly_these() {
             item: id(),
         },
         ReadRoute::AppGrants { site: "S/1".into() },
+        ReadRoute::AppGrant {
+            site: "S/1".into(),
+            id: "P/1".into(),
+        },
         ReadRoute::ItemPermissions {
             drive: drive(),
             item: id(),
@@ -195,6 +199,10 @@ fn the_routes_are_exactly_these() {
         security(Securable::Web, Security::Assignments),
         security(Securable::File, Security::Inheritance),
         security(Securable::List, Security::DefinedAt),
+        security(Securable::Web, Security::AssignmentOf(7)),
+        security(Securable::File, Security::AssignmentOf(7)),
+        security(Securable::Folder, Security::AssignmentOf(7)),
+        security(Securable::List, Security::AssignmentOf(7)),
         ReadRoute::Lists(web()),
         ReadRoute::List {
             web: web(),
@@ -239,6 +247,12 @@ fn the_routes_are_exactly_these() {
             web: web(),
             group: 5,
         },
+        ReadRoute::Member {
+            web: web(),
+            group: 5,
+            member: 7,
+        },
+        ReadRoute::SiteUser { web: web(), id: 7 },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -256,6 +270,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Children { .. }
             | ReadRoute::Versions { .. }
             | ReadRoute::AppGrants { .. }
+            | ReadRoute::AppGrant { .. }
             | ReadRoute::ItemPermissions { .. }
             | ReadRoute::ItemPermission { .. }
             | ReadRoute::Content { .. }
@@ -284,7 +299,9 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::Roles(_)
             | ReadRoute::Groups(_)
             | ReadRoute::Group { .. }
-            | ReadRoute::Members { .. } => {}
+            | ReadRoute::Members { .. }
+            | ReadRoute::Member { .. }
+            | ReadRoute::SiteUser { .. } => {}
         }
     }
     let shown: Vec<String> = routes
@@ -311,6 +328,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I/children",
             "graph /v1.0/drives/D/items/I/versions",
             "graph /v1.0/sites/S%2F1/permissions",
+            "graph /v1.0/sites/S%2F1/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/permissions",
             "graph /v1.0/drives/D/items/I/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/content",
@@ -337,6 +355,13 @@ fn the_routes_are_exactly_these() {
              /ListItemAllFields",
             "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')\
              /FirstUniqueAncestorSecurableObject",
+            "contoso /sites/a/_api/web/RoleAssignments/getbyprincipalid(7)",
+            "contoso /sites/a/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
+             /ListItemAllFields/RoleAssignments/getbyprincipalid(7)",
+            "contoso /sites/a/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
+             /ListItemAllFields/RoleAssignments/getbyprincipalid(7)",
+            "contoso /sites/a/_api/web/GetList('%2Fsites%2Fa%2Fb')/RoleAssignments\
+             /getbyprincipalid(7)",
             "contoso /sites/a/_api/web/lists",
             "contoso /sites/a/_api/web/lists/getbytitle('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000071')/fields",
@@ -352,6 +377,8 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/web/sitegroups/getbyname('it%27%27s%20a%2Fb')",
             "contoso /sites/a/_api/web/sitegroups(5)",
             "contoso /sites/a/_api/web/sitegroups(5)/users",
+            "contoso /sites/a/_api/web/sitegroups(5)/users/getbyid(7)",
+            "contoso /sites/a/_api/web/siteusers/getbyid(7)",
         ]
     );
 }

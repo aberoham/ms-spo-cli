@@ -2667,18 +2667,20 @@
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:11 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
@@ -2705,6 +2707,13 @@
       "i:0#.f|membership|alex.wilber@contoso.example"
      ],
      "loginName": "i:0#.f|membership|kim.akers@contoso.example",
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "signedInAccount": false,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
     }
@@ -3401,7 +3410,7 @@
       ]
      },
      "command": "admin app-grant add",
-     "digest": "a0b330c75b04e51bb76649cd1dd0d03ceea22be00ca9467c425ddd66596a9df6",
+     "digest": "17bf938c2e9603ecedee441b8c7c360076736c3f0e9e511d8078a13b96c9a328",
      "effects": [
       "Gives the app \"Made for a test\" (00000000-0000-4000-8000-00000000001e) the role read on https://contoso.sharepoint.com/sites/spo-live-made",
       "The app can then use everything in the site in that way, without a person",
@@ -3411,11 +3420,13 @@
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000001d/permissions",
      "preflight": [
-      "Microsoft Graph listed 0 apps with a role on the site"
+      "Microsoft Graph listed 0 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"",
-     "warnings": []
+     "version": "\"f71e2d20d99e8d96b02d8bd96d928f7c7f2a182b6501b8cd873a254edfa5b726\"",
+     "warnings": [
+      "Microsoft Graph gave no total for the apps that it listed, so a role that this app has on the site already may have been left out. If one was, the app will have two"
+     ]
     },
     "result": {
      "after": [
@@ -3757,23 +3768,25 @@
     "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000001d/permissions"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "Microsoft Graph accepted the request, and the apps that Microsoft Graph listed no longer include it. That list came without a total, so it does not show that the app has no role on the site, and the question about the role alone did not tell: graph.microsoft.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:12 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "alex.wilber@contoso.example",
      "body": null,
      "command": "admin app-grant remove",
-     "digest": "585c400b44f9bae64fde1b172d93e6fad780090d7c5a18215a9df7510ca28711",
+     "digest": "f02f3ebd0cccefab8a508db89c72c46d4b5ed6bdc55e5a8e6f9e0ea798e2a7ed",
      "effects": [
       "Takes away what the app \"Made for a test\" (00000000-0000-4000-8000-00000000001e), with the role read has on https://contoso.sharepoint.com/sites/spo-live-made",
       "It keeps what other permissions give it",
@@ -3783,10 +3796,10 @@
      "method": "DELETE",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000001d/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWVAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "Microsoft Graph listed 1 apps with a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"91f6cdcbefb3b047a9fe09ab5e165e27faf62684fb945ca828fbb5f204b5d595\"",
+     "version": "\"f1ed42274b55a8bcb4957b061679e95534050232ab77856fd8a82a9efbe62557\"",
      "warnings": []
     },
     "result": {
@@ -3801,7 +3814,14 @@
         "read"
        ]
       }
-     ]
+     ],
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     }
     }
    }
   }
@@ -14200,18 +14220,20 @@
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:15 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "alex.wilber@contoso.example",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-closed</Parameter><Parameter Type=\"String\">i:0#.f|membership|alex.wilber@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
@@ -14240,6 +14262,13 @@
       "i:0#.f|membership|sam.green@contoso.example"
      ],
      "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "signedInAccount": true,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-closed"
     }

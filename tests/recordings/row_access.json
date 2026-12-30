@@ -2303,23 +2303,25 @@
     "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and what SharePoint listed there no longer has the role for them. That list came without a total, so it does not show that they do not have the role there, and the question about what they were given there alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:11 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "49263ca9cc3184fb199bbce7e0dd98b0fdf54709100bfd6778aa505813059482",
+     "digest": "41698e9cfd88c8b3fb7f9b3514996460c4e7d9f369964c89060a7ac1ca96a62f",
      "effects": [
       "Takes the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -2337,7 +2339,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"49c048ef08a7ce950f0c95e1017cd9f439ee7879aab93bebdf2c8560f1a2ee2e\"",
+     "version": "\"cf05288cde1c2c9cf74c76cac79617a029a9d3c6ffec9a6dc7f8cc9a99504ace\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -2379,6 +2381,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "type": "list",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess"
     }
@@ -3243,23 +3252,25 @@
     "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and what SharePoint listed there no longer has the role for them. That list came without a total, so it does not show that they do not have the role there, and the question about what they were given there alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:12 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "6caeb3cc2f244c8a8f64a92bcc4dcff352b6f47b0352cce3bbe9d62ec1ed278b",
+     "digest": "5de7e0851b052d321668a045b6d50a0f9c285b4f8ee509528dd4b6d5ec657bf2",
      "effects": [
       "Takes the role Read on the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -3277,7 +3288,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"4049a4e560df68c352eb2b6b92aecf6c0000b2938a0f712296a423b7cd29f30f\"",
+     "version": "\"088b9c4782102371b83cdf9fec28ec1607341e362ac4172be8bc4c56632d2c4a\"",
      "warnings": []
     },
     "result": {
@@ -3317,6 +3328,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "type": "row",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000"
     }

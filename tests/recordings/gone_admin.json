@@ -1767,18 +1767,20 @@
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
    }
   ],
-  "exit": 0,
+  "exit": 4,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": false,
     "limited": false,
-    "reasons": []
+    "reasons": [
+     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:11 GMT)"
+    ]
    },
    "results": {
-    "applied": true,
-    "check": "verified",
+    "applied": null,
+    "check": "unverified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000b",
      "body": {
@@ -1809,6 +1811,13 @@
       "i:0#.f|membership|alex.wilber@contoso.example"
      ],
      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+     "removal": {
+      "asked": "unknown",
+      "code": "notRecorded",
+      "listHadTotal": false,
+      "proof": null,
+      "status": 418
+     },
      "signedInAccount": false,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
     }

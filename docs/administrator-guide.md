@@ -47,6 +47,7 @@ Watch out for these rules:
 - `spo` never removes the only administrator of a site.
 - For an administrator whose account was deleted or disabled, `remove` fails with `PersonNotFound`. Add `--gone`. You must be an administrator of the site yourself, so run `add --me` first if you are not. A deleted account cannot be added again. SharePoint does not find a disabled one either, so expect the same until somebody enables it.
 - `--me` works for a signed-in person, not an app.
+- After `remove`, `spo` asks the site itself whether the person is still an administrator, because the administration's list has no total. A site does not answer an account that may not open it. So after `remove --me`, or on a site that you cannot open, expect `unverified` and exit code 4, with the reason. `spo admin site admins /sites/finance` then shows what the administration lists.
 - A guest or a security group requires its login name, which `spo admin site admins /sites/finance` shows. SharePoint identifies a guest by a login name containing `#ext#`, not by their own email address.
 
 ## Lock or unlock a site
