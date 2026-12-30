@@ -119,6 +119,73 @@ mod tests {
         }
     }
 
+    /// The description, taken at its word and nothing else: bit `b` of byte
+    /// `i` flips bit `11 × i + b` of 160, counted round, and the length is
+    /// then XORed into the last eight bytes. It shares no step with the code
+    /// above, which works on bytes, or with the sample, which works on cells.
+    fn bit_by_bit(data: &[u8]) -> String {
+        use base64::Engine;
+        let mut bits = [false; 160];
+        for (i, byte) in data.iter().enumerate() {
+            for b in 0..8 {
+                bits[(11 * i + b) % 160] ^= byte >> b & 1 == 1;
+            }
+        }
+        let mut block = [0_u8; 20];
+        for (at, bit) in bits.iter().enumerate() {
+            block[at / 8] |= u8::from(*bit) << (at % 8);
+        }
+        for (at, byte) in (data.len() as u64).to_le_bytes().iter().enumerate() {
+            block[12 + at] ^= byte;
+        }
+        base64::engine::general_purpose::STANDARD.encode(block)
+    }
+
+    fn whole(data: &[u8]) -> String {
+        let mut hash = QuickXor::default();
+        hash.update(data);
+        hash.finish()
+    }
+
+    /// Observed: the hashes that SharePoint gave for files with these texts,
+    /// which `tests/live/scenarios.py` uploads. `tests/recordings/files.json`
+    /// holds its answers.
+    #[test]
+    fn it_gives_the_hashes_that_sharepoint_gave() {
+        for (text, observed) in [
+            ("odd name\n", "byADGUDghjC0oQwKCQAAAAAAAAA="),
+            ("first text\n", "ZkiDHOZABxDQoQx4q4MCAAAAAAA="),
+            ("second text\n", "cyjDGN7gBjKAgA5lzAMdFAAAAAA="),
+        ] {
+            assert_eq!(whole(text.as_bytes()), observed, "{text:?}");
+            assert_eq!(bit_by_bit(text.as_bytes()), observed, "{text:?}");
+        }
+    }
+
+    /// Derived: fixed answers for fixed inputs, worked out outside this
+    /// program, bit by bit on one 160-bit number, and written down here. A
+    /// change to the code above that changes a hash fails here, whatever the
+    /// other tests of this file make of it.
+    #[test]
+    fn it_gives_known_answers_for_fixed_inputs() {
+        let megabyte: Vec<u8> = (0..1_u32 << 20)
+            .map(|i| ((i * 31 + 7) % 251) as u8)
+            .collect();
+        let every: Vec<u8> = (0..160).collect();
+        for (data, known) in [
+            (&b""[..], "AAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            (b"a", "YQAAAAAAAAAAAAAAAQAAAAAAAAA="),
+            // 20 bytes: more than the 15 that fit before the bits wrap round.
+            (b"0123456789abcdefghij", "8YTmTCVaVxrY4AY43EEYxDAGMpQ="),
+            // 160 bytes: once round, to where the first byte went.
+            (&every, "/+EGLlnQi0dVs5OErXWhEnz5wg4="),
+            (&megabyte, "4wGVo5hvyExHBXKXxBSb4Tk8CX0="),
+        ] {
+            assert_eq!(whole(data), known, "{} bytes", data.len());
+            assert_eq!(bit_by_bit(data), known, "{} bytes", data.len());
+        }
+    }
+
     #[test]
     fn the_empty_file_hashes_to_zero() {
         assert_eq!(QuickXor::default().finish(), "AAAAAAAAAAAAAAAAAAAAAAAAAAA=");

@@ -9,21 +9,55 @@ use std::time::Duration;
 
 use ms_spo_cli::env::{test_epoch, Clock, Input, ManualClock, ManualInterrupt};
 use ms_spo_cli::token::Access;
-use ms_spo_cli::transfer::quickxor::QuickXor;
 use ms_spo_cli::transfer::upload::FRAGMENT_BYTES;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::ResponseTemplate;
+use wiremock::matchers::{header, method};
+use wiremock::{Mock, Request, ResponseTemplate};
 
 const REMOTE: &str = "/sites/finance/Docs/a.pdf";
 const NEW: &str = "/v1.0/drives/D1/items/ROOT:/a.pdf:/createUploadSession";
 const VERSION: &str = "/v1.0/drives/D1/items/F1/createUploadSession";
 const E_TAG: &str = "\"{00000000-0000-4000-8000-000000000081},3\"";
 
+/// The quickXorHash that SharePoint would give, worked out here and not by
+/// the code under test: bytes 160 apart meet the same bits, so they are folded
+/// first, and each fold is then laid down bit by bit, 11 bits further on each
+/// time. `the_hash_of_these_tests_is_the_one_sharepoint_gave` ties it to
+/// answers of the service.
 fn hash(bytes: &[u8]) -> String {
-    let mut hash = QuickXor::default();
-    hash.update(bytes);
-    hash.finish()
+    use base64::Engine;
+    let mut folds = [0_u8; 160];
+    for (at, byte) in bytes.iter().enumerate() {
+        folds[at % 160] ^= byte;
+    }
+    let mut bits = [false; 160];
+    for (at, fold) in folds.iter().enumerate() {
+        for bit in 0..8 {
+            bits[(11 * at + bit) % 160] ^= fold >> bit & 1 == 1;
+        }
+    }
+    let mut block = [0_u8; 20];
+    for (at, bit) in bits.iter().enumerate() {
+        block[at / 8] |= u8::from(*bit) << (at % 8);
+    }
+    for (at, byte) in (bytes.len() as u64).to_le_bytes().iter().enumerate() {
+        block[12 + at] ^= byte;
+    }
+    base64::engine::general_purpose::STANDARD.encode(block)
+}
+
+/// Observed: what SharePoint answered for files with these texts, as
+/// `tests/recordings/files.json` holds it.
+#[test]
+fn the_hash_of_these_tests_is_the_one_sharepoint_gave() {
+    for (text, observed) in [
+        ("odd name\n", "byADGUDghjC0oQwKCQAAAAAAAAA="),
+        ("first text\n", "ZkiDHOZABxDQoQx4q4MCAAAAAAA="),
+        ("second text\n", "cyjDGN7gBjKAgA5lzAMdFAAAAAA="),
+    ] {
+        assert_eq!(hash(text.as_bytes()), observed, "{text:?}");
+    }
 }
 
 fn item(id: &str, name: &str, bytes: &[u8]) -> Value {
@@ -81,8 +115,11 @@ async fn ready(name: &str) -> Harness {
 
 /// A file of two fragments and a bit, and their ranges.
 fn long() -> (Vec<u8>, [String; 3]) {
+    static BYTES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let total = 2 * FRAGMENT_BYTES + 7;
-    let bytes: Vec<u8> = (0..total).map(|index| (index % 251) as u8).collect();
+    let bytes = BYTES
+        .get_or_init(|| (0..total).map(|index| (index % 251) as u8).collect())
+        .clone();
     let range = |from: u64, to: u64| format!("bytes {from}-{to}/{total}");
     let ranges = [
         range(0, FRAGMENT_BYTES - 1),
@@ -582,12 +619,73 @@ async fn r17_an_upload_arrives_whole_at_every_boundary() {
             from = end;
         }
         harness.json(GRAPH, &child_target("a.pdf"), made).await;
-        harness.run(&args(&file, &["--yes"])).await.expect(0);
+        let run = harness.run(&args(&file, &["--yes"])).await.expect(0);
         assert_eq!(harness.session().await, wanted);
         let requests = harness.tenant.received_requests().await.unwrap();
         let sent: Vec<u8> = requests.iter().flat_map(|one| one.body.clone()).collect();
         assert!(sent == bytes, "{total}");
+        // Each part says which bytes it holds, and holds exactly those.
+        let parts = sent_parts(&harness).await;
+        assert_eq!(parts.len() as u64, total.div_ceil(part), "{total}");
+        for (index, (from, to, of, body)) in parts.iter().enumerate() {
+            let starts = index as u64 * part;
+            assert_eq!(
+                (*from, *to, *of),
+                (starts, total.min(starts + part) - 1, total),
+                "{total}"
+            );
+            let (from, to) = (*from as usize, *to as usize);
+            assert!(*body == bytes[from..=to], "{total}: part {index}");
+        }
+        // The plan and the report name the size and the hash of the file, and
+        // the hash is not taken from the tool here.
+        let results = &run.json()["results"];
+        assert_eq!(results["check"], "verified", "{total}");
+        assert_eq!(results["plan"]["content"]["size"], total);
+        assert_eq!(results["plan"]["content"]["quickXorHash"], hash(&bytes));
+        assert_eq!(results["result"]["size"], total);
     }
+}
+
+/// The size 0 of R-17: `spo` does not upload an empty file, and says so
+/// before it asks SharePoint for anything.
+#[tokio::test]
+async fn r17_an_empty_file_is_refused_and_nothing_is_asked() {
+    for more in [&["--yes"][..], &["--yes", "--replace"], &["--dry-run"], &[]] {
+        let harness = Harness::signed_in(Access::Write).await;
+        let file = local(&harness, b"");
+        let run = harness.run(&args(&file, more)).await.expect(1);
+        let said = run.json()["error"]["message"].as_str().unwrap().to_owned();
+        assert!(
+            said.contains("is empty, and spo does not upload empty files"),
+            "{said}"
+        );
+        for server in harness.servers() {
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
+    }
+}
+
+/// The parts that were sent to the session, in order: the first and the last
+/// byte that each names, the size of the whole that it names, and its body.
+async fn sent_parts(harness: &Harness) -> Vec<(u64, u64, u64, Vec<u8>)> {
+    let requests = harness.tenant.received_requests().await.unwrap();
+    let puts = requests.iter().filter(|request| request.method == "PUT");
+    puts.map(|request| {
+        assert_eq!(sent(request), SESSION);
+        let range = request.headers["content-range"].to_str().unwrap();
+        let (span, of) = range
+            .strip_prefix("bytes ")
+            .and_then(|range| range.split_once('/'))
+            .unwrap_or_else(|| panic!("{range}"));
+        let (from, to) = span.split_once('-').unwrap_or_else(|| panic!("{range}"));
+        let number = |text: &str| text.parse::<u64>().unwrap_or_else(|_| panic!("{range}"));
+        let length = request.headers["content-length"].to_str().unwrap();
+        assert_eq!(number(length), request.body.len() as u64, "{range}");
+        assert_eq!(number(to) + 1 - number(from), request.body.len() as u64);
+        (number(from), number(to), number(of), request.body.clone())
+    })
+    .collect()
 }
 
 /// A clock whose first wait is where the person presses Ctrl-C.
@@ -1090,4 +1188,810 @@ async fn the_upload_address_is_not_shown() {
         .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
         .collect();
     assert!(shown.contains("upload-session"));
+}
+
+/// Answers to one question, in the order in which it is asked: how often, and
+/// what. A question that is asked more often than this fails the test.
+type Answers = Vec<(u64, ResponseTemplate)>;
+
+/// Everything SharePoint says while `a.pdf`, which is there, is replaced by a
+/// file of three parts. `Default` is a run in which nothing fails.
+#[derive(Clone)]
+struct Replacing {
+    /// The folder that holds the file.
+    holder: Answers,
+    /// The question to SharePoint which site an address is in, which is put
+    /// to the root site and to the site that the path seems to name. It is
+    /// asked only when Graph refuses the folder by its address.
+    site: Answers,
+    /// The file: for the plan, just before the end, and after it.
+    child: Answers,
+    /// The request that opens the session: its path, the conflict behaviour
+    /// in its body, and its answer.
+    open: (&'static str, &'static str, ResponseTemplate),
+    /// Each of the three parts.
+    parts: [Answers; 3],
+    /// The question what the session still expects.
+    status: Answers,
+    cancel: ResponseTemplate,
+}
+
+/// `a.pdf` as it is before the upload, 3 bytes at the version `E_TAG`.
+fn old() -> ResponseTemplate {
+    json_response(200, item("F1", "a.pdf", b"old"))
+}
+
+impl Default for Replacing {
+    fn default() -> Self {
+        static MADE: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+        let made = MADE.get_or_init(|| {
+            let mut made = item("F1", "a.pdf", &long().0);
+            made["eTag"] = "\"{00000000-0000-4000-8000-000000000081},4\"".into();
+            made
+        });
+        let made = made.clone();
+        Self {
+            holder: vec![(1, json_response(200, new_folder("ROOT", "Docs")))],
+            site: Vec::new(),
+            child: vec![(2, old()), (1, json_response(200, made.clone()))],
+            open: (VERSION, "replace", opened()),
+            parts: [
+                vec![(1, next(FRAGMENT_BYTES))],
+                vec![(1, next(2 * FRAGMENT_BYTES))],
+                vec![(1, json_response(200, made))],
+            ],
+            status: Vec::new(),
+            cancel: ResponseTemplate::new(204),
+        }
+    }
+}
+
+impl Replacing {
+    /// A harness that answers so, and the local file.
+    async fn mount(&self) -> (Harness, String) {
+        let harness = Harness::signed_in(Access::Write).await;
+        let (bytes, ranges) = long();
+        let file = local(&harness, &bytes);
+        for (host, target, answers) in [
+            (GRAPH, holder_target(), &self.holder),
+            (GRAPH, child_target("a.pdf"), &self.child),
+            (TENANT, SITE_OF_HOLDER.to_owned(), &self.site),
+            (
+                TENANT,
+                format!("/sites/finance{SITE_OF_HOLDER}"),
+                &self.site,
+            ),
+            (TENANT, SESSION.to_owned(), &self.status),
+        ] {
+            for (times, answer) in answers {
+                harness.first(host, &target, *times, answer.clone()).await;
+            }
+        }
+        let (target, behaviour, answer) = &self.open;
+        harness
+            .on_write(GRAPH, target, &body(behaviour), answer.clone())
+            .await;
+        for (range, answers) in ranges.iter().zip(&self.parts) {
+            for (times, answer) in answers {
+                harness
+                    .on_session("PUT", Some(range), *times, answer.clone())
+                    .await;
+            }
+        }
+        harness
+            .on_session("DELETE", None, 1, self.cancel.clone())
+            .await;
+        (harness, file)
+    }
+}
+
+const SITE_OF_HOLDER: &str = concat!(
+    "/_api/SP.Web.GetWebUrlFromPageUrl(@v)",
+    "?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Ffinance%2FDocs%27"
+);
+
+/// What Graph was asked, in order and in short: `holder` and `child` are the
+/// reads, `open` asks for a session that replaces, `new` for one that does not.
+async fn graph_trace(harness: &Harness) -> String {
+    let requests = harness.graph.received_requests().await.unwrap();
+    let words = requests.iter().map(|request| {
+        let target = sent(request);
+        let get = request.method == "GET";
+        let word = match target.as_str() {
+            target if get && target == holder_target() => "holder",
+            target if get && target == child_target("a.pdf") => "child",
+            VERSION if request.method == "POST" => "open",
+            NEW if request.method == "POST" => "new",
+            _ => panic!("{} {target}", request.method),
+        };
+        // The version of the plan goes with the request that it is for, and
+        // with no other.
+        let pinned = request
+            .headers
+            .get("if-match")
+            .map(|value| value.to_str().unwrap().to_owned());
+        let wanted = (word == "open").then(|| E_TAG.to_owned());
+        assert_eq!(pinned, wanted, "If-Match of {word}");
+        word
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// What the session was sent, in order and in short: `put0`, `put1` and
+/// `put2` are the parts of `long()`, `ask` is the question what it expects,
+/// and `cancel` drops it. Only `put2` can replace the file.
+async fn session_trace(harness: &Harness) -> String {
+    let (_, ranges) = long();
+    let requests = harness.tenant.received_requests().await.unwrap();
+    let to_session = requests.iter().filter(|request| {
+        // A read with the tenant's token, which `Harness::run` checks.
+        let read = request.method == "GET" && sent(request).ends_with(SITE_OF_HOLDER);
+        !read
+    });
+    let words = to_session.map(|request| {
+        assert_eq!(sent(request), SESSION);
+        for secret in ["authorization", "if-match"] {
+            assert!(!request.headers.contains_key(secret), "{secret}");
+        }
+        let range = request.headers.get("content-range");
+        let range = range.map(|range| range.to_str().unwrap());
+        match (request.method.as_str(), range) {
+            ("PUT", Some(range)) => {
+                let part = ranges.iter().position(|one| one == range);
+                format!("put{}", part.unwrap_or_else(|| panic!("{range}")))
+            }
+            ("GET", None) => "ask".to_owned(),
+            ("DELETE", None) => "cancel".to_owned(),
+            (verb, range) => panic!("{verb} {range:?}"),
+        }
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+const UNAUTHORIZED: &str = "-2147024891, System.UnauthorizedAccessException";
+const THEIRS: &str = "\"{00000000-0000-4000-8000-000000000081},7\"";
+
+/// R-22, over a file that is there: every step fails in turn, in every way
+/// that the code tells apart. Each line says what SharePoint answers, the
+/// exit code, what Graph and the session were then sent, and what `spo` says.
+///
+/// The mock cannot show the file, so "intact" is read from what was sent: the
+/// last part, `put2`, is the only request that replaces the file, and in a
+/// run without a fault it is accepted. So where `put2` is not in the trace
+/// nothing replaced the file, and where it is, the line says what it was
+/// answered. Exit 1 is given only where it was not sent or was refused.
+#[tokio::test]
+async fn r22_a_fault_at_any_step_of_a_replacement_leaves_the_file() {
+    let part = FRAGMENT_BYTES;
+    let busy = || graph_error(503, "serviceNotAvailable");
+    let denied = || graph_error(403, "accessDenied");
+    let gone = || graph_error(404, "itemNotFound");
+    let expects = |from: u64| json_response(200, ranges(from));
+    let newer = || {
+        let mut theirs = item("F1", "a.pdf", b"theirs");
+        theirs["eTag"] = THEIRS.into();
+        json_response(200, theirs)
+    };
+    type Change = Box<dyn Fn(&mut Replacing)>;
+    let cases: Vec<(&str, Change, i32, &str, &str, &str)> = vec![
+        (
+            "nothing fails",
+            Box::new(|_| {}),
+            0,
+            "holder child open child child",
+            "put0 put1 put2",
+            "\"check\": \"verified\"",
+        ),
+        // The folder that holds the file.
+        (
+            "the folder is refused",
+            Box::new(move |all| {
+                all.holder = vec![(1, denied())];
+                all.site = vec![(1, sharepoint_error(403, UNAUTHORIZED))];
+            }),
+            1,
+            "holder",
+            "",
+            "AccessDenied",
+        ),
+        (
+            "the folder is not found",
+            Box::new(move |all| {
+                all.holder = vec![(1, gone())];
+                all.site = vec![(1, sharepoint_error(403, UNAUTHORIZED))];
+            }),
+            1,
+            "holder",
+            "",
+            "NotFoundOrHidden",
+        ),
+        (
+            "the folder cannot be read",
+            Box::new(move |all| all.holder = vec![(3, busy())]),
+            1,
+            "holder holder holder",
+            "",
+            "serviceNotAvailable",
+        ),
+        // The look at the name.
+        (
+            "the file is refused",
+            Box::new(move |all| all.child = vec![(1, denied())]),
+            1,
+            "holder child",
+            "",
+            "checking whether the name is free",
+        ),
+        (
+            "the file cannot be read",
+            Box::new(move |all| all.child = vec![(3, busy())]),
+            1,
+            "holder child child child",
+            "",
+            "checking whether the name is free",
+        ),
+        (
+            "the library is too large to look in",
+            Box::new(|all| all.child = vec![(1, sharepoint_error(500, THRESHOLD))]),
+            1,
+            "holder child",
+            "",
+            "checking whether the name is free",
+        ),
+        // Hidden from this look: the session is then asked for in the way
+        // that replaces nothing, and SharePoint refuses the name.
+        (
+            "the file is not shown",
+            Box::new(move |all| {
+                all.child = vec![(1, gone())];
+                all.open = (NEW, "fail", graph_error(409, "nameAlreadyExists"));
+            }),
+            1,
+            "holder child new",
+            "",
+            "nothing was changed",
+        ),
+        // The request for a session, which is sent once.
+        (
+            "the version is no longer the one",
+            Box::new(|all| all.open.2 = graph_error(412, "preconditionFailed")),
+            1,
+            "holder child open",
+            "",
+            "has changed since the plan was made",
+        ),
+        (
+            "the session is refused",
+            Box::new(move |all| all.open.2 = denied()),
+            1,
+            "holder child open",
+            "",
+            "nothing was changed",
+        ),
+        (
+            "the file is locked",
+            Box::new(|all| all.open.2 = graph_error(423, "resourceLocked")),
+            1,
+            "holder child open",
+            "",
+            "nothing was changed",
+        ),
+        (
+            "the request for a session gets no clear answer",
+            Box::new(move |all| all.open.2 = busy()),
+            1,
+            "holder child open",
+            "",
+            "the upload could not be started",
+        ),
+        (
+            "the session has no address",
+            Box::new(|all| all.open.2 = json_response(200, json!({}))),
+            1,
+            "holder child open",
+            "",
+            "nothing was changed",
+        ),
+        // The parts before the last.
+        (
+            "the first part is refused",
+            Box::new(move |all| all.parts[0] = vec![(1, denied())]),
+            1,
+            "holder child open",
+            "put0 cancel",
+            "nothing was changed",
+        ),
+        (
+            "the first part never arrives",
+            Box::new(move |all| {
+                all.parts[0] = vec![(3, busy())];
+                all.status = vec![(2, expects(0))];
+            }),
+            1,
+            "holder child open",
+            "put0 ask put0 ask put0 cancel",
+            "nothing was changed",
+        ),
+        (
+            "the second part is refused",
+            Box::new(move |all| all.parts[1] = vec![(1, gone())]),
+            1,
+            "holder child open",
+            "put0 put1 cancel",
+            "nothing was changed",
+        ),
+        (
+            "the session lost its place",
+            Box::new(|all| all.parts[1] = vec![(1, next(5))]),
+            1,
+            "holder child open",
+            "put0 put1 cancel",
+            "which is not where it stopped",
+        ),
+        // The question after a part without a clear answer.
+        (
+            "the part had arrived after all",
+            Box::new(move |all| {
+                all.parts[1] = vec![(1, busy())];
+                all.status = vec![(1, expects(2 * part))];
+            }),
+            0,
+            "holder child open child child",
+            "put0 put1 ask put2",
+            "\"check\": \"verified\"",
+        ),
+        (
+            "the session is gone when it is asked",
+            Box::new(move |all| {
+                all.parts[1] = vec![(1, busy())];
+                all.status = vec![(1, gone())];
+            }),
+            1,
+            "holder child open",
+            "put0 put1 ask cancel",
+            "SharePoint no longer has the upload",
+        ),
+        (
+            "the question is refused",
+            Box::new(move |all| {
+                all.parts[1] = vec![(1, busy())];
+                all.status = vec![(1, denied())];
+            }),
+            1,
+            "holder child open",
+            "put0 put1 ask cancel",
+            "nothing was changed",
+        ),
+        (
+            "the session expects something else",
+            Box::new(move |all| {
+                all.parts[1] = vec![(1, busy())];
+                all.status = vec![(1, expects(7))];
+            }),
+            1,
+            "holder child open",
+            "put0 put1 ask cancel",
+            "which is not where it stopped",
+        ),
+        (
+            "the question gets no answer either",
+            Box::new(move |all| {
+                all.parts[1] = vec![(3, busy())];
+                all.status = vec![(2, busy())];
+            }),
+            1,
+            "holder child open",
+            "put0 put1 ask put1 ask put1 cancel",
+            "nothing was changed",
+        ),
+        // The look at the version just before the last part.
+        (
+            "somebody saved the file meanwhile",
+            Box::new(move |all| all.child = vec![(1, old()), (1, newer())]),
+            1,
+            "holder child open child",
+            "put0 put1 cancel",
+            "has changed since the plan was made",
+        ),
+        (
+            "the file is gone before the end",
+            Box::new(move |all| all.child = vec![(1, old()), (1, gone())]),
+            1,
+            "holder child open child",
+            "put0 put1 cancel",
+            "could not be read again just before the end",
+        ),
+        (
+            "the file is refused before the end",
+            Box::new(move |all| all.child = vec![(1, old()), (1, denied())]),
+            1,
+            "holder child open child",
+            "put0 put1 cancel",
+            "could not be read again just before the end",
+        ),
+        (
+            "the file cannot be read before the end",
+            Box::new(move |all| all.child = vec![(1, old()), (3, busy())]),
+            1,
+            "holder child open child child child",
+            "put0 put1 cancel",
+            "could not be read again just before the end",
+        ),
+        // The last part, where the mock refuses it and so replaces nothing.
+        (
+            "the last part is refused",
+            Box::new(move |all| all.parts[2] = vec![(1, denied())]),
+            1,
+            "holder child open child",
+            "put0 put1 put2 cancel",
+            "the upload was refused at its end",
+        ),
+        (
+            "the last part meets a newer version",
+            Box::new(|all| all.parts[2] = vec![(1, graph_error(412, "preconditionFailed"))]),
+            1,
+            "holder child open child",
+            "put0 put1 put2 cancel",
+            "the upload was refused at its end",
+        ),
+        (
+            "the last part meets a lock",
+            Box::new(|all| all.parts[2] = vec![(1, graph_error(423, "resourceLocked"))]),
+            1,
+            "holder child open child",
+            "put0 put1 put2 cancel",
+            "the upload was refused at its end",
+        ),
+        // The last part without a clear answer: it may have arrived, so
+        // nothing says that the file is as it was, and nothing is cancelled.
+        // The version is looked at before each attempt, and once after.
+        (
+            "the last part never gets a clear answer",
+            Box::new(move |all| {
+                all.child = vec![(5, old())];
+                all.parts[2] = vec![(3, busy())];
+                all.status = vec![(2, expects(2 * part))];
+            }),
+            4,
+            "holder child open child child child child",
+            "put0 put1 put2 ask put2 ask put2",
+            "\"check\": \"unverified\"",
+        ),
+        (
+            "the session is gone after the last part",
+            Box::new(move |all| {
+                all.child = vec![(3, old())];
+                all.parts[2] = vec![(1, busy())];
+                all.status = vec![(1, gone())];
+            }),
+            4,
+            "holder child open child child",
+            "put0 put1 put2 ask",
+            "\"check\": \"unverified\"",
+        ),
+        // The read after the last part was accepted.
+        (
+            "the new version is refused to the read",
+            Box::new(move |all| all.child = vec![(2, old()), (1, denied())]),
+            4,
+            "holder child open child child",
+            "put0 put1 put2",
+            "\"check\": \"unverified\"",
+        ),
+        (
+            "the new version cannot be read",
+            Box::new(move |all| all.child = vec![(2, old()), (3, busy())]),
+            4,
+            "holder child open child child child child",
+            "put0 put1 put2",
+            "\"check\": \"unverified\"",
+        ),
+        (
+            "nothing is there after the end",
+            Box::new(move |all| all.child = vec![(2, old()), (1, gone())]),
+            4,
+            "holder child open child child",
+            "put0 put1 put2",
+            "\"check\": \"different\"",
+        ),
+        (
+            "the old version is still there after the end",
+            Box::new(move |all| all.child = vec![(3, old())]),
+            4,
+            "holder child open child child",
+            "put0 put1 put2",
+            "\"check\": \"unverified\"",
+        ),
+        // The request that cancels, which is sent once whatever it meets.
+        (
+            "the session cannot be cancelled",
+            Box::new(move |all| {
+                all.parts[0] = vec![(1, denied())];
+                all.cancel = graph_error(500, "generalException");
+            }),
+            1,
+            "holder child open",
+            "put0 cancel",
+            "nothing was changed",
+        ),
+        (
+            "the session is gone when it is cancelled",
+            Box::new(move |all| {
+                all.parts[0] = vec![(1, denied())];
+                all.cancel = gone();
+            }),
+            1,
+            "holder child open",
+            "put0 cancel",
+            "nothing was changed",
+        ),
+    ];
+    for (name, change, code, graph, session, said) in cases {
+        let mut answers = Replacing::default();
+        change(&mut answers);
+        let (harness, file) = answers.mount().await;
+        let run = harness.run(&args(&file, &["--yes", "--replace"])).await;
+        let (out, notes) = (run.stdout(), run.stderr());
+        assert_eq!(run.code(), code, "{name}: {out}{notes}");
+        assert_eq!(graph_trace(&harness).await, graph, "{name}");
+        let sent = session_trace(&harness).await;
+        assert_eq!(sent, session, "{name}");
+        assert!(out.contains(said), "{name}: {out}");
+        // Exit 1 says that the file is as it was, so the request that
+        // replaces it was not sent, or the mock refused it.
+        let ended = sent.contains("put2");
+        if code == 1 {
+            let refused = sent.ends_with("put2 cancel") && !sent.contains("ask");
+            assert!(!ended || refused, "{name}: {sent}");
+        }
+        // After the request for a session, exit 1 says so in these words, and
+        // no other exit does.
+        let opened = graph.contains("open") || graph.contains("new");
+        let unchanged = out.contains("nothing was changed");
+        assert_eq!(unchanged, code == 1 && opened, "{name}: {out}");
+        // A session that was opened and not completed is cancelled, and that
+        // is said. One that may be complete is left alone.
+        let has_address = sent.contains("put0");
+        assert_eq!(sent.contains("cancel"), has_address && code == 1, "{name}");
+        let cancelled = notes.contains("note: the unfinished upload was cancelled");
+        let not_cancelled = notes.contains("could not be cancelled (HTTP 500)");
+        let failing = name == "the session cannot be cancelled";
+        assert_eq!(cancelled, sent.contains("cancel") && !failing, "{name}");
+        assert_eq!(not_cancelled, failing, "{name}: {notes}");
+        // The version that the plan pinned is the one that went out.
+        if code != 1 {
+            assert_eq!(run.json()["results"]["plan"]["ifMatch"], E_TAG, "{name}");
+        }
+    }
+}
+
+/// Answers a part of the upload after `effect`, which stands for whatever
+/// happens on this computer while the part is on its way.
+async fn on_part_then(
+    harness: &Harness,
+    range: &str,
+    effect: impl Fn() + Send + Sync + 'static,
+    answer: ResponseTemplate,
+) {
+    let target = (TENANT.to_owned(), SESSION.to_owned());
+    harness.writes.lock().unwrap().push(target);
+    Mock::given(method("PUT"))
+        .and(Exactly(SESSION.to_owned()))
+        .and(header("content-range", range))
+        .respond_with(move |_: &Request| {
+            effect();
+            answer.clone()
+        })
+        .up_to_n_times(1)
+        .mount(&harness.tenant)
+        .await;
+}
+
+/// R-22, for the file on this computer: it is read part by part while it is
+/// sent, so it can change after the first part has gone. No byte that the
+/// plan does not describe is sent then, the last part is not sent at all, and
+/// the session is cancelled.
+#[tokio::test]
+async fn r22_a_local_file_that_changes_while_it_is_sent_replaces_nothing() {
+    let part = FRAGMENT_BYTES as usize;
+    let (approved, ranges) = long();
+    let flipped = |at: usize| {
+        let mut bytes = approved.clone();
+        bytes[at] ^= 1;
+        bytes
+    };
+    let grown = [&approved[..], b"!"].concat();
+    let shorter = approved[..approved.len() - 1].to_vec();
+    for (name, becomes, code, graph, session) in [
+        ("the second part", flipped(part), 1, "", "put0 cancel"),
+        (
+            "the last byte of the second part",
+            flipped(2 * part - 1),
+            1,
+            "",
+            "put0 cancel",
+        ),
+        // Seen before the version is looked at again.
+        (
+            "the last part",
+            flipped(2 * part),
+            1,
+            "",
+            "put0 put1 cancel",
+        ),
+        ("a byte more", grown, 1, "", "put0 put1 cancel"),
+        ("a byte less", shorter, 1, "", "put0 put1 cancel"),
+        // The part that has gone was the approved one, and the rest is still
+        // what the plan describes: the upload is the approved file.
+        (
+            "the first part",
+            flipped(0),
+            0,
+            " child child",
+            "put0 put1 put2",
+        ),
+    ] {
+        let answers = Replacing {
+            parts: [Vec::new(), Vec::new(), Vec::new()],
+            ..Replacing::default()
+        };
+        let (harness, file) = answers.mount().await;
+        let path = harness.file("a.pdf");
+        on_part_then(
+            &harness,
+            &ranges[0],
+            move || std::fs::write(&path, &becomes).unwrap(),
+            next(FRAGMENT_BYTES),
+        )
+        .await;
+        // Whatever is sent after that would be accepted.
+        let made = Replacing::default().parts[2][0].1.clone();
+        harness
+            .on_session("PUT", Some(&ranges[1]), 1, next(2 * FRAGMENT_BYTES))
+            .await;
+        harness.on_session("PUT", Some(&ranges[2]), 1, made).await;
+        let run = harness.run(&args(&file, &["--yes", "--replace"])).await;
+        let out = run.stdout();
+        assert_eq!(run.code(), code, "{name}: {out}");
+        let asked = format!("holder child open{graph}");
+        assert_eq!(graph_trace(&harness).await, asked, "{name}");
+        assert_eq!(session_trace(&harness).await, session, "{name}");
+        // Only bytes of the approved file went out, each where it belongs.
+        for (from, to, of, body) in sent_parts(&harness).await {
+            assert_eq!(of, approved.len() as u64, "{name}");
+            let (from, to) = (from as usize, to as usize);
+            assert!(body == approved[from..=to], "{name}: {from}");
+        }
+        if code == 1 {
+            assert!(out.contains("no longer the one that the plan"), "{out}");
+            assert!(out.contains("nothing was changed"), "{name}: {out}");
+            assert!(run.stderr().contains("upload was cancelled"), "{name}");
+        } else {
+            assert_eq!(run.json()["results"]["check"], "verified", "{name}");
+        }
+    }
+}
+
+/// The redemption of the refresh token for a new token for Graph, or its
+/// refusal.
+async fn mount_renewal(harness: &Harness, renewed: bool) {
+    let answer = if renewed {
+        let scope = graph_scope(Access::Write);
+        let token = token("canary-graph-access-0002", "canary-refresh-0002", &scope);
+        json_response(200, token)
+    } else {
+        let refused = json!({"error": "invalid_grant", "error_codes": [700082]});
+        json_response(400, refused)
+    };
+    harness
+        .redeem(&ms_spo_cli::auth::graph_scope(Access::Write), answer)
+        .await;
+}
+
+/// The token that each request to Graph carried: the end of its name.
+async fn graph_tokens(harness: &Harness) -> Vec<String> {
+    let requests = harness.graph.received_requests().await.unwrap();
+    let tokens = requests.iter().map(|request| {
+        let bearer = request.headers["authorization"].to_str().unwrap();
+        bearer[bearer.len() - 4..].to_owned()
+    });
+    tokens.collect()
+}
+
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// R-06, for an upload. The token ends while the first part is on its way.
+/// The address of the session is itself the permission, so the parts and the
+/// question what it expects go on without a token, and none is fetched for
+/// them. The next read on Graph, the look at the version before the last
+/// part, gets a new one, once, and the read after the upload uses it. If no
+/// new token can be had, that look cannot be made: the last part is not
+/// sent, the session is cancelled, and the file is as it was.
+#[tokio::test]
+async fn r06_a_token_that_expires_between_two_parts_is_renewed_for_the_next_read() {
+    let (_, ranges) = long();
+    for renewed in [true, false] {
+        let mut answers = Replacing::default();
+        answers.parts[0] = Vec::new();
+        answers.parts[1].insert(0, (1, graph_error(503, "serviceNotAvailable")));
+        answers.status = vec![(1, json_response(200, ranges_from(1)))];
+        let (harness, file) = answers.mount().await;
+        mount_renewal(&harness, renewed).await;
+        let clock = harness.clock.clone();
+        on_part_then(
+            &harness,
+            &ranges[0],
+            move || clock.advance(HOUR),
+            next(FRAGMENT_BYTES),
+        )
+        .await;
+        let run = harness.run(&args(&file, &["--yes", "--replace"])).await;
+        let out = run.stdout();
+        let tokens = graph_tokens(&harness).await;
+        // `session_trace` checks that none of these carried a token.
+        let session = session_trace(&harness).await;
+        assert_eq!(harness.identity.received_requests().await.unwrap().len(), 1);
+        if renewed {
+            assert_eq!(run.code(), 0, "{out}");
+            assert_eq!(run.json()["results"]["check"], "verified");
+            assert_eq!(graph_trace(&harness).await, "holder child open child child");
+            assert_eq!(tokens, ["0001", "0001", "0001", "0002", "0002"]);
+            assert_eq!(session, "put0 put1 ask put1 put2");
+            assert_eq!(
+                harness.stored(ALEX).unwrap()["refresh_token"],
+                "canary-refresh-0002"
+            );
+        } else {
+            assert_eq!(run.code(), 1, "{out}");
+            assert!(out.contains("nothing was changed"), "{out}");
+            // No request went out with the token that had ended.
+            assert_eq!(graph_trace(&harness).await, "holder child open");
+            assert_eq!(tokens, ["0001", "0001", "0001"]);
+            assert_eq!(session, "put0 put1 ask put1 cancel");
+        }
+    }
+}
+
+fn ranges_from(parts: u64) -> Value {
+    ranges(parts * FRAGMENT_BYTES)
+}
+
+/// R-06, for the read after an upload: the token ends while the last part is
+/// on its way. With a new token the file is read back and compared. If no new
+/// token can be had, the file was made all the same, and that is what is
+/// said: exit 4, and not that nothing was changed.
+#[tokio::test]
+async fn r06_a_token_that_expires_before_the_read_back_is_renewed() {
+    for renewed in [true, false] {
+        let harness = ready("a.pdf").await;
+        let file = local(&harness, b"hello");
+        let made = item("F1", "a.pdf", b"hello");
+        mount_renewal(&harness, renewed).await;
+        let clock = harness.clock.clone();
+        on_part_then(
+            &harness,
+            "bytes 0-4/5",
+            move || clock.advance(HOUR),
+            json_response(201, made.clone()),
+        )
+        .await;
+        harness.json(GRAPH, &child_target("a.pdf"), made).await;
+        let run = harness.run(&args(&file, &["--yes"])).await;
+        let out = run.stdout();
+        assert_eq!(harness.session().await, ["PUT bytes 0-4/5"]);
+        assert_eq!(harness.identity.received_requests().await.unwrap().len(), 1);
+        let tokens = graph_tokens(&harness).await;
+        if renewed {
+            assert_eq!(run.code(), 0, "{out}");
+            assert_eq!(run.json()["results"]["check"], "verified");
+            assert_eq!(tokens, ["0001", "0001", "0001", "0002"]);
+        } else {
+            assert_eq!(run.code(), 4, "{out}");
+            assert_eq!(run.json()["results"]["check"], "unverified");
+            assert_eq!(run.json()["results"]["applied"], Value::Null);
+            assert!(!out.contains("nothing was changed"), "{out}");
+            // No request went out with the token that had ended.
+            assert_eq!(tokens, ["0001", "0001", "0001"]);
+        }
+    }
 }

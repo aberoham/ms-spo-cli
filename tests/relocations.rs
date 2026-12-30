@@ -2,6 +2,8 @@
 
 mod support;
 
+use std::time::Duration;
+
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
@@ -311,12 +313,23 @@ fn started(host: &str) -> ResponseTemplate {
     ResponseTemplate::new(202).insert_header("location", format!("https://{host}{MONITOR}"))
 }
 
+/// A copy that has not ended. Assumption: nobody has seen this answer on a
+/// live tenant, where every copy had ended when it was first asked about
+/// (`docs/api-notes.md` has only the two ends). The 202 and the fields are
+/// those of Microsoft's documentation for other long operations.
+/// `a_copy_is_followed_whether_its_status_comes_with_200_or_202` holds both.
 fn state(status: &str) -> ResponseTemplate {
-    json_response(202, json!({"status": status, "percentageComplete": 50.0}))
+    working(202, status)
 }
 
+fn working(http: u16, status: &str) -> ResponseTemplate {
+    json_response(http, json!({"status": status, "percentageComplete": 50.0}))
+}
+
+/// A copy that has ended well. Observed: 200 and `completed`. Docs:
+/// `resourceId`.
 fn done(id: &str) -> ResponseTemplate {
-    json_response(202, json!({"status": "completed", "resourceId": id}))
+    json_response(200, json!({"status": "completed", "resourceId": id}))
 }
 
 /// A copy to the library `D2`, up to its request and with its answer.
@@ -336,7 +349,6 @@ fn copy_of(name: &str) -> Value {
     item
 }
 
-/// R-23.
 #[tokio::test]
 async fn a_copy_is_followed_with_reads_and_leaves_the_source_in_place() {
     let harness = copying("b.pdf", started(TENANT), ok(copy_of("b.pdf"))).await;
@@ -962,4 +974,226 @@ async fn a_rename_and_an_office_copy_with_something_unsaid_are_not_verified() {
     ];
     let run = harness.run(&args).await.expect(4);
     assert_eq!(run.json()["results"]["check"], "different");
+}
+
+/// The requests to a host: the method of each, and whether it had a token.
+async fn methods(harness: &Harness, host: &str) -> Vec<(String, bool)> {
+    let requests = harness.server(host).received_requests().await.unwrap();
+    let all = requests.iter().map(|request| {
+        let signed = request.headers.contains_key("authorization");
+        (request.method.to_string(), signed)
+    });
+    all.collect()
+}
+
+/// The length of the wait for a copy, and of its longest pause: `COPY_WAIT`
+/// and `LONGEST_PAUSE` in `src/commands/relocate.rs`.
+const COPY_WAIT: Duration = Duration::from_secs(300);
+const LONGEST_PAUSE: Duration = Duration::from_secs(10);
+
+/// R-23, the wait. A copy that never ends is asked about with reads alone,
+/// without a token, each pause twice the one before up to ten seconds, and
+/// not beyond five minutes. Then the new place and the original are looked
+/// at, and the copy is not called done.
+#[tokio::test]
+async fn r23_a_copy_is_polled_with_reads_until_a_deadline() {
+    // The pauses that fit: 1, 2, 4 and 8 seconds, and then 28 of ten. One
+    // more would end at 305 seconds.
+    let mut pauses: Vec<Duration> = [1, 2, 4, 8].map(Duration::from_secs).to_vec();
+    pauses.extend([LONGEST_PAUSE; 28]);
+    let whole: Duration = pauses.iter().sum();
+    assert_eq!(whole, Duration::from_secs(295));
+    assert!(whole < COPY_WAIT && whole + LONGEST_PAUSE > COPY_WAIT);
+
+    let harness = copying("b.pdf", started(TENANT), absent()).await;
+    harness.on(TENANT, MONITOR, state("inProgress")).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    let run = harness.run(COPY_ARGS).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "unverified");
+    assert_eq!(run.json()["results"]["applied"], Value::Null);
+    assert_eq!(harness.clock.sleeps(), pauses);
+    // A question before each pause, and one after the last.
+    let polls = methods(&harness, TENANT).await;
+    assert_eq!(polls.len(), pauses.len() + 1);
+    assert!(
+        polls.iter().all(|poll| *poll == ("GET".to_owned(), false)),
+        "{polls:?}"
+    );
+    // One request changed something: the copy itself. Everything after it
+    // was a read, and the last of them asked for the original.
+    let graph = harness.asked(GRAPH).await;
+    let verbs = methods(&harness, GRAPH).await;
+    let sent = verbs.iter().position(|(verb, _)| verb == "POST").unwrap();
+    assert!(graph[sent].ends_with(COPY), "{graph:?}");
+    assert!(
+        verbs[sent + 1..].iter().all(|(verb, _)| verb == "GET"),
+        "{verbs:?}"
+    );
+    assert_eq!(harness.written(GRAPH).await, 1);
+    assert_eq!(
+        graph[sent + 1..],
+        [child("D2", "NEW", "b.pdf"), by_id()],
+        "{graph:?}"
+    );
+}
+
+/// R-23, the wait that SharePoint asks for: it is made as long as it fits in
+/// the five minutes, and the question is not put again after them.
+#[tokio::test]
+async fn r23_a_wait_that_the_status_address_asks_for_ends_at_the_deadline_too() {
+    let harness = copying("b.pdf", started(TENANT), absent()).await;
+    let slow = state("inProgress").insert_header("retry-after", "120");
+    harness.on(TENANT, MONITOR, slow).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    let run = harness.run(COPY_ARGS).await.expect(4);
+    assert_eq!(run.json()["results"]["check"], "unverified");
+    let asked = Duration::from_secs(120);
+    assert_eq!(harness.clock.sleeps(), [asked, asked]);
+    let polls = methods(&harness, TENANT).await;
+    assert_eq!(polls, vec![("GET".to_owned(), false); 3]);
+    assert_eq!(harness.written(GRAPH).await, 1);
+}
+
+/// R-23, the original. After a copy that ended well the original is asked
+/// for by its id, with a read, and has to be the file that it was, in the
+/// place where it was. Otherwise the copy is not called verified.
+#[tokio::test]
+async fn r23_a_copy_leaves_the_source_in_place() {
+    let moved = file("F1", "a.pdf", "NEW");
+    let renamed = file("F1", "b.pdf", "ROOT");
+    for (after, code, check) in [
+        (ok(file("F1", "a.pdf", "ROOT")), 0, "verified"),
+        (absent(), 4, "different"),
+        (ok(moved), 4, "different"),
+        (ok(renamed), 4, "different"),
+        (graph_error(403, "accessDenied"), 4, "unverified"),
+    ] {
+        let harness = copying("b.pdf", started(TENANT), ok(copy_of("b.pdf"))).await;
+        harness.on(TENANT, MONITOR, done("C1")).await;
+        // Before the request, and after the copy.
+        let before = ok(file("F1", "a.pdf", "ROOT"));
+        harness.first(GRAPH, &by_id(), 1, before).await;
+        harness.on(GRAPH, &by_id(), after).await;
+        let run = harness.run(COPY_ARGS).await.expect(code);
+        assert_eq!(run.json()["results"]["check"], check);
+        // The copy is the only write: nothing deletes, moves or renames the
+        // original, and nothing is sent to its address but reads.
+        let graph = harness.asked(GRAPH).await;
+        let verbs = methods(&harness, GRAPH).await;
+        let writes: Vec<&String> = graph
+            .iter()
+            .zip(&verbs)
+            .filter(|(_, (verb, _))| verb != "GET")
+            .map(|(target, _)| target)
+            .collect();
+        assert_eq!(writes, [COPY], "{graph:?}");
+        assert_eq!(graph.last().unwrap(), &by_id(), "{graph:?}");
+        assert_eq!(graph.iter().filter(|one| **one == by_id()).count(), 2);
+        let polls = methods(&harness, TENANT).await;
+        assert_eq!(polls, [("GET".to_owned(), false)]);
+    }
+}
+
+/// Observed: a copy that has ended answers 200. Assumption: one that has not
+/// answers 202, as Microsoft documents for other long operations. `spo` reads
+/// the `status` in the body under either, so that it does not matter which
+/// of them SharePoint sends.
+#[tokio::test]
+async fn a_copy_is_followed_whether_its_status_comes_with_200_or_202() {
+    let ended = |http: u16| json_response(http, json!({"status": "completed", "resourceId": "C1"}));
+    let failed = |http: u16| {
+        let error = json!({"code": "nameAlreadyExists"});
+        json_response(http, json!({"status": "failed", "error": error}))
+    };
+    for (waiting, end, found, code, check) in [
+        (200, ended(200), ok(copy_of("b.pdf")), 0, "verified"),
+        (202, ended(200), ok(copy_of("b.pdf")), 0, "verified"),
+        (200, ended(202), ok(copy_of("b.pdf")), 0, "verified"),
+        (202, ended(202), ok(copy_of("b.pdf")), 0, "verified"),
+        (200, failed(200), absent(), 4, "different"),
+        (202, failed(202), absent(), 4, "different"),
+    ] {
+        let harness = copying("b.pdf", started(TENANT), found).await;
+        let working = working(waiting, "inProgress");
+        harness.first(TENANT, MONITOR, 2, working).await;
+        harness.on(TENANT, MONITOR, end).await;
+        harness
+            .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+            .await;
+        let run = harness
+            .run(&[COPY_ARGS, &["--verbose"]].concat())
+            .await
+            .expect(code);
+        assert_eq!(run.json()["results"]["check"], check, "{waiting}");
+        // Two that say it works, with a pause after each, and the end.
+        assert_eq!(methods(&harness, TENANT).await.len(), 3, "{waiting}");
+        let pauses = [1, 2].map(Duration::from_secs);
+        assert_eq!(harness.clock.sleeps(), pauses, "{waiting}");
+        let notes = run.stderr();
+        assert_eq!(notes.matches("the copy is in progress").count(), 2);
+        let end = if code == 0 { "completed" } else { "has failed" };
+        assert!(notes.contains(end), "{notes}");
+    }
+}
+
+/// R-06, for the wait for a copy. The token ends while the copy is waited
+/// for. The status address is itself the permission and gets no token, so
+/// nothing is renewed for it. The first read on Graph after the wait gets a
+/// new token, once, and the look at the original uses it too.
+#[tokio::test]
+async fn r06_a_token_that_expires_while_a_copy_is_waited_for_is_renewed() {
+    let harness = copying("b.pdf", started(TENANT), ok(copy_of("b.pdf"))).await;
+    // Six pauses, 35 seconds together.
+    harness.first(TENANT, MONITOR, 6, state("inProgress")).await;
+    harness.on(TENANT, MONITOR, done("C1")).await;
+    harness
+        .json(GRAPH, &by_id(), file("F1", "a.pdf", "ROOT"))
+        .await;
+    let renewed = token(
+        "canary-graph-access-0002",
+        "canary-refresh-0002",
+        &graph_scope(Access::Write),
+    );
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Write),
+            json_response(200, renewed),
+        )
+        .await;
+    // The token is good for an hour, and is not used in its last minute.
+    harness.clock.advance(Duration::from_secs(58 * 60 + 30));
+    let run = harness.run(COPY_ARGS).await.expect(0);
+    assert_eq!(run.json()["results"]["check"], "verified");
+    let waited: Duration = harness.clock.sleeps().iter().sum();
+    assert_eq!(waited, Duration::from_secs(35));
+
+    let requests = harness.graph.received_requests().await.unwrap();
+    let tokens: Vec<(String, String)> = requests
+        .iter()
+        .map(|request| {
+            let bearer = request.headers["authorization"].to_str().unwrap();
+            let verb = request.method.to_string();
+            (verb, bearer[bearer.len() - 4..].to_owned())
+        })
+        .collect();
+    let sent = tokens.iter().position(|(verb, _)| verb == "POST").unwrap();
+    let (before, after) = tokens.split_at(sent + 1);
+    assert!(
+        before.iter().all(|(_, token)| token == "0001"),
+        "{tokens:?}"
+    );
+    // The new place, and the original.
+    assert_eq!(after.len(), 2, "{tokens:?}");
+    assert!(after.iter().all(|(_, token)| token == "0002"), "{tokens:?}");
+    let polls = methods(&harness, TENANT).await;
+    assert_eq!(polls, vec![("GET".to_owned(), false); 7]);
+    assert_eq!(harness.identity.received_requests().await.unwrap().len(), 1);
+    assert_eq!(
+        harness.stored(ALEX).unwrap()["refresh_token"],
+        "canary-refresh-0002"
+    );
 }
