@@ -822,6 +822,36 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -2996,6 +3026,36 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -5506,6 +5566,36 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",
@@ -8034,6 +8124,36 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Selected"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.Selected",
      "graph": "Sites.Selected",

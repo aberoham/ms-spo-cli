@@ -14,8 +14,8 @@ use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
 use crate::model::list::{Column, List};
 use crate::output::OutputOptions;
-use crate::path::{Place, Typed};
-use crate::routes::ListRef;
+use crate::path::{Place, ServerRelativePath, Typed};
+use crate::routes::{ListRef, Securable};
 use crate::surface::rest;
 use crate::token::Access;
 
@@ -91,7 +91,8 @@ pub struct ListArgs {
     site: String,
     #[arg(
         value_name = "LIST",
-        help = "Title of the list or library, exactly as the site shows it, or its id"
+        help = "Title of the list or library, exactly as the site shows it, or its id; a path \
+such as Lists/Tasks is taken if no list has that title"
     )]
     list: String,
 }
@@ -127,7 +128,10 @@ impl ListTarget {
     /// this names the list by its id.
     pub async fn open(&self, env: &mut Env, session: &Session) -> Result<(Place, List)> {
         let place = super::site::place(session, &self.site)?;
-        let list = rest::list(&session.transport, &place, &self.list, &mut env.stderr).await?;
+        let list = match rest::list(&session.transport, &place, &self.list, &mut env.stderr).await {
+            Err(error) if error.is_absent() => self.by_path(env, session, &place, error).await?,
+            found => found?,
+        };
         let answered = list.reference()?;
         if matches!(self.list, ListRef::Id(_)) && self.list != answered {
             return Err(SpoError::message(
@@ -136,6 +140,51 @@ impl ListTarget {
             ));
         }
         Ok((place, list))
+    }
+}
+
+impl ListTarget {
+    /// The list for a title that no list has. A title with a `/` in it may
+    /// be the path of a list, such as `Lists/Tasks`, below the site or from
+    /// the root of the host: SharePoint is then asked what list is at that
+    /// path, and that list is read by its id. Otherwise, and if nothing is
+    /// there either, the first refusal is the answer, with what names a list.
+    async fn by_path(
+        &self,
+        env: &mut Env,
+        session: &Session,
+        place: &Place,
+        first: SpoError,
+    ) -> Result<List> {
+        const NAMED: &str = "A list is named by its title or its id, as 'spo list list <site>' \
+                             shows them";
+        let ListRef::Title(title) = &self.list else {
+            return Err(first.context(format!("no list of the site has that id. {NAMED}")));
+        };
+        if !title.contains('/') {
+            return Err(first.context(format!("no list of the site has that title. {NAMED}")));
+        }
+        let path = match title.strip_prefix('/') {
+            Some(_) => ServerRelativePath::from_decoded(title),
+            None => place.path.join(title),
+        };
+        let found = match path {
+            Ok(path) if path.below(&place.path).is_some() => {
+                let transport = &session.transport;
+                rest::identity(transport, place, Securable::List, &path, &mut env.stderr).await
+            }
+            _ => Err(SpoError::message("not a path below the site")),
+        };
+        match found {
+            Ok((id, _)) => {
+                let list = ListRef::Id(id);
+                rest::list(&session.transport, place, &list, &mut env.stderr).await
+            }
+            Err(_) => Err(first.context(format!(
+                "no list of the site has that title, and SharePoint showed no list at that \
+                 path. {NAMED}"
+            ))),
+        }
     }
 }
 

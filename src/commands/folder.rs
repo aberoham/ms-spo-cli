@@ -61,8 +61,8 @@ directly in the folder, and asks first. It sends the request once, then looks \
 whether the folder is gone.
 
 What somebody adds to the folder after the plan was made may be deleted with \
-it. 'spo recycle-bin restore' brings a folder back. spo cannot delete anything \
-for good, and does not delete libraries.",
+it. 'spo recycle-bin restore' brings a folder back. This command deletes \
+nothing for good, and does not delete libraries.",
         after_help = "\
 Examples:
   spo folder delete '/sites/finance/Shared Documents/2027' --dry-run

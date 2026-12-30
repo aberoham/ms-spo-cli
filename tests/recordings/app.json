@@ -13137,6 +13137,36 @@
       "status": "have"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.FullControl.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.FullControl.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.FullControl.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.FullControl.All"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "Sites.FullControl.All",
      "graph": "Sites.FullControl.All",

@@ -9,7 +9,7 @@ use super::{deliver, Completeness, Human, Session};
 use crate::capability::Need;
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::model::list::{row_json, List};
 use crate::odata::{ODataExpr, ODataField};
 use crate::output::{untrusted_id, untrusted_notice, write_json_line, OutputOptions};
@@ -340,7 +340,8 @@ impl Rows {
                 Some(&mut print),
                 &mut env.stderr,
             )
-            .await?
+            .await
+            .map_err(|error| self.hint(error))?
         } else {
             rest::read_rows(
                 &session.transport,
@@ -350,7 +351,8 @@ impl Rows {
                 None,
                 &mut env.stderr,
             )
-            .await?
+            .await
+            .map_err(|error| self.hint(error))?
         };
         let listing = read.listing;
         // Printed row by row, the rows are told apart by their rising ids.
@@ -421,6 +423,31 @@ impl Rows {
                 rows,
             },
         )
+    }
+}
+
+impl Rows {
+    /// Says where the column names are, when SharePoint refuses a read that
+    /// named columns and its code does not say why. A filter on a column
+    /// that the list does not have gets SharePoint's general code under HTTP
+    /// 500, and a `$select` of one gets `-1` under HTTP 400 (Observed). So
+    /// do other mistakes, and so the cause is not claimed.
+    fn hint(&self, error: SpoError) -> SpoError {
+        let unexplained = error.api().is_some_and(|refusal| {
+            refusal.kind == ErrorKind::Other && matches!(refusal.status, 400 | 500)
+        });
+        let what = match (self.filter.is_some(), self.fields.is_empty()) {
+            _ if !unexplained => return error,
+            (false, true) => return error,
+            (true, true) => "--filter takes",
+            (false, false) => "--field takes",
+            (true, false) => "--filter and --field take",
+        };
+        error.context(format!(
+            "SharePoint refused the request, and its code does not say why. If it names a column \
+             that the list does not have: 'spo list fields <site> <list>' shows the names that \
+             {what}"
+        ))
     }
 }
 

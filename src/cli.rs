@@ -29,8 +29,9 @@ use crate::safety::{self, Approval};
     name = "spo",
     // Fixed, so usage reads `spo` and not `spo.exe` on Windows.
     bin_name = "spo",
-    about = "SharePoint Online from the terminal: find out what your account can do, look, \
-download files and create folders",
+    about = "SharePoint Online from the terminal: find out what your account can do, read and \
+change files, lists, sharing and permissions, and administer sites and the tenant. Every change is \
+shown as a plan and needs approval",
     // `--version` and `-V` print what `spo version` prints (version_line).
     version = VERSION,
     propagate_version = true,
@@ -175,17 +176,17 @@ enum Command {
         after_help = commands::doctor::EXAMPLES
     )]
     Doctor(commands::doctor::DoctorArgs),
-    #[command(about = "Find sites and look at one")]
+    #[command(about = "Find sites, and look at one and at its administrators")]
     Site {
         #[command(subcommand)]
         command: commands::site::SiteCommand,
     },
-    #[command(about = "List, look at and download files")]
+    #[command(about = "List, look at, download, upload, rename, move, copy and delete files")]
     File {
         #[command(subcommand)]
         command: commands::file::FileCommand,
     },
-    #[command(about = "Create folders")]
+    #[command(about = "Create and delete folders")]
     Folder {
         #[command(subcommand)]
         command: commands::folder::FolderCommand,
@@ -206,22 +207,24 @@ enum Command {
         after_help = commands::search::EXAMPLES
     )]
     Search(commands::search::SearchArgs),
-    #[command(about = "List and restore what is in the recycle bin of a site")]
+    #[command(about = "List, restore, or delete for good, what is in the recycle bin of a site")]
     RecycleBin {
         #[command(subcommand)]
         command: commands::recycle_bin::RecycleBinCommand,
     },
-    #[command(about = "Show the SharePoint groups of a site and who is in them")]
+    #[command(about = "Show the SharePoint groups of a site, and change who is in them")]
     Group {
         #[command(subcommand)]
         command: commands::group::GroupCommand,
     },
-    #[command(about = "Show sharing links")]
+    #[command(about = "Show, create and revoke sharing links")]
     Link {
         #[command(subcommand)]
         command: commands::link::LinkCommand,
     },
-    #[command(about = "Show who may do what")]
+    #[command(
+        about = "Show who may do what, give and take away roles, and break or restore inheritance"
+    )]
     Access {
         #[command(subcommand)]
         command: commands::access::AccessCommand,

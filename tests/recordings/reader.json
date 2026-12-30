@@ -776,6 +776,38 @@
       "status": "missing"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.Read.All",
+       "Files.Read.All",
+       "SharePointTenantSettings.Read.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "AllSites.FullControl",
      "graph": "Sites.Read.All Files.Read.All SharePointTenantSettings.Read.All",

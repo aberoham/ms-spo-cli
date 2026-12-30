@@ -278,6 +278,11 @@ pub enum ErrorKind {
     /// The request named a person whom the directory does not know.
     PersonNotFound,
     AccessDenied,
+    /// Graph refused the address of something in a site that it then showed
+    /// to the same account, with its libraries, none of which holds the
+    /// address. Set by `commands::file`: the codes are those of
+    /// `AccessDenied`, and so is the name in `--json`. Fewer causes fit.
+    RefusedInOpenSite,
     ListViewThreshold,
     FileLocked,
     CheckedOut,
@@ -344,7 +349,7 @@ impl ErrorKind {
         Some(match self {
             Self::NotFoundOrHidden => "NotFoundOrHidden",
             Self::PersonNotFound => "PersonNotFound",
-            Self::AccessDenied => "AccessDenied",
+            Self::AccessDenied | Self::RefusedInOpenSite => "AccessDenied",
             Self::ListViewThreshold => "ListViewThreshold",
             Self::FileLocked => "FileLocked",
             Self::CheckedOut => "CheckedOut",
@@ -367,7 +372,7 @@ impl ErrorKind {
                 "nobody has that sign-in address or login name, or more than one has it. A guest is \
                  known by a login name with #ext# in it, not by their own address"
             }
-            Self::AccessDenied => "access denied",
+            Self::AccessDenied | Self::RefusedInOpenSite => "access denied",
             Self::ListViewThreshold => {
                 "the list has more items than SharePoint will look through at once (5,000 by \
                  default); filter on an indexed column or on ID"
@@ -443,7 +448,11 @@ impl std::fmt::Display for ApiError {
         if !explanation.is_empty() {
             write!(formatter, ": {explanation}")?;
         }
-        if self.kind == ErrorKind::AccessDenied && !self.account.is_empty() {
+        if matches!(
+            self.kind,
+            ErrorKind::AccessDenied | ErrorKind::RefusedInOpenSite
+        ) && !self.account.is_empty()
+        {
             write!(formatter, " for {}", self.account)?;
         }
         if !self.causes.is_empty() {

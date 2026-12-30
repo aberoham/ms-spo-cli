@@ -73,7 +73,9 @@ Show what the signed-in account can do, and what stops it. doctor only reads.
 
 It gets a token for each host, asks each host one question, and compares the answers with what every command declares it needs. Each line says have, missing or unknown. Unknown means that doctor could not tell, and never that the answer is no.
 
-With --site it also asks about one site. With --for it checks one command.
+With --site it also asks about one site. With --for it checks one command. Without either, the commands whose answer depends on the site share one line of the table, and --json has a check for each.
+
+The permissions are those that each token names for its own API. The sign-in service repeats the names of the other API in a token, and --json has them too, under permissions.
 
 The exit code is 0 when every check was made, whatever the answers were, and 4 when a check could not be made.
 
@@ -380,7 +382,7 @@ Needs:
 
 Delete one file, which moves it to the recycle bin of its site. Without --yes, the command shows its plan and asks first. It sends the request once, then looks whether the file is gone.
 
-If the file has changed since the plan was made, nothing is deleted. 'spo recycle-bin restore' brings a file back. spo cannot delete anything for good.
+If the file has changed since the plan was made, nothing is deleted. 'spo recycle-bin restore' brings a file back. This command deletes nothing for good.
 
 | Option | |
 |---|---|
@@ -430,7 +432,7 @@ Needs:
 
 Delete one folder with everything in it, which moves it to the recycle bin of its site. Without --yes, the command shows its plan, which says how much is directly in the folder, and asks first. It sends the request once, then looks whether the folder is gone.
 
-What somebody adds to the folder after the plan was made may be deleted with it. 'spo recycle-bin restore' brings a folder back. spo cannot delete anything for good, and does not delete libraries.
+What somebody adds to the folder after the plan was made may be deleted with it. 'spo recycle-bin restore' brings a folder back. This command deletes nothing for good, and does not delete libraries.
 
 | Option | |
 |---|---|
@@ -482,7 +484,7 @@ Show one list or library
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 
 ```text
 Examples:
@@ -505,7 +507,7 @@ BUILT-IN says whether every list of that kind has the column. With --own the com
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `--include-hidden` | Show hidden columns as well |
 | `--own` | Leave out the columns that every list of that kind has |
 
@@ -535,7 +537,7 @@ Columns go by the names that 'spo list fields' shows. A person or lookup column 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `--field <NAME>` | Column to read, by the name 'spo list fields' shows; repeat it or separate names with commas (default: those SharePoint sends) |
 | `--filter <EXPR>` | OData filter that SharePoint applies, such as "Status eq 'Open'" |
 | `--limit <N>` | Stop after N rows |
@@ -564,7 +566,7 @@ Columns go by the names that 'spo list fields' shows. A person or lookup column 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `<ID>` | Id of the row, a whole number |
 | `--field <NAME>` | Column to read, by the name 'spo list fields' shows; repeat it or separate names with commas (default: those SharePoint sends) |
 
@@ -589,7 +591,7 @@ Columns go by the names that 'spo list fields' shows. A value is sent as you typ
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `--field <NAME=VALUE>` | Column to write and its new value; repeat it for more columns, or for more values of one that holds several |
 
 ```text
@@ -613,7 +615,7 @@ Columns go by the names that 'spo list fields' shows. A value is sent as you typ
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `<ID>` | Id of the row, a whole number |
 | `--field <NAME=VALUE>` | Column to write and its new value; repeat it for more columns, or for more values of one that holds several |
 
@@ -636,7 +638,7 @@ Move one row of a list to the recycle bin of the site, with its attachments. A l
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
-| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id |
+| `<LIST>` | Title of the list or library, exactly as the site shows it, or its id; a path such as Lists/Tasks is taken if no list has that title |
 | `<ID>` | Id of the row, a whole number |
 
 ```text

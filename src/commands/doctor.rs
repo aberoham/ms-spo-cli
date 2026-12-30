@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{
-    self, login_with, scope_holds, Need, Status, GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE,
+    self, login_with, named_in, scope_holds, Need, Status, GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE,
     SHAREPOINT_ADMIN,
 };
 use crate::cli::Outcome;
@@ -30,7 +30,13 @@ answers with what every command declares it needs. Each line says have, \
 missing or unknown. Unknown means that doctor could not tell, and never that \
 the answer is no.
 
-With --site it also asks about one site. With --for it checks one command.
+With --site it also asks about one site. With --for it checks one command. \
+Without either, the commands whose answer depends on the site share one line \
+of the table, and --json has a check for each.
+
+The permissions are those that each token names for its own API. The sign-in \
+service repeats the names of the other API in a token, and --json has them \
+too, under permissions.
 
 The exit code is 0 when every check was made, whatever the answers were, and \
 4 when a check could not be made.";
@@ -213,23 +219,25 @@ pub async fn run(
             resource.as_str().to_owned(),
             Value::from(token.scope.clone()),
         )).collect::<serde_json::Map<_, _>>(),
+        "permissions": credential.tokens.iter().map(|(resource, token)| {
+            let named = named_in(&token.scope, *resource, credential.is_app());
+            (resource.as_str().to_owned(), json!({
+                "names": named.own,
+                "ofTheOtherApi": named.other,
+                "alsoNamed": named.unknown,
+            }))
+        }).collect::<serde_json::Map<_, _>>(),
         "siteFacts": site_facts,
         "checks": checks.iter().map(Check::to_json).collect::<Vec<_>>(),
     });
-    let rows = checks
-        .iter()
-        .map(|check| {
-            vec![
-                check.section.to_owned(),
-                check.name.clone(),
-                check.status.as_str().to_owned(),
-                check.evidence.clone(),
-            ]
-        })
-        .collect();
+    let rows = rows(&checks, doctor.site.is_none() && doctor.need.is_none());
     // Graph's permissions and SharePoint's are different sets that look
-    // alike, so each is shown with its host.
-    let scope = |resource| credential.scope(resource).unwrap_or("no token").to_owned();
+    // alike, so each is shown with its host, and without the names that the
+    // sign-in service repeats from the other.
+    let scope = |resource| match credential.scope(resource) {
+        Some(scope) => named_in(scope, resource, credential.is_app()).line(),
+        None => "no token".to_owned(),
+    };
     deliver(
         env,
         options,
@@ -254,6 +262,47 @@ pub async fn run(
             rows,
         },
     )
+}
+
+/// What every command that works in a site says when no site was named.
+const DEPENDS_ON_THE_SITE: &str = "depends on the site: doctor --site <site>";
+
+/// The rows of the table. With `together`, the commands whose answer depends
+/// on a site that was not named share one row, where the first of them was:
+/// they are most of the commands, and each says the same. `--json` keeps
+/// them all.
+fn rows(checks: &[Check], together: bool) -> Vec<Vec<String>> {
+    let waits = |check: &Check| {
+        check.section == "Commands"
+            && check.status == Status::Unknown
+            && check.evidence == DEPENDS_ON_THE_SITE
+    };
+    let count = checks.iter().filter(|check| waits(check)).count();
+    let together = together && count > 1;
+    let mut said = false;
+    let mut rows = Vec::new();
+    for check in checks {
+        if together && waits(check) {
+            if !std::mem::replace(&mut said, true) {
+                rows.push(vec![
+                    check.section.to_owned(),
+                    format!("{count} commands"),
+                    check.status.as_str().to_owned(),
+                    "depend on the site: 'spo doctor --site <site>' checks them there, and 'spo \
+                     doctor --json' names them"
+                        .to_owned(),
+                ]);
+            }
+            continue;
+        }
+        rows.push(vec![
+            check.section.to_owned(),
+            check.name.clone(),
+            check.status.as_str().to_owned(),
+            check.evidence.clone(),
+        ]);
+    }
+    rows
 }
 
 /// Whether a host gives a token and accepts it. The last value is whether
@@ -681,7 +730,7 @@ fn with_control_of_the_site(
             (Status::Missing, "needs the role SharePoint Administrator")
         }
         _ if app && held == Some(true) => (Status::Have, "the app holds the permission"),
-        None => (Status::Unknown, "depends on the site: doctor --site <site>"),
+        None => (Status::Unknown, DEPENDS_ON_THE_SITE),
         Some(site) => match site.controls {
             Some(false) => (Status::Missing, "needs full control of the site"),
             Some(true) if app && selected => (Status::Have, "the app controls this site"),
@@ -859,10 +908,7 @@ fn with_a_plain_target(
         return (Status::Have, String::new());
     }
     let Some(site) = site else {
-        return (
-            Status::Unknown,
-            "depends on the site: doctor --site <site>".to_owned(),
-        );
+        return (Status::Unknown, DEPENDS_ON_THE_SITE.to_owned());
     };
     // What the site answered through each API the command uses.
     let answers: Vec<Status> = need

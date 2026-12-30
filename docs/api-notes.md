@@ -369,7 +369,9 @@ would show on which side the line is.
   reference too (Docs). `$filter=ItemState eq 1` works (Community).
 - `Size` comes as text in one published sample and as a number in one client's types. Both are read.
 - Graph's `/shares` answers 403, not 404, for the address of a file that is not there (Observed). So
-  whether a name is free is asked by path.
+  whether a name is free is asked by path. The code is `accessDenied` and the inner code `sharesAccessDenied`
+  (Observed). That the inner code is the same for a file that is there and closed is an Assumption, so `spo`
+  does not read it.
 - `recycle-bin restore` takes the same `Id`: `POST …/RecycleBin('{id}')/restore()`, on the site
   collection's bin or the web's. A client library sends this (Community), and Microsoft documents the
   method for CSOM without a word about names that are taken (Docs). Graph has no restore for SharePoint
@@ -462,6 +464,9 @@ sources before you plan a live test.
 | Matter | What the code does | How to see which it was |
 |---|---|---|
 | `/shares` is documented to need `Files.ReadWrite` as its least permission, which a read-only sign-in lacks | Tries it. On 400, 403 or 404 it finds the site, then the library, then the path | `--verbose` shows the second route |
+| `/shares` refuses an address, and no library that Graph shows for the site holds the path | If the first part of the path is the title of a library and not its address, as `Documents` is for `Shared Documents` (Observed), it says so and names the path. Otherwise it asks SharePoint for its own permissions at the path as a file, a folder and a list, as `access mine` does. Three times 404 is "missing or hidden"; that a path where nothing is gets 404 from all three is an Assumption. Anything else leaves Graph's refusal, without the causes that would close the whole site | `--verbose` shows the requests; `status` in `--json` is 404 or 403 |
+| A list is named by its path, such as `Lists/Tasks` | Asks by title first. On 404, for a name with `/` in it, it asks `web/GetList('<path>')` for the id, as the `access` commands do, and reads the list by id. That SharePoint takes the path of a list's root folder there is Observed for `access`; a 404 for any other path is an Assumption | `--verbose` |
+| A filter on a column that the list does not have gets SharePoint's general code, which other mistakes get too | Does not name the cause. For a refusal with 400 or 500 and no code that it knows, `item list` with `--filter` or `--field` says where the column names are | The code is in the message |
 | "No access" may be 401, 403 or 404 | Classifies by code, and words 404 as "missing or hidden" | `status` in `--json` |
 | A download may be served by any of the tenant's hosts | Accepts those and refuses others by name | `servedFrom`, or a `ForeignOrigin` error |
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |

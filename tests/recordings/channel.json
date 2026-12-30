@@ -2663,6 +2663,38 @@
       "status": "unknown"
      }
     ],
+    "permissions": {
+     "admin": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "graph": {
+      "alsoNamed": [],
+      "names": [
+       "Sites.ReadWrite.All",
+       "Files.ReadWrite.All",
+       "SharePointTenantSettings.ReadWrite.All"
+      ],
+      "ofTheOtherApi": []
+     },
+     "my": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     },
+     "tenant": {
+      "alsoNamed": [],
+      "names": [
+       "AllSites.FullControl"
+      ],
+      "ofTheOtherApi": []
+     }
+    },
     "scopes": {
      "admin": "AllSites.FullControl",
      "graph": "Sites.ReadWrite.All Files.ReadWrite.All SharePointTenantSettings.ReadWrite.All",
