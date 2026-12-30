@@ -504,6 +504,9 @@ async fn windows_need_the_newest_row() {
         json!({"value": [{"Id": "7"}]}),
         json!({"value": ["7"]}),
         json!({"value": [{"Id": -1}]}),
+        // Ids start at 1: a newest row 0 would mean no window, and a read
+        // that ends well without a row.
+        json!({"value": [{"Id": 0}]}),
         // More than the 31 bits of an id, up to windows without end.
         json!({"value": [{"Id": 2_147_483_648_u64}]}),
         json!({"value": [{"Id": u64::MAX}]}),
@@ -767,4 +770,39 @@ async fn rows_out_of_order_are_still_compared_with_the_count_of_the_list() {
     assert_eq!(outcome["complete"], false);
     let reasons = outcome["reasons"].to_string();
     assert!(reasons.contains("holds 100 rows"), "{reasons}");
+}
+
+/// A row with the id of the row before it is that row again. It is not
+/// printed or counted a second time, and the read is not whole.
+#[tokio::test]
+async fn a_row_sent_twice_is_printed_once_and_is_a_reason() {
+    for (count, ids_sent, across) in [(3, &[1, 2, 2][..], false), (3, &[1, 2], true)] {
+        let harness = ready(count).await;
+        // The repeat can be the first row of the next page.
+        let second = after(2, "");
+        let next = across.then_some(second.as_str());
+        let rows = page(ids_sent, next);
+        harness.json(TENANT, &target("$top=500"), rows).await;
+        harness.json(TENANT, &second, page(&[2], None)).await;
+        let run = harness.run(&[ROWS, &["--jsonl"]].concat()).await.expect(4);
+        let lines = lines(&run);
+        assert_eq!(ids(&lines[..2]), [1, 2]);
+        assert_eq!(lines[2]["count"], 2);
+        let outcome = &lines[2]["outcome"];
+        assert_eq!(outcome["complete"], false);
+        let reasons = outcome["reasons"].to_string();
+        assert!(reasons.contains("sent 1 rows twice"), "{reasons}");
+    }
+
+    // In a window too, without --jsonl.
+    let harness = refused(3000).await;
+    let first = page(&[5, 5, 6], None);
+    harness
+        .json(TENANT, &target(&window("500", 1, 3001)), first)
+        .await;
+    let args = [ROWS, &["--filter", FILTER, "--json"]].concat();
+    let run = harness.run(&args).await.expect(4);
+    assert_eq!(ids(run.json()["results"].as_array().unwrap()), [5, 6]);
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("sent 1 rows twice"), "{reasons}");
 }

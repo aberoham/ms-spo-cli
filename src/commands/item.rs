@@ -360,6 +360,13 @@ impl Rows {
             listing.distinct_rows()
         };
         let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
+        if read.repeated > 0 {
+            reasons.push(format!(
+                "SharePoint sent {} rows twice, one after the other; each is here once, and \
+                 the list probably changed while it was read, so run the command again",
+                read.repeated
+            ));
+        }
         if left_out {
             reasons.push("a row held a secret and was left out".to_owned());
         }

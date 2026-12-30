@@ -760,6 +760,9 @@ pub struct RowsRead {
     /// A sink took the rows, and their ids did not rise from one to the next,
     /// so that a row sent twice would not have been noticed.
     pub unordered: bool,
+    /// Rows that a sink did not get, because each had the id of the row
+    /// before it: the same row, sent twice.
+    pub repeated: usize,
     /// Set when the rows were read in windows of ID.
     pub windows: Option<Windows>,
 }
@@ -872,6 +875,11 @@ struct Stream<'a> {
     count: usize,
     /// The highest id sent on.
     last: Option<u64>,
+    /// The id of the row before this one.
+    previous: Option<u64>,
+    /// Rows that had the id of the row before them. They are not sent on
+    /// and not counted.
+    repeated: usize,
     unordered: bool,
 }
 
@@ -881,6 +889,8 @@ impl<'a> Stream<'a> {
             sink,
             count: 0,
             last: None,
+            previous: None,
+            repeated: 0,
             unordered: false,
         }
     }
@@ -891,6 +901,7 @@ impl<'a> Stream<'a> {
             listing,
             count: self.count,
             unordered: self.unordered,
+            repeated: self.repeated,
             windows,
         }
     }
@@ -950,6 +961,13 @@ impl Reading<'_> {
                         outside = Some(id);
                         break;
                     }
+                    if id.is_some() && id == stream.previous {
+                        // The same row again. Told without a list of every
+                        // id: only the one before is kept.
+                        stream.repeated += 1;
+                        continue;
+                    }
+                    stream.previous = id;
                     match id {
                         Some(id) if stream.last.is_none_or(|last| id > last) => {
                             stream.last = Some(id);
@@ -1089,7 +1107,9 @@ async fn in_windows(
     let highest = match highest {
         // No row that this account can see.
         None => 0,
-        Some(Some(id)) if id > HIGHEST_ID => {
+        // Ids start at 1. A negative one is no `u64`, and is a row without
+        // its ID below.
+        Some(Some(id)) if id == 0 || id > HIGHEST_ID => {
             return Err(no_start(
                 refusal,
                 &format!("the newest row has the ID {id}, which no row of a list can have"),
@@ -1121,13 +1141,12 @@ async fn in_windows(
             listing.limited = true;
             break;
         }
-        let to = from.saturating_add(size).min(highest.saturating_add(1));
-        if to <= from {
-            // Cannot be, with a size from 500 and ids of 31 bits; and if it
+        let Some((_, to)) = window(from, size, highest) else {
+            // Cannot be, while `from` is not above `highest`; and if it
             // were, the loop would not end.
             listing.stopped = Some(not_read(from, "the next window of IDs is empty"));
             break;
-        }
+        };
         // The ids in this window. The last window of a list is shorter than
         // `size`.
         let span = to - from;
@@ -1187,6 +1206,15 @@ async fn in_windows(
         whole,
     };
     Ok(stream.read(listing, Some(windows)))
+}
+
+/// The window that starts at `from`: the first id in it, and the first
+/// above it. It holds `size` ids, or those up to `highest` if they are
+/// fewer, and `highest` itself is in the last one. `None` when no id is
+/// left.
+fn window(from: u64, size: u64, highest: u64) -> Option<(u64, u64)> {
+    let to = from.saturating_add(size).min(highest.saturating_add(1));
+    (from < to).then_some((from, to))
 }
 
 /// What to do about a filter that the threshold refuses, with the columns
@@ -1285,6 +1313,42 @@ mod tests {
         ] {
             assert_eq!(filter_columns(filter), columns, "{filter}");
         }
+    }
+
+    /// Walked from 1, the windows hold every id up to the highest once, the
+    /// highest included, also when that is the highest id there is.
+    #[test]
+    fn the_windows_hold_every_id_once_up_to_the_highest() {
+        assert_eq!(window(1, WINDOW, 9000), Some((1, 4001)));
+        assert_eq!(window(8001, WINDOW, 9000), Some((8001, 9001)));
+        assert_eq!(window(9000, WINDOW, 9000), Some((9000, 9001)));
+        assert_eq!(window(9001, WINDOW, 9000), None);
+        assert_eq!(window(1, WINDOW, 0), None);
+        assert_eq!(window(1, 0, 9000), None);
+        // The top edge: the last window ends one above the highest id.
+        let top = HIGHEST_ID;
+        assert_eq!(window(top - 10, WINDOW, top), Some((top - 10, top + 1)));
+        assert_eq!(window(top, SMALLEST_WINDOW, top), Some((top, top + 1)));
+        assert_eq!(window(top + 1, WINDOW, top), None);
+        assert_eq!(window(u64::MAX, WINDOW, u64::MAX), None);
+        for (highest, size) in [(1, WINDOW), (4000, WINDOW), (4001, WINDOW), (12_345, 500)] {
+            let (mut from, mut ids) = (1, 0);
+            while let Some((first, to)) = window(from, size, highest) {
+                assert_eq!(first, from);
+                assert!(to - from <= size && to <= highest + 1);
+                ids += to - from;
+                from = to;
+            }
+            assert_eq!((from, ids), (highest + 1, highest));
+        }
+        // The same walk at the top edge, from just below it.
+        let mut from = top - 9_000;
+        let mut last = 0;
+        while let Some((_, to)) = window(from, WINDOW, top) {
+            last = to - 1;
+            from = to;
+        }
+        assert_eq!(last, top);
     }
 
     #[test]
