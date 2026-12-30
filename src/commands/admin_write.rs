@@ -262,8 +262,11 @@ impl LinkPermission {
     }
 }
 
+/// The name of its setting, as `admin site get` has it.
+pub(super) const COMPANY_LINKS: &str = "disableCompanyWideSharingLinks";
+
 impl CompanyLinks {
-    fn number(self) -> i64 {
+    pub(super) fn number(self) -> i64 {
         match self {
             Self::Disabled => 1,
             Self::Enabled => 2,
@@ -690,7 +693,7 @@ struct Run<'a> {
 }
 
 /// How SharePoint took the request, to begin a sentence with.
-fn taken(answer: &WriteAnswer) -> String {
+pub(super) fn taken(answer: &WriteAnswer) -> String {
     match answer {
         WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
@@ -932,10 +935,10 @@ pub(super) fn unlocked(shown: &Value, rule: &str) -> Result<()> {
 }
 
 /// What a plan says when it stops because something moved under it.
-const CHANGED: &str =
+pub(super) const CHANGED: &str =
     "the site has changed since the plan was made. Look at it, then run the command again";
 
-fn nothing_sent(error: SpoError) -> SpoError {
+pub(super) fn nothing_sent(error: SpoError) -> SpoError {
     error.context("nothing was sent, because the site could not be read again")
 }
 
@@ -2017,14 +2020,14 @@ fn same_setting(now: &Value, wanted: &Value) -> bool {
 /// What a site may share with people outside, by the administration's
 /// number, which can come as text. The one reading of it for the warnings of
 /// a plan, its version and the last check before the request.
-fn capability(site: &Value) -> Option<i64> {
+pub(super) fn capability(site: &Value) -> Option<i64> {
     let sent = &site["SharingCapability"];
     sent.as_i64().or_else(|| sent.as_str()?.parse().ok())
 }
 
 /// A setting of a site as `site_json` shows it: one for sharing links is in
 /// `sharingDefaults`.
-fn at<'a>(shown: &'a Value, name: &str) -> &'a Value {
+pub(super) fn at<'a>(shown: &'a Value, name: &str) -> &'a Value {
     if is_link_setting(name) {
         &shown["sharingDefaults"][name]
     } else {
@@ -2035,7 +2038,7 @@ fn at<'a>(shown: &'a Value, name: &str) -> &'a Value {
 /// A value for a plan. A setting for sharing links is the number or the flag
 /// that SharePoint has, with Microsoft's name for it in brackets where one is
 /// known.
-fn said(name: &str, value: &Value) -> String {
+pub(super) fn said(name: &str, value: &Value) -> String {
     if !is_link_setting(name) {
         return word(value);
     }
@@ -2062,7 +2065,7 @@ fn said(name: &str, value: &Value) -> String {
 /// readings, so that what changes a warning changes the approval. The
 /// warnings are about all the settings together, whichever of them the
 /// request names. Nothing is taken for a value that SharePoint did not send.
-fn link_words(
+pub(super) fn link_words(
     names: &[&str],
     had: &Value,
     will: &Value,
@@ -2189,9 +2192,10 @@ fn link_words(
         if company_to == Some(1) {
             warn(
                 "people on this site can no longer make links for everybody in the organisation. \
-                 They may have to name people, at most 50 for a link. Whether links for the \
-                 organisation that exist go on working is not known: Microsoft's documentation \
-                 does not say",
+                 They may have to name people, at most 50 for a link. Links for the \
+                 organisation that exist were seen to stop working within a minute for people \
+                 who have no other access, though SharePoint still lists them. Whether they work \
+                 again once this is undone is not known: Microsoft's documentation does not say",
             );
         } else {
             warn(
@@ -2318,7 +2322,11 @@ async fn free(env: &mut Env, session: &Session, address: &str) -> Result<()> {
 
 /// A site, once SharePoint is done with an earlier change to it. It answers
 /// 503 to another change until then, for a few seconds (Observed).
-async fn settled(env: &mut Env, session: &Session, typed: &Typed) -> Result<(Uuid, Value)> {
+pub(super) async fn settled(
+    env: &mut Env,
+    session: &Session,
+    typed: &Typed,
+) -> Result<(Uuid, Value)> {
     let mut pause = Duration::from_secs(1);
     loop {
         let (id, site) = look(env, session, typed).await?;

@@ -267,7 +267,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 86,
+   "count": 87,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -699,6 +699,12 @@
      },
      {
       "check": "admin site set",
+      "evidence": "needs access level admin: 'spo auth login --access admin', and the role SharePoint Administrator",
+      "section": "Commands",
+      "status": "missing"
+     },
+     {
+      "check": "admin site set-listed",
       "evidence": "needs access level admin: 'spo auth login --access admin', and the role SharePoint Administrator",
       "section": "Commands",
       "status": "missing"

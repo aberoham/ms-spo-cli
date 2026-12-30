@@ -1,5 +1,6 @@
 //! Sharing links, from Graph's `permission` and `sharingLink` (Docs).
 
+use jiff::Timestamp;
 use serde_json::{json, Value};
 
 use super::wire::text;
@@ -62,6 +63,12 @@ pub struct Link {
     /// for SharePoint is Observed, against the documentation, so silence
     /// proves nothing.
     pub from_above: bool,
+}
+
+/// Whether this moment has passed. One that cannot be read has not.
+pub fn has_passed(ends: Option<&str>, now: Timestamp) -> bool {
+    ends.and_then(|date| date.parse::<Timestamp>().ok())
+        .is_some_and(|end| end <= now)
 }
 
 impl Link {

@@ -100,10 +100,12 @@ browser. Quote it. Type a path as people see it, without `%20`.
 - It does not create missing parent folders, but SharePoint does for a restore. Create each one only if the person wants it.
 - **Some changes cannot be undone, or reach everybody.** `spo recycle-bin empty`, `spo admin version-trim start` and a
   lower `spo admin version-limit set` delete for good. `spo link revoke-listed <file>` revokes up to 200 links at once.
+  `spo admin site set-listed <file> --company-wide-links disabled` changes up to 200 sites, and links that people use may stop
+  working there: keep its `--json` output, which is the file for the way back.
   The `admin` commands that change something change a whole site or the tenant.
   - **What `spo` enforces.** `--yes` alone is refused with `DigestRequired` by `recycle-bin empty`,
     `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
-    `admin site delete` and `admin settings set`, and by `access grant`, `access revoke`, `access restore-inheritance`,
+    `admin site set-listed`, `admin site delete` and `admin settings set`, and by `access grant`, `access revoke`, `access restore-inheritance`,
     `group member add` and `group member remove` when the login stands for everybody ("Everyone", "Everyone except
     external users", "All Users"), and by the three `access` commands when a SharePoint group that gains or loses a
     role holds such a login or its members could not be read: `results.plan.warnings` says which. The other `admin` writes take `--yes` alone:

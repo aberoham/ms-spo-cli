@@ -506,6 +506,13 @@ async fn links_that_a_file_names() {
     play("listed_links").await;
 }
 
+/// `admin site set-listed`: links for the organisation are forbidden on two
+/// sites, and allowed again from the report of the run.
+#[tokio::test]
+async fn links_for_the_organisation_on_several_sites() {
+    play("site_links").await;
+}
+
 #[tokio::test]
 async fn links_for_guests_that_are_read_together() {
     play("outside_people").await;

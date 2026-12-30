@@ -13,7 +13,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{Result, SpoError};
 use crate::hosts::Resource;
-use crate::model::link::Link;
+use crate::model::link::{has_passed, Link};
 use crate::model::wire::Item;
 use crate::output::{OutputFormat, OutputOptions};
 use crate::path::{Named, Place, Typed};
@@ -199,10 +199,7 @@ pub async fn place_of(
 /// When a link ends, and whether that has passed. Graph goes on listing a link
 /// that has expired (Observed).
 fn expiry(ends: &Option<String>, now: Timestamp) -> String {
-    let past = ends
-        .as_deref()
-        .and_then(|date| date.parse::<Timestamp>().ok())
-        .is_some_and(|end| end <= now);
+    let past = has_passed(ends.as_deref(), now);
     let shown = cell(ends);
     if past {
         format!("{shown} (expired)")

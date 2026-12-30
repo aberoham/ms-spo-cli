@@ -10,6 +10,7 @@ use super::admin_write::{
     self, OneSite, SettingsSetArgs, SiteAdminCommand, SiteCreateArgs, SiteSetArgs,
 };
 use super::app_grant::{self, AppGrantCommand};
+use super::site_set_listed::{self, SetListedArgs};
 use super::version_limit::{self, VersionLimitCommand};
 use super::version_report::{self, VersionReportCommand};
 use super::version_trim::{self, VersionTrimCommand};
@@ -80,6 +81,7 @@ pub const NEEDS: &[Need] = &[
     admin_write::ADMIN_REMOVE,
     admin_write::ADMIN_REMOVE_GONE,
     admin_write::SITE_SET,
+    site_set_listed::NEED,
     admin_write::SITE_CREATE,
     admin_write::SITE_DELETE,
     admin_write::SITE_RESTORE,
@@ -363,6 +365,38 @@ Examples:
     )]
     Set(SiteSetArgs),
     #[command(
+        about = "Allow or forbid links for everybody in the organisation, on a list of sites",
+        long_about = "\
+Change one setting of up to 200 sites under one plan: whether they forbid \
+sharing links for everybody in the organisation. It does for a list what \
+'spo admin site set --company-wide-links' does for one site.
+
+The file has the address or path of a site on each line; a line that begins \
+with # is left out. It can also be the output of 'spo admin site list --json'.
+
+The plan names every site with the value that it has, and what this means for \
+links that exist. Sites that are so already are left out. If the file names a \
+site that cannot be changed, nothing is sent. Every site is read again before \
+the first request and after the last. There is one request for each site, and \
+it stops at the first that SharePoint does not clearly accept: the report \
+says which sites were changed.
+
+To undo it, run it with --json and keep what it prints. Give it that file \
+with the other value, and it changes back the sites that the first run \
+changed, or may have changed if an answer was not clear, and no others. Links that people had may not work again. A site \
+that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
+
+You type 'disable' or 'enable' and the number of sites to approve it, such as \
+'disable 12', and --yes works only together with --expect-digest and the \
+digest of the plan.",
+        after_help = "\
+Examples:
+  spo admin site set-listed sites.txt --company-wide-links disabled --dry-run
+  spo admin site set-listed sites.txt --company-wide-links disabled --yes --expect-digest <DIGEST> --json > done.json
+  spo admin site set-listed done.json --company-wide-links enabled --dry-run"
+    )]
+    SetListed(SetListedArgs),
+    #[command(
         about = "Make a new site",
         long_about = "\
 Make a communication site, or a team site without a Microsoft 365 group. The \
@@ -404,6 +438,7 @@ pub enum Ready {
     Sites(AdminSites),
     DeletedSites,
     Write(admin_write::Ready),
+    SetListed(site_set_listed::Listed),
     AppGrant(app_grant::Ready),
     VersionReport(version_report::Ready),
     VersionTrim(version_trim::Ready),
@@ -485,6 +520,7 @@ impl AdminCommand {
                 AdminSiteCommand::List(_) => "admin site list",
                 AdminSiteCommand::Admin { command } => command.name(),
                 AdminSiteCommand::Set(_) => admin_write::SITE_SET.command,
+                AdminSiteCommand::SetListed(_) => site_set_listed::NEED.command,
                 AdminSiteCommand::Create(_) => admin_write::SITE_CREATE.command,
                 AdminSiteCommand::Delete(_) => admin_write::SITE_DELETE.command,
             },
@@ -523,6 +559,7 @@ impl AdminCommand {
                 }
                 AdminSiteCommand::Admin { command } => Ready::Write(command.check()?),
                 AdminSiteCommand::Set(args) => Ready::Write(args.check()?),
+                AdminSiteCommand::SetListed(args) => Ready::SetListed(args.check()?),
                 AdminSiteCommand::Create(args) => Ready::Write(args.check()?),
                 AdminSiteCommand::Delete(one) => Ready::Write(one.to_delete()?),
             },
@@ -548,6 +585,7 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
+            Self::SetListed(listed) => listed.run(env, options, session, approval).await,
             Self::AppGrant(ready) => ready.run(env, options, session, approval).await,
             Self::VersionReport(ready) => ready.run(env, options, session, approval).await,
             Self::VersionTrim(ready) => ready.run(env, options, session, approval).await,

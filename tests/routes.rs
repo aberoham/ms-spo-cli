@@ -141,6 +141,11 @@ fn the_routes_are_exactly_these() {
         ReadRoute::PermissionsByAddress {
             address: "a".into(),
         },
+        ReadRoute::PermissionsOfRow {
+            web: web(),
+            list: uuid::Uuid::nil(),
+            row: 7,
+        },
         ReadRoute::ItemByPath {
             drive: drive(),
             parts: vec!["x y".into()],
@@ -272,6 +277,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteDrives { .. }
             | ReadRoute::ItemByAddress { .. }
             | ReadRoute::PermissionsByAddress { .. }
+            | ReadRoute::PermissionsOfRow { .. }
             | ReadRoute::ItemByPath { .. }
             | ReadRoute::ChildByName { .. }
             | ReadRoute::Item { .. }
@@ -334,6 +340,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/sites/S/drives",
             "graph /v1.0/shares/u!YQ/driveItem",
             "graph /v1.0/shares/u!YQ/driveItem/permissions",
+            "graph /v1.0/sites/contoso.sharepoint.com:/sites/a:/lists/00000000-0000-0000-0000-000000000000/items/7/driveItem/permissions",
             "graph /v1.0/drives/D/root:/x%20y",
             "graph /v1.0/drives/D/root",
             "graph /v1.0/drives/D/items/I:/x%23y",
@@ -871,6 +878,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/relocate.rs",
             "commands/restore.rs",
             "commands/row_write.rs",
+            "commands/site_set_listed.rs",
             "commands/upload.rs",
             "commands/version_limit.rs",
             "commands/version_report.rs",

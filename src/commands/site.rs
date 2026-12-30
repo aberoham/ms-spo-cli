@@ -173,6 +173,7 @@ async fn list(
         unknown: listing.no_total().then_some(NO_TOTAL_GRAPH),
         reasons: listing.stopped.into_iter().collect(),
         note: Some(TRIMMED),
+        also: None,
     };
     let rows = sites
         .iter()

@@ -12161,7 +12161,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 79,
+   "count": 80,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -12209,13 +12209,13 @@
      },
      {
       "check": "through Graph",
-      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003d; date: Wed, 30 Dec 2026 14:04:01 GMT)",
+      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003d; date: Wed, 30 Dec 2026 20:49:43 GMT)",
       "section": "Site",
       "status": "missing"
      },
      {
       "check": "through SharePoint",
-      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 14:04:01 GMT)",
+      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 20:49:43 GMT)",
       "section": "Site",
       "status": "missing"
      },
@@ -12551,6 +12551,12 @@
      },
      {
       "check": "admin site set",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin site set-listed",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"
@@ -13889,7 +13895,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 86,
+   "count": 87,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -14321,6 +14327,12 @@
      },
      {
       "check": "admin site set",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin site set-listed",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"

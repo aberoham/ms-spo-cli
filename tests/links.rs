@@ -866,6 +866,65 @@ async fn one_link_that_cannot_be_revoked_there_stops_the_whole_list() {
     }
 }
 
+/// `access outside` shows links that are not to be revoked where it shows them.
+/// They do not stop the others, and the plan names them.
+#[tokio::test]
+async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    harness
+        .json(GRAPH, &one("L1"), link("L1", "view", "users"))
+        .await;
+    let entry = |id: &str, more: Value| {
+        let mut entry = json!({"via": "link", "type": "file", "linkId": id, "path": FILE});
+        for (name, value) in more.as_object().unwrap() {
+            entry[name] = value.clone();
+        }
+        entry
+    };
+    let above = entry(
+        "L2",
+        json!({"fromAbove": true, "path": "/sites/finance/Docs/F/2.txt"}),
+    );
+    let library = entry(
+        "L3",
+        json!({"type": "library", "path": "/sites/finance/Docs", "linkId": null}),
+    );
+    // Written by hand.
+    let bare = json!({"type": "library", "path": "/sites/finance/Docs", "linkId": "L4"});
+    // This one is in the file at its own place too, and is revoked there.
+    let twice = entry(
+        "L1",
+        json!({"fromAbove": true, "path": "/sites/finance/Docs/G/3.txt"}),
+    );
+    let path = harness.file("links.json");
+    let file = path.to_str().unwrap();
+    for (all, code) in [
+        (
+            vec![
+                entry("L1", json!({"fromAbove": null})),
+                above.clone(),
+                library.clone(),
+                bare,
+                twice,
+            ],
+            0,
+        ),
+        (vec![above, library], 1),
+    ] {
+        std::fs::write(&path, json!({"results": {"access": all}}).to_string()).unwrap();
+        let args = ["link", "revoke-listed", file, "--dry-run", "--json"];
+        let run = harness.run(&args).await.expect(code);
+        let says = "They are shown at: /sites/finance/Docs, /sites/finance/Docs/F/2.txt";
+        assert!(run.stdout().contains(says), "{}", run.stdout());
+        assert!(!run.stdout().contains("3.txt"), "{}", run.stdout());
+        if code == 0 {
+            let plan = &run.json()["results"]["plan"];
+            assert_eq!(plan["typeToApprove"], "revoke 1");
+        }
+    }
+}
+
 /// Graph has just shown the link, so SharePoint's 404 does not make it one that
 /// can be left out.
 #[tokio::test]

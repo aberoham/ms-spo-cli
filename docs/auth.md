@@ -263,6 +263,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `admin site admin remove` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site admin remove --gone` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | yes |
 | `admin site set` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
+| `admin site set-listed` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site create` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin site delete` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |
 | `admin deleted-site restore` | `admin` | – | `AllSites.FullControl` | SharePoint Administrator | – |

@@ -188,8 +188,8 @@ impl WritePlan {
         Ok(self)
     }
 
-    /// The same change to several things: one request without a body to each of
-    /// these routes, after the first and under one approval. It stops at the
+    /// The same change to several things: one request to each of these routes,
+    /// with the body of the first if it has one, after it and under one approval. It stops at the
     /// first that is not clearly accepted. `details` is what the plan was made
     /// from, where the routes do not show it: the digest covers it.
     pub fn and_to(
@@ -204,7 +204,7 @@ impl WritePlan {
             let same = url.host_str() == Some(self.host.as_str())
                 && route.method() == self.route.method()
                 && url.query().is_none()
-                && self.bodies.iter().all(Vec::is_empty);
+                && self.bodies.iter().all(|body| *body == self.bodies[0]);
             let path = url.path().to_owned();
             if !same || !seen.insert(path.clone()) {
                 return Err(SpoError::message(
@@ -212,7 +212,7 @@ impl WritePlan {
                      kind",
                 ));
             }
-            self.bodies.push(Vec::new());
+            self.bodies.push(self.bodies[0].clone());
             self.more.push((route, path));
         }
         let details = serde_json::to_vec(details)?;
@@ -232,7 +232,8 @@ impl WritePlan {
         };
         match self.bodies.as_slice() {
             [body] => shown(body),
-            _ if !self.more.is_empty() => Value::Null,
+            // The same for each.
+            [body, ..] if !self.more.is_empty() => shown(body),
             all => all.iter().map(|body| shown(body)).collect(),
         }
     }
@@ -549,6 +550,9 @@ pub enum Progress {
 pub struct Sent {
     plan: WritePlan,
     pub answer: WriteAnswer,
+    /// Of several requests, the one that `answer` is about changed nothing:
+    /// it was refused, or never went out. Those before it were accepted.
+    pub refused: bool,
     /// Where to ask how far a copy is.
     pub monitor: Option<Monitor>,
 }
@@ -558,6 +562,66 @@ impl Sent {
     /// accepted, and those after it never sent.
     pub fn last(&self) -> usize {
         self.plan.at
+    }
+}
+
+/// What several requests under one plan did so far, for a run that Ctrl-C ends
+/// before its report. Without it nobody could tell what to undo.
+pub struct Unfinished {
+    /// The name that the entries have in the report.
+    name: &'static str,
+    /// One for each request, in their order, as the report shows them.
+    entries: Vec<Value>,
+    plan: Value,
+    accepted: usize,
+    /// A request went out after those, and its answer is not known.
+    asked: bool,
+}
+
+impl Unfinished {
+    pub fn new(name: &'static str, entries: Vec<Value>) -> Self {
+        Self {
+            name,
+            entries,
+            plan: Value::Null,
+            accepted: 0,
+            asked: false,
+        }
+    }
+
+    /// The report, as far as it is known. `sent` is `null` where nobody knows
+    /// whether the request was carried out.
+    pub fn to_json(&self) -> Value {
+        let entries: Vec<Value> = self
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(number, entry)| {
+                let mut entry = entry.clone();
+                entry["sent"] = if number < self.accepted {
+                    true.into()
+                } else if number == self.accepted && self.asked {
+                    Value::Null
+                } else {
+                    false.into()
+                };
+                entry
+            })
+            .collect();
+        json!({
+            "applied": null,
+            "check": null,
+            "plan": self.plan,
+            "result": { self.name: entries },
+        })
+    }
+}
+
+/// Notes how far the requests of a plan got.
+fn so_far(env: &mut Env, accepted: usize, asked: bool) {
+    if let Some(unfinished) = &mut env.unfinished {
+        unfinished.accepted = accepted;
+        unfinished.asked = asked;
     }
 }
 
@@ -597,7 +661,12 @@ pub async fn begin_after(
     // have been made.
     env.sent_write = true;
     let mut write = *write;
+    if let Some(unfinished) = &mut env.unfinished {
+        unfinished.plan = write.0.to_json();
+    }
+    let mut refused = false;
     loop {
+        so_far(env, write.0.at, true);
         // A refusal does not give the plan back.
         let asked = write.0.clone();
         let (mut plan, answer, monitor) = match session.transport.send(write, &mut env.stderr).await
@@ -610,11 +679,16 @@ pub async fn begin_after(
             // The requests before it were carried out.
             Err(error) => {
                 let reason = error.to_string();
+                refused = true;
+                so_far(env, asked.at, false);
                 (asked, WriteAnswer::Unclear(reason), None)
             }
         };
         let number = plan.at + 1;
         let all = plan.bodies.len();
+        if matches!(answer, WriteAnswer::Accepted(_)) {
+            so_far(env, number, false);
+        }
         let answer = match answer {
             WriteAnswer::Accepted(_) if number < all => {
                 plan.at = number;
@@ -629,6 +703,7 @@ pub async fn begin_after(
         return Ok(Progress::Sent(Box::new(Sent {
             plan,
             answer,
+            refused,
             monitor,
         })));
     }
@@ -700,6 +775,7 @@ async fn send_file(
     Ok(Progress::Sent(Box::new(Sent {
         plan,
         answer,
+        refused: false,
         monitor: None,
     })))
 }

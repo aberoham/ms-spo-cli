@@ -226,7 +226,7 @@ pub async fn permissions(
     transport.list(&route, &[], None, log).await
 }
 
-/// The same by the address of the item, in one request.
+/// The same for a library by its address, in one request.
 pub async fn permissions_by_address(
     transport: &Transport,
     address: &str,
@@ -234,6 +234,22 @@ pub async fn permissions_by_address(
 ) -> Result<Listing> {
     let route = ReadRoute::PermissionsByAddress {
         address: address.into(),
+    };
+    transport.list(&route, &[], None, log).await
+}
+
+/// The same by the row of the file or folder in its library, in one request.
+pub async fn permissions_of_row(
+    transport: &Transport,
+    web: &Place,
+    list: Uuid,
+    row: u64,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::PermissionsOfRow {
+        web: web.clone(),
+        list,
+        row,
     };
     transport.list(&route, &[], None, log).await
 }

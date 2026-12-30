@@ -20,7 +20,7 @@ use crate::model::access::{
 };
 use crate::model::directory::{Claim, Standing};
 use crate::model::group::Member;
-use crate::model::link::Link;
+use crate::model::link::{has_passed, Link};
 use crate::output::OutputOptions;
 use crate::path::{Place, ServerRelativePath, Typed};
 use crate::routes::{ListRef, Securable};
@@ -47,9 +47,14 @@ With --include-organization it also shows what is open to the whole \
 organisation: such links, and roles given to everyone except guests. The name \
 that SharePoint gives a link tells its audience only for some kinds. For a \
 link of the kind Flexible, which can be for named people, for everybody in \
-the organisation or for anyone, the command asks Microsoft Graph: one request for each item \
+the organisation or for anyone, the command asks Microsoft Graph: one request for each file, folder or library \
 that has one. An item that Graph does not answer for is named, and the command \
-exits 4.
+exits 4. So it does for such a link on a list or a row, which Graph tells nothing \
+about. Every file and folder also has a main link, which is in none of \
+SharePoint's lists. If it is open to the organisation, it is shown only for items \
+that Graph was asked about, and there can be more; 'spo link list' shows it for \
+one item. A link that has expired can be missing here and still be in 'spo link \
+list' and 'spo link made'.
 
 SharePoint does not show who is in a security group or a Microsoft 365 group, \
 such as that of a team, and a guest can be in one. When the sign-in holds \
@@ -107,6 +112,8 @@ struct Opening {
     via: &'static str,
     group: Option<String>,
     link: Option<String>,
+    /// It is the link of a folder above, which Graph named for this item.
+    from_above: bool,
     /// Which of `places`.
     place: usize,
     /// The group of the directory that they are in, and the groups inside
@@ -181,6 +188,13 @@ const REFUSED: usize = 5;
 /// How many items a reason names before it only counts them.
 const NAMED: usize = 5;
 
+/// Instead of the scope of a link that has expired, which nobody can use.
+const ENDED: &str = "(expired)";
+
+/// Why nothing is known of a link on something else than a file or folder.
+const NOT_A_FILE: &str =
+    "it is not on a file, folder or library, and Microsoft Graph tells who can use a link only for files, folders and libraries";
+
 /// Whether a refusal of Microsoft Graph is about one item. SharePoint
 /// answers 500 for one list that is too long; from Graph it is the service.
 fn about_one_item(kind: ErrorKind, status: u16) -> bool {
@@ -220,6 +234,9 @@ struct Search<'a> {
     flexible: Vec<Flexible>,
     /// Those for which it stayed unknown, and why. `None` if nobody asked.
     unchecked: Option<Vec<(Flexible, String)>>,
+    /// Links that Microsoft Graph named on something that it was asked about,
+    /// and that SharePoint has no group for there.
+    without_a_group: Vec<(usize, Link)>,
     /// Links that were met on something.
     met: BTreeSet<u32>,
     unread: usize,
@@ -272,6 +289,7 @@ impl Search<'_> {
         };
         match audience(&who) {
             Some(audience) if self.wanted(audience) => self.openings.push(Opening {
+                from_above: false,
                 who,
                 audience,
                 ..opening
@@ -400,6 +418,7 @@ impl Search<'_> {
             }
             let member = &self.known(&assignment.member);
             let opening = |via, group, link| Opening {
+                from_above: false,
                 who: Member::default(),
                 audience: Audience::Guest,
                 roles: roles.clone(),
@@ -413,6 +432,7 @@ impl Search<'_> {
             };
             if stands_for_a_link(member) {
                 claims.push(Opening {
+                    from_above: false,
                     who: member.clone(),
                     audience: Audience::Anyone,
                     ..opening("link", None, None)
@@ -528,14 +548,21 @@ impl Search<'_> {
     }
 
     /// Asks Microsoft Graph who can use the links whose kind does not tell:
-    /// one request for each thing that has one, for all the links on it. An
-    /// answer about one of them holds for the same link wherever it was met,
-    /// because what gets permissions of its own can keep the link of the
-    /// folder above. What Graph says of other links there is not used.
+    /// one request for each file or folder that has one, for all the links on
+    /// it. An answer about one of them holds for the same link wherever it was
+    /// met, because what gets permissions of its own can keep the link of the
+    /// folder above. Another link that Graph names there is kept too: the
+    /// main link of an item has no group (Observed).
     async fn ask_about_links(&mut self, env: &mut Env, places: &[Own]) {
         let flexible = std::mem::take(&mut self.flexible);
+        let asked_for: BTreeSet<(usize, String)> = flexible
+            .iter()
+            .filter_map(|one| Some((one.place, one.link.as_ref()?.to_lowercase())))
+            .collect();
         // By `Flexible::key`. `None` if Graph said nothing of use.
         let mut scopes: BTreeMap<String, Option<String>> = BTreeMap::new();
+        // Below which folder each was when Graph said that it is the folder's.
+        let mut below: BTreeMap<String, Vec<&str>> = BTreeMap::new();
         let mut why: BTreeMap<usize, String> = BTreeMap::new();
         // Until something else than a refusal comes.
         let (mut only_refused, mut refused) = (true, 0);
@@ -547,7 +574,9 @@ impl Search<'_> {
             // A link without an id cannot be found in any answer.
             let open: Vec<(String, String)> = flexible
                 .iter()
-                .filter(|one| one.place == *place && !scopes.contains_key(&one.key()))
+                .filter(|one| {
+                    one.place == *place && !matches!(scopes.get(&one.key()), Some(Some(_)))
+                })
                 .filter_map(|one| Some((one.key(), one.link.as_ref()?.to_lowercase())))
                 .collect();
             if open.is_empty() {
@@ -557,40 +586,67 @@ impl Search<'_> {
                 why.insert(*place, stopped.clone());
                 continue;
             }
-            let path = places[*place].path.as_deref();
-            let Some(Ok(path)) = path.map(ServerRelativePath::from_decoded) else {
-                why.insert(*place, "SharePoint did not say where it is".to_owned());
-                continue;
-            };
+            let own = &places[*place];
+            // Graph refuses every other thing (Observed), so it is not asked.
             let transport = &self.session.transport;
-            let address = match self.session.hosts() {
-                Ok(hosts) => Place {
-                    resource: self.web.resource,
-                    path,
+            let asked = match (own.kind, &own.within, own.id) {
+                ("file" | "folder", Some(ListRef::Id(list)), Some(row)) => {
+                    graph::permissions_of_row(transport, self.web, *list, row, &mut env.stderr)
+                        .await
                 }
-                .address(hosts),
-                Err(error) => {
-                    why.insert(*place, error.to_string());
-                    continue;
-                }
+                ("library", ..) => match self.address(own) {
+                    Ok(address) => {
+                        graph::permissions_by_address(transport, &address, &mut env.stderr).await
+                    }
+                    Err(error) => {
+                        why.insert(*place, error.to_string());
+                        continue;
+                    }
+                },
+                _ => continue,
             };
-            match graph::permissions_by_address(transport, &address, &mut env.stderr).await {
+            match asked {
                 Ok(listing) => {
                     only_refused = false;
                     let links: Vec<Link> = listing.items.iter().filter_map(Link::read).collect();
+                    let unreadable = listing.items.iter().filter(|one| Link::unreadable(one));
+                    let unreadable = unreadable.count();
+                    if unreadable > 0 {
+                        self.reasons.push(format!(
+                            "{unreadable} entries that Microsoft Graph sent about {} are in a form \
+                             that this tool cannot read, so a link may be missing",
+                            cell(&own.path)
+                        ));
+                    }
+                    // Graph goes on naming a link that has expired (Observed).
+                    let now = env.clock.now();
                     for (key, id) in open {
-                        let mut said = links
-                            .iter()
-                            .filter(|link| {
-                                link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
-                            })
-                            .map(|link| &link.scope);
+                        let own_link = |link: &&Link| {
+                            link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
+                        };
+                        let mut all = links.iter().filter(own_link).peekable();
+                        if all.peek().is_some() && all.all(|link| link.from_above) {
+                            let path = own.path.as_deref().unwrap_or_default();
+                            below.entry(key.clone()).or_default().push(path);
+                        }
+                        let mut said = links.iter().filter(own_link).map(|link| {
+                            match has_passed(link.expires.as_deref(), now) {
+                                true => Some(ENDED.to_owned()),
+                                false => link.scope.clone(),
+                            }
+                        });
                         if let Some(first) = said.next() {
                             // Two that differ leave it unknown.
                             let same = said.all(|other| other == first);
-                            scopes.insert(key, first.clone().filter(|_| same));
+                            scopes.insert(key, first.filter(|_| same));
                         }
                     }
+                    self.without_a_group.extend(
+                        links
+                            .into_iter()
+                            .filter(|link| !has_passed(link.expires.as_deref(), now))
+                            .map(|link| (*place, link)),
+                    );
                     let mut short =
                         "Microsoft Graph did not name the link among those of the item".to_owned();
                     if let Some(ended) = listing.stopped {
@@ -654,9 +710,29 @@ impl Search<'_> {
                 unchecked.push((one, why.to_owned()));
                 continue;
             };
+            // A link for anyone has an entry of its own, which told of it
+            // without its id (Observed). It stays also when Graph says that
+            // the link has ended: SharePoint does not say so.
+            let entry = link.to_lowercase().replace('-', "");
+            let scope = scopes.get(&one.key()).and_then(Option::as_deref);
+            if matches!(scope, Some("anonymous" | ENDED)) {
+                let known = self.openings.iter_mut().find(|known| {
+                    known.place == one.place
+                        && known.audience == Audience::Anyone
+                        && known
+                            .who
+                            .login
+                            .as_deref()
+                            .is_some_and(|login| login.to_lowercase().ends_with(&entry))
+                });
+                if let Some(known) = known {
+                    known.link = Some(link);
+                    continue;
+                }
+            }
             let audience = match scopes.get(&one.key()) {
                 Some(Some(scope)) => match scope.as_str() {
-                    "users" | "existingAccess" => continue,
+                    "users" | "existingAccess" | ENDED => continue,
                     "organization" => Audience::Organization,
                     "anonymous" => Audience::Anyone,
                     other => {
@@ -671,28 +747,25 @@ impl Search<'_> {
                     continue;
                 }
                 None => {
-                    let why = why.get(&one.place).cloned().unwrap_or_default();
+                    let why = why
+                        .get(&one.place)
+                        .cloned()
+                        .unwrap_or_else(|| NOT_A_FILE.to_owned());
                     unchecked.push((one, why));
                     continue;
                 }
             };
-            // A link for anyone has an entry of its own, which told of it
-            // without its id (Observed).
-            let entry = link.to_lowercase().replace('-', "");
-            if let Some(known) = self.openings.iter_mut().find(|known| {
-                audience == Audience::Anyone
-                    && known.place == one.place
-                    && known.audience == audience
-                    && known
-                        .who
-                        .login
-                        .as_deref()
-                        .is_some_and(|login| login.to_lowercase().ends_with(&entry))
-            }) {
-                known.link = Some(link);
-                continue;
-            }
+            // It is a folder's own where the others are below it.
+            let path = places[one.place].path.as_deref().unwrap_or_default();
+            let from_above = below.get(&one.key()).is_some_and(|all| {
+                !all.iter().any(|other| {
+                    other
+                        .strip_prefix(path)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                })
+            });
             self.openings.push(Opening {
+                from_above,
                 who: one.group,
                 audience,
                 roles: one.roles,
@@ -705,9 +778,25 @@ impl Search<'_> {
                 directory_id: None,
             });
         }
-        if !unchecked.is_empty() {
+        self.add_without_a_group(&asked_for, &mut unchecked);
+        // One line for all of them: nothing can be done about one.
+        let others: BTreeSet<usize> = unchecked
+            .iter()
+            .filter(|(_, why)| why == NOT_A_FILE)
+            .map(|(one, _)| one.place)
+            .collect();
+        if !others.is_empty() {
+            self.reasons.push(format!(
+                "who can use the links of {} lists, rows or other things that Microsoft Graph does not tell about is not known, and it may be the whole \
+                 organisation: Microsoft Graph tells it only for files and folders. \
+                 'linksNotChecked' in --json names them",
+                others.len()
+            ));
+        }
+        if unchecked.iter().any(|(_, why)| why != NOT_A_FILE) {
             let named: BTreeMap<usize, &String> = unchecked
                 .iter()
+                .filter(|(_, why)| why != NOT_A_FILE)
                 .map(|(one, why)| (one.place, why))
                 .collect();
             let shown: Vec<String> = named
@@ -727,6 +816,120 @@ impl Search<'_> {
             ));
         }
         self.unchecked = Some(unchecked);
+    }
+
+    /// The address of a library.
+    fn address(&self, own: &Own) -> Result<String> {
+        let path = own.path.as_deref().ok_or_else(|| {
+            SpoError::message("SharePoint did not say where it is, so nobody could be asked")
+        })?;
+        Ok(Place {
+            resource: self.web.resource,
+            path: ServerRelativePath::from_decoded(path)?,
+        }
+        .address(self.session.hosts()?))
+    }
+
+    /// Adds the links for the organisation or anyone that only Graph named on
+    /// an item. `asked_for` has those that the questions were about. What a
+    /// group elsewhere is called says nothing of a link here. A link that
+    /// comes from a folder above is shown, marked, on each item that Graph
+    /// names it for, unless the report has the folder's own: that may not
+    /// have been asked about.
+    fn add_without_a_group(
+        &mut self,
+        asked_for: &BTreeSet<(usize, String)>,
+        unchecked: &mut Vec<(Flexible, String)>,
+    ) {
+        let mut all: BTreeMap<(usize, String), Vec<Link>> = BTreeMap::new();
+        for (number, (place, link)) in std::mem::take(&mut self.without_a_group)
+            .into_iter()
+            .enumerate()
+        {
+            let id = match &link.id {
+                Some(id) => id.to_lowercase(),
+                // Never taken for another one.
+                None => format!("#{number}"),
+            };
+            all.entry((place, id)).or_default().push(link);
+        }
+        // Those of the items themselves first.
+        let above = |links: &[Link]| links.iter().all(|link| link.from_above);
+        let mut all: Vec<_> = all.into_iter().collect();
+        all.sort_by_key(|(_, links)| above(links));
+        for ((place, id), mut links) in all {
+            let from_above = above(&links);
+            if asked_for.contains(&(place, id.clone())) {
+                continue;
+            }
+            let same = links.iter().all(|link| link.scope == links[0].scope);
+            let link = links.swap_remove(0);
+            let audience = match link.scope.as_deref() {
+                _ if !same => Err("Microsoft Graph said two things of who can use it".to_owned()),
+                Some("organization") => Ok(Audience::Organization),
+                Some("anonymous") => Ok(Audience::Anyone),
+                Some("users" | "existingAccess") => continue,
+                Some(other) => Err(format!("Microsoft Graph calls its audience \"{other}\"")),
+                None => Err("Microsoft Graph did not say who can use it".to_owned()),
+            };
+            let audience = match audience {
+                Ok(audience) => audience,
+                Err(why) => {
+                    // The folder above has said that nobody knows.
+                    let told = |one: &Flexible| {
+                        one.link
+                            .as_ref()
+                            .is_some_and(|link| link.to_lowercase() == id)
+                    };
+                    if from_above && unchecked.iter().any(|(one, _)| told(one)) {
+                        continue;
+                    }
+                    let unknown = Flexible {
+                        link: link.id,
+                        group: Member::default(),
+                        roles: link.roles,
+                        place,
+                    };
+                    unchecked.push((unknown, why));
+                    continue;
+                }
+            };
+            // SharePoint told of it as well, of one for anyone perhaps
+            // without its id.
+            let entry = id.replace('-', "");
+            if let Some(known) = self.openings.iter_mut().find(|known| {
+                (known.place == place || (from_above && !known.from_above))
+                    && known.audience == audience
+                    && match &known.link {
+                        Some(link) => link.to_lowercase() == id,
+                        None => {
+                            audience == Audience::Anyone
+                                && known
+                                    .who
+                                    .login
+                                    .as_deref()
+                                    .is_some_and(|login| login.to_lowercase().ends_with(&entry))
+                        }
+                    }
+            }) {
+                known.link = known.link.take().or(link.id);
+                continue;
+            }
+            self.openings.push(Opening {
+                from_above,
+                who: Member::default(),
+                audience,
+                // Graph's words for what it allows.
+                roles: link.roles,
+                via: "link",
+                group: None,
+                link: link.id,
+                place,
+                inside: None,
+                principal: None,
+                directory_id: None,
+            });
+        }
     }
 
     /// Asks Microsoft Graph who is in the groups of the directory that have
@@ -755,6 +958,7 @@ impl Search<'_> {
                 inside.extend(one.through.iter().cloned());
                 for (_, given) in self.given.iter().filter(|(to, _)| *to == login) {
                     self.openings.push(Opening {
+                        from_above: false,
                         who: Member {
                             title: one.who.name.clone(),
                             email: one.who.address().map(str::to_owned),
@@ -826,6 +1030,7 @@ impl Search<'_> {
         }
         for admin in users.iter().filter(|user| user.site_admin == Some(true)) {
             let opening = Opening {
+                from_above: false,
                 who: Member::default(),
                 audience: Audience::Guest,
                 roles: vec!["Full Control".to_owned()],
@@ -883,6 +1088,7 @@ impl Ready {
             no_total_graph: false,
             flexible: Vec::new(),
             unchecked: None,
+            without_a_group: Vec::new(),
             met: BTreeSet::new(),
             unread: 0,
             looked_at: 0,
@@ -1055,6 +1261,9 @@ impl Ready {
                     {
                         let how = match &one.group {
                             Some(group) => format!("group {group}"),
+                            None if one.from_above => {
+                                format!("{} of a folder above", one.via)
+                            }
                             None => one.via.to_owned(),
                         };
                         match &one.inside {
@@ -1085,6 +1294,7 @@ impl Ready {
                     "userPrincipalName": one.principal,
                     "directoryId": one.directory_id,
                     "linkId": one.link,
+                    "fromAbove": one.from_above.then_some(true),
                     "type": place.kind,
                     "path": place.path,
                     "list": place.list,
@@ -1136,6 +1346,9 @@ doctor' shows it). For the rest, this is what was given; a link may have expired
 settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not \
 looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the \
 site tells";
+        const MAIN_LINKS: &str = "Every file and folder has a main link, which SharePoint shows \
+nowhere among what was given. One that is open to the whole organisation is shown only where the \
+item has another link that Microsoft Graph was asked about, so there can be more of them";
         let groups = !search.unknown.is_empty();
         let with_groups = if search.no_permission {
             LACKS
@@ -1155,6 +1368,7 @@ site tells";
                     (_, true) => Some(NO_TOTAL_GRAPH),
                     _ => groups.then_some(with_groups),
                 },
+                also: self.organization.then_some(MAIN_LINKS),
                 ..Completeness::default()
             },
             Human::Table {

@@ -1103,7 +1103,7 @@ Needs:
 
 Show what of a site is open to people outside the organisation, and how: the site itself, its lists and libraries, folders, files and rows. It shows guests, links that open for anyone, and roles given to everyone. Whether guests count as everyone is a setting of the tenant (ShowEveryoneClaim), which this command does not read; it shows such a role and says so. What a guest may open through a group or through a library shows there, and not again for each file in it.
 
-With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests. The name that SharePoint gives a link tells its audience only for some kinds. For a link of the kind Flexible, which can be for named people, for everybody in the organisation or for anyone, the command asks Microsoft Graph: one request for each item that has one. An item that Graph does not answer for is named, and the command exits 4.
+With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests. The name that SharePoint gives a link tells its audience only for some kinds. For a link of the kind Flexible, which can be for named people, for everybody in the organisation or for anyone, the command asks Microsoft Graph: one request for each file, folder or library that has one. An item that Graph does not answer for is named, and the command exits 4. So it does for such a link on a list or a row, which Graph tells nothing about. Every file and folder also has a main link, which is in none of SharePoint's lists. If it is open to the organisation, it is shown only for items that Graph was asked about, and there can be more; 'spo link list' shows it for one item. A link that has expired can be missing here and still be in 'spo link list' and 'spo link made'.
 
 SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each such group that has access, the groups inside it included, and shows the guests among them; 'spo access people' lists everybody. Without that permission, and for a group that Graph does not show whole, the command names the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells.
 
@@ -1503,6 +1503,36 @@ Needs:
   SharePoint     AllSites.FullControl
   role           SharePoint Administrator
 'spo doctor --for "admin site set"' checks these for your sign-in. Whether less would do is not known.
+```
+
+## `spo admin site set-listed`
+
+Change one setting of up to 200 sites under one plan: whether they forbid sharing links for everybody in the organisation. It does for a list what 'spo admin site set --company-wide-links' does for one site.
+
+The file has the address or path of a site on each line; a line that begins with # is left out. It can also be the output of 'spo admin site list --json'.
+
+The plan names every site with the value that it has, and what this means for links that exist. Sites that are so already are left out. If the file names a site that cannot be changed, nothing is sent. Every site is read again before the first request and after the last. There is one request for each site, and it stops at the first that SharePoint does not clearly accept: the report says which sites were changed.
+
+To undo it, run it with --json and keep what it prints. Give it that file with the other value, and it changes back the sites that the first run changed, or may have changed if an answer was not clear, and no others. Links that people had may not work again. A site that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
+
+You type 'disable' or 'enable' and the number of sites to approve it, such as 'disable 12', and --yes works only together with --expect-digest and the digest of the plan.
+
+| Option | |
+|---|---|
+| `<FILE>` | File with the sites: an address or path on each line, the output of 'spo admin site list --json', or what this command printed with --json |
+| `--company-wide-links <ENABLED|DISABLED>` | Whether the sites forbid links for everybody in the organisation |
+
+```text
+Examples:
+  spo admin site set-listed sites.txt --company-wide-links disabled --dry-run
+  spo admin site set-listed sites.txt --company-wide-links disabled --yes --expect-digest <DIGEST> --json > done.json
+  spo admin site set-listed done.json --company-wide-links enabled --dry-run
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site set-listed"' checks these for your sign-in. Whether less would do is not known.
 ```
 
 ## `spo admin site create`

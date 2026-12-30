@@ -31,6 +31,7 @@ pub mod restore;
 pub mod row_write;
 pub mod search;
 pub mod site;
+pub mod site_set_listed;
 pub mod upload;
 pub mod version_limit;
 pub mod version_report;
@@ -113,6 +114,8 @@ pub struct Completeness {
     /// Why nobody can tell whether it is whole. It is then neither called
     /// complete nor, without another reason, a failure.
     pub unknown: Option<&'static str>,
+    /// Another reason for that, which is always said.
+    pub also: Option<&'static str>,
 }
 
 impl Completeness {
@@ -131,13 +134,14 @@ impl Completeness {
         let unknown = self
             .unknown
             .filter(|unknown| whole && self.note != Some(*unknown));
-        self.note.into_iter().chain(unknown).collect()
+        let all = [self.note, unknown, self.also];
+        all.into_iter().flatten().collect()
     }
 
     pub fn to_json(&self) -> Value {
         let whole = self.reasons.is_empty() && !self.limited;
         let mut value = json!({
-            "complete": if whole && self.unknown.is_some() { Value::Null } else { whole.into() },
+            "complete": if whole && self.unknown.or(self.also).is_some() { Value::Null } else { whole.into() },
             "limited": self.limited,
             "reasons": self.reasons,
         });

@@ -461,6 +461,7 @@ impl Rows {
                 .and_then(|(note, whole)| whole.then_some(note))
                 .or(read.unordered.then_some(UNORDERED))
                 .or((self.filter.is_some() && no_total).then_some(FILTERED)),
+            also: None,
         };
         if self.jsonl {
             write_json_line(

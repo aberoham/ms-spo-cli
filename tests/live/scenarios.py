@@ -903,6 +903,42 @@ def tenant(spo, person=False, owner=SETTINGS["owner"], other=KIM):
     remove()
 
 
+def site_links(spo):
+    """Links for the organisation, forbidden on two sites made for this and allowed again from the report of the run."""
+    spo.account = SETTINGS["app"]
+    here = ["/sites/spo-live-links-1", "/sites/spo-live-links-2"]
+    title = "Made for links"
+
+    def remove():
+        for path in here:
+            address = f"https://{HOST}{path}"
+            status, found = call("POST", f"{TENANT}/GetSitePropertiesByUrl", {"url": address, "includeDetail": False})
+            if status != 200:
+                continue
+            if found["Title"] != title:
+                raise SystemExit(f"{path} is not from an earlier run, so it was left alone")
+            ok(call("POST", f"{TENANT}/RemoveSite", {"siteUrl": address}))
+            ok(call("POST", f"{TENANT}/RemoveDeletedSite", {"siteUrl": address}))
+
+    remove()
+    for path in here:
+        spo("admin", "site", "create", path, "--title", title, "--owner", SETTINGS["owner"], "--yes")
+    change = ("admin", "site", "set-listed")
+    off, on = ("--company-wide-links", "disabled"), ("--company-wide-links", "enabled")
+    listed = {"sites.txt": "\n".join(here) + "\n"}
+    wrong = {"sites.txt": "\n".join([here[0], "/sites/no-such-site"]) + "\n"}
+    spo(*change, "{tmp}/sites.txt", *off, "--dry-run", files=wrong, expect=1)
+    spo(*change, "{tmp}/sites.txt", *off, "--yes", files=listed, expect=3)
+    spo(*change, "{tmp}/sites.txt", *off, "--dry-run", files=listed)
+    done = spo(*change, "{tmp}/sites.txt", *off, "--yes", "--expect-digest", "{digest}", files=listed)
+    spo(*change, "{tmp}/sites.txt", *off, "--yes", files=listed, expect=1)
+    report = {"done.json": json.dumps({"plan": {"command": " ".join(change)}, "result": done["results"]["result"]})}
+    spo(*change, "{tmp}/done.json", *on, "--dry-run", files=report)
+    spo(*change, "{tmp}/done.json", *on, "--yes", "--expect-digest", "{digest}", files=report)
+    spo("admin", "site", "get", here[0])
+    remove()
+
+
 def settings(spo, person=False):
     """Settings of the whole tenant. It gives them back their values."""
     if not person:
@@ -1042,7 +1078,7 @@ def limited(spo):
 
 ALL = {"files": files, "groups": groups, "access": access, "links": links, "rows": rows, "reading": reading,
        "administration": administration, "channel": channel, "locked": locked, "guest": guest, "columns": columns,
-       "outside": outside, "outside_people": outside_people, "listed_links": listed_links,
+       "outside": outside, "outside_people": outside_people, "listed_links": listed_links, "site_links": site_links,
        "app": app, "row_access": row_access, "version_report": version_report, "version_trim": version_trim, "version_limit": version_limit, "empty_bin": empty_bin, "tenant": tenant, "settings": settings, "limited": limited, "person": person,
        "search": search, "site_list": site_list, "rules": rules, "teams": teams}
 # Has to be named to be run, because somebody else has to have signed in.
