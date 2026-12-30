@@ -140,7 +140,7 @@ or without the ones that every list of that kind has with
 .Fl Fl own .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
-.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc
+.It Cm item list Ar site Ar list Oo Fl Fl field Ar name Oc Oo Fl Fl filter Ar expr Oc Oo Fl Fl limit Ar n Oc Oo Fl Fl jsonl Oc
 Read rows of
 .Ar list
 to the end through SharePoint Representational State Transfer (REST), exiting 4 if incomplete or if fewer rows arrive than the list reports when
@@ -159,7 +159,10 @@ applies an Open Data Protocol (OData) filter, and
 .Fl Fl limit
 stops after
 .Ar n
-rows.
+rows, and
+.Fl Fl jsonl
+streams JSON Lines, so that a list of any size is read without holding it in memory.
+A filter that SharePoint refuses because the list is over the list view threshold is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list

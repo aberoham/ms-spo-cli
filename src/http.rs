@@ -89,6 +89,10 @@ pub const USER_AGENT: &str = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_V
 /// Where a command's log lines go: its redacted stderr.
 pub type Log<'a> = &'a mut (dyn Write + Send);
 
+/// Takes the pages of a list one by one, so that the list is never held
+/// whole.
+pub type PageSink<'a> = &'a mut (dyn FnMut(Vec<Value>) -> Result<()> + Send);
+
 /// A change to the client's settings before `HttpClient` adds its own.
 pub type PrepareHttp = fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder;
 
@@ -421,6 +425,22 @@ impl Transport {
         limit: Option<usize>,
         log: Log<'_>,
     ) -> Result<Listing> {
+        self.pages(route, query, limit, MAX_PAGES, None, log).await
+    }
+
+    /// `list`, for a collection that can be longer than `MAX_PAGES` pages
+    /// or than memory: it stops after `most` pages, and hands each page to
+    /// `sink` as it arrives when there is one. `Listing::items` is then
+    /// empty. An error from the sink ends the read.
+    pub async fn pages(
+        &self,
+        route: &ReadRoute,
+        query: Query<'_>,
+        limit: Option<usize>,
+        most: usize,
+        mut sink: Option<PageSink<'_>>,
+        log: Log<'_>,
+    ) -> Result<Listing> {
         let own = route.url(self.hosts(), query)?;
         let origin = Origin::of(&own);
         let unreadable =
@@ -431,7 +451,8 @@ impl Transport {
         let mut odd = 0;
         let mut total = None;
         let mut url = own.clone();
-        for page in 0..MAX_PAGES {
+        let mut kept = 0;
+        for page in 0..most {
             seen.insert(url.as_str().to_owned());
             let read = match self.fetch(route.resource(), &url, None, &mut *log).await {
                 Ok(reply) => self.json(&url, reply),
@@ -446,7 +467,7 @@ impl Transport {
                     return Ok(listing);
                 }
             };
-            match body.get_mut("value").map(Value::take) {
+            let mut items: Vec<Value> = match body.get_mut("value").map(Value::take) {
                 Some(Value::Array(items)) => {
                     // Everything this tool lists is an object with an id.
                     sent += items.len();
@@ -454,9 +475,7 @@ impl Transport {
                         .iter()
                         .filter(|item| !has_id(route.resource(), item))
                         .count();
-                    listing
-                        .items
-                        .extend(items.into_iter().filter(Value::is_object));
+                    items.into_iter().filter(Value::is_object).collect()
                 }
                 _ if page == 0 => {
                     return Err(SpoError::message("the server's list has no value array"))
@@ -465,19 +484,25 @@ impl Transport {
                     listing.stopped = Some(format!("page {} has no value array", page + 1));
                     return Ok(listing);
                 }
-            }
+            };
+            kept += items.len();
             total = total.or_else(|| counted(&body));
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
                 .filter(|link| !link.is_null());
-            if let Some(limit) = limit {
-                if listing.items.len() > limit || (listing.items.len() == limit && next.is_some()) {
-                    listing.items.truncate(limit);
-                    listing.limited = true;
-                    listing.stopped = unreadable(odd);
-                    return Ok(listing);
-                }
+            let over = limit.filter(|limit| kept > *limit || (kept == *limit && next.is_some()));
+            if let Some(limit) = over {
+                items.truncate(items.len().saturating_sub(kept - limit));
+            }
+            match sink.as_mut() {
+                Some(sink) => sink(items)?,
+                None => listing.items.extend(items),
+            }
+            if over.is_some() {
+                listing.limited = true;
+                listing.stopped = unreadable(odd);
+                return Ok(listing);
             }
             let Some(next) = next else {
                 listing.stopped = unreadable(odd).or_else(|| {
@@ -511,7 +536,7 @@ impl Transport {
             };
             return Ok(listing);
         }
-        listing.stopped = Some(format!("the list did not end within {MAX_PAGES} pages"));
+        listing.stopped = Some(format!("the list did not end within {most} pages"));
         Ok(listing)
     }
 
