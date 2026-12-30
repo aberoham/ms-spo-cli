@@ -2502,7 +2502,7 @@
   "stdout": {
    "error": {
     "code": "invalidRequest",
-    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002a; date: Wed, 30 Dec 2026 09:39:20 GMT)",
+    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002a; date: Wed, 30 Dec 2026 09:41:56 GMT)",
     "status": 400
    }
   }
