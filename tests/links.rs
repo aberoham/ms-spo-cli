@@ -1063,7 +1063,12 @@ async fn a_plan_names_each_person_of_a_link_once_and_says_the_same_thing_once() 
          everyone"
             .to_owned(),
     ];
-    assert_eq!(effects[3..], expected, "{effects:#?}");
+    assert_eq!(
+        effects[3],
+        "The link's address stops working for everybody, also for those who keep access in \
+         another way: send them the address of the file itself"
+    );
+    assert_eq!(effects[4..], expected, "{effects:#?}");
 
     // For a person, each reason is there once, with the names below it.
     let run = harness.run(&dry).await.expect(0);
@@ -1072,6 +1077,8 @@ async fn a_plan_names_each_person_of_a_link_once_and_says_the_same_thing_once() 
         "  It was made for pat@fabrikam.example, jo@fabrikam.example, jo@fabrikam.example, \
          kay@fabrikam.example, lee@fabrikam.example, robin@fabrikam.example, sam@contoso.example\n  \
          Whoever has access only through this link loses it. The link cannot be brought back\n  \
+         The link's address stops working for everybody, also for those who keep access in \
+         another way: send them the address of the file itself\n  \
          Whether these 4 keep access here is not known: {known}\n    \
          pat@fabrikam.example\n    kay@fabrikam.example\n    lee@fabrikam.example\n    \
          robin@fabrikam.example\n  \

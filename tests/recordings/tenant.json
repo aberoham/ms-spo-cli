@@ -572,6 +572,19 @@
      "restrictedAccessControl": false,
      "sensitivityLabel": null,
      "sharing": "nobody outside",
+     "sharingDefaults": {
+      "defaultLinkPermission": 0,
+      "defaultLinkToExistingAccess": false,
+      "defaultMainLinkScope": 1,
+      "defaultShareLinkRole": 0,
+      "defaultShareLinkScope": -1,
+      "defaultSharingLinkType": 0,
+      "disableCompanyWideSharingLinks": 2,
+      "names": {
+       "defaultLinkPermission": "None: the default of the organisation",
+       "defaultSharingLinkType": "None: the default of the organisation"
+      }
+     },
      "status": "Active",
      "storageLimitMegabytes": 26214400,
      "storageUsedMegabytes": 0,
@@ -983,6 +996,19 @@
     "restrictedAccessControl": false,
     "sensitivityLabel": null,
     "sharing": "nobody outside",
+    "sharingDefaults": {
+     "defaultLinkPermission": 0,
+     "defaultLinkToExistingAccess": false,
+     "defaultMainLinkScope": 1,
+     "defaultShareLinkRole": 0,
+     "defaultShareLinkScope": -1,
+     "defaultSharingLinkType": 0,
+     "disableCompanyWideSharingLinks": 2,
+     "names": {
+      "defaultLinkPermission": "None: the default of the organisation",
+      "defaultSharingLinkType": "None: the default of the organisation"
+     }
+    },
     "status": "Active",
     "storageLimitMegabytes": 26214400,
     "storageUsedMegabytes": 0,
@@ -4717,6 +4743,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Updating",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -4751,6 +4790,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "nobody outside",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Active",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -5561,6 +5613,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Updating",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -5595,6 +5660,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Active",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -6571,6 +6649,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Updating",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -6605,6 +6696,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Active",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -7787,6 +7891,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Updating",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -7821,6 +7938,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Active",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,
@@ -9243,6 +9373,19 @@
       "restrictedAccessControl": false,
       "sensitivityLabel": null,
       "sharing": "new and existing guests",
+      "sharingDefaults": {
+       "defaultLinkPermission": 0,
+       "defaultLinkToExistingAccess": false,
+       "defaultMainLinkScope": 1,
+       "defaultShareLinkRole": 0,
+       "defaultShareLinkScope": -1,
+       "defaultSharingLinkType": 0,
+       "disableCompanyWideSharingLinks": 2,
+       "names": {
+        "defaultLinkPermission": "None: the default of the organisation",
+        "defaultSharingLinkType": "None: the default of the organisation"
+       }
+      },
       "status": "Active",
       "storageLimitMegabytes": 26214400,
       "storageUsedMegabytes": 1,

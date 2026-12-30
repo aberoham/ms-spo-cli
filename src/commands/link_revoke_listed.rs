@@ -7,7 +7,7 @@ use clap::Args;
 use serde_json::{json, Value};
 
 use super::file::{ids, locate, Target};
-use super::link_write::{current, gone, has_its_own, unseen};
+use super::link_write::{current, gone, has_its_own, old_address, unseen};
 use super::other_ways::{are_one, Known};
 use super::Session;
 use crate::capability::Need;
@@ -178,6 +178,7 @@ impl Listed {
             found.len(),
             if found.len() == 1 { "link" } else { "links" }
         )];
+        effects.push(old_address("The address of each of these links", "item"));
         effects.extend(found.iter().map(One::effect));
         if found.len() > 1 {
             effects.extend(by_person(

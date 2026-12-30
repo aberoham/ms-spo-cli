@@ -553,6 +553,8 @@ async fn show(
     let mut report = Report::default();
     let mut groups = Vec::new();
     let (mut hidden, mut unread) = (0, 0);
+    // Whether a person is shown with Limited Access and nothing else.
+    let mut only_limited = false;
     let mut stopped = false;
     for value in &listing.items {
         let Some(assignment) = Assignment::read(value) else {
@@ -570,6 +572,7 @@ async fn show(
             continue;
         }
         let member = &assignment.member;
+        only_limited |= member.kind() == "user" && assignment.roles.iter().all(|role| role.limited);
         if member.kind() != "SharePoint group" {
             let way = Way {
                 via: Via::Direct,
@@ -745,10 +748,10 @@ async fn show(
         count,
         &Completeness {
             reasons,
-            note: Some(if in_directory {
-                INSIDE_LISTED_ELSEWHERE
-            } else {
-                INSIDE_NOT_SHOWN
+            note: Some(match (in_directory, only_limited) {
+                (true, true) => LIMITED_MAY_BE_INSIDE,
+                (true, false) => INSIDE_LISTED_ELSEWHERE,
+                (false, _) => INSIDE_NOT_SHOWN,
             }),
             unknown: no_total.then_some(NO_TOTAL),
             ..Completeness::default()
@@ -770,6 +773,16 @@ const INSIDE_LISTED_ELSEWHERE: &str =
     "the people inside a security group or Microsoft 365 group are not shown, and a policy can \
 still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the \
 directory that have access to the site itself, when the sign-in may ask Microsoft Graph";
+
+/// The same, when somebody is shown with only Limited Access as well: that
+/// was read as "no access", and they may get in through such a group. Nothing
+/// here says that they do.
+const LIMITED_MAY_BE_INSIDE: &str =
+    "the people inside a security group or Microsoft 365 group are not shown, and a policy can \
+still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the \
+directory that have access to the site itself, when the sign-in may ask Microsoft Graph. \
+Somebody who is shown with only Limited Access here may have access through such a group: \
+Limited Access alone says neither that they have it nor that they do not";
 
 /// A line above a table for each claim in it that stands for everybody,
 /// with what is known of guests. No command reads the setting of the tenant

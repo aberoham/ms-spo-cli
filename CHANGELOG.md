@@ -5,6 +5,42 @@
 - **Recorded as a person:** the five removals that waited for a signed build. A tenant administrator gets the same answers as an app
   when the member, the administrator or the permission that was removed is asked for, and a site that the administrator may not
   open refuses the question, which ends `unverified`.
+From the first use of 0.1.0-rc.22 at work. Everything worked; this is what read wrong.
+
+- **`group member add` and `access grant --person` say what an address stands for when it is no person.** The address
+  of a mail-enabled security group was refused with "is not a user but: FormsRole", which is the word of SharePoint's
+  search for people. The refusal now says "a security group" or "a Microsoft 365 group" where the login name or the
+  search says so, and otherwise "a group or role, which SharePoint's search calls FormsRole". `--verbose` has the word
+  as it came. The login name to give is in the message as before.
+- **Changed in `--json`: two refusals have codes of their own.** Both ended with `CommandFailed`. When neither the site
+  nor the search knows anybody by the address, the code is `PersonNotFound`, with `status` 0. When the address stands
+  for something that is no person, it is the new `NotAPerson`. Exit codes are as before. Several matches, and an answer
+  that does not settle on anybody, are still `CommandFailed`.
+- `--verbose` and `--trace` show the value of `$orderby` when it is only names of columns with `asc` or `desc`. It was
+  `REDACTED`. Anything else under that key still is.
+- **Changed wording, also in `--json`: one name for a link for the organisation.** `link create` said "anyone signed in
+  to your organisation who has the link" and `link revoke` "anyone in the organization". All plans and tables now have
+  the first. Two values that a script may match on changed with it: `audience` in `access outside --json` was "the
+  organization, with the link", and the `type` of such a link among the principals of `access show` and `access
+  outside` was "link for the organization" and is "link for the organisation". `--scope organization`,
+  `--include-organization` and `scope` in the JSON of a link are Microsoft's words and stay.
+- The plan of `link revoke` shows the item as an address, encoded, as the other plans do. It showed a path.
+- **The plan of `link revoke` names each person once.** Microsoft Graph named each guest of a link twice, with a login
+  name and without, and the plan had two lines for each. Two entries are one person when they have the same id in the
+  directory, or else the same address, and nothing that both have differs; otherwise they stay two. For a person, what
+  holds for several people is said once, with their names below it. `--json` and the digest keep one line for each.
+- The plans of `link revoke` and `link revoke-listed` say that the address of the link stops working for everybody,
+  also for those who keep access in another way, and to send them the address of the file itself (seen in a browser,
+  on one tenant, for a link for the organisation).
+- `doctor --site` has a line `permissions not held`, with the status `missing`, that names the permissions the account
+  lacks on the site when they are five or fewer, as `access mine` does. On most sites that is `AddAndCustomizePages`,
+  which a site without custom scripts takes from everybody, and the line says so.
+- `access show --include-limited`: when somebody is shown with only Limited Access and a security group or Microsoft
+  365 group is shown too, the note says that they may have access through such a group, and that `access people`
+  shows who is inside. It does not say that they have it.
+- `admin site get` shows the site's defaults for sharing links, from the answer that it already read: in `--json` as
+  `sharingDefaults`, each number as SharePoint sent it, with `names` for the two whose numbers have known names. The
+  results of `admin site create` and `admin site set` show a site in the same way, and have it too.
 
 ## v0.1.0-rc.23 - 2026-12-30
 

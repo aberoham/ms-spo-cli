@@ -117,6 +117,12 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   role on the site after that had no such role in the library. Revoking the link left it so (Observed). `spo access
   broken <site>` shows such a library. `spo access restore-inheritance <library>` makes it follow the site
   again. A link for anyone still opened its file after that (Observed). Links of the other kinds were not tried.
+- After a revoke the old address of the link stops working for everybody, also for those who keep access in another
+  way, and the plans of `link revoke` and `link revoke-listed` say so: send those people the address of the file itself.
+  Observed in a browser, on one tenant, for a link for the organisation on a made-up file: the link's address said
+  that the link had been removed and offered no way to ask for access, also to somebody who could still open the file
+  in another way. The plain address of the file still worked for those who kept access, and offered "request access"
+  to others. Other kinds of link were not looked at.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above. On a folder, the same link can be on items below that have permissions of their own. It ends there too (Observed).
 - `link revoke`, and `access revoke` for a person, say in the plan who still gets in without what goes: through a role of their own, a SharePoint group,

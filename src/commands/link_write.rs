@@ -815,6 +815,7 @@ async fn revoke(
         "Whoever has access only through this link loses it. The link cannot be brought back"
             .to_owned(),
     );
+    effects.push(old_address("The link's address", item.kind.as_str()));
     // For a person, what is said of several in the same words is said once.
     // `--json` and the digest have one line for each.
     let mut read = effects.clone();
@@ -943,6 +944,19 @@ impl Spot {
         };
         Ok(place.address(session.hosts()?))
     }
+}
+
+/// What a plan says of the address of a link that goes. After a revoke the
+/// address said that the link had been removed, and offered no way to ask for
+/// access, also to somebody who could still open the file in another way; the
+/// file's own address still worked for those, and offered others to ask for
+/// access (Observed in a browser, on one tenant, for a link for the
+/// organisation).
+pub(super) fn old_address(address: &str, what: &str) -> String {
+    format!(
+        "{address} stops working for everybody, also for those who keep access in another way: \
+         send them the address of the {what} itself"
+    )
 }
 
 /// What else lets the people of a link in at the item: of each of them, or

@@ -729,7 +729,7 @@ async fn site_get(
             .as_i64()
             .map_or_else(String::new, |number| format!("{number} MB"))
     };
-    let fields = vec![
+    let mut fields = vec![
         ("Site", word("webUrl")),
         ("Title", word("title")),
         ("Id", word("id")),
@@ -757,6 +757,44 @@ async fn site_get(
         ("Hidden from search", flag("hiddenFromOrganizationSearch")),
         ("Content changed", word("lastContentModified")),
     ];
+    // The defaults for sharing, after what may be shared at all: only those
+    // that the answer carried.
+    let at = fields
+        .iter()
+        .position(|(label, _)| *label == "Sharing outside")
+        .map_or(fields.len(), |at| at + 1);
+    let defaults = &results["sharingDefaults"];
+    let mut more: Vec<(&str, String)> = Vec::new();
+    for (label, key) in [
+        ("Default link type", "defaultSharingLinkType"),
+        ("Default link permission", "defaultLinkPermission"),
+        ("Default share link scope", "defaultShareLinkScope"),
+        ("Default share link role", "defaultShareLinkRole"),
+        ("Default main link scope", "defaultMainLinkScope"),
+        (
+            "Organisation links disabled",
+            "disableCompanyWideSharingLinks",
+        ),
+    ] {
+        let Some(number) = defaults[key].as_i64() else {
+            continue;
+        };
+        more.push((
+            label,
+            match defaults["names"][key].as_str() {
+                Some(name) => format!("{number}, {name}"),
+                None => format!("{number} (number as SharePoint sent it)"),
+            },
+        ));
+    }
+    if let Some(existing) = defaults["defaultLinkToExistingAccess"].as_bool() {
+        let at = more.len().min(2);
+        more.insert(
+            at,
+            ("Default link to existing access", yes_no(Some(existing))),
+        );
+    }
+    fields.splice(at..at, more);
     let completeness = Completeness {
         reasons: (!odd.is_empty())
             .then(|| {

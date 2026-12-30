@@ -633,8 +633,8 @@ mod tests {
     }
 
     const PAT: &str = "i:0#.f|membership|pat_fabrikam.example#ext#@contoso.example";
-    const ONE: &str = "00000000-0000-4000-8000-000000000901";
-    const TWO: &str = "00000000-0000-4000-8000-000000000902";
+    const ONE: &str = "00000000-0000-4000-8000-0000000000a1";
+    const TWO: &str = "00000000-0000-4000-8000-0000000000a2";
 
     #[test]
     fn two_entries_for_one_person_are_one_and_two_people_stay_two() {

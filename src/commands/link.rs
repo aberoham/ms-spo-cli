@@ -78,8 +78,10 @@ Examples:
         about = "Revoke a sharing link, for good",
         long_about = "\
 Revoke one sharing link of a file or folder. Whoever has access only through \
-that link loses it. A revoked link cannot be brought back. A link on \
-a folder is revoked on that folder.",
+that link loses it. A revoked link cannot be brought back, and its address \
+stops working for everybody, also for those who keep access in another way: \
+send them the address of the file itself. A link on a folder is revoked on \
+that folder.",
         after_help = "\
 Examples:
   spo link list /sites/finance/Docs/a.pdf --json

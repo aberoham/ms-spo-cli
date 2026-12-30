@@ -6108,6 +6108,7 @@
      "effects": [
       "Revokes a link that lets anyone signed in to your organisation who has the link read the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links",
       "Whoever has access only through this link loses it. The link cannot be brought back",
+      "The link's address stops working for everybody, also for those who keep access in another way: send them the address of the folder itself",
       "Items below with permissions of their own can have the same link. It ends there too"
      ],
      "host": "graph.microsoft.com",
@@ -6434,7 +6435,8 @@
      "digest": "b274649a15df6f3b5932eedbd3d42af86e12fcd668f42944a83e7b1eb476ac1a",
      "effects": [
       "Revokes a link that lets anyone signed in to your organisation who has the link read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
-      "Whoever has access only through this link loses it. The link cannot be brought back"
+      "Whoever has access only through this link loses it. The link cannot be brought back",
+      "The link's address stops working for everybody, also for those who keep access in another way: send them the address of the file itself"
      ],
      "host": "graph.microsoft.com",
      "method": "DELETE",
@@ -7117,6 +7119,7 @@
       "Revokes a link that lets the people named read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
       "It was made for Sam Green",
       "Whoever has access only through this link loses it. The link cannot be brought back",
+      "The link's address stops working for everybody, also for those who keep access in another way: send them the address of the file itself",
       "Sam Green keeps access here, and may have more than this: Contribute, through another link"
      ],
      "host": "graph.microsoft.com",
@@ -7507,6 +7510,7 @@
       "Revokes a link that lets the people named read and change the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
       "It was made for Kim Akers, Sam Green",
       "Whoever has access only through this link loses it. The link cannot be brought back",
+      "The link's address stops working for everybody, also for those who keep access in another way: send them the address of the file itself",
       "Whether Kim Akers keeps access here is not known: another link is open to more than named people",
       "Whether Sam Green keeps access here is not known: another link is open to more than named people"
      ],
@@ -10849,7 +10853,8 @@
      "digest": "5a41307b7b68b0f7df244d4b266c38c9d13cd43a20e6b9ddaf50bff85cef2c55",
      "effects": [
       "Revokes a link that lets anyone with the link read the file https://contoso.sharepoint.com/Shared%20Documents/spo-live-links/a.txt",
-      "Whoever has access only through this link loses it. The link cannot be brought back"
+      "Whoever has access only through this link loses it. The link cannot be brought back",
+      "The link's address stops working for everybody, also for those who keep access in another way: send them the address of the file itself"
      ],
      "host": "graph.microsoft.com",
      "method": "DELETE",
