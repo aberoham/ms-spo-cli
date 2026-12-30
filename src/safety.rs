@@ -819,21 +819,49 @@ pub enum Asked {
     },
 }
 
+/// The code with which a service was seen to answer, with HTTP 404, that the
+/// one thing that was asked for is not there (Observed, `docs/api-notes.md`).
+/// A 404 with another code may be about something else: what held the thing
+/// was moved or deleted in the moment before, or the address is not known
+/// there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoneCode {
+    /// A member that a group does not have, and a number that a site does
+    /// not have for anybody.
+    NoSuchUser,
+    /// A principal to whom nothing is given.
+    NothingGiven,
+    /// A permission of a site that Microsoft Graph does not have.
+    NoSuchPermission,
+}
+
+impl GoneCode {
+    /// Whether `code` is the one, compared whole and never by its words.
+    /// SharePoint's is `HRESULT, type name`, and the type name decides: the
+    /// number before it was `-1`, which many other answers have too.
+    fn is(self, code: &str) -> bool {
+        let kind = |name: &str| {
+            code.split_once(',')
+                .is_some_and(|(_, kind)| kind.trim() == name)
+        };
+        match self {
+            Self::NoSuchUser => kind("Microsoft.SharePoint.Client.ResourceNotFoundException"),
+            Self::NothingGiven => kind("System.ArgumentException"),
+            Self::NoSuchPermission => code == "itemNotFound",
+        }
+    }
+}
+
 impl Asked {
-    /// What a refusal of the question says. Only a 404 says that the thing is
-    /// gone, and only by its codes, never by its words. Whoever asks has just
-    /// read what held the thing, so the 404 is not about that.
-    pub fn refused(error: &SpoError) -> Self {
-        use crate::error::ErrorKind::{NotFoundOrHidden, PersonNotFound};
+    /// What a refusal of the question says. Only a 404 with the code that
+    /// was seen for this question says that the thing is gone, never its
+    /// words and never another 404. Whoever asks has just read what held the
+    /// thing, so it answered a moment earlier.
+    pub fn refused(error: &SpoError, gone: GoneCode) -> Self {
         match error.api() {
-            Some(refusal)
-                if refusal.status == 404
-                    && matches!(refusal.kind, NotFoundOrHidden | PersonNotFound) =>
-            {
-                Self::Gone {
-                    code: refusal.code.clone(),
-                }
-            }
+            Some(refusal) if refusal.status == 404 && gone.is(&refusal.code) => Self::Gone {
+                code: refusal.code.clone(),
+            },
             refusal => Self::unknown(error, refusal.map(|refusal| refusal.status)),
         }
     }

@@ -26,7 +26,7 @@ use crate::output::{sanitize, OutputOptions};
 use crate::path::{Place, Typed};
 use crate::routes::WriteRoute;
 use crate::safety::{
-    self, Approval, Asked, Check, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
 };
 use crate::surface::{admin, graph, rest};
 use crate::token::Access;
@@ -626,8 +626,11 @@ async fn administrators(
             "SharePoint did not send the administrators in the form this tool knows",
         ));
     }
-    let logins = read.into_iter().map(|one| one.login.to_lowercase());
-    Ok((logins.collect(), counted))
+    // The count is judged against what was sent, before a login name that
+    // came twice becomes one: such an entry may stand where another should be.
+    let logins: BTreeSet<String> = read.iter().map(|one| one.login.to_lowercase()).collect();
+    let counted = crate::http::total_agrees(counted, sent.len(), logins.len());
+    Ok((logins, counted))
 }
 
 /// What the site itself says about somebody who was taken away from its
@@ -650,7 +653,7 @@ async fn asked_alone(
     let found = match user {
         Some(user) => match rest::site_user_by_id(transport, web, user, &mut env.stderr).await {
             Ok(value) => Some(Member::read(&value)).filter(|one| one.id == Some(user)),
-            Err(error) => return Asked::refused(&error),
+            Err(error) => return Asked::refused(&error, GoneCode::NoSuchUser),
         },
         None => {
             match rest::site_user(transport, web, login, &mut env.stderr).await {

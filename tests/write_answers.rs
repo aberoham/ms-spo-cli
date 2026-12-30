@@ -50,6 +50,16 @@ impl Log {
         let write = all.iter().position(|what| *what == "write");
         write.is_some_and(|write| all[write + 1..].contains(&"look"))
     }
+
+    /// Whether the one thing that was removed was asked for, and in its
+    /// turn: after the write, and after the list that no longer has it was
+    /// read. `None` if it was never asked for.
+    fn asked_in_turn(&self) -> Option<bool> {
+        let all = self.0.lock().unwrap();
+        let asked = all.iter().position(|what| *what == "asked")?;
+        let write = all.iter().position(|what| *what == "write");
+        Some(write.is_some_and(|write| write < asked && all[write + 1..asked].contains(&"look")))
+    }
 }
 
 /// The answer to the write of a run, which notes when it is given.
@@ -78,6 +88,9 @@ struct Case {
     /// `None` for a command that has nothing to look at without a clear
     /// answer.
     looked: Option<Log>,
+    /// Whether the command asks for the one thing that it removed, once the
+    /// list no longer has it.
+    asks: bool,
 }
 
 impl Case {
@@ -88,11 +101,17 @@ impl Case {
             write: (verb, target.to_owned()),
             body: Sent::Anything,
             looked: None,
+            asks: false,
         }
     }
 
     fn with(mut self, body: Sent) -> Self {
         self.body = body;
+        self
+    }
+
+    fn asks(mut self) -> Self {
+        self.asks = true;
         self
     }
 
@@ -110,8 +129,10 @@ struct Turning {
     before: ResponseTemplate,
     after: ResponseTemplate,
     seen: Log,
-    /// Whether this is the read that shows what the write did.
-    shows: bool,
+    /// What is noted when `after` is given: "look" for the read that shows
+    /// what the write did, "asked" for the question about the one thing that
+    /// was removed, and nothing for a read beside them.
+    notes: Option<&'static str>,
 }
 
 impl Respond for Turning {
@@ -119,8 +140,8 @@ impl Respond for Turning {
         if !self.seen.written() {
             return self.before.clone();
         }
-        if self.shows {
-            self.seen.note("look");
+        if let Some(what) = self.notes {
+            self.seen.note(what);
         }
         self.after.clone()
     }
@@ -141,7 +162,7 @@ async fn then(
         before,
         after,
         seen: seen.clone(),
-        shows: true,
+        notes: Some("look"),
     };
     harness.on(host, target, turning).await;
 }
@@ -160,7 +181,27 @@ async fn then_quietly(
         before,
         after,
         seen: seen.clone(),
-        shows: false,
+        notes: None,
+    };
+    harness.on(host, target, turning).await;
+}
+
+/// The same for the question about the one thing that a removal took away,
+/// which has a mark of its own: the list that no longer has the thing must
+/// not pass for it.
+async fn then_alone(
+    harness: &Harness,
+    host: &str,
+    target: &str,
+    answers: (ResponseTemplate, ResponseTemplate),
+    seen: &Log,
+) {
+    let (before, after) = answers;
+    let turning = Turning {
+        before,
+        after,
+        seen: seen.clone(),
+        notes: Some("asked"),
     };
     harness.on(host, target, turning).await;
 }
@@ -183,7 +224,7 @@ async fn then_post(
             before,
             after,
             seen: seen.clone(),
-            shows: true,
+            notes: Some("look"),
         })
         .mount(&harness.admin)
         .await;
@@ -798,13 +839,18 @@ mod groups {
             "{BASE}/sitegroups(5)/users/getbyid(11)?$select={}",
             Member::SELECT
         );
-        let gone = sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException");
-        then(&harness, TENANT, &one, (ok(sam()), gone), &seen).await;
+        let gone = sharepoint_error(
+            404,
+            "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+        );
+        then_alone(&harness, TENANT, &one, (ok(sam()), gone), &seen).await;
         let target = format!("{BASE}/sitegroups(5)/users/removebyid(11)");
         harness
             .on_change("POST", TENANT, &target, None, answer)
             .await;
-        Case::new(harness, &args("remove"), "POST", &target).looks(seen)
+        Case::new(harness, &args("remove"), "POST", &target)
+            .looks(seen)
+            .asks()
     }
 }
 
@@ -984,10 +1030,11 @@ mod access {
              &$expand=Member,RoleDefinitionBindings",
             file()
         );
-        let gone = sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException");
-        then(&harness, TENANT, &one, (ok(sam(&[READ])), gone), &seen).await;
+        let gone = sharepoint_error(404, "-1, System.ArgumentException");
+        then_alone(&harness, TENANT, &one, (ok(sam(&[READ])), gone), &seen).await;
         let request = "/roleassignments/removeroleassignment(principalid=11,roledefid=2)";
-        change(harness, "revoke", TO_SAM, request, answer, seen).await
+        let case = change(harness, "revoke", TO_SAM, request, answer, seen).await;
+        case.asks()
     }
 
     pub async fn break_inheritance(answer: Written, appeared: bool) -> Case {
@@ -1184,8 +1231,8 @@ mod admin {
              IsSiteAdmin&$filter=LoginName%20eq%20%27{who}%27"
         );
         let sam = |is: bool| all(&[json!({"Id": 18, "LoginName": SAM, "IsSiteAdmin": is})]);
-        then(&case.harness, TENANT, &one, (sam(true), sam(false)), &seen).await;
-        case
+        then_alone(&case.harness, TENANT, &one, (sam(true), sam(false)), &seen).await;
+        case.asks()
     }
 
     fn no_site() -> ResponseTemplate {
@@ -1293,12 +1340,14 @@ mod admin {
         // The entry that was changed is asked for alone, after the write.
         let one = format!("{change}?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin");
         let now = |is: bool| ok(json!({"Id": 18, "LoginName": SAM, "IsSiteAdmin": is}));
-        then(&harness, TENANT, &one, (now(true), now(false)), &seen).await;
+        then_alone(&harness, TENANT, &one, (now(true), now(false)), &seen).await;
         let body = Sent::Json(json!({"IsSiteAdmin": false}));
         on_other_write(&harness, "PATCH", TENANT, &change, body, answer).await;
         let who = "sam@contoso.example";
         let args = ["admin", "site", "admin", "remove", SITE, who, "--gone"];
-        Case::new(harness, &args, "PATCH", &change).looks(seen)
+        Case::new(harness, &args, "PATCH", &change)
+            .looks(seen)
+            .asks()
     }
 
     fn grant() -> Value {
@@ -1346,12 +1395,14 @@ mod admin {
         // The permission is asked for by its id, after the write, once the
         // list no longer has it.
         let gone = graph_error(404, "itemNotFound");
-        then(&harness, GRAPH, &target, (ok(grant()), gone), &seen).await;
+        then_alone(&harness, GRAPH, &target, (ok(grant()), gone), &seen).await;
         harness
             .on_change("DELETE", GRAPH, &target, None, answer)
             .await;
         let args = ["admin", "app-grant", "remove", SITE, "--app", APP];
-        Case::new(harness, &args, "DELETE", &target).looks(seen)
+        Case::new(harness, &args, "DELETE", &target)
+            .looks(seen)
+            .asks()
     }
 }
 
@@ -1737,6 +1788,15 @@ async fn try_all(name: &str, host: &str, setup: Setup) -> Vec<String> {
             // In the order in which the mocks answered: the write, and then
             // the read that shows what is there.
             let looked = case.looked.as_ref().map(Log::looked_afterwards);
+            // And the question about the one thing that was removed: after
+            // the write and after that read, and only when the thing is no
+            // longer listed.
+            let asked = log.asked_in_turn();
+            let in_turn = if case.asks && appeared && code != 1 {
+                asked == Some(true)
+            } else {
+                asked.is_none()
+            };
             let shown: Value = serde_json::from_str(&run.stdout()).unwrap_or_default();
             let results = shown["results"].as_object();
             let said = if code == 1 {
@@ -1747,11 +1807,11 @@ async fn try_all(name: &str, host: &str, setup: Setup) -> Vec<String> {
                     && shown["outcome"]["complete"] == false
                     && looked != Some(false)
             };
-            if sent != 1 || run.code() != code || !said {
+            if sent != 1 || run.code() != code || !said || !in_turn {
                 wrong.push(format!(
                     "{name}, answer {answer_name}, change {}: sent {sent} times, exit code {} \
                      and not {code}, error code {} and not \"{error}\", looked afterwards: \
-                     {looked:?}\n{}{}",
+                     {looked:?}, asked for the one thing in its turn: {asked:?}\n{}{}",
                     if appeared { "there" } else { "not there" },
                     run.code(),
                     shown["error"]["code"],

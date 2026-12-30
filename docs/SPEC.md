@@ -623,10 +623,11 @@ for almost four years (m365#7552).
   is for: a plan made from a counted list is not good when the list that is read again has none.
 - A removal is never `verified` because what was removed is not in such a list (rule 8). `group member remove`,
   `access revoke`, `admin site admin remove` and `admin app-grant remove` ask for the one member, principal, person or
-  permission, and only a 404 there, or an answer that has it without what was taken away, says that it is gone. A list
-  with a total that agrees says it too. Otherwise the result is `unverified`, exit 4, with `removal` in the JSON
-  (`docs/safety.md`). What a missing member, principal or permission is answered with is an Assumption
-  (`docs/api-notes.md`), so the status and code that came are shown.
+  permission, and only a 404 there with the code that was seen for that question, or an answer that has it without what was taken
+  away, says that it is gone. A list with a total that is the number of different entries in it says it too. Otherwise
+  the result is `unverified`, exit 4, with `removal` in the JSON (`docs/safety.md`). The codes are Observed for an app
+  and an Assumption for a person (`docs/api-notes.md`), so the status and code that came are shown. After a request
+  without a clear answer the question is asked as well, and the result is `unverified` whatever it shows.
 - `admin app-grant add` cannot ask Graph for the roles of one app (Docs: no filter is documented). With a list without a
   total its plan warns that a role may have been left out, and that the app would then have two.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
@@ -1365,8 +1366,8 @@ characters in every CSOM request; `file download --recursive`, which was never p
 `correlationId` of an error in JSON (section 4.6); a type for the claims that stand for everybody, which
 no longer says "guests included" of a tenant whose setting it has not read (section 8); R-16 with the
 mask that was seen for full control (section 9.2); and a removal that is verified by asking for the one thing that was
-removed, and not by its absence from a list without a total (section 4.8). Fifteen recorded steps do not have that
-question yet and are to be recorded again: `AWAITED` in `tests/recordings.rs` lists them.
+removed, and not by its absence from a list without a total (section 4.8). Ten recorded steps have that question, asked as
+an app. Five that run as a person do not yet and are to be recorded again: `AWAITED` in `tests/recordings.rs` lists them.
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

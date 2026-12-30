@@ -28,7 +28,7 @@ use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::Place;
 use crate::routes::{GroupRef, Securable, SecurityChange, WriteRoute};
 use crate::safety::{
-    self, Approval, Asked, Check, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
 };
 use crate::surface::rest;
 use crate::token::Access;
@@ -259,6 +259,8 @@ struct Found {
     given: Vec<Assignment>,
     /// The list of them ended, and nothing gave a total to compare.
     no_total: bool,
+    /// The list came whole, with a total that agrees with it.
+    has_total: bool,
 }
 
 /// An assignment that leaves nothing open: a write is decided by it.
@@ -306,6 +308,7 @@ impl Found {
         let (id, own) = rest::identity(transport, &web, on, &place.path, &mut env.stderr).await?;
         let listing = rest::assignments(transport, &web, on, &place.path, &mut env.stderr).await?;
         let no_total = listing.no_total();
+        let has_total = listing.has_total();
         if let Some(reason) = listing.stopped {
             return Err(SpoError::message(format!(
                 "the permissions could not all be read: {reason}"
@@ -340,6 +343,7 @@ impl Found {
             own,
             given,
             no_total,
+            has_total,
         })
     }
 
@@ -366,21 +370,15 @@ impl Found {
         .await;
         let value = match alone {
             Ok(value) => value,
-            Err(error) => return Asked::refused(&error),
+            Err(error) => return Asked::refused(&error, GoneCode::NothingGiven),
         };
-        let about = value.get("PrincipalId").and_then(Value::as_u64) == Some(u64::from(principal));
-        let roles = value
-            .get("RoleDefinitionBindings")
-            .and_then(Value::as_array)
-            .filter(|_| about && !crate::http::cut_inside(&value))
-            .and_then(|roles| {
-                let ids = roles
-                    .iter()
-                    .map(|one| one.get("Id").and_then(Value::as_i64));
-                ids.collect::<Option<Vec<i64>>>()
-            });
+        // As for an entry of the list: an answer whose principal and member
+        // disagree, or that leaves a role open, is not about this principal.
+        let roles = whole(&value)
+            .filter(|one| one.member.id == Some(principal) && !crate::http::cut_inside(&value))
+            .map(|one| one.roles);
         match roles {
-            Some(roles) if roles.contains(&role) => Asked::There,
+            Some(roles) if roles.iter().any(|one| one.id == Some(role)) => Asked::There,
             Some(_) => Asked::Without,
             None => Asked::unclear(
                 "SharePoint's answer was not plainly what that one person or group was given",
@@ -1287,7 +1285,7 @@ impl Ready {
                 if now.id == found.id && draft.goal.missed(now).is_none() =>
             {
                 let asked = now.asked_alone(env, session, principal, role).await;
-                let counted = !now.no_total;
+                let counted = now.has_total;
                 let removal = Removal { asked, counted };
                 let line = removal.told("what they were given there");
                 session.transport.note(&mut env.stderr, &line);

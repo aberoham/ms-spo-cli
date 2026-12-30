@@ -275,31 +275,43 @@ removal that the list no longer shows, `spo` asks for the one thing that was rem
 
 | Command | What it asks for | It is gone when |
 |---|---|---|
-| `group member remove` | the member, by their number in the group | the answer is a 404 |
-| `access revoke` | what the person or group was given there, alone | the answer is a 404, or has their other roles and not this one |
-| `admin app-grant remove` | the permission, by its id | the answer is a 404 |
-| `admin site admin remove --gone` | the entry of the site that was changed | it says that they are no administrator, or the answer is a 404 |
+| `group member remove` | the member, by their number in the group | the answer is a 404 with the code `-1, Microsoft.SharePoint.Client.ResourceNotFoundException` |
+| `access revoke` | what the person or group was given there, alone | the answer is a 404 with the code `-1, System.ArgumentException`, or has their other roles and not this one |
+| `admin app-grant remove` | the permission, by its id | Microsoft Graph answers 404 with the code `itemNotFound` |
+| `admin site admin remove --gone` | the entry of the site that was changed | it says that they are no administrator, or the answer is a 404 with the code of the first row |
 | `admin site admin remove` | whoever has the login name among the people of the site | the site shows them, and says that they are no administrator |
 
-The result is `verified` only then, or when the list did come with a total that agrees with it. If the one thing is
-still there, the result is `different`. If the question is refused, fails or is answered in a way that `spo` does not
-know, the result is `unverified` and the exit code 4: the request was accepted, and nothing shows that it worked. The
-reason says so, and names the status and the code that came. Look with `group members`, `access show`,
+Those codes are what a tenant made for tests answered an app on 30 December 2026 (`docs/api-notes.md`). They are
+compared whole, never by the words beside them. **A 404 with any other code does not count:** it may be about
+something else, such as a file that somebody moved in that moment.
+
+The result is `verified` only then, or when the list did come with a total that is the number of different entries in
+it. If the one thing is still there, the result is `different`. If the question is refused, fails or is answered in
+any other way, the result is `unverified` and the exit code 4: the request was accepted, and nothing shows that it
+worked. The reason says so, and names the status and the code that came. Look with `group members`, `access show`,
 `admin site admins` or `admin app-grant list`, and do not repeat the command before you have.
 
-`--json` has `removal` in `results.result`: `asked` is `notFound`, `without`, `there` or `unknown`; `status` and `code`
-are those of a refusal; `listHadTotal` says whether the list had a total; and `proof` is `asked`, `total` or `null`.
-`--verbose` has the same in one line.
+After a request that got no clear answer, such as a timeout or a 503, the same question is asked, because asking
+changes nothing. The result is then `unverified` whatever it shows: if the thing is gone, this request may have done
+it, or somebody else.
 
-Two things to know:
+`--json` has `removal` in `results.result`: `asked` is `notFound`, `without`, `there` or `unknown`; `status` and `code`
+are those of a refusal; `listHadTotal` says whether the list had a total that agrees; and `proof` is `asked`, `total` or
+`null`. `--verbose` has the same in one line.
+
+Three things to know:
 
 - **`admin site admin remove` asks the site itself**, on the tenant's host, because the administration has no address for
   one administrator. A site does not answer somebody who may not open it. So when a tenant administrator takes
   themselves away with `--me`, or takes somebody away from a site that they cannot open, the result is `unverified`,
   although the administration no longer lists the person. An app with full control of every site gets an answer.
-- **What SharePoint and Graph answer about something that is not there has not been seen yet** for these four
-  questions (`docs/api-notes.md`). `spo` takes only a 404 for "gone", by its codes and never by its words. If a tenant
-  answers otherwise, the result is `unverified`, and `code` shows what came.
+- **These answers were seen for an app, not for a person.** Microsoft documents the read of one permission of a site
+  for apps only, so `admin app-grant remove` by a person may end `unverified`. If a tenant answers otherwise than
+  above, the result is `unverified`, and `code` shows what came.
+- **The code does not say what was not found.** If the site, or the file, folder or row, went away between the list and
+  the question, SharePoint might answer with the same code, and `spo` would take the thing for gone. It was seen to
+  answer another code for a group that is gone, and was not tried for the others. `spo` asks only after the list of
+  the same group, object or site answered, a moment before.
 
 `admin app-grant add` looks for an earlier role of the app in the same list without a total, and Graph documents no way
 to ask for the roles of one app. Its plan warns that a role may have been left out, and that the app would then have

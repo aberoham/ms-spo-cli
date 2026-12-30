@@ -20,7 +20,7 @@ use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::{Place, Typed};
 use crate::routes::{GroupRef, Securable, WriteRoute};
 use crate::safety::{
-    self, Approval, Asked, Check, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
 };
 use crate::surface::rest;
 use crate::token::Access;
@@ -1392,7 +1392,7 @@ impl Ready {
                 let alone =
                     rest::member(&session.transport, &place, id, member, &mut env.stderr).await;
                 let asked = match alone {
-                    Err(error) => Asked::refused(&error),
+                    Err(error) => Asked::refused(&error, GoneCode::NoSuchUser),
                     Ok(value) if Member::read(&value).id == Some(member) => Asked::There,
                     Ok(_) => Asked::unclear(
                         "SharePoint's answer was not about the member that was asked for",

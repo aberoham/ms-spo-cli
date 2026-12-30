@@ -806,14 +806,14 @@ fn parts(time: &str) -> Option<jiff::civil::DateTime> {
     .ok()
 }
 
-/// The administrators, and why they may not be all of them.
-/// The administrators, why they are not all, and whether the answer carried
-/// a count of its own. Without one, nothing tells whether they are all.
+/// The administrators, why they are not all, and the count that the answer
+/// carried, if it had one. Without one, nothing tells whether they are all,
+/// and `crate::http::total_agrees` says whether one does.
 pub async fn site_administrators(
     transport: &Transport,
     site: Uuid,
     log: Log<'_>,
-) -> Result<(Vec<Value>, Option<String>, bool)> {
+) -> Result<(Vec<Value>, Option<String>, Option<u64>)> {
     let route = ReadPost::SiteAdministrators { site };
     let (answer, correlation) = transport.ask(&route, log).await?;
     let Some(Value::Array(all)) = answer.get("value") else {
@@ -832,5 +832,5 @@ pub async fn site_administrators(
             all.len()
         )
     });
-    Ok((all.clone(), reason, counted.is_some()))
+    Ok((all.clone(), reason, counted))
 }

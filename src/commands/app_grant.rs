@@ -18,7 +18,7 @@ use crate::output::OutputOptions;
 use crate::path::Typed;
 use crate::routes::WriteRoute;
 use crate::safety::{
-    self, Approval, Asked, Check, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
 };
 use crate::surface::graph;
 use crate::token::Access;
@@ -220,15 +220,17 @@ impl Grant {
     }
 }
 
-/// The grants of a site, why they may not be all, and whether nothing tells:
-/// the list ended, and Microsoft Graph gives no total.
+/// The grants of a site, why they may not be all, whether nothing tells (the
+/// list ended, and Microsoft Graph gives no total), and whether a total that
+/// agrees with them shows that they are all.
 async fn grants(
     env: &mut Env,
     session: &Session,
     site: &str,
-) -> Result<(Vec<Grant>, Vec<String>, bool)> {
+) -> Result<(Vec<Grant>, Vec<String>, bool, bool)> {
     let listing = graph::app_grants(&session.transport, site, &mut env.stderr).await?;
     let no_total = listing.no_total();
+    let has_total = listing.has_total();
     let read: Vec<Grant> = listing.items.iter().filter_map(Grant::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     if read.len() < listing.items.len() {
@@ -237,16 +239,16 @@ async fn grants(
             listing.items.len() - read.len()
         ));
     }
-    Ok((read, reasons, no_total))
+    Ok((read, reasons, no_total, has_total))
 }
 
 /// The grants of a site, where a part of them is not enough, and whether
 /// Microsoft Graph gave a total that agrees with them. Without one, the list
 /// does not show that an app has no role.
 async fn all(env: &mut Env, session: &Session, site: &str) -> Result<(Vec<Grant>, bool)> {
-    let (grants, reasons, no_total) = grants(env, session, site).await?;
+    let (grants, reasons, _, has_total) = grants(env, session, site).await?;
     if reasons.is_empty() {
-        return Ok((grants, !no_total));
+        return Ok((grants, has_total));
     }
     Err(SpoError::message(format!(
         "not all the apps of the site could be read: {}",
@@ -294,7 +296,7 @@ async fn list(
     const HEADERS: &[&str] = &["APP", "NAME", "ROLES"];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let (site, address) = find(env, session, typed).await?;
-    let (grants, reasons, no_total) = grants(env, session, &site).await?;
+    let (grants, reasons, no_total, _) = grants(env, session, &site).await?;
     let rows = grants
         .iter()
         .map(|grant| {
@@ -465,7 +467,7 @@ async fn change(
         (Ok(now), Some(grant)) if now.is_empty() => {
             let alone = graph::app_grant(&session.transport, &site, grant, &mut env.stderr).await;
             let asked = match alone {
-                Err(error) => Asked::refused(&error),
+                Err(error) => Asked::refused(&error, GoneCode::NoSuchPermission),
                 Ok(value) if text(&value, &["id"]).as_ref() == Some(grant) => Asked::There,
                 Ok(_) => Asked::unclear(
                     "Microsoft Graph's answer was not about the permission that was asked for",

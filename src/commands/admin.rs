@@ -1242,7 +1242,7 @@ async fn site_admins(
     };
     // The answer is one array, with no count and no word of more (Observed).
     // That it always holds every administrator is an Assumption.
-    let unknown = (!counted && short.is_none()).then_some(super::NO_TOTAL);
+    let unknown = (counted.is_none() && short.is_none()).then_some(super::NO_TOTAL);
     let mut reasons: Vec<String> = short.into_iter().collect();
     if admins.len() < sent.len() {
         reasons.push(format!(

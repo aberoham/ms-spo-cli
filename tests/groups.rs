@@ -161,7 +161,10 @@ async fn somebody_is_added_once_and_the_plan_says_what_they_get() {
 /// What SharePoint answers about a member that a group does not have
 /// (Assumption: its general code, as for a group that is not there).
 fn no_member() -> ResponseTemplate {
-    sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException")
+    sharepoint_error(
+        404,
+        "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+    )
 }
 
 fn alone(member: u32) -> String {
@@ -188,7 +191,7 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             0,
             "verified",
             json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
-                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
         ),
         // Whoever is still listed is not asked for.
         (
@@ -220,6 +223,20 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
                    "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
+        // A 404 with another code than the one that was seen for a member
+        // who is not there: this one is what a group that is gone answers.
+        (
+            done(),
+            list(&[alex()]),
+            Some(sharepoint_error(
+                404,
+                "-2146232832, Microsoft.SharePoint.SPException",
+            )),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+        ),
         (
             done(),
             list(&[alex()]),
@@ -249,6 +266,29 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             0,
             "verified",
             json!({"asked": "unknown", "status": 403, "listHadTotal": true, "proof": "total",
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
+        ),
+        // A total that does not agree with what came shows nothing. With a
+        // member who came twice the list is not taken at all, and nothing is
+        // asked; a count below what came is not the number of the members.
+        (
+            done(),
+            json_response(200, json!({"odata.count": "2", "value": [alex(), alex()]})),
+            None,
+            4,
+            "unverified",
+            Value::Null,
+        ),
+        (
+            done(),
+            json_response(
+                200,
+                json!({"odata.count": "1", "value": [alex(), person(14, "x|y", "")]}),
+            ),
+            Some(refused()),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
                    "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
         // The id is there under another login name, or the other way round.
@@ -292,7 +332,7 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             4,
             "unverified",
             json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
-                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
         ),
     ] {
         let harness = ready().await;
@@ -336,8 +376,8 @@ async fn a_removal_says_which_answer_it_rests_on() {
     args.push("--verbose");
     let run = harness.run(&args).await.expect(0);
     let said = run.stderr();
-    let line = "asked about the member alone: HTTP 404 (code: -2146232832, \
-                Microsoft.SharePoint.SPException), so it is gone. The list that no longer has \
+    let line = "asked about the member alone: HTTP 404 (code: -1, \
+                Microsoft.SharePoint.Client.ResourceNotFoundException), so it is gone. The list that no longer has \
                 it came without a total";
     assert!(said.contains(line), "{said}");
 }

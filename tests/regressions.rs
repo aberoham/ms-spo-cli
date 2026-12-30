@@ -1904,6 +1904,15 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
             assert_no_total(&answer, "Microsoft Graph");
         }
     }
+    // A count below what came is not the number of the entries either.
+    let harness = Harness::signed_in(Access::Read).await;
+    let both = json!({"@odata.count": 1, "value": [{"id": "S"}, {"id": "T"}]});
+    harness.json(GRAPH, "/v1.0/sites?search=*", both).await;
+    let args = ["site", "list", "--json", "--verbose"];
+    let run = harness.run(&args).await.expect(0);
+    assert_eq!(run.json()["outcome"]["complete"], Value::Null);
+    let said = run.stderr();
+    assert!(said.contains("counts 1 entries and sent 2"), "{said}");
     // An entry that could not be read is not hidden by --limit.
     let harness = Harness::signed_in(Access::Read).await;
     harness

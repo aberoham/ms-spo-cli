@@ -113,49 +113,91 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
 
 /// The steps that were recorded before a removal was read back by asking for
 /// the one thing that was removed: the recording, the number of the step, and
-/// a part of the address that `spo` now asks besides. Nobody knows yet what
-/// SharePoint or Microsoft Graph answers there, and nothing is made up for
-/// it: the question gets `NOT_RECORDED`, which is no answer of theirs, so the
-/// step ends `unverified` with exit code 4, as it does whenever that question
-/// does not tell. Everything else in the step is still played back as it was
-/// recorded.
+/// the host and the whole address of what `spo` now asks besides, with the
+/// ids that the step's own exchanges have. Nothing is made up for the answer:
+/// the question gets `NOT_RECORDED`, which is no answer of SharePoint or
+/// Microsoft Graph, so the step ends `unverified` with exit code 4, as it
+/// does whenever that question does not tell. Everything else in the step is
+/// still played back as it was recorded.
+///
+/// These run as a person. What the question is answered with for an app is
+/// in the recordings; for a person nobody has seen it.
 ///
 /// **Each of these steps is to be recorded again** (`tests/live/README.md`),
 /// and then taken out of this table: a step that has the exchange fails here
 /// until it is.
-const AWAITED: &[(&str, usize, &str)] = &[
+const AWAITED: &[(&str, usize, &str, &str)] = &[
     // `group member remove`: the one member.
-    ("groups", 8, "/users/getbyid("),
-    ("guest", 7, "/users/getbyid("),
+    (
+        "groups",
+        8,
+        TENANT,
+        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(10)\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
+    ),
+    (
+        "guest",
+        7,
+        TENANT,
+        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(34)\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
+    ),
     // `admin site admin remove`: who has the login name at the site.
-    ("person", 8, "/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20"),
-    ("person", 50, "/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20"),
+    (
+        "person",
+        8,
+        TENANT,
+        "/sites/spo-live-made/_api/web/siteusers\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27",
+    ),
+    (
+        "person",
+        50,
+        TENANT,
+        "/sites/spo-closed/_api/web/siteusers\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Calex.wilber%40contoso.example%27",
+    ),
     // `admin app-grant remove`: the permission, by its id.
-    ("person", 15, "/permissions/"),
+    (
+        "person",
+        15,
+        GRAPH,
+        "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d\
+         %2C00000000-0000-4000-8000-00000000001d/permissions/\
+         aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWVAMDAwMDAwMDAt\
+         MDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+    ),
 ];
 
 /// The status for a question that no recording has an answer to. Neither
 /// service sends it.
 const NOT_RECORDED: u16 = 418;
 
-/// Gives `NOT_RECORDED` to a `GET` whose address holds `part`, on the hosts
-/// that such a question goes to, after every recorded exchange. It notes how
-/// many exchanges had taken place when it came.
-async fn mount_awaited(harness: &Harness, part: &'static str, log: &Log, came: &Log) {
-    for host in [GRAPH, TENANT] {
-        let (log, came) = (Arc::clone(log), Arc::clone(came));
-        Mock::given(method("GET"))
-            .and(move |request: &Request| sent(request).contains(part))
-            .respond_with(move |_: &Request| {
-                came.lock().unwrap().push(log.lock().unwrap().len());
-                let error = serde_json::json!({"code": "notRecorded", "message": "not recorded"});
-                json_response(NOT_RECORDED, serde_json::json!({ "error": error }))
-            })
-            // After what was recorded.
-            .with_priority(100)
-            .mount(harness.server(host))
-            .await;
-    }
+/// Gives `NOT_RECORDED` to a `GET` of exactly `address` on `host`, after
+/// every recorded exchange. It notes how many exchanges had taken place when
+/// it came. The same address on another host, or another address, is a
+/// request that nothing is mounted for, and fails the run.
+async fn mount_awaited(
+    harness: &Harness,
+    host: &str,
+    address: &'static str,
+    log: &Log,
+    came: &Log,
+) {
+    let (log, came) = (Arc::clone(log), Arc::clone(came));
+    Mock::given(method("GET"))
+        .and(move |request: &Request| sent(request) == address)
+        .respond_with(move |_: &Request| {
+            came.lock().unwrap().push(log.lock().unwrap().len());
+            let error = serde_json::json!({"code": "notRecorded", "message": "not recorded"});
+            json_response(NOT_RECORDED, serde_json::json!({ "error": error }))
+        })
+        // After what was recorded.
+        .with_priority(100)
+        .mount(harness.server(host))
+        .await;
 }
 
 /// Checks that the hosts got the recorded requests, no more and no fewer, in
@@ -311,19 +353,19 @@ async fn play(name: &str) {
         }
         let awaited = AWAITED
             .iter()
-            .find(|(recording, at, _)| *recording == name && *at == number + 1)
-            .map(|(.., part)| *part);
+            .find(|(recording, at, ..)| *recording == name && *at == number + 1)
+            .map(|(.., host, address)| (*host, *address));
         let came = Log::default();
-        if let Some(part) = awaited {
-            let recorded = exchanges.iter().any(|exchange| {
-                exchange["method"] == "GET" && exchange["target"].as_str().unwrap().contains(part)
-            });
+        if let Some((host, address)) = awaited {
+            let recorded = exchanges
+                .iter()
+                .any(|exchange| exchange["method"] == "GET" && exchange["target"] == address);
             assert!(
                 !recorded,
                 "{name}, step {}: the question is recorded now. Take the step out of AWAITED",
                 number + 1
             );
-            mount_awaited(&harness, part, &log, &came).await;
+            mount_awaited(&harness, host, address, &log, &came).await;
         }
         let here = harness.root.path().to_str().unwrap().to_owned();
         for (file, text) in step["files"].as_object().unwrap() {

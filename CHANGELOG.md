@@ -56,15 +56,19 @@
   `group member remove`, `access revoke`, `admin site admin remove` and `admin app-grant remove` said `verified` when
   the service accepted the request and the member, role, administrator or permission was not in the list read
   afterwards. Those lists have no total, so that proved nothing. Now each command asks for the one member, for what
-  the one person or group was given, for the person at the site, or for the permission by its id. Only a 404, or an
-  answer that has them without what was taken away, is `verified`; a list with a total that agrees is too. If it is
+  the one person or group was given, for the person at the site, or for the permission by its id. Only a 404 with the
+  code that was seen for that question, or an answer that has them without what was taken away, is `verified`; a
+  list with a total that is the number of different entries in it is too. If it is
   still there the check is `different`. If the question is refused, fails or gets an answer that is not known, the
   check is `unverified` and **the exit code 4, where it was 0**. `removal` in `results.result` of `--json`, and a line
   of `--verbose`, show which answer came.
-- What SharePoint and Microsoft Graph answer about something that is gone has not been seen yet for these four
-  questions. Until it has, expect `unverified` where a tenant answers with something other than a 404, and after
-  `admin site admin remove` whenever the site does not answer the account that is signed in: after `--me`, and for a
-  tenant administrator who may not open the site.
+- What SharePoint and Microsoft Graph answer about something that is gone was seen for an app, and not yet for a
+  person. Expect `unverified` where a tenant answers with another status or code, after `admin app-grant remove` by a
+  person if Microsoft Graph refuses them the read that it documents for apps, and after `admin site admin remove`
+  whenever the site does not answer the account that is signed in: after `--me`, and for a tenant administrator who
+  may not open the site.
+- A count that a list carries shows that the list is whole only when it is the number of different entries that
+  came. A count below what came no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
 - The plan of `admin app-grant add` warns that a role of the app may have been left out of a list that Microsoft Graph
   sent without a total, and that the app would then have two. Whether the list had a total is a part of what an
   approval is for.

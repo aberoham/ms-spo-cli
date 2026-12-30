@@ -335,7 +335,12 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
     let body = json!({"siteId": ID});
     let sam = |id: u32, is: bool| json!({"Id": id, "LoginName": SAM, "IsSiteAdmin": is});
     let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
-    let missing = || sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException");
+    let missing = || {
+        sharepoint_error(
+            404,
+            "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+        )
+    };
     let listed = || list(&both[..1]);
     let counted = || json_response(200, json!({"@odata.count": 1, "value": [admin(&alex())]}));
     let without = json!({"asked": "without", "status": null, "code": null, "listHadTotal": false,
@@ -402,7 +407,7 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
             "unverified",
             unknown(
                 404.into(),
-                "-2146232832, Microsoft.SharePoint.SPException".into(),
+                "-1, Microsoft.SharePoint.Client.ResourceNotFoundException".into(),
                 false,
             ),
         ),
@@ -413,6 +418,26 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
             0,
             "verified",
             unknown(403.into(), denied.into(), true),
+        ),
+        // A total that is reached with an administrator who came twice
+        // shows nothing: that entry may stand where another should be.
+        (
+            json_response(
+                200,
+                json!({"@odata.count": 2, "value": [admin(&alex()), admin(&alex())]}),
+            ),
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
+        ),
+        // Nor does a count below what came.
+        (
+            json_response(200, json!({"@odata.count": 0, "value": [admin(&alex())]})),
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
         ),
     ] {
         let harness = Harness::signed_in(Access::Admin).await;
@@ -457,9 +482,27 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
             0,
             "verified",
             json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
-                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
         ),
         (json_response(200, sam(18, true)), 4, "different", there),
+        // A 404 with another code than the one that was seen for this
+        // question may be about something else, such as what held the thing.
+        (
+            sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException"),
+            4,
+            "unverified",
+            unknown(
+                404.into(),
+                "-2146232832, Microsoft.SharePoint.SPException".into(),
+                false,
+            ),
+        ),
+        (
+            sharepoint_error(404, "-1, System.ArgumentException"),
+            4,
+            "unverified",
+            unknown(404.into(), "-1, System.ArgumentException".into(), false),
+        ),
         (
             refused(),
             4,
@@ -1092,6 +1135,15 @@ async fn a_role_that_was_taken_from_an_app_is_asked_for_by_its_id() {
             "different",
             json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
                    "proof": null}),
+        ),
+        // A 404 with another code than the one that was seen for this
+        // question may be about something else, such as what held the thing.
+        (
+            none(),
+            Some(graph_error(404, "notFound")),
+            4,
+            "unverified",
+            unknown(404.into(), "notFound".into(), false),
         ),
         // Refused, as Microsoft's documentation has it for a person.
         (

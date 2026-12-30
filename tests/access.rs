@@ -82,7 +82,7 @@ fn alone(at: &str, principal: u32) -> String {
 /// What SharePoint answers about a principal that was given nothing there
 /// (Assumption: a 404; the code is its general one).
 fn nothing_given() -> ResponseTemplate {
-    sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException")
+    sharepoint_error(404, "-1, System.ArgumentException")
 }
 
 fn own(own: bool) -> ResponseTemplate {
@@ -283,6 +283,8 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
     // The name of the roles, and after it the sign that more of them follow.
     let more = ["RoleDefinitionBindings", "odata.nextLink"].join("@");
     cut[more.as_str()] = "https://contoso.sharepoint.com/more".into();
+    let mut crossed = sam(&[EDIT]);
+    crossed["Member"]["Id"] = 12.into();
     for (list, asked, exit, check, removal) in [
         (
             listed(),
@@ -290,7 +292,7 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
             0,
             "verified",
             json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
-                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+                   "code": "-1, System.ArgumentException"}),
         ),
         (
             listed(),
@@ -316,6 +318,27 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
             json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
                    "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
+        // A 404 with another code than the one that was seen for a principal
+        // with nothing given may be about the file, which can be gone by now.
+        (
+            listed(),
+            sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException"),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-2147024894, System.IO.FileNotFoundException"}),
+        ),
+        (
+            listed(),
+            sharepoint_error(
+                404,
+                "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+            ),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
+        ),
         // Not known to mean "nothing is given": the code is shown.
         (
             listed(),
@@ -332,6 +355,26 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
             "unverified",
             json!({"asked": "unknown", "status": 503, "listHadTotal": false, "proof": null,
                    "code": ""}),
+        ),
+        // The principal is theirs and the member inside is somebody else:
+        // that is not an answer about them, as in the list.
+        (
+            listed(),
+            json_response(200, crossed.clone()),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // A total that is not the number of what came shows nothing. (An
+        // entry that came twice is refused before that: nothing is clear then.)
+        (
+            json_response(200, json!({"odata.count": "1", "value": after})),
+            refused(),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
         // About somebody else, or with roles that were cut short.
         (
