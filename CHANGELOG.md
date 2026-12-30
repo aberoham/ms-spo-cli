@@ -25,6 +25,10 @@
   other writes that need a whole list send nothing, and the link to the rest is not followed.
 - When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
   only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+- An error in `--json` has the field `correlationId`: the id that Graph or SharePoint gave the answer which the error
+  is about. It is still in `message`. The field is absent when no id came, as `retryAfterSeconds` is absent without a
+  wait, and for an error that is not about an answer of theirs. A refusal of the older client protocol (HTTP 200 with
+  `ErrorInfo`), which had no id before, has the one from `TraceCorrelationId`, in the message as well.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

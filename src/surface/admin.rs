@@ -20,10 +20,13 @@ fn changed(what: &str, correlation: &str) -> SpoError {
     } else {
         format!(" (correlation id {correlation})")
     };
-    SpoError::message(format!(
-        "SharePoint's administration API did not send {what} in the form this tool knows{id}; \
-         Microsoft does not document that API and may have changed it"
-    ))
+    SpoError::UnknownAnswer {
+        message: format!(
+            "SharePoint's administration API did not send {what} in the form this tool knows{id}; \
+             Microsoft does not document that API and may have changed it"
+        ),
+        correlation_id: correlation.to_owned(),
+    }
 }
 
 /// Which old versions go.

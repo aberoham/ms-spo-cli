@@ -901,9 +901,12 @@ impl Transport {
     fn client_refusal(&self, host: &str, reply: Reply, info: &Value) -> Result<ApiError> {
         let code = info["ErrorCode"].as_i64().unwrap_or_default();
         let kind = info["ErrorTypeName"].as_str().unwrap_or_default();
+        // `TraceCorrelationId` is the protocol's own id for the request
+        // (Docs, MS-CSOM). `refusal` takes it if no header has one.
         let body = json!({"error": {
             "code": format!("{code}, {kind}"),
             "message": info["ErrorMessage"],
+            "innerError": {"request-id": info["TraceCorrelationId"]},
         }});
         let reply = Reply {
             body: serde_json::to_vec(&body)?,
@@ -1687,8 +1690,15 @@ impl Transport {
             Some(LIBRARY_RULE) => LIBRARY_RULE.to_owned(),
             _ => code,
         };
+        // The headers first. Graph repeats its id in the body (Docs), and
+        // the older client protocol has one only there when a refusal comes
+        // without SharePoint's header.
         let correlation_id = match correlation_id(&reply.headers) {
-            id if id.is_empty() => shown(inner.and_then(|inner| inner.get("request-id"))),
+            id if id.is_empty() => ["request-id", "client-request-id"]
+                .iter()
+                .map(|name| shown(inner.and_then(|inner| inner.get(name))))
+                .find(|id| !id.is_empty())
+                .unwrap_or_default(),
             id => self.clean(&id),
         };
         let challenge = reply
@@ -2183,10 +2193,16 @@ fn host_of(url: &Url) -> String {
     sanitize(url.host_str().unwrap_or("[no host]"))
 }
 
-/// SharePoint's id for a request, else Graph's.
+/// SharePoint's id for a request, else Graph's, else the one that Graph
+/// says the client gave. `spo` gives none, and Graph then makes one up
+/// (Docs), so the last is a fallback for an answer without the second.
+/// Header names are compared without regard to case: `SPRequestGuid` is
+/// the first.
 fn correlation_id(headers: &HeaderMap) -> String {
-    header(headers, "sprequestguid")
-        .or_else(|| header(headers, "request-id"))
+    ["sprequestguid", "request-id", "client-request-id"]
+        .iter()
+        .filter_map(|name| header(headers, name))
+        .find(|id| !id.trim().is_empty())
         .unwrap_or_default()
 }
 

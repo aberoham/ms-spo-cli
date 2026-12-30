@@ -520,16 +520,19 @@ fn same(one: &str, other: &str) -> bool {
 /// Not "nobody", and no reason to go on without it: somebody may be named in
 /// there.
 fn unknown_form<T>(correlation: &str) -> Result<T> {
-    refuse(&format!(
-        "SharePoint's search for people answered in a form that this tool does not know, so it \
-         is not known whom the address stands for{}; run the command again with --trace to \
-         record it. If you know their login name, give that",
-        if correlation.is_empty() {
-            String::new()
-        } else {
-            format!(" (correlation id: {})", sanitize(correlation))
-        }
-    ))
+    Err(SpoError::UnknownAnswer {
+        message: format!(
+            "nothing was sent, because SharePoint's search for people answered in a form that \
+             this tool does not know, so it is not known whom the address stands for{}; run the \
+             command again with --trace to record it. If you know their login name, give that",
+            if correlation.is_empty() {
+                String::new()
+            } else {
+                format!(" (correlation id: {})", sanitize(correlation))
+            }
+        ),
+        correlation_id: correlation.to_owned(),
+    })
 }
 
 /// What the search names without settling on one, for an error.

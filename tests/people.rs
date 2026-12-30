@@ -929,6 +929,7 @@ async fn an_answer_in_an_unknown_form_sends_nothing() {
         ] {
             assert!(message.contains(part), "{part}: {message}");
         }
+        assert_eq!(error["error"]["correlationId"], id);
         assert_eq!(posts(&harness).await, [SEARCH]);
     }
     // The same for the people of the site. Every part that is used has to

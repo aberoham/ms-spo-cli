@@ -171,7 +171,8 @@ A write's `results` are `{"applied", "check", "plan", "result"}`. `applied` is `
 verified, `false` when nothing was sent, and `null` when it is not known. With exit 3 the envelope
 also has `error`, and `--results-only` does not remove it.
 
-JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`, with `retryAfterSeconds` when the server asked for a wait.
+JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`, with `retryAfterSeconds` when the server asked for a wait
+and `correlationId` when the failure is about an answer of Graph or SharePoint that had an id (section 4.6).
 Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list`, `item list` and
 `file download --recursive` do. Each prints its rows or files as they arrive, then one line with the outcome.
 
@@ -528,8 +529,17 @@ out) and `-2147024893` (path not found), which stay Community.
 A refusal from Graph or SharePoint prints the correlation id that came with it, since support cannot
 help without it, and so does a refused sharing link. A failed sign-in prints the trace id and correlation
 id of the identity platform. The other errors have none to print: a page in place of JSON
-(`UnexpectedBody`), an answer that is too large, and a host that could not be reached. In JSON the id is
-inside `message`; there is no field for it (section 14).
+(`UnexpectedBody`), an answer that is too large, and a host that could not be reached.
+
+In JSON the id is in `message` too, and it is the field `correlationId` of the error: for a refusal from
+Graph or SharePoint, a refused sharing link, and an answer that was no refusal but had a form that `spo`
+does not know. The field is absent, like `retryAfterSeconds`, when no id came. It is taken from the first of
+these that has one: the header `SPRequestGuid`, the header `request-id`, the header `client-request-id`,
+then `innerError.request-id` and `innerError.client-request-id` of Graph's error body (Docs), and for a
+refusal of the older client protocol `ErrorInfo.TraceCorrelationId` (Observed, in the recordings). The
+field holds it only if it is letters, digits and hyphens, 64 at most; other text stays in the message,
+which `--wrap-untrusted` marks. A failed sign-in has the two ids of the identity platform in its message
+and no `correlationId`: they are not SharePoint's.
 
 ### 4.7 Paths and encoding
 
@@ -1285,7 +1295,8 @@ Built since this section was first written, and so no longer here: `item list --
 the list-view threshold, read in windows of ID, with the columns to index named when that fails too (an
 Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
 R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
-characters in every CSOM request; and `file download --recursive`, which was never promised.
+characters in every CSOM request; `file download --recursive`, which was never promised; and the field
+`correlationId` of an error in JSON (section 4.6).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
@@ -1297,7 +1308,6 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 | `poll.rs`, `model/valid.rs`, `model/requests.rs`, `tests/flows/` | 4.2 | None exists. The wait for a copy is in `src/commands/relocate.rs:703`; `tests/flows.rs` is one file | Drop |
 | `UnsupportedAppOnlyToken`: a 401 on REST with a token from a secret says "use a certificate" | 4.6 | No such kind in `ErrorKind` (`src/error.rs:276`). `auth login` has no secret to sign in with and explains ACS instead (R-02), so `spo` cannot hold such a token. Any 401 that a new token does not cure is `TokenRefused` | Drop |
 | `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:380`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
-| Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:444`, `:139`, `:534`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
 | The HRESULTs are confirmed in PR 1.6 | 4.6 | Eight are Observed in `docs/api-notes.md`. `-2130575306` (checked out) and `-2147024893` (path not found) are Community still (`src/error.rs:245`, `:251`) | Build later: check out a made-up file in the test tenant and record the answer |
 | REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:279`) | Drop |
 | The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |

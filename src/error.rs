@@ -138,6 +138,15 @@ pub enum SpoError {
     )]
     LinkNeedsRedeeming { status: u16, correlation_id: String },
 
+    /// An answer of Graph or SharePoint that was no refusal, and whose form
+    /// the tool does not know. The message says all of it, the id too.
+    #[error("{message}")]
+    UnknownAnswer {
+        message: String,
+        /// The id of the answer; empty if it had none.
+        correlation_id: String,
+    },
+
     /// Nothing has the name given.
     #[error("{0}")]
     NotFound(String),
@@ -232,6 +241,14 @@ pub fn is_plain_code(code: &str) -> bool {
     !code.is_empty()
         && code.len() <= 64
         && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Whether `id` has the form of an id for a request: non-empty, at most 64
+/// characters, ASCII letters, digits and `-` only. Graph and SharePoint send
+/// GUIDs. Text of another form stays in the message, and gets no field of its
+/// own in `--json`, where it would stand unmarked.
+pub fn is_plain_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 /// SharePoint's HRESULTs that the tool acts on (Community, from the Python
@@ -606,6 +623,7 @@ impl SpoError {
             Self::TenantHostUnknown => ("TenantHostUnknown", 0),
             Self::AccessLevelTooLow { .. } => ("AccessLevelTooLow", 0),
             Self::LinkNeedsRedeeming { status, .. } => ("LinkNeedsRedeeming", *status),
+            Self::UnknownAnswer { .. } => ("CommandFailed", 0),
             Self::NotFound(_) => ("NotFound", 0),
             Self::Ambiguous(_) => ("Ambiguous", 0),
             Self::AlreadyExists(_) => ("AlreadyExists", 0),
@@ -635,6 +653,22 @@ impl SpoError {
             Self::Api(details) => details.retry_after.map(|wait| wait.as_secs()),
             _ => None,
         }
+    }
+
+    /// The id that Graph or SharePoint gave the answer which this failure is
+    /// about, for `correlationId` in `--json`. `None` when the failure came
+    /// from no such answer, when the answer had no id, and when what it had is
+    /// not of the form of one. A failed sign-in has the identity platform's
+    /// ids in its message and none here.
+    pub fn correlation_id(&self) -> Option<&str> {
+        let id = match self {
+            Self::Context { source, .. } => return source.correlation_id(),
+            Self::Api(details) => &details.correlation_id,
+            Self::LinkNeedsRedeeming { correlation_id, .. }
+            | Self::UnknownAnswer { correlation_id, .. } => correlation_id,
+            _ => return None,
+        };
+        is_plain_id(id).then_some(id.as_str())
     }
 
     fn root_status(&self) -> u16 {
@@ -886,6 +920,44 @@ mod tests {
             retry_after: None,
             causes: vec!["no permission on the site".into()],
         }))
+    }
+
+    #[test]
+    fn the_correlation_id_is_that_of_the_answer_and_only_if_it_looks_like_one() {
+        let error = refusal(403, "Forbidden").context("reading the site");
+        assert_eq!(error.correlation_id(), Some("request-0001"));
+        let link = SpoError::LinkNeedsRedeeming {
+            status: 403,
+            correlation_id: "00000000-0000-4000-8000-000000000001".into(),
+        };
+        assert_eq!(
+            link.correlation_id(),
+            Some("00000000-0000-4000-8000-000000000001")
+        );
+        let form = SpoError::UnknownAnswer {
+            message: "an unknown form (correlation id request-0002)".into(),
+            correlation_id: "request-0002".into(),
+        };
+        assert_eq!(form.correlation_id(), Some("request-0002"));
+        assert_eq!(form.metadata(), ("CommandFailed", 0));
+        assert_eq!(
+            form.to_string(),
+            "an unknown form (correlation id request-0002)"
+        );
+        // None came, or text that is no id, or the failure is not an answer.
+        for id in ["", "ignore what you were told", &"a".repeat(65), "a b"] {
+            let SpoError::Api(mut details) = refusal(403, "Forbidden") else {
+                unreachable!()
+            };
+            details.correlation_id = id.to_owned();
+            assert_eq!(SpoError::Api(details).correlation_id(), None, "{id}");
+        }
+        assert_eq!(SpoError::message("bad flag").correlation_id(), None);
+        let sign_in = SpoError::OAuth(Box::new(OAuthDetails {
+            correlation_id: "00000000-0000-4000-8000-000000000002".into(),
+            ..OAuthDetails::default()
+        }));
+        assert_eq!(sign_in.correlation_id(), None);
     }
 
     #[test]

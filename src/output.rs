@@ -245,8 +245,10 @@ pub fn write_fields(mut writer: impl Write, fields: &[(&str, String)]) -> Result
     Ok(())
 }
 
-/// The failure document: `{"error": {"code", "status", "message"}}`, and
-/// `retryAfterSeconds` when the server asked for a wait.
+/// The failure document: `{"error": {"code", "status", "message"}}`, with
+/// `retryAfterSeconds` when the server asked for a wait, and `correlationId`
+/// when the failure is about an answer of Graph or SharePoint that had an id.
+/// Neither field is there otherwise. The id is in `message` as well.
 pub fn error_value(error: &SpoError) -> Value {
     let (code, status) = error.metadata();
     let mut value = json!({
@@ -259,11 +261,16 @@ pub fn error_value(error: &SpoError) -> Value {
     if let Some(seconds) = error.retry_after_seconds() {
         value["error"]["retryAfterSeconds"] = seconds.into();
     }
+    if let Some(id) = error.correlation_id() {
+        value["error"]["correlationId"] = id.into();
+    }
     value
 }
 
 /// `error_value` for `--wrap-untrusted`. A message can quote a name or what
 /// the service said, so all of it is marked, `spo`'s own words too.
+/// `correlationId` is not marked: it is there only as letters, digits and
+/// hyphens (`error::is_plain_id`), like `code`.
 pub fn untrusted_error_value(error: &SpoError) -> Result<Value> {
     let id = untrusted_id()?;
     let mut value = error_value(error);

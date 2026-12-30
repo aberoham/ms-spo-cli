@@ -122,7 +122,11 @@ to leave out the metadata it otherwise adds to every object (Docs).
   ends the list for `spo`. If the field is missing, a page fails, or a page comes a second time, the command exits 4.
 - CSOM writes a GUID as `/Guid(…)/` and a time as `/Date(…)/` with milliseconds since 1970. When a site was deleted comes as
   `/Date(2026,11,29,7,29,55,927)/`: a time without a zone, its month counted from 0. `/Date(1,0,1,0,0,0,0)/` stands for
-  none (Observed). It is a refusal with HTTP 200 when `ErrorInfo` of the first element is not `null` (Observed).
+  none (Observed). It is a refusal with HTTP 200 when `ErrorInfo` of the first element is not `null` (Observed). Such an
+  `ErrorInfo` has `TraceCorrelationId`, the id of the request (Observed, in `tests/recordings/person.json`; Docs: MS-CSOM). `spo` shows
+  it as the correlation id when no header names one. Whether the header `SPRequestGuid` comes with such a refusal is not known:
+  the recordings keep neither that header nor Graph's `request-id` (`tests/live/addon.py`), so a recorded error has
+  `correlationId` only where the body names the id.
 - With `IncludePersonalSite` 1 the answer has OneDrive sites too. One page of it held fewer of the ordinary sites (Observed, in
   one tenant, over REST). `--with-onedrive` still asks for both lists, unless `--template` names ordinary sites, and joins them
   by the id or the address of the site. If the longer one lacks an ordinary site, the command says so and exits 4. A site

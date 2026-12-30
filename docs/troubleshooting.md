@@ -5,11 +5,16 @@ each request without secrets. With `--json`, an error is
 `{"error": {"code": …, "status": …, "message": …}}`. With `--wrap-untrusted` the message is marked, and
 `untrustedNotice` says how.
 
+`error.correlationId` is the id that Graph or SharePoint gave the answer which the error is about. It is the
+one to give Microsoft support, and it is in the message too. The field is absent when the answer had no id, and
+for an error that is not about an answer of theirs: a wrong argument, a host that was not reached, a page in
+place of JSON, a failed sign-in.
+
 ## Signing in
 
 The numbers are in the message. The JSON `code` is `ConsentRequired` for `AADSTS65001`, and otherwise
 Microsoft's own word for the error, such as `invalid_grant`, or `CommandFailed` for any refusal that the browser brought back.
-There is no field for the correlation id: it is in the message, for a refusal from Graph or SharePoint and for a failed sign-in.
+A failed sign-in has no `correlationId`: the trace id and the correlation id of the identity platform are in the message.
 
 | In the message | Meaning | What to do |
 |---|---|---|
@@ -93,4 +98,4 @@ permission for it (Docs). `spo` does not write there, but other tools you use mi
 ## Reporting a problem
 
 Give the output of `spo version`, the command with names replaced, the error `code` and the HTTP
-status. The correlation id helps Microsoft support. Do not attach a trace.
+status. The correlation id helps Microsoft support: `error.correlationId` with `--json`. Do not attach a trace.
