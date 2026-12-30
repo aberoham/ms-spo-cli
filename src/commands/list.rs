@@ -69,12 +69,21 @@ shown, and so are columns of unknown origin. LOOKS IN is the list that a \
 lookup column takes its values from, or its id if the title cannot be read.
 
 INDEXED says whether the column has an index, and 'unknown' when SharePoint \
-does not say. It matters for 'spo item list --filter' on a list of more than \
-5,000 rows. With an index on the column, SharePoint can answer the filter \
-itself, which is quick. It refuses a filter that would make it look through \
-more than 5,000 rows, as one on a column without an index does there. spo \
+does not say. For ID it says 'always': ID is the key of the list, and a \
+filter on it can always use an index, although SharePoint itself answers \
+'false' for it. --json has what SharePoint said as 'indexed', and 'key', \
+which is true for ID alone.
+
+INDEXED matters for 'spo item list --filter' on a list of more than 5,000 \
+rows. SharePoint refuses a filter there that would make it look through more \
+than 5,000 rows. A filter on a column without an index does that, and spo \
 then reads the list in windows of ID instead, each with the filter: one \
-request or more for every 4,000 IDs.",
+request or more for every 4,000 IDs. With an index on the column, SharePoint \
+answers the filter itself, which is quick, as long as the filter matches no \
+more than 5,000 rows. If it matches more, SharePoint refuses it, and a range \
+of IDs does not help. spo then reads a filter that is one range on a column \
+of dates or numbers in windows of that column. For any other filter on such \
+a column, narrow the filter.",
         after_help = "\
 Examples:
   spo list fields /sites/finance Invoices
@@ -395,7 +404,11 @@ async fn fields(
                 yes_no(column.required),
                 yes_no(column.read_only),
                 yes_no(column.built_in),
-                yes_no(column.indexed),
+                if column.is_key() {
+                    "always".to_owned()
+                } else {
+                    yes_no(column.indexed)
+                },
                 cell(&column.looks_in.as_ref().or(column.looks_in_id.as_ref())),
             ]
         })

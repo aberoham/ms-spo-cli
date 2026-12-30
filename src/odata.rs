@@ -83,6 +83,159 @@ pub fn is_moment(text: &str) -> bool {
         })
 }
 
+/// A filter that is one comparison, or one range, on one column:
+/// `Modified ge datetime'2026-01-31T00:00:00Z'`, or that `and Modified lt …`.
+/// It is the only kind that is read in windows of its column, and this is
+/// all the reading of a filter that the tool does: every other text is
+/// declined, and sent to SharePoint as it was typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Range {
+    pub column: String,
+    pub lower: Option<Border>,
+    pub upper: Option<Border>,
+}
+
+/// One end of a range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Border {
+    /// `ge` or `le`, and not `gt` or `lt`.
+    pub inclusive: bool,
+    pub value: Scalar,
+    /// The value as it was typed, which is how it is sent.
+    pub text: String,
+}
+
+/// A value that can be halved towards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scalar {
+    /// A moment in whole seconds since 1970, and whether it was typed as
+    /// `datetime'…'` and not only in quotes.
+    Moment { seconds: i64, prefixed: bool },
+    /// A number: the whole numbers at and below it, and at and above it.
+    Number { floor: i64, ceil: i64 },
+}
+
+/// The moments and numbers that a border may be. SharePoint keeps dates
+/// from 1900 to 8900 (Docs), and a number as a double, which holds every
+/// whole number up to 2^53.
+pub const FIRST_MOMENT: i64 = -2_208_988_800;
+pub const LAST_MOMENT: i64 = 218_721_254_399;
+pub const LARGEST_NUMBER: i64 = 1 << 53;
+
+impl Scalar {
+    fn parse(text: &str) -> Option<Self> {
+        let quoted = |text: &str| {
+            let inside = text.strip_prefix('\'')?.strip_suffix('\'')?;
+            is_moment(inside).then_some(inside)?;
+            let seconds = inside.parse::<jiff::Timestamp>().ok()?.as_second();
+            (FIRST_MOMENT..=LAST_MOMENT)
+                .contains(&seconds)
+                .then_some(seconds)
+        };
+        if let Some(rest) = text.strip_prefix("datetime") {
+            let seconds = quoted(rest)?;
+            return Some(Self::Moment {
+                seconds,
+                prefixed: true,
+            });
+        }
+        if text.starts_with('\'') {
+            let seconds = quoted(text)?;
+            return Some(Self::Moment {
+                seconds,
+                prefixed: false,
+            });
+        }
+        let (negative, digits) = match text.strip_prefix('-') {
+            Some(digits) => (true, digits),
+            None => (false, text),
+        };
+        let (whole, part) = digits.split_once('.').unwrap_or((digits, "0"));
+        let numeric = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        if !numeric(whole) || !numeric(part) || text.len() > 40 {
+            return None;
+        }
+        let whole: i64 = whole.parse().ok().filter(|whole| *whole < LARGEST_NUMBER)?;
+        let more = i64::from(part.bytes().any(|b| b != b'0'));
+        Some(if negative {
+            Self::Number {
+                floor: -whole - more,
+                ceil: -whole,
+            }
+        } else {
+            Self::Number {
+                floor: whole,
+                ceil: whole + more,
+            }
+        })
+    }
+
+    /// Whether both are moments, or both numbers.
+    pub fn like(&self, other: &Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::Moment { .. }, Self::Moment { .. }) | (Self::Number { .. }, Self::Number { .. })
+        )
+    }
+}
+
+impl Range {
+    /// `None` for everything but `COLUMN OP VALUE` and
+    /// `COLUMN OP VALUE and COLUMN OP VALUE` with the same column, one
+    /// border below and one above, where OP is `ge`, `gt`, `lt` or `le` and
+    /// VALUE a moment (`datetime'2026-01-31T00:00:00Z'`, or the same without
+    /// `datetime`) or a number in digits. Brackets, `eq`, a function, a
+    /// second column and a value before its column are all declined.
+    pub fn parse(filter: &ODataExpr) -> Option<Self> {
+        let words: Vec<&str> = filter.as_str().split_ascii_whitespace().collect();
+        let (first, second) = match words.as_slice() {
+            [column, op, value] => ((*column, *op, *value), None),
+            [column, op, value, "and", other, op2, value2] if column == other => {
+                ((*column, *op, *value), Some((*op2, *value2)))
+            }
+            _ => return None,
+        };
+        let (column, op, value) = first;
+        let name = !column.is_empty()
+            && column.chars().all(|c| c.is_alphanumeric() || c == '_')
+            && !column.starts_with(|c: char| c.is_numeric());
+        if !name {
+            return None;
+        }
+        let mut range = Self {
+            column: column.to_owned(),
+            lower: None,
+            upper: None,
+        };
+        for (op, value) in std::iter::once((op, value)).chain(second) {
+            let (below, inclusive) = match op {
+                "ge" => (true, true),
+                "gt" => (true, false),
+                "le" => (false, true),
+                "lt" => (false, false),
+                _ => return None,
+            };
+            let border = Border {
+                inclusive,
+                value: Scalar::parse(value)?,
+                text: value.to_owned(),
+            };
+            let end = if below {
+                &mut range.lower
+            } else {
+                &mut range.upper
+            };
+            if end.replace(border).is_some() {
+                return None;
+            }
+        }
+        match (&range.lower, &range.upper) {
+            (Some(lower), Some(upper)) if !lower.value.like(&upper.value) => None,
+            _ => Some(range),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +252,87 @@ mod tests {
             ODataField::parse("Author/Title").unwrap().expanded(),
             Some("Author")
         );
+    }
+
+    #[test]
+    fn a_range_is_one_comparison_or_two_on_one_column_and_nothing_else() {
+        let range = |text: &str| Range::parse(&ODataExpr::parse(text).unwrap());
+        let one = range("Modified ge datetime'2015-01-01T00:00:00Z'").unwrap();
+        assert_eq!(one.column, "Modified");
+        assert_eq!(one.upper, None);
+        let lower = one.lower.unwrap();
+        assert_eq!(lower.text, "datetime'2015-01-01T00:00:00Z'");
+        assert_eq!(
+            (lower.inclusive, lower.value),
+            (
+                true,
+                Scalar::Moment {
+                    seconds: 1_420_070_400,
+                    prefixed: true
+                }
+            )
+        );
+        // Either border first, and a number with a part after the point.
+        let two = range("  Amount lt 12.50   and Amount gt -0.5 ").unwrap();
+        let (lower, upper) = (two.lower.unwrap(), two.upper.unwrap());
+        assert_eq!((lower.inclusive, upper.inclusive), (false, false));
+        assert_eq!(lower.value, Scalar::Number { floor: -1, ceil: 0 });
+        assert_eq!(
+            upper.value,
+            Scalar::Number {
+                floor: 12,
+                ceil: 13
+            }
+        );
+        assert_eq!(upper.text, "12.50");
+        assert_eq!(
+            range("Due le '2026-01-31T09:00:00Z'")
+                .unwrap()
+                .upper
+                .unwrap()
+                .value,
+            Scalar::Moment {
+                seconds: 1_769_850_000,
+                prefixed: false
+            }
+        );
+        assert_eq!(
+            range("N ge -7").unwrap().lower.unwrap().value,
+            Scalar::Number {
+                floor: -7,
+                ceil: -7
+            }
+        );
+        for declined in [
+            "Status eq 'Open'",
+            "Modified eq datetime'2015-01-01T00:00:00Z'",
+            "(Modified ge datetime'2015-01-01T00:00:00Z')",
+            "Modified ge datetime'2015-01-01T00:00:00Z' and Status eq 'Open'",
+            "Modified ge datetime'2015-01-01T00:00:00Z' and Created lt datetime'2016-01-01T00:00:00Z'",
+            "Modified ge datetime'2015-01-01T00:00:00Z' or Modified lt datetime'2016-01-01T00:00:00Z'",
+            "Modified ge datetime'2015-01-01T00:00:00Z' and Modified gt datetime'2016-01-01T00:00:00Z'",
+            "Modified ge datetime'2015-01-01T00:00:00Z' and Modified lt 5",
+            "Modified ge datetime'2015-01-01'",
+            "Modified ge datetime'2015-01-01T00:00:00.000Z'",
+            "Modified ge datetime'2015-01-01T00:00:00+01:00'",
+            "Modified ge datetime'2015-02-30T00:00:00Z'",
+            "Modified ge datetime'1899-12-31T23:59:59Z'",
+            "Modified GE datetime'2015-01-01T00:00:00Z'",
+            "datetime'2015-01-01T00:00:00Z' le Modified",
+            "Author/Id ge 5",
+            "Amount ge 1e3",
+            "Amount ge '5'",
+            "Amount ge 5.",
+            "Amount ge +5",
+            "Amount ge 9007199254740992",
+            "Amount ge 5 and",
+            "Amount ge",
+            "not Amount ge 5",
+            "Title ge 'a'",
+            "5 lt 6",
+        ] {
+            assert_eq!(range(declined), None, "{declined}");
+        }
     }
 
     #[test]

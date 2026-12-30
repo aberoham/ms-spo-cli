@@ -449,7 +449,7 @@ impl ErrorKind {
             Self::AccessDenied | Self::RefusedInOpenSite => "access denied",
             Self::ListViewThreshold => {
                 "the list has more items than SharePoint will look through at once (5,000 by \
-                 default); filter on an indexed column or on ID"
+                 default); a filter has to match no more rows than that, on an indexed column or on ID"
             }
             Self::FileLocked => {
                 "it is locked: someone may have the file open, or its whole site may be locked"

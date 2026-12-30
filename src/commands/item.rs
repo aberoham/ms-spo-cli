@@ -44,8 +44,23 @@ not send that filter again. It reads the list in windows of ID, each with \
 your filter, from the first row to the newest, and says so. That takes one \
 request or more for every 4,000 IDs; an index on the column takes one. If \
 SharePoint refuses a window too, spo says which IDs it did not read, and \
-which columns the filter looks at. 'spo list fields' shows under INDEXED \
-which columns have an index.
+reads the columns of the list to say which of those in the filter have an \
+index. 'spo list fields' shows the same under INDEXED.
+
+A filter on a column that has an index is refused as well when it matches \
+more than 5,000 rows, and a range of IDs does not change that. If no row has \
+been printed, spo then reads in windows of that column, when the filter is \
+one comparison with ge, gt, lt or le, or two of them joined by 'and', on one \
+column of dates or numbers: Modified ge datetime'2026-01-31T00:00:00Z'. It \
+cuts the range of the filter in two, and each window that SharePoint refuses \
+in two again, down to one second or one whole number, and asks for at most \
+20,000 windows. No request is sent twice. If the smallest window is refused \
+too, it prints what it has and exits 4. Any other filter on such a column \
+has to be narrowed by hand.
+
+With a filter, --json and --jsonl say in outcome.read how the rows were \
+read: 'whole', 'windows of ID' or 'windows of the column NAME'. --verbose \
+says it on stderr.
 
 Columns go by the names that 'spo list fields' shows. A person or lookup \
 column needs the part of it that you want: Author/Title. Without --field, \
@@ -190,6 +205,15 @@ during the read are not in it, and nothing counts the rows that match a filter";
 const WINDOWS_PART: &str = "\
 read in windows of ID, because the list is over the list view threshold and SharePoint refused \
 the filter whole";
+/// The same for windows of the filter's column.
+const COLUMN_WHOLE: &str = "\
+read in windows of the filter's column, because the list is over the list view threshold and \
+SharePoint refused the filter whole and within windows of ID. Every window of the filter's range \
+answered to its end. A row whose value in that column changed during the read may be missing, \
+rows added during the read may not be in it, and nothing counts the rows that match a filter";
+const COLUMN_PART: &str = "\
+read in windows of the filter's column, because the list is over the list view threshold and \
+SharePoint refused the filter whole and within windows of ID";
 const FILTERED: &str = "\
 SharePoint sent the rows to the end, and nothing counts the rows that match a filter, so whether \
 any is missing is not known";
@@ -367,7 +391,14 @@ impl Rows {
         };
         let no_total = listing.no_total();
         let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
-        if read.repeated > 0 {
+        if let (Some(_), true) = (&read.column, read.repeated > 0) {
+            reasons.push(format!(
+                "SharePoint sent {} rows in more than one window of the column; each is here \
+                 once. A row that changed while the list was read does that, so run the command \
+                 again",
+                read.repeated
+            ));
+        } else if read.repeated > 0 {
             reasons.push(format!(
                 "SharePoint sent {} rows twice, one after the other; each is here once, and \
                  the list probably changed while it was read, so run the command again",
@@ -389,19 +420,44 @@ impl Rows {
         }
         // What is claimed of a read in windows: that each window ended, and
         // no more. So it is not called complete.
-        let windows = read.windows.as_ref().map(|windows| {
-            if windows.whole {
+        let by_id = read.windows.as_ref().map(|windows| {
+            let note = if windows.whole {
                 WINDOWS_WHOLE
             } else {
                 WINDOWS_PART
-            }
+            };
+            (note, windows.whole)
         });
+        let by_column = read.column.as_ref().map(|windows| {
+            let note = if windows.whole {
+                COLUMN_WHOLE
+            } else {
+                COLUMN_PART
+            };
+            (note, windows.whole)
+        });
+        let windows = by_column.or(by_id);
+        // Which way the filter was answered. That SharePoint answers a
+        // window of either kind is an Assumption, so the output says which
+        // it was.
+        let way = self.filter.as_ref().map(|_| match &read.column {
+            Some(windows) => format!("windows of the column {}", windows.column),
+            None if read.windows.is_some() => "windows of ID".to_owned(),
+            None => "whole".to_owned(),
+        });
+        if let (true, Some(way)) = (options.verbose, &way) {
+            use std::io::Write;
+            let asked = read.column.as_ref().map_or_else(String::new, |windows| {
+                format!(" ({} windows asked for)", windows.asked)
+            });
+            writeln!(env.stderr, "The filter was read: {way}{asked}.")?;
+        }
         let completeness = Completeness {
             limited: listing.limited,
             reasons,
-            note: windows,
+            note: windows.map(|(note, _)| note),
             unknown: windows
-                .filter(|_| read.windows.as_ref().is_some_and(|windows| windows.whole))
+                .and_then(|(note, whole)| whole.then_some(note))
                 .or(read.unordered.then_some(UNORDERED))
                 .or((self.filter.is_some() && no_total).then_some(FILTERED)),
         };
@@ -410,14 +466,14 @@ impl Rows {
                 &mut env.stdout,
                 &env.redactor,
                 marker.as_deref(),
-                json!({ "outcome": completeness.to_json(), "count": read.count }),
+                json!({ "outcome": outcome_json(&completeness, way.as_deref()), "count": read.count }),
                 &[],
             )?;
             return Ok(Outcome::finished(completeness.exit_code(), None));
         }
         let (headers, rows) = table(&self.fields, list.is_library(), &listing.items);
         let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
-        deliver(
+        let mut outcome = deliver(
             env,
             options,
             listing.items.iter().map(row_json).collect(),
@@ -428,8 +484,25 @@ impl Rows {
                 headers: &headers,
                 rows,
             },
-        )
+        )?;
+        // Bare results have no outcome to put it in.
+        let said = outcome.stdout_value.as_mut();
+        let said = said.and_then(|document| document.get_mut("outcome")?.as_object_mut());
+        if let (Some(said), Some(way)) = (said, way) {
+            said.insert("read".into(), way.into());
+        }
+        Ok(outcome)
     }
+}
+
+/// The outcome, and with a filter the way it was read: `whole`,
+/// `windows of ID` or `windows of the column <name>`.
+fn outcome_json(completeness: &Completeness, way: Option<&str>) -> Value {
+    let mut outcome = completeness.to_json();
+    if let (Some(object), Some(way)) = (outcome.as_object_mut(), way) {
+        object.insert("read".into(), way.into());
+    }
+    outcome
 }
 
 impl Rows {
