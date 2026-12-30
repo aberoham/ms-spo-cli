@@ -166,7 +166,7 @@ fn in_text(entry: &Value) -> ResponseTemplate {
 
 async fn search(harness: &Harness, text: &str, answer: ResponseTemplate) {
     harness
-        .on_write(TENANT, SEARCH, &question(text), answer)
+        .on_read_post(TENANT, SEARCH, &question(text), answer)
         .await;
 }
 

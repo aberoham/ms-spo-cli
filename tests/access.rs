@@ -1145,7 +1145,7 @@ async fn search(harness: &Harness, text: &str, answer: ResponseTemplate) {
         "PrincipalType": 15,
         "QueryString": text,
     }});
-    harness.on_write(TENANT, SEARCH, &body, answer).await;
+    harness.on_read_post(TENANT, SEARCH, &body, answer).await;
 }
 
 /// The requests that were not a `GET`, in order.

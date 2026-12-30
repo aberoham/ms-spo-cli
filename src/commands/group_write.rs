@@ -346,7 +346,7 @@ async fn on_site(
         [] => Ok(None),
         [one] => Ok(Some(one.clone())),
         several => refuse(&format!(
-            "the site knows several by that login name: {}",
+            "the site knows several people by that login name: {}",
             listed(several)
         )),
     }

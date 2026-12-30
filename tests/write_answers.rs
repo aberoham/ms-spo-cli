@@ -736,6 +736,17 @@ mod groups {
         let after = if appeared { &with[..] } else { &without[..] };
         let seen = answer.log.clone();
         let harness = ready(&without, after, &seen).await;
+        // Whose address it is: the site knows who signs in with it.
+        let who = SAM
+            .replace('#', "%23")
+            .replace(':', "%3A")
+            .replace('|', "%7C")
+            .replace('@', "%40");
+        let people = format!(
+            "{BASE}/siteusers?$select={}&$filter=LoginName%20eq%20%27{who}%27",
+            Member::SELECT
+        );
+        harness.on(TENANT, &people, all(&[sam()])).await;
         let target = format!("{BASE}/sitegroups(5)/users");
         let body = json!({ "LoginName": SAM });
         harness.on_write(TENANT, &target, &body, answer).await;
