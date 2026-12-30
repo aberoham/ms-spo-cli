@@ -4,6 +4,12 @@
 
 - The plan of `link revoke` names the file by its path. Where something could not be looked into, such as a group, it says that
   somebody who keeps access may have more than the role that it names. The plan of `access revoke` does too.
+- `file download` into a directory refuses a file whose name in SharePoint begins with a dot, such as `.zshenv`: whoever
+  named it would choose a hidden file on this computer. Give the file name in `--out`. It also stops as soon as more bytes
+  arrive than Graph gave as the size, and no longer writes them all to disk first.
+- `--wrap-untrusted` also marks the request of a plan (`body`, `paths`), the administrators of a site, and the file and the
+  error of a report on old versions.
+- If `spo` stops on a fault of its own, it prints where and no longer the fault's message, which went past the redaction.
 
 ## v0.1.0-rc.19 - 2026-12-29
 

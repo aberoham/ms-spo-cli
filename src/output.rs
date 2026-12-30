@@ -139,6 +139,16 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "effects",
     "preflight",
     "warnings",
+    // The request of a plan, which holds the address and the names that the
+    // write is about, and the addresses of a plan with several requests.
+    "body",
+    "paths",
+    // The login names of a site's administrators.
+    "administrators",
+    // The file of a report on old versions, and SharePoint's words about a
+    // job that failed.
+    "file",
+    "error",
 ];
 
 /// Whether text under this key may be somebody's. This tool's own names begin
@@ -503,6 +513,38 @@ mod tests {
             results_only,
             wrap_untrusted: false,
         }
+    }
+
+    /// A plan repeats the address and the names it is about in its request.
+    #[test]
+    fn wrapping_covers_the_request_of_a_plan_and_what_a_job_said() {
+        let mut value = json!({
+            "plan": {
+                "method": "POST",
+                "body": {"siteUrl": "https://contoso.sharepoint.com/sites/a", "n": 1},
+                "paths": ["/v1.0/drives/b!1/items/2"],
+            },
+            "result": {"administrators": ["i:0#.f|membership|kim@contoso.example"],
+                       "file": "/sites/a/Docs/report.csv", "error": "no such file"},
+        });
+        wrap_untrusted(&mut value, "id");
+        let marked = |text: &str| format!("[UNTRUSTED:id]{text}[/UNTRUSTED:id]");
+        assert_eq!(value["plan"]["method"], "POST");
+        assert_eq!(value["plan"]["body"]["n"], 1);
+        assert_eq!(
+            value["plan"]["body"]["siteUrl"],
+            marked("https://contoso.sharepoint.com/sites/a")
+        );
+        assert_eq!(
+            value["plan"]["paths"][0],
+            marked("/v1.0/drives/b!1/items/2")
+        );
+        assert_eq!(
+            value["result"]["administrators"][0],
+            marked("i:0#.f|membership|kim@contoso.example")
+        );
+        assert_eq!(value["result"]["file"], marked("/sites/a/Docs/report.csv"));
+        assert_eq!(value["result"]["error"], marked("no such file"));
     }
 
     #[test]

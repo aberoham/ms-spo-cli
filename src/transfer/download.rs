@@ -47,6 +47,15 @@ pub fn destination(out: &Path, name: &str) -> Result<PathBuf> {
              in --out",
         ));
     }
+    // Whoever named the file would choose a file that programs here read by
+    // themselves, such as `.zshenv` in a home folder.
+    if name.starts_with('.') {
+        return Err(SpoError::message(
+            "the file's name in SharePoint begins with a dot, and a file with such a name is \
+             hidden here and may be one that other programs read by themselves; give a file \
+             name in --out",
+        ));
+    }
     Ok(out.join(name))
 }
 
@@ -64,7 +73,15 @@ fn is_plain_name(name: &str) -> bool {
         .iter()
         .any(|word| stem.eq_ignore_ascii_case(word))
         || numbered("com")
-        || numbered("lpt");
+        || numbered("lpt")
+        // Windows also reads these as devices.
+        || ["conin$", "conout$"]
+            .iter()
+            .any(|word| stem.eq_ignore_ascii_case(word))
+        || ["com", "lpt"].iter().any(|prefix| {
+            stem.get(..3).is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+                && matches!(stem.get(3..), Some("\u{b9}" | "\u{b2}" | "\u{b3}"))
+        });
     !name.is_empty()
         && name != "."
         && name != ".."
@@ -119,7 +136,15 @@ pub async fn download(
             Opened::Refused(error) => return Err(error),
             Opened::Again(error, asked) => Part::Again(error, asked),
             Opened::Content(body) => {
-                let part = receive(transport, body, dir, &address.host(), &mut *log).await;
+                let part = receive(
+                    transport,
+                    body,
+                    dir,
+                    &address.host(),
+                    expected.size,
+                    &mut *log,
+                )
+                .await;
                 transport.quiet.arrived();
                 part?
             }
@@ -208,6 +233,7 @@ async fn receive(
     mut body: crate::http::Content,
     dir: &Path,
     host: &str,
+    most: Option<u64>,
     log: Log<'_>,
 ) -> Result<Part> {
     let mut file = tempfile::Builder::new()
@@ -239,6 +265,16 @@ async fn receive(
         match next {
             Ok(Some(chunk)) => {
                 let chunk = chunk.as_ref();
+                // Before it is written: an answer without an end could fill
+                // the disk.
+                let so_far = quick_xor.length() + chunk.len() as u64;
+                if let Some(size) = most.filter(|size| so_far > *size) {
+                    return Err(SpoError::DownloadMismatch(format!(
+                        "more than the {size} bytes that Graph gives as the size arrived, so the \
+                         download was stopped. The file may have changed meanwhile; run the \
+                         command again"
+                    )));
+                }
                 file.write_all(chunk)
                     .map_err(|error| SpoError::Io(error).context("writing the download"))?;
                 quick_xor.update(chunk);
@@ -269,9 +305,34 @@ mod tests {
             dir.path().join("Q1 report.xlsx")
         );
         for name in [
-            "", ".", "..", "../x", "a/b", "a\\b", "C:x", "nul", "COM1.txt", "a\nb", "a.",
+            "",
+            ".",
+            "..",
+            "../x",
+            "a/b",
+            "a\\b",
+            "C:x",
+            "nul",
+            "COM1.txt",
+            "a\nb",
+            "a.",
+            ".zshenv",
+            ".ssh",
+            "conout$",
+            "CONIN$.txt",
+            "com\u{b9}",
+            "LPT\u{b2}.txt",
         ] {
             assert!(destination(dir.path(), name).is_err(), "{name:?}");
+        }
+        // Three bytes into the first of these is inside a character.
+        for name in [
+            "\u{e9}\u{e9}.txt",
+            "\u{65e5}\u{672c}\u{8a9e}.txt",
+            "com\u{b9}0.txt",
+            "a.zshenv",
+        ] {
+            assert!(destination(dir.path(), name).is_ok(), "{name:?}");
         }
         let file = dir.path().join("mine.bin");
         assert_eq!(destination(&file, "../x").unwrap(), file);

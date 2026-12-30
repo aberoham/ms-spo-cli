@@ -485,8 +485,28 @@ fn parse(args: &[OsString]) -> std::result::Result<Cli, clap::Error> {
     Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut tree))
 }
 
+/// What is printed when the program stops on a fault of its own. Rust's own
+/// report goes past the redactor and quotes the fault's message, which could
+/// hold a secret or text from the tenant, so only the place is shown.
+fn fault(info: &std::panic::PanicHookInfo<'_>) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "{}", fault_text(info.location()));
+}
+
+fn fault_text(location: Option<&std::panic::Location<'_>>) -> String {
+    let at = location.map_or_else(String::new, |at| {
+        format!(" at {}:{}", sanitize(at.file()), at.line())
+    });
+    format!(
+        "error: spo stopped on a fault of its own{at}. The fault's message is not shown, because \
+         it could hold a secret. If the command changes something, look at what it did before \
+         you run it again. Please report this with the output of 'spo version'"
+    )
+}
+
 /// Runs the process's own command line and returns its exit code.
 pub async fn execute() -> i32 {
+    std::panic::set_hook(Box::new(fault));
     execute_with(Env::production(), std::env::args_os())
         .await
         .exit_code
@@ -1023,4 +1043,16 @@ fn version_line() -> String {
         sanitize(commit.unwrap_or("unknown")),
         sanitize(BUILD_TARGET)
     )
+}
+
+#[cfg(test)]
+mod fault_tests {
+    /// The message of a fault can quote anything, so it is never printed.
+    #[test]
+    fn a_fault_names_its_place_and_not_its_message() {
+        let text = super::fault_text(Some(std::panic::Location::caller()));
+        assert!(text.contains("cli.rs:"), "{text}");
+        assert!(text.contains("is not shown"), "{text}");
+        assert!(super::fault_text(None).starts_with("error: spo stopped on a fault of its own."));
+    }
 }

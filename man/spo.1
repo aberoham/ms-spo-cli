@@ -118,7 +118,7 @@ Stream one file to a temporary file beside
 check its size and quickXorHash against what Microsoft Graph gives, and its length against what the server announced, and rename it into place.
 If there is nothing to check it against, it is not kept.
 .Ar path
-may be a file or an existing directory;
+may be a file or an existing directory, in which the file keeps its name unless that begins with a dot;
 .Fl Fl force
 replaces an existing local file, and on Unix the file is readable only by its owner.
 .El
