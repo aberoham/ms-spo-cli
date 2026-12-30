@@ -39,6 +39,11 @@ impl Log {
         self.0.lock().unwrap().push(what);
     }
 
+    /// Whether the write has been answered, clearly or not.
+    fn written(&self) -> bool {
+        self.0.lock().unwrap().contains(&"write")
+    }
+
     /// Whether the result was read after the write was answered.
     fn looked_afterwards(&self) -> bool {
         let all = self.0.lock().unwrap();
@@ -97,58 +102,88 @@ impl Case {
     }
 }
 
-/// Answers `before` to the first `times` reads of `target` and `after` from
-/// then on, and notes in `seen` each time that `after` was given.
+/// The answer to a read that the write of a run changes: `before` until the
+/// write has been answered, and `after` from then on. It goes by what `seen`
+/// holds and not by how many reads came, so a read that is sent again on a
+/// slow machine gets the same answer as the first time.
+struct Turning {
+    before: ResponseTemplate,
+    after: ResponseTemplate,
+    seen: Log,
+    /// Whether this is the read that shows what the write did.
+    shows: bool,
+}
+
+impl Respond for Turning {
+    fn respond(&self, _: &Request) -> ResponseTemplate {
+        if !self.seen.written() {
+            return self.before.clone();
+        }
+        if self.shows {
+            self.seen.note("look");
+        }
+        self.after.clone()
+    }
+}
+
+/// Answers `before` to the reads of `target` that come before the write
+/// which notes itself in `seen`, and `after` to those that come after it,
+/// and notes in `seen` each time that `after` was given.
 async fn then(
     harness: &Harness,
     host: &str,
     target: &str,
-    times: u64,
     answers: (ResponseTemplate, ResponseTemplate),
     seen: &Log,
 ) {
     let (before, after) = answers;
-    if times > 0 {
-        harness.first(host, target, times, before).await;
-    }
-    let seen = seen.clone();
-    let noted = move |_: &Request| {
-        seen.note("look");
-        after.clone()
+    let turning = Turning {
+        before,
+        after,
+        seen: seen.clone(),
+        shows: true,
     };
-    harness.on(host, target, noted).await;
+    harness.on(host, target, turning).await;
 }
 
-/// The same for a read of the administration that is a `POST` with this
+/// The same for a read beside the one that shows what the write did, which
+/// is not noted.
+async fn then_quietly(
+    harness: &Harness,
+    host: &str,
+    target: &str,
+    answers: (ResponseTemplate, ResponseTemplate),
+    seen: &Log,
+) {
+    let (before, after) = answers;
+    let turning = Turning {
+        before,
+        after,
+        seen: seen.clone(),
+        shows: false,
+    };
+    harness.on(host, target, turning).await;
+}
+
+/// As `then`, for a read of the administration that is a `POST` with this
 /// body.
 async fn then_post(
     harness: &Harness,
     target: &str,
     body: &Sent,
-    times: u64,
     answers: (ResponseTemplate, ResponseTemplate),
     seen: &Log,
 ) {
     let (before, after) = answers;
     harness.expect_read(ADMIN, "POST", target, body.clone());
-    let given = || {
-        Mock::given(method("POST"))
-            .and(Exactly(target.to_owned()))
-            .and(body.clone())
-    };
-    if times > 0 {
-        given()
-            .respond_with(before)
-            .up_to_n_times(times)
-            .with_priority(1)
-            .mount(&harness.admin)
-            .await;
-    }
-    let seen = seen.clone();
-    given()
-        .respond_with(move |_: &Request| {
-            seen.note("look");
-            after.clone()
+    Mock::given(method("POST"))
+        .and(Exactly(target.to_owned()))
+        .and(body.clone())
+        .respond_with(Turning {
+            before,
+            after,
+            seen: seen.clone(),
+            shows: true,
         })
         .mount(&harness.admin)
         .await;
@@ -264,7 +299,8 @@ mod files {
             file("F1", "a.pdf", "ROOT")
         };
         let seen = answer.log.clone();
-        then(&harness, GRAPH, &by_id(), 0, (absent(), ok(now)), &seen).await;
+        // Only what is there afterwards is ever asked for by id.
+        then(&harness, GRAPH, &by_id(), (ok(now.clone()), ok(now)), &seen).await;
         Case::new(harness, args, "PATCH", ITEM).looks(seen)
     }
 
@@ -290,7 +326,7 @@ mod files {
         let found = if appeared { ok(made) } else { absent() };
         let seen = answer.log.clone();
         let place = child("D2", "NEW", "b.pdf");
-        then(&harness, GRAPH, &place, 2, (absent(), found), &seen).await;
+        then(&harness, GRAPH, &place, (absent(), found), &seen).await;
         let body = json!({"name": "b.pdf", "parentReference": {"driveId": "D2", "id": "NEW"}});
         harness.on_write(GRAPH, COPY, &body, answer).await;
         harness
@@ -320,7 +356,7 @@ mod files {
             .await;
         let after = if appeared { absent() } else { ok(thing) };
         let seen = answer.log.clone();
-        then(&harness, GRAPH, &by_id(), 0, (absent(), after), &seen).await;
+        then(&harness, GRAPH, &by_id(), (after.clone(), after), &seen).await;
         Case::new(harness, args, "DELETE", ITEM).looks(seen)
     }
 
@@ -360,11 +396,11 @@ mod files {
             "ItemState": 1, "DeletedDate": "2026-12-02T10:00:00Z", "DeletedByName": "Alex Example",
         });
         let in_bin = format!("{bin}?{BIN_SELECT}");
-        harness.first(TENANT, &in_bin, 2, ok(entry.clone())).await;
         // What a live tenant answered about an entry that was restored.
         let left = sharepoint_error(400, "-2147024809, System.ArgumentException");
-        let now = if appeared { left } else { ok(entry) };
-        harness.on(TENANT, &in_bin, now).await;
+        let now = if appeared { left } else { ok(entry.clone()) };
+        let seen = answer.log.clone();
+        then_quietly(&harness, TENANT, &in_bin, (ok(entry), now), &seen).await;
         let old = format!("/v1.0/drives/D1/root:/a.pdf?{ITEM_QUERY}");
         let back = if appeared {
             ok(file("F1", "a.pdf", "ROOT"))
@@ -372,7 +408,7 @@ mod files {
             absent()
         };
         let seen = answer.log.clone();
-        then(&harness, GRAPH, &old, 2, (absent(), back), &seen).await;
+        then(&harness, GRAPH, &old, (absent(), back), &seen).await;
         let target = format!("{bin}/restore()");
         harness
             .on_change("POST", TENANT, &target, None, answer)
@@ -427,7 +463,7 @@ mod bin {
         let harness = ready().await;
         let after = if appeared { all(&[]) } else { all(&was) };
         let seen = answer.log.clone();
-        then(&harness, TENANT, LIST, 1, (all(&was), after), &seen).await;
+        then(&harness, TENANT, LIST, (all(&was), after), &seen).await;
         let body = json!({"ids": [id(1), id(2)]});
         harness.on_write(TENANT, DELETE, &body, answer).await;
         let args = [&args[..], &["--expect-digest", known.as_str()]].concat();
@@ -507,7 +543,7 @@ mod rows {
             row("old", TAG)
         };
         let seen = answer.log.clone();
-        then(&harness, TENANT, &read, 1, (row("old", TAG), after), &seen).await;
+        then(&harness, TENANT, &read, (row("old", TAG), after), &seen).await;
         let args = [
             "item",
             "set",
@@ -533,7 +569,7 @@ mod rows {
             row("INV", TAG)
         };
         let seen = answer.log.clone();
-        then(&harness, TENANT, &read, 2, (row("INV", TAG), after), &seen).await;
+        then(&harness, TENANT, &read, (row("INV", TAG), after), &seen).await;
         let args = ["item", "delete", "/sites/finance", "Invoices", "7"];
         Case::new(harness, &args, "POST", &target).looks(seen)
     }
@@ -590,7 +626,7 @@ mod links {
         let made = link("view", "organization");
         let after = if appeared { vec![made] } else { vec![] };
         let seen = answer.log.clone();
-        then(&harness, GRAPH, &links, 1, (all(&[]), all(&after)), &seen).await;
+        then(&harness, GRAPH, &links, (all(&[]), all(&after)), &seen).await;
         let body =
             json!({"type": "view", "scope": "organization", "retainInheritedPermissions": true});
         let target = format!("{ITEM}/createLink");
@@ -622,7 +658,7 @@ mod links {
             ok(there.clone())
         };
         let seen = answer.log.clone();
-        then(&harness, GRAPH, &one, 2, (ok(there), after), &seen).await;
+        then(&harness, GRAPH, &one, (ok(there), after), &seen).await;
         harness.on_change("DELETE", GRAPH, &one, None, answer).await;
         let args = ["link", "revoke", FILE, "--id", "L1"];
         if !who {
@@ -648,12 +684,12 @@ mod listed {
     const ONE: &str = "/v1.0/drives/D1/items/F1/permissions/L1";
 
     /// The file with a link for anyone, and the report that lists it.
-    async fn ready(times: u64, after: ResponseTemplate, seen: &Log) -> (Harness, String) {
+    async fn ready(after: ResponseTemplate, seen: &Log) -> (Harness, String) {
         let harness = links::ready().await;
         links::owns(&harness).await;
         let there = json!({"id": "L1", "roles": ["read"], "link":
                            {"type": "view", "scope": "anonymous", "webUrl": links::LINK}});
-        then(&harness, GRAPH, ONE, times, (ok(there), after), seen).await;
+        then(&harness, GRAPH, ONE, (ok(there), after), seen).await;
         let access = json!([{"path": FILE, "linkId": "L1", "via": "link"}]);
         let report = json!({"results": {"access": access}, "outcome": {"complete": true}});
         let path = harness.file("links.json");
@@ -671,8 +707,7 @@ mod listed {
                       {"type": "view", "scope": "anonymous", "webUrl": links::LINK}}))
         };
         let seen = answer.log.clone();
-        // For the plan, the plan that is sent, and the look before it.
-        let (harness, file) = ready(3, after, &seen).await;
+        let (harness, file) = ready(after, &seen).await;
         let args = ["link", "revoke-listed", file.as_str()];
         let known = digest(&harness, &args).await;
         harness.on_change("DELETE", GRAPH, ONE, None, answer).await;
@@ -722,7 +757,7 @@ mod groups {
             "RoleDefinitionBindings": [{"Id": 1, "Name": "Read", "RoleTypeKind": 2}]});
         harness.on(TENANT, &rights, all(&[given])).await;
         let users = format!("{BASE}/sitegroups(5)/users?$select={}", Member::SELECT);
-        then(&harness, TENANT, &users, 2, (all(before), all(after)), seen).await;
+        then(&harness, TENANT, &users, (all(before), all(after)), seen).await;
         harness
     }
 
@@ -830,7 +865,7 @@ mod access {
         harness.json(TENANT, &target, mask).await;
     }
 
-    /// The state of `at` for the first two reads, and then another.
+    /// The state of `at` before the write, and another after it.
     async fn states(
         harness: &Harness,
         at: &str,
@@ -844,13 +879,13 @@ mod access {
             "Id"
         };
         let standing = format!("{at}?$select={id},HasUniqueRoleAssignments");
-        harness.first(TENANT, &standing, 2, own(before.0)).await;
-        harness.on(TENANT, &standing, own(after.0)).await;
+        let standings = (own(before.0), own(after.0));
+        then_quietly(harness, TENANT, &standing, standings, seen).await;
         let select = Assignment::SELECT.replace('/', "%2F");
         let target =
             format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
         let answers = (all(before.1), all(after.1));
-        then(harness, TENANT, &target, 2, answers, seen).await;
+        then(harness, TENANT, &target, answers, seen).await;
     }
 
     /// The file, the roles of the site, Sam, and who else has access: nobody
@@ -1015,17 +1050,12 @@ mod admin {
         }))
     }
 
-    /// What the administration keeps about the site: `before` for the first
-    /// `times` reads.
-    async fn sites(
-        harness: &Harness,
-        times: u64,
-        answers: (ResponseTemplate, ResponseTemplate),
-        seen: &Log,
-    ) {
+    /// What the administration keeps about the site: `before` until the
+    /// write that `seen` notes.
+    async fn sites(harness: &Harness, answers: (ResponseTemplate, ResponseTemplate), seen: &Log) {
         let body = Sent::Json(json!({"url": address(), "includeDetail": true}));
         let target = "/_api/SPO.Tenant/GetSitePropertiesByUrl";
-        then_post(harness, target, &body, times, answers, seen).await;
+        then_post(harness, target, &body, answers, seen).await;
     }
 
     /// What everybody on the site can feel needs the digest of its plan,
@@ -1034,7 +1064,7 @@ mod admin {
         let args = ["admin", "site", "set", SITE, "--lock", "read-only"];
         let asked = Harness::signed_in(Access::Admin).await;
         let unlocked = || site("Unlock");
-        sites(&asked, 0, (unlocked(), unlocked()), &Log::default()).await;
+        sites(&asked, (unlocked(), unlocked()), &Log::default()).await;
         let known = digest(&asked, &args).await;
 
         let harness = Harness::signed_in(Access::Admin).await;
@@ -1044,7 +1074,7 @@ mod admin {
             unlocked()
         };
         let seen = answer.log.clone();
-        sites(&harness, 2, (unlocked(), after), &seen).await;
+        sites(&harness, (unlocked(), after), &seen).await;
         let target = format!("/_api/SPO.Tenant/sites('{ID}')");
         let body = json!({"LockState": "ReadOnly"});
         on_other_write(&harness, "PATCH", ADMIN, &target, Sent::Json(body), answer).await;
@@ -1068,7 +1098,7 @@ mod admin {
         let harness = Harness::signed_in(Access::Admin).await;
         let seen = answer.log.clone();
         let answers = (settings(true), settings(!appeared));
-        then(&harness, GRAPH, SETTINGS, 2, answers, &seen).await;
+        then(&harness, GRAPH, SETTINGS, answers, &seen).await;
         let body = json!({"isLoopEnabled": false});
         on_other_write(&harness, "PATCH", GRAPH, SETTINGS, Sent::Json(body), answer).await;
         let args = [&args[..], &["--expect-digest", known.as_str()]].concat();
@@ -1096,12 +1126,12 @@ mod admin {
     ) -> Case {
         let harness = Harness::signed_in(Access::Admin).await;
         let unlocked = || site("Unlock");
-        sites(&harness, 0, (unlocked(), unlocked()), &Log::default()).await;
+        sites(&harness, (unlocked(), unlocked()), &Log::default()).await;
         let target = "/_api/SPO.Tenant/GetSiteAdministrators";
         let body = Sent::Json(json!({ "siteId": ID }));
         let seen = answer.log.clone();
         let answers = (admins(before), admins(after));
-        then_post(&harness, target, &body, 2, answers, &seen).await;
+        then_post(&harness, target, &body, answers, &seen).await;
         // The whole request, so that it does nothing else as well.
         let expected = Sent::Text(set_site_admin_xml(&address(), SAM, verb == "add"));
         on_other_write(&harness, "POST", ADMIN, XML, expected.clone(), answer).await;
@@ -1153,7 +1183,7 @@ mod admin {
         let harness = Harness::signed_in(Access::Admin).await;
         let after = if appeared { site("Unlock") } else { no_site() };
         let seen = answer.log.clone();
-        sites(&harness, 2, (no_site(), after), &seen).await;
+        sites(&harness, (no_site(), after), &seen).await;
         deleted_sites(&harness, &[]).await;
         let body = json!({"request": {
             "Title": "Finance", "Url": address(), "Lcid": 1033, "ShareByEmailEnabled": false,
@@ -1177,13 +1207,13 @@ mod admin {
         let args = ["admin", "site", "delete", SITE];
         let there = || site("Unlock");
         let asked = Harness::signed_in(Access::Admin).await;
-        sites(&asked, 0, (there(), there()), &Log::default()).await;
+        sites(&asked, (there(), there()), &Log::default()).await;
         let known = digest(&asked, &args).await;
 
         let harness = Harness::signed_in(Access::Admin).await;
         let after = if appeared { no_site() } else { there() };
         let seen = answer.log.clone();
-        sites(&harness, 2, (there(), after), &seen).await;
+        sites(&harness, (there(), after), &seen).await;
         let in_bin: &[&str] = if appeared { &[ID] } else { &[] };
         deleted_sites(&harness, in_bin).await;
         let target = "/_api/SPO.Tenant/RemoveSite";
@@ -1197,7 +1227,7 @@ mod admin {
         let harness = Harness::signed_in(Access::Admin).await;
         let after = if appeared { site("Unlock") } else { no_site() };
         let seen = answer.log.clone();
-        sites(&harness, 3, (no_site(), after), &seen).await;
+        sites(&harness, (no_site(), after), &seen).await;
         deleted_sites(&harness, &[ID]).await;
         let target = "/_api/SPO.Tenant/RestoreDeletedSite";
         let body = Sent::Json(json!({"siteUrl": address()}));
@@ -1210,7 +1240,7 @@ mod admin {
     pub async fn site_admin_gone(answer: Written, appeared: bool) -> Case {
         let harness = Harness::signed_in(Access::Admin).await;
         let unlocked = || site("Unlock");
-        sites(&harness, 0, (unlocked(), unlocked()), &Log::default()).await;
+        sites(&harness, (unlocked(), unlocked()), &Log::default()).await;
         let (alex, sam) = (alex(), SAM);
         let both = [alex.as_str(), sam];
         let after = if appeared { &both[..1] } else { &both[..] };
@@ -1218,7 +1248,7 @@ mod admin {
         let body = Sent::Json(json!({ "siteId": ID }));
         let seen = answer.log.clone();
         let answers = (admins(&both), admins(after));
-        then_post(&harness, target, &body, 2, answers, &seen).await;
+        then_post(&harness, target, &body, answers, &seen).await;
         let users = format!(
             "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,\
              IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true"
@@ -1246,7 +1276,7 @@ mod admin {
         let place = format!("/v1.0/sites/{TENANT}:{SITE}");
         let found = json!({"id": "S1", "webUrl": address()});
         harness.json(GRAPH, &place, found).await;
-        then(&harness, GRAPH, GRANTS, 2, (all(before), all(after)), seen).await;
+        then(&harness, GRAPH, GRANTS, (all(before), all(after)), seen).await;
         harness
     }
 
@@ -1329,7 +1359,7 @@ mod versions {
         };
         let asking = Sent::Text(asking.body().as_str().unwrap().to_owned());
         let seen = answer.log.clone();
-        then_post(&harness, XML, &asking, 2, (none(), after), &seen).await;
+        then_post(&harness, XML, &asking, (none(), after), &seen).await;
         let job = version_report_job(&site, &file).unwrap();
         let job = Sent::Text(job.as_str().unwrap().to_owned());
         on_other_write(&harness, "POST", ADMIN, XML, job.clone(), answer).await;
@@ -1395,7 +1425,7 @@ mod versions {
         site(&harness).await;
         let after = if appeared { job(TWO, "New") } else { old() };
         let seen = answer.log.clone();
-        then_post(&harness, JOB, &asking, 2, (old(), after), &seen).await;
+        then_post(&harness, JOB, &asking, (old(), after), &seen).await;
         let body = TrimRule::Keep(3).request(&address(), Some("Documents"));
         let target = function("NewFileVersionBatchDeleteJobForLibrary");
         harness.on_write(ADMIN, &target, &body, answer).await;
@@ -1409,7 +1439,7 @@ mod versions {
         let after = if appeared { no_job() } else { running() };
         let seen = answer.log.clone();
         let asking = Sent::Json(scope());
-        then_post(&harness, JOB, &asking, 2, (running(), after), &seen).await;
+        then_post(&harness, JOB, &asking, (running(), after), &seen).await;
         let target = function("RemoveFileVersionBatchDeleteJobForLibrary");
         harness.on_write(ADMIN, &target, &scope(), answer).await;
         let args = [
@@ -1458,7 +1488,7 @@ mod versions {
         let after = if appeared { limits(100, 60) } else { old() };
         let seen = answer.log.clone();
         let asking = Sent::Json(scope());
-        then_post(&harness, &policy, &asking, 2, (old(), after), &seen).await;
+        then_post(&harness, &policy, &asking, (old(), after), &seen).await;
         let mut body = scope();
         body["versionPolicyParams"] = json!({
             "EnableAutoExpirationVersionTrim": false, "MajorVersionLimit": 100,
