@@ -1367,7 +1367,8 @@ characters in every CSOM request; `file download --recursive`, which was never p
 no longer says "guests included" of a tenant whose setting it has not read (section 8); R-16 with the
 mask that was seen for full control (section 9.2); and a removal that is verified by asking for the one thing that was
 removed, and not by its absence from a list without a total (section 4.8). Ten recorded steps have that question, asked as
-an app. Five that run as a person do not yet and are to be recorded again: `AWAITED` in `tests/recordings.rs` lists them.
+an app, and five asked as a person. `AWAITED` in `tests/recordings.rs` is for a step that asks a question which no
+recording has yet; it is empty.
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

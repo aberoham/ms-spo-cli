@@ -120,56 +120,10 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
 /// does whenever that question does not tell. Everything else in the step is
 /// still played back as it was recorded.
 ///
-/// These run as a person. What the question is answered with for an app is
-/// in the recordings; for a person nobody has seen it.
-///
 /// **Each of these steps is to be recorded again** (`tests/live/README.md`),
 /// and then taken out of this table: a step that has the exchange fails here
-/// until it is.
-const AWAITED: &[(&str, usize, &str, &str)] = &[
-    // `group member remove`: the one member.
-    (
-        "groups",
-        8,
-        TENANT,
-        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(10)\
-         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
-    ),
-    (
-        "guest",
-        7,
-        TENANT,
-        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(34)\
-         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
-    ),
-    // `admin site admin remove`: who has the login name at the site.
-    (
-        "person",
-        8,
-        TENANT,
-        "/sites/spo-live-made/_api/web/siteusers\
-         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
-         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27",
-    ),
-    (
-        "person",
-        50,
-        TENANT,
-        "/sites/spo-closed/_api/web/siteusers\
-         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
-         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Calex.wilber%40contoso.example%27",
-    ),
-    // `admin app-grant remove`: the permission, by its id.
-    (
-        "person",
-        15,
-        GRAPH,
-        "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d\
-         %2C00000000-0000-4000-8000-00000000001d/permissions/\
-         aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWVAMDAwMDAwMDAt\
-         MDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
-    ),
-];
+/// until it is. The table is empty when every question has its recording.
+const AWAITED: &[(&str, usize, &str, &str)] = &[];
 
 /// The status for a question that no recording has an answer to. Neither
 /// service sends it.
