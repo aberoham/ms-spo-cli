@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `item list --jsonl` prints each row as its page arrives, so a list of any size is read without holding it in memory.
+  `item list` no longer stops after 500 pages: the ceiling is the largest list that SharePoint allows.
+- A `--filter` that SharePoint refuses because the list is over the list view threshold is sent once and then read in
+  windows of ID, and the output says so. Such a read is never called complete; a window that fails gives exit code 4 and
+  the IDs that were not read. If SharePoint refuses the windows too, the error names the columns to index. This way of
+  reading has not been tried on a tenant yet.
 - The plan of `link revoke` names the file by its path. Where something could not be looked into, such as a group, it says that
   somebody who keeps access may have more than the role that it names. The plan of `access revoke` does too.
 - `file download` into a directory refuses a file whose name in SharePoint begins with a dot, such as `.zshenv`: whoever
