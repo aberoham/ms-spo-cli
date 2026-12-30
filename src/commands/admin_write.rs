@@ -16,7 +16,7 @@ use super::Session;
 use crate::capability::{Need, GRAPH_SETTINGS_WRITE, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::admin::{deleted_site, sharing_name, site_json, Administrator};
@@ -109,9 +109,11 @@ disabled one either, so expect the same until somebody enables it.
 
 Afterwards the site itself is asked whether they are still an administrator: \
 the administration's list of them has no total, so it does not show that \
-somebody is gone. A site does not answer an account that may not open it. So \
-after --me, or on a site that you cannot open, the result is unverified and \
-the exit code 4, with the reason.",
+somebody is gone. A site does not answer an account that may not open it. When \
+you take yourself away, the site is asked just before as well: if it called \
+you an administrator then and refuses you afterwards, that shows that it \
+worked. On a site that you cannot open, the result for somebody else is \
+unverified and the exit code 4, with the reason.",
         after_help = "\
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
@@ -769,14 +771,24 @@ async fn administrators(
 /// administrators: the one entry with `user` as its number, or else whoever
 /// has the login name among the people of the site. Only the first is a
 /// question that a 404 answers: without a number, a 404 is about the site.
+/// `was_let_in`: the site called this very account an administrator just
+/// before the request, so that being shut out now is an answer too. `shut` is
+/// what to say when the site refuses the question for want of access.
 async fn asked_alone(
     env: &mut Env,
     session: &Session,
     web: &Place,
     user: Option<u32>,
     login: &str,
+    was_let_in: bool,
+    shut: &str,
 ) -> Asked {
     let transport = &session.transport;
+    // Not for a demand to sign in again.
+    let explained = |error: SpoError| match error.kind() {
+        Some(ErrorKind::AccessDenied) => error.context(shut),
+        _ => error,
+    };
     let is_them = |one: &Member| {
         one.login
             .as_ref()
@@ -785,7 +797,7 @@ async fn asked_alone(
     let found = match user {
         Some(user) => match rest::site_user_by_id(transport, web, user, &mut env.stderr).await {
             Ok(value) => Some(Member::read(&value)).filter(|one| one.id == Some(user)),
-            Err(error) => return Asked::refused(&error, GoneCode::NoSuchUser),
+            Err(error) => return Asked::refused(&explained(error), GoneCode::NoSuchUser),
         },
         None => {
             match rest::site_user(transport, web, login, &mut env.stderr).await {
@@ -803,7 +815,8 @@ async fn asked_alone(
                         (_, Some(_)) => None,
                     }
                 }
-                Err(error) => return Asked::failed(&error),
+                Err(error) if was_let_in => return Asked::shut_out(&explained(error)),
+                Err(error) => return Asked::failed(&explained(error)),
             }
         }
     };
@@ -813,6 +826,23 @@ async fn asked_alone(
         None => Asked::unclear(
             "the site's answer did not say plainly whether they are an administrator",
         ),
+    }
+}
+
+/// Whether the site calls the account that is signed in an administrator of
+/// it, under this login name. A question that fails is not a yes.
+async fn calls_me_administrator(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    login: &str,
+) -> bool {
+    match rest::current_user(&session.transport, web, &mut env.stderr).await {
+        Ok(me) => {
+            let me = Member::read(&me);
+            me.site_admin == Some(true) && me.login.is_some_and(|name| name.to_lowercase() == login)
+        }
+        Err(_) => false,
     }
 }
 
@@ -1011,12 +1041,11 @@ impl Run<'_> {
                     .to_owned(),
             );
         }
-        if !add
-            && login
-                == Who::parse(&session.account.email)
-                    .map(|me| me.login)
-                    .unwrap_or_default()
-        {
+        // Also when the account is named without --me.
+        let own =
+            Who::parse(&session.account.email).is_ok_and(|me| me.login.to_lowercase() == login);
+        let leaving = own && !add;
+        if leaving {
             warnings.push("this is the account that you are signed in with".to_owned());
         }
         if text(&site, &["OwnerLoginName"]).is_some_and(|owner| owner.to_lowercase() == login)
@@ -1050,6 +1079,9 @@ impl Run<'_> {
                 )],
             },
         )?;
+        // Whether the site called this account an administrator just before it
+        // takes itself away.
+        let mut was_let_in = false;
         let again = async |env: &mut Env| {
             let (now, _) = look(env, session, typed).await.map_err(nothing_sent)?;
             let (admins, _) = administrators(env, session, now)
@@ -1059,11 +1091,13 @@ impl Run<'_> {
                 Some(user) => own_entry(env, session, &web, &login).await? == user,
                 None => true,
             };
-            if now == id && admins == before && same {
-                Ok(())
-            } else {
-                refuse(CHANGED)
+            if now != id || admins != before || !same {
+                return refuse(CHANGED);
             }
+            if leaving {
+                was_let_in = calls_me_administrator(env, session, &web, &login).await;
+            }
+            Ok(())
         };
         let sent = match safety::begin_after(env, self.options, session, self.approval, plan, again)
             .await
@@ -1095,7 +1129,17 @@ impl Run<'_> {
         // not show that they are gone.
         let removal = match &after {
             Ok(now) if !add && *now == wanted => {
-                let asked = asked_alone(env, session, &web, entry, &who.login).await;
+                let shut = format!(
+                    "a site does not answer an account that may not open it{} ('spo admin site \
+                     admins {address}' shows who is listed now)",
+                    if leaving {
+                        ", which is expected after you took yourself away"
+                    } else {
+                        ""
+                    }
+                );
+                let who = &who.login;
+                let asked = asked_alone(env, session, &web, entry, who, was_let_in, &shut).await;
                 let removal = Removal { asked, counted };
                 let line = removal.told("them at the site");
                 session.transport.note(&mut env.stderr, &line);
@@ -1154,7 +1198,7 @@ impl Run<'_> {
         let mut result = json!({
             "webUrl": address,
             "loginName": who.login,
-            "signedInAccount": myself,
+            "signedInAccount": own,
             "administrators": after,
         });
         if let Some(removal) = &removal {

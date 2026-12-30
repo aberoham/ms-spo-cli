@@ -314,7 +314,11 @@ fn one_user(id: u32) -> String {
 
 /// Sam among the people of the site, by their login name.
 fn sam_at_the_site() -> String {
-    let who = SAM
+    at_the_site(SAM)
+}
+
+fn at_the_site(login: &str) -> String {
+    let who = login
         .replace('#', "%23")
         .replace(':', "%3A")
         .replace('|', "%7C")
@@ -561,6 +565,231 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
         assert_eq!(run["results"]["result"]["removal"], removal, "{run:#}");
         assert_eq!(times(&harness, TENANT, "PATCH", &address).await, 1);
     }
+}
+
+/// Whoever takes themselves away is often refused by the site afterwards. That
+/// shows that it worked only when the site called them an administrator just
+/// before, and only with the one code that means it.
+#[tokio::test]
+async fn whoever_leaves_a_site_is_gone_when_it_shuts_them_out() {
+    let denied = "-2147024891, System.UnauthorizedAccessException";
+    let refused = || sharepoint_error(403, denied);
+    let me = |login: &str, is: bool| {
+        json_response(
+            200,
+            json!({"Id": 7, "Title": "Alex", "LoginName": login, "Email": "", "IsSiteAdmin": is}),
+        )
+    };
+    let still = |is: bool| list(&[json!({"Id": 7, "LoginName": alex(), "IsSiteAdmin": is})]);
+    let accepted = || client_answer(&Value::Null);
+    let hint = "expected after you took yourself away";
+    for (before, after, exit, check, asked, proof, says) in [
+        (
+            me(&alex(), true),
+            refused(),
+            0,
+            "verified",
+            "shutOut",
+            json!("asked"),
+            "",
+        ),
+        // It never answered as to an administrator, so the refusal is no news.
+        (
+            me(&alex(), false),
+            refused(),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        (
+            refused(),
+            refused(),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        // About somebody else.
+        (
+            me(SAM, true),
+            refused(),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        // Another refusal, such as of a site that was locked in that moment.
+        (
+            me(&alex(), true),
+            sharepoint_error(403, "-2130575247, Microsoft.SharePoint.SPException"),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        // The number of the code with another name, and with another status.
+        (
+            me(&alex(), true),
+            sharepoint_error(403, "-2147024891, Microsoft.SharePoint.SPException"),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        (
+            me(&alex(), true),
+            sharepoint_error(404, denied),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            hint,
+        ),
+        // The same code with a demand to sign in again, as Conditional Access
+        // makes of administrators too.
+        (
+            me(&alex(), true),
+            refused().insert_header(
+                "www-authenticate",
+                "Bearer realm=\"\", error=\"insufficient_claims\", claims=\"eyJhIjoxfQ==\"",
+            ),
+            4,
+            "unverified",
+            "unknown",
+            Value::Null,
+            "did not tell",
+        ),
+        // A site that still answers decides by what it says.
+        (
+            me(&alex(), true),
+            still(false),
+            0,
+            "verified",
+            "without",
+            json!("asked"),
+            "",
+        ),
+        (
+            me(&alex(), true),
+            still(true),
+            4,
+            "different",
+            "there",
+            Value::Null,
+            "still calls them an administrator",
+        ),
+    ] {
+        for person in ["--me", ALEX] {
+            let harness = Harness::signed_in(Access::Admin).await;
+            sites(&harness, vec![site(&json!({}))]).await;
+            let both = [admin(&alex()), admin(SAM)];
+            let all = vec![list(&both), list(&both), list(&both[1..])];
+            let target = function("GetSiteAdministrators");
+            answers(
+                &harness,
+                "POST",
+                ADMIN,
+                &target,
+                &json!({"siteId": ID}),
+                all,
+            )
+            .await;
+            let current =
+                format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+            harness.on(TENANT, &current, before.clone()).await;
+            harness
+                .on(TENANT, &at_the_site(&alex()), after.clone())
+                .await;
+            let unmake: Value = set_site_admin_xml(&address(), &alex(), false).into();
+            change(&harness, "POST", ADMIN, XML, &unmake, accepted()).await;
+            let args = [
+                "admin", "site", "admin", "remove", SITE, person, "--yes", "--json",
+            ];
+            let run = harness.run(&args).await.expect(exit).json();
+            assert_eq!(run["results"]["check"], check, "{run:#}");
+            let removal = &run["results"]["result"]["removal"];
+            assert_eq!(removal["asked"], asked, "{run:#}");
+            assert_eq!(removal["proof"], proof, "{run:#}");
+            assert_eq!(removal["listHadTotal"], false);
+            assert_eq!(run["results"]["result"]["signedInAccount"], true);
+            let hinted = run["outcome"]["reasons"].to_string().contains(hint);
+            assert_eq!(hinted, says == hint, "{run:#}");
+            assert!(
+                run["outcome"]["reasons"].to_string().contains(says),
+                "{run:#}"
+            );
+            assert_eq!(times(&harness, TENANT, "GET", &current).await, 1);
+            assert_eq!(times(&harness, ADMIN, "POST", XML).await, 1);
+        }
+    }
+
+    // A request without a clear answer: being shut out does not say who did it.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let both = [admin(&alex()), admin(SAM)];
+    let all = vec![list(&both), list(&both), list(&both[1..])];
+    let target = function("GetSiteAdministrators");
+    answers(
+        &harness,
+        "POST",
+        ADMIN,
+        &target,
+        &json!({"siteId": ID}),
+        all,
+    )
+    .await;
+    let current =
+        format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    harness.on(TENANT, &current, me(&alex(), true)).await;
+    harness.on(TENANT, &at_the_site(&alex()), refused()).await;
+    let unmake: Value = set_site_admin_xml(&address(), &alex(), false).into();
+    change(
+        &harness,
+        "POST",
+        ADMIN,
+        XML,
+        &unmake,
+        ResponseTemplate::new(503),
+    )
+    .await;
+    let args = [
+        "admin", "site", "admin", "remove", SITE, "--me", "--yes", "--json",
+    ];
+    let run = harness.run(&args).await.expect(4).json();
+    assert_eq!(run["results"]["check"], "unverified", "{run:#}");
+    assert_eq!(run["results"]["result"]["removal"]["asked"], "shutOut");
+
+    // A dry run asks nothing about the account, because nothing follows.
+    let harness = Harness::signed_in(Access::Admin).await;
+    sites(&harness, vec![site(&json!({}))]).await;
+    let both = list(&[admin(&alex()), admin(SAM)]);
+    let target = function("GetSiteAdministrators");
+    answers(
+        &harness,
+        "POST",
+        ADMIN,
+        &target,
+        &json!({"siteId": ID}),
+        vec![both],
+    )
+    .await;
+    let args = [
+        "admin",
+        "site",
+        "admin",
+        "remove",
+        SITE,
+        "--me",
+        "--dry-run",
+    ];
+    harness.run(&args).await.expect(0);
+    assert!(harness.asked(TENANT).await.is_empty());
 }
 
 #[tokio::test]

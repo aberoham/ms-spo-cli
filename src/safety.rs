@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use crate::cli::Outcome;
 use crate::commands::{deliver, Completeness, Human, Session};
 use crate::env::{Env, Input};
-use crate::error::{Result, SpoError};
+use crate::error::{ErrorKind, Result, SpoError};
 use crate::http::{Monitor, WriteAnswer};
 use crate::output::{sanitize, OutputFormat, OutputOptions};
 use crate::redact::Redactor;
@@ -821,6 +821,10 @@ pub enum Asked {
     /// It answered, and what was taken away is not there: somebody who is no
     /// administrator any more, or what a principal was given without the role.
     Without,
+    /// The site refused the account that took itself away, with this code,
+    /// and had called it an administrator just before the request. A site
+    /// never refuses its own administrators (`Asked::shut_out`).
+    ShutOut { code: String },
     /// It is still there.
     There,
     /// The question did not tell: why, and the status and the code of a
@@ -834,6 +838,14 @@ pub enum Asked {
         code: Option<String>,
         answered: bool,
     },
+}
+
+/// Whether `code` is `number, name`, both compared whole. Only the space
+/// after the comma may be missing.
+fn hresult_is(code: &str, number: &str, name: &str) -> bool {
+    code.split_once(',').is_some_and(|(first, rest)| {
+        first == number && rest.strip_prefix(' ').unwrap_or(rest) == name
+    })
 }
 
 /// The code with which a service was seen to answer, with HTTP 404, that the
@@ -859,11 +871,7 @@ impl GoneCode {
     /// `-2130575338, System.ArgumentException` for a row that is not there.
     /// Only the space after the comma may be missing.
     fn is(self, code: &str) -> bool {
-        let both = |number: &str, name: &str| {
-            code.split_once(',').is_some_and(|(first, rest)| {
-                first == number && rest.strip_prefix(' ').unwrap_or(rest) == name
-            })
-        };
+        let both = |number: &str, name: &str| hresult_is(code, number, name);
         match self {
             Self::NoSuchUser => both(
                 "-1",
@@ -886,6 +894,32 @@ impl Asked {
                 code: refusal.code.clone(),
             },
             refusal => Self::unknown(error, refusal.map(|refusal| refusal.status)),
+        }
+    }
+
+    /// A refusal of the question about the account that took itself away from
+    /// the administrators of a site, when the site had called it an
+    /// administrator just before: that a site refuses an account for want of
+    /// access then says that it is none any more. Only a 403 with the code
+    /// that was seen for this counts (Observed, `docs/api-notes.md`), compared
+    /// whole, and never one that asks for another sign-in, which
+    /// administrators get too. Anything else is a question that failed.
+    pub fn shut_out(error: &SpoError) -> Self {
+        match error.api() {
+            Some(refusal)
+                if refusal.status == 403
+                    && error.kind() == Some(ErrorKind::AccessDenied)
+                    && hresult_is(
+                        &refusal.code,
+                        "-2147024891",
+                        "System.UnauthorizedAccessException",
+                    ) =>
+            {
+                Self::ShutOut {
+                    code: refusal.code.clone(),
+                }
+            }
+            _ => Self::failed(error),
         }
     }
 
@@ -964,7 +998,7 @@ impl Removal {
     /// and then the total proves nothing either.
     pub fn proof(&self) -> Option<&'static str> {
         match &self.asked {
-            Asked::Gone { .. } | Asked::Without => Some("asked"),
+            Asked::Gone { .. } | Asked::Without | Asked::ShutOut { .. } => Some("asked"),
             Asked::There => None,
             Asked::Unknown { answered, .. } => (self.counted && !answered).then_some("total"),
         }
@@ -1017,6 +1051,10 @@ impl Removal {
         let answer = match &self.asked {
             Asked::Gone { code } => format!("HTTP 404 (code: {code}), so it is gone"),
             Asked::Without => "it is there, without what was taken away".to_owned(),
+            Asked::ShutOut { code } => format!(
+                "HTTP 403 (code: {code}), and before the request the site called this account an \
+                 administrator, so it is none any more"
+            ),
             Asked::There => "it is still there".to_owned(),
             Asked::Unknown {
                 status: Some(status),
@@ -1040,6 +1078,7 @@ impl Removal {
         let (asked, status, code) = match &self.asked {
             Asked::Gone { code } => ("notFound", Some(404), Some(code.clone())),
             Asked::Without => ("without", None, None),
+            Asked::ShutOut { code } => ("shutOut", Some(403), Some(code.clone())),
             Asked::There => ("there", None, None),
             Asked::Unknown { status, code, .. } => ("unknown", *status, code.clone()),
         };

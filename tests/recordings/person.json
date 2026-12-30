@@ -15053,7 +15053,7 @@
     "complete": false,
     "limited": false,
     "reasons": [
-     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 14:04:02 GMT)"
+     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: a site does not answer an account that may not open it, which is expected after you took yourself away ('spo admin site admins https://contoso.sharepoint.com/sites/spo-closed' shows who is listed now): contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 14:04:02 GMT)"
     ]
    },
    "results": {

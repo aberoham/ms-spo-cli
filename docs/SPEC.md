@@ -626,7 +626,8 @@ for almost four years (m365#7552).
 - A removal is never `verified` because what was removed is not in such a list (rule 8). `group member remove`,
   `access revoke`, `admin site admin remove` and `admin app-grant remove` ask for the one member, principal, person or
   permission, and only a 404 there with the code that was seen for that question, or an answer that has it without what was taken
-  away, says that it is gone. A list with a total that is the number of different entries in it says it too. Otherwise
+  away, says that it is gone. One refusal says it too: whoever takes themselves away from the administrators of a site,
+  which called them an administrator just before the request, and is refused by it afterwards with the code for want of access. A list with a total that is the number of different entries in it says it too. Otherwise
   the result is `unverified`, exit 4, with `removal` in the JSON (`docs/safety.md`). The codes are Observed for an app, and for a person except for `access revoke` and
 `admin site admin remove --gone`, where they are an Assumption (`docs/api-notes.md`), so the status and code that came are shown. After a request
   without a clear answer the question is asked as well, and the result is `unverified` whatever it shows.
@@ -1392,7 +1393,7 @@ no longer says "guests included" of a tenant whose setting it has not read (sect
 mask that was seen for full control (section 9.2); and a removal that is verified by asking for the one thing that was
 removed, and not by its absence from a list without a total (section 4.8). Ten recorded steps have that question, asked as
 an app, and five asked as a person. `AWAITED` in `tests/recordings.rs` is for a step that asks a question which no
-recording has yet; it is empty. Built as well, and never promised here: `link made`, a report of when the sharing links
+recording has yet; it has one, whether the site calls an account an administrator just before it takes itself away. Built as well, and never promised here: `link made`, a report of when the sharing links
 of a site were made and by whom, read from what the site's list of users and groups records for the group of each link.
 That this is the date and the maker of the link is Derived. The route and its fields are Observed for an app with full
 control. An administrator and, on one site, a member were answered too; whether all the fields came for them was not

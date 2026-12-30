@@ -112,7 +112,8 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
 }
 
 /// The steps that were recorded before a removal was read back by asking for
-/// the one thing that was removed: the recording, the number of the step, and
+/// the one thing that was removed: the recording, the number of the step,
+/// after how many of its exchanges the question comes, and
 /// the host and the whole address of what `spo` now asks besides, with the
 /// ids that the step's own exchanges have. Nothing is made up for the answer:
 /// the question gets `NOT_RECORDED`, which is no answer of SharePoint or
@@ -123,7 +124,17 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
 /// **Each of these steps is to be recorded again** (`tests/live/README.md`),
 /// and then taken out of this table: a step that has the exchange fails here
 /// until it is. The table is empty when every question has its recording.
-const AWAITED: &[(&str, usize, &str, &str)] = &[];
+const AWAITED: &[(&str, usize, usize, &str, &str)] = &[
+    // Whether the site calls the account an administrator, just before it
+    // takes itself away.
+    (
+        "person",
+        50,
+        4,
+        "contoso.sharepoint.com",
+        "/sites/spo-closed/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin",
+    ),
+];
 
 /// The status for a question that no recording has an answer to. Neither
 /// service sends it.
@@ -308,9 +319,9 @@ async fn play(name: &str) {
         let awaited = AWAITED
             .iter()
             .find(|(recording, at, ..)| *recording == name && *at == number + 1)
-            .map(|(.., host, address)| (*host, *address));
+            .map(|(_, _, after, host, address)| (*after, *host, *address));
         let came = Log::default();
-        if let Some((host, address)) = awaited {
+        if let Some((_, host, address)) = awaited {
             let recorded = exchanges
                 .iter()
                 .any(|exchange| exchange["method"] == "GET" && exchange["target"] == address);
@@ -355,10 +366,10 @@ async fn play(name: &str) {
             .unwrap_or_default()
             .to_owned();
         let besides = came.lock().unwrap().clone();
-        if awaited.is_some() {
-            // Asked once, after everything that was recorded, and the
+        if let Some((after, ..)) = awaited {
+            // Asked once, at its place among what was recorded, and the
             // command says that it does not know.
-            assert_eq!(besides, [exchanges.len()], "{shown}\n{printed}");
+            assert_eq!(besides, [after], "{shown}\n{printed}");
             assert_eq!(result["results"]["check"], "unverified", "{shown}");
             assert_eq!(run.code(), 4, "{shown}");
         }
