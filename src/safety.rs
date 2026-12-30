@@ -886,7 +886,27 @@ impl Asked {
             why: error.to_string(),
             status,
             code: error.api().map(|refusal| refusal.code.clone()),
-            answered: false,
+            answered: !Self::no_answer(error),
+        }
+    }
+
+    /// Whether `error` means that the question got no answer about the
+    /// thing at all: the service refused it with a status of refusal, or
+    /// nothing came, or no token was to be had. It goes by the kind of the
+    /// error and never by its words. Everything else is an answer that came
+    /// and could not be used, such as a success without the body that
+    /// belongs to it, an error inside a success, one that is too large or a
+    /// redirect: the service said something, and nobody knows what about
+    /// the thing.
+    fn no_answer(error: &SpoError) -> bool {
+        match error {
+            SpoError::Context { source, .. } => Self::no_answer(source),
+            SpoError::Api(refusal) => refusal.status >= 400,
+            SpoError::Unreachable { .. }
+            | SpoError::TokenUnavailable { .. }
+            | SpoError::Http(_)
+            | SpoError::Io(_) => true,
+            _ => false,
         }
     }
 

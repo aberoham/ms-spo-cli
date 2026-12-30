@@ -419,6 +419,16 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
             "verified",
             unknown(403.into(), denied.into(), true),
         ),
+        // A success without the list that belongs to it is an answer that
+        // came and could not be read: the total does not make up for it.
+        (
+            counted(),
+            json_response(200, json!({"odata.metadata": "x"})),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
         // A total that is reached with an administrator who came twice
         // shows nothing: that entry may stand where another should be.
         (
@@ -464,7 +474,12 @@ async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
         assert_eq!(run["results"]["result"]["removal"], removal, "{run:#}");
         if check == "unverified" {
             let reasons = run["outcome"]["reasons"].to_string();
-            assert!(reasons.contains("without a total"), "{reasons}");
+            let total = if removal["listHadTotal"] == true {
+                "came with a total, but the question"
+            } else {
+                "without a total"
+            };
+            assert!(reasons.contains(total), "{reasons}");
         }
         assert_eq!(times(&harness, ADMIN, "POST", XML).await, 1);
     }

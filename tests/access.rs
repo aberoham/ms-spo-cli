@@ -414,6 +414,34 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
             json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
                    "proof": null}),
         ),
+        // A role that is left and came twice may stand where the one that
+        // was taken away should be: not known, with a counted list as well.
+        (
+            listed(),
+            json_response(200, sam(&[EDIT, EDIT])),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        (
+            counted(),
+            json_response(200, sam(&[EDIT, EDIT])),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
+        // A success that cannot be read is an answer too, and no total
+        // makes up for it.
+        (
+            counted(),
+            ResponseTemplate::new(200).set_body_string("<html></html>"),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
         // A part of an answer is enough to show that the role is there.
         (
             listed(),

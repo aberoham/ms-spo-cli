@@ -383,7 +383,13 @@ impl Found {
                 .as_array()
                 .is_some_and(|all| all.iter().any(|one| one["Id"].as_i64() == Some(role)))
         };
-        let nothing_open = !crate::http::cut_inside(&value) && whole(&value).is_some();
+        // A role that came twice may stand where another should be, as in
+        // the list.
+        let nothing_open = !crate::http::cut_inside(&value)
+            && whole(&value).is_some_and(|one| {
+                let mut held = HashSet::new();
+                one.roles.iter().all(|role| held.insert(role.id))
+            });
         match theirs {
             true if has(&value["RoleDefinitionBindings"]) => Asked::There,
             true if nothing_open => Asked::Without,
