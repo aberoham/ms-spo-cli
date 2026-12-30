@@ -110,6 +110,16 @@ async fn sent_as_xml(harness: &Harness) -> Vec<String> {
         .collect()
 }
 
+/// Every `POST` that the administration got, in order: its address and its
+/// body.
+async fn posts(harness: &Harness) -> Vec<(String, String)> {
+    let all = harness.server(ADMIN).received_requests().await.unwrap();
+    all.iter()
+        .filter(|one| one.method.as_str() == "POST")
+        .map(|one| (sent(one), String::from_utf8(one.body.clone()).unwrap()))
+        .collect()
+}
+
 /// The site, as the administration answers for it.
 fn site() -> ResponseTemplate {
     json_response(
@@ -399,7 +409,10 @@ async fn r26_an_error_inside_http_200_is_never_a_write_that_worked() {
         ),
     ] {
         // `SetSiteAdmin`: afterwards Sam is an administrator, or is not.
-        for after in [&[ALEX_LOGIN][..], &[ALEX_LOGIN, sam]] {
+        for (after, says) in [
+            (&[ALEX_LOGIN][..], "they are not among the administrators"),
+            (&[ALEX_LOGIN, sam], "Everything is as it was asked for now"),
+        ] {
             let harness = Harness::signed_in(Access::Admin).await;
             mount_site(&harness).await;
             let before: &[&str] = &[ALEX_LOGIN];
@@ -408,14 +421,34 @@ async fn r26_an_error_inside_http_200_is_never_a_write_that_worked() {
             let answer = refusal(code, kind, message);
             answers(&harness, ADMIN, XML, &body, vec![answer]).await;
             let run = harness.run(&add).await.expect(exit).json();
+            let admins = function("GetSiteAdministrators");
+            let order = posts(&harness).await;
+            let order: Vec<&str> = order.iter().map(|(target, _)| target.as_str()).collect();
+            let write = order.iter().position(|target| *target == XML);
             if exit == 1 {
                 assert_eq!(run["error"]["code"], wanted, "{run:#}");
             } else {
                 assert_eq!(run["results"]["check"], wanted, "{run:#}");
-                assert_ne!(run["outcome"]["complete"], true, "{run:#}");
+                assert_eq!(run["outcome"]["complete"], false, "{run:#}");
+                // The administrators were read again, after the write, and
+                // the report shows what that read found, not what was asked
+                // for.
+                let write = write.expect("the write was sent");
+                assert_eq!(order[write + 1..], [admins.as_str()], "{order:?}");
+                assert_eq!(run["results"]["result"]["administrators"], json!(after));
+                let reasons = run["outcome"]["reasons"].to_string();
+                assert!(reasons.contains(says), "{reasons}");
+                assert!(reasons.contains("no clear answer"), "{reasons}");
             }
-            // Sent once, whatever came back.
+            // Sent once, whatever came back, and after both reads.
             assert_eq!(sent_as_xml(&harness).await.len(), 1);
+            assert_eq!(
+                order[..write.unwrap()]
+                    .iter()
+                    .filter(|one| **one == admins)
+                    .count(),
+                2
+            );
         }
 
         // `NewFileVersionExpirationReportJob`: afterwards there is a report,
@@ -423,21 +456,35 @@ async fn r26_an_error_inside_http_200_is_never_a_write_that_worked() {
         if wanted == "PersonNotFound" {
             continue;
         }
-        for after in [none(), busy()] {
+        for (after, word, says) in [
+            (none(), "none", "SharePoint knows no report in that file"),
+            (
+                busy(),
+                "inProgress",
+                "Everything is as it was asked for now",
+            ),
+        ] {
             let harness = Harness::signed_in(Access::Admin).await;
             answers(&harness, ADMIN, XML, &state, vec![none(), none(), after]).await;
             let answer = refusal(code, kind, message);
             answers(&harness, ADMIN, XML, &job, vec![answer]).await;
             let run = harness.run(&start).await.expect(exit).json();
+            let sent = sent_as_xml(&harness).await;
+            let (asks, starts) = (state.as_str().unwrap(), job.as_str().unwrap());
             if exit == 1 {
                 assert_eq!(run["error"]["code"], wanted, "{run:#}");
+                assert_eq!(sent, [asks, asks, starts]);
             } else {
                 assert_eq!(run["results"]["check"], wanted, "{run:#}");
-                assert_ne!(run["outcome"]["complete"], true, "{run:#}");
+                assert_eq!(run["outcome"]["complete"], false, "{run:#}");
+                // The state was asked for again, after the write, and the
+                // report shows that state.
+                assert_eq!(sent, [asks, asks, starts, asks]);
+                assert_eq!(run["results"]["result"]["state"], word, "{run:#}");
+                let reasons = run["outcome"]["reasons"].to_string();
+                assert!(reasons.contains(says), "{reasons}");
+                assert!(reasons.contains("no clear answer"), "{reasons}");
             }
-            let jobs = sent_as_xml(&harness).await;
-            let jobs = jobs.iter().filter(|body| job == **body).count();
-            assert_eq!(jobs, 1);
         }
     }
 }
@@ -940,16 +987,18 @@ async fn a_column_called_error_is_a_column_and_not_a_failure() {
 }
 
 /// An error that is sent as a success is still one: Graph's and SharePoint's
-/// have a code, with a message or without.
+/// have a code, with a message or without. The code and the status in the
+/// report are those of the answer itself, which only `http.rs` can give: a
+/// command that finds no row or no site in the answer says something else.
 #[tokio::test]
 async fn an_error_sent_as_a_success_is_still_an_error() {
+    let german = json!({"lang": "de-DE", "value": "Zugriff verweigert."});
+    let denied = "-2147024891, System.UnauthorizedAccessException";
+    // SharePoint's two forms, for a row.
     for failure in [
-        json!({"error": {"code": "accessDenied", "message": "Zugriff verweigert."}}),
-        json!({"error": {"code": "accessDenied"}}),
-        json!({"error": {"code": "-2147024891, System.UnauthorizedAccessException",
-                         "message": {"lang": "de-DE", "value": "Zugriff verweigert."}}}),
-        json!({"odata.error": {"code": "-2147024891, System.UnauthorizedAccessException",
-                               "message": {"lang": "de-DE", "value": "Zugriff verweigert."}}}),
+        json!({"error": {"code": denied, "message": german}}),
+        json!({"odata.error": {"code": denied, "message": german}}),
+        json!({"odata.error": {"code": denied}}),
     ] {
         let harness = Harness::signed_in(Access::Read).await;
         mount_list(&harness).await;
@@ -957,6 +1006,32 @@ async fn an_error_sent_as_a_success_is_still_an_error() {
         let args = ["item", "get", SITE, "Papers", "7", "--json"];
         let run = harness.run(&args).await.expect(1).json();
         assert!(run.get("results").is_none(), "{failure}: {run:#}");
-        assert_ne!(run["error"]["code"], "UnexpectedBody", "{failure}: {run:#}");
+        assert_eq!(run["error"]["code"], "AccessDenied", "{failure}: {run:#}");
+        assert_eq!(run["error"]["status"], 200, "{failure}: {run:#}");
+        let message = run["error"]["message"].as_str().unwrap();
+        assert!(message.contains("-2147024891"), "{failure}: {message}");
+    }
+    // Graph's form, for a list of sites and for one file.
+    let share = format!("/v1.0/shares/{DOCS_SHARE}/driveItem?{ITEM}");
+    for failure in [
+        json!({"error": {"code": "accessDenied", "message": "Zugriff verweigert."}}),
+        json!({"error": {"code": "accessDenied"}}),
+    ] {
+        for (target, args) in [
+            ("/v1.0/sites?search=*", &["site", "list", "--json"][..]),
+            (&share, &["file", "get", "/sites/finance/Docs", "--json"]),
+        ] {
+            let harness = Harness::signed_in(Access::Read).await;
+            harness.json(GRAPH, target, failure.clone()).await;
+            let run = harness.run(args).await.expect(1).json();
+            assert!(run.get("results").is_none(), "{failure}: {run:#}");
+            assert_eq!(run["error"]["code"], "accessDenied", "{failure}: {run:#}");
+            assert_eq!(run["error"]["status"], 200, "{failure}: {run:#}");
+            let message = run["error"]["message"].as_str().unwrap();
+            assert!(
+                message.contains("code: accessDenied"),
+                "{failure}: {message}"
+            );
+        }
     }
 }

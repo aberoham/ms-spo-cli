@@ -922,6 +922,17 @@ mod tests {
             proptest::prop_assert_eq!(sanitize_multiline(&lines), lines.clone());
             // One line of it is what one line of the text is.
             proptest::prop_assert_eq!(sanitize(&lines), sanitize(&text));
+            // Every line break and every tab is kept where it was: between
+            // them is what `sanitize` makes of the text between them. The
+            // two separators of Unicode count as line breaks.
+            let wanted: Vec<String> = text
+                .split(['\n', '\u{2028}', '\u{2029}'])
+                .map(|line| {
+                    let cells: Vec<String> = line.split('\t').map(sanitize).collect();
+                    cells.join("\t")
+                })
+                .collect();
+            proptest::prop_assert_eq!(lines, wanted.join("\n"));
         }
 
         /// What `--wrap-untrusted` promises for one text: the marker that

@@ -1270,9 +1270,30 @@ mod tests {
             .any(|c| matches!(u32::from(c), 0..=0x1F | 0x7F..=0x9F | 0xFFFE | 0xFFFF))
     }
 
-    /// The requests that put text into XML, each from two texts. Those that
-    /// take one use the first. `None` is a refusal.
+    /// A request that puts text into XML, from two texts. `None` is a
+    /// refusal.
     type Builder = fn(&str, &str) -> Option<String>;
+
+    /// The text of an element that holds no other.
+    #[derive(Clone, Copy)]
+    enum Text {
+        /// The first text that the request was made from, and the second.
+        First,
+        Second,
+        Fixed(&'static str),
+    }
+    use Text::{First, Fixed, Second};
+
+    /// What a request has to look like, written by hand and not taken from
+    /// the code that builds it: the names of its elements in the order of
+    /// the document, and the text of each element that holds no other. A
+    /// request takes the second text only if `Second` is here.
+    struct Layout {
+        name: &'static str,
+        build: Builder,
+        elements: &'static [&'static str],
+        texts: &'static [Text],
+    }
 
     fn text_of(body: Value) -> Option<String> {
         body.as_str().map(str::to_owned)
@@ -1289,69 +1310,178 @@ mod tests {
         body
     }
 
-    const BUILDERS: &[(&str, Builder)] = &[
-        ("tenant_method", |a, b| {
-            tenant_method("AnyFunction", &[a, b]).ok().and_then(text_of)
-        }),
-        ("version_report_job", |a, b| {
-            version_report_job(a, b).ok().and_then(text_of)
-        }),
-        ("VersionReport", |a, b| {
-            through(&ReadPost::VersionReport {
-                site: a.to_owned(),
-                file: b.to_owned(),
-            })
-        }),
-        ("Sites", |a, _| {
-            through(&ReadPost::Sites {
-                with_onedrive: true,
-                start: a.to_owned(),
-            })
-        }),
-        ("DeletedSites", |a, _| {
-            through(&ReadPost::DeletedSites {
-                start: a.to_owned(),
-            })
-        }),
-        ("pages_of", |a, _| {
-            let parameter = format!("<Parameter Type=\"String\">{}</Parameter>", xml(a).ok()?);
-            text_of(pages_of("AnyFunction", &parameter))
-        }),
+    /// A call of one function: two parameters, the first text and then the
+    /// second, and the object that the function is called on.
+    const METHOD: &[&str] = &[
+        "Request",
+        "Actions",
+        "Method",
+        "Parameters",
+        "Parameter",
+        "Parameter",
+        "ObjectPaths",
+        "Constructor",
+    ];
+    const METHOD_TEXTS: &[Text] = &[First, Second, Fixed("")];
+
+    /// A page of a list: what to read of it, and the function with one
+    /// parameter, which is the last element.
+    const PAGE: &[&str] = &[
+        "Request",
+        "Actions",
+        "ObjectPath",
+        "ObjectPath",
+        "Query",
+        "Query",
+        "Properties",
+        "ChildItemQuery",
+        "Properties",
+        "ObjectPaths",
+        "Constructor",
+        "Method",
+        "Parameters",
+        "Parameter",
+    ];
+    const PAGE_TEXTS: &[Text] = &[Fixed(""), Fixed(""), Fixed(""), Fixed(""), Fixed(""), First];
+
+    /// The page of all sites: its one parameter is a filter of five
+    /// properties, and the start of the page is the fourth.
+    const FILTERED: &[&str] = &[
+        "Request",
+        "Actions",
+        "ObjectPath",
+        "ObjectPath",
+        "Query",
+        "Query",
+        "Properties",
+        "ChildItemQuery",
+        "Properties",
+        "ObjectPaths",
+        "Constructor",
+        "Method",
+        "Parameters",
+        "Parameter",
+        "Property",
+        "Property",
+        "Property",
+        "Property",
+        "Property",
+    ];
+    const FILTERED_TEXTS: &[Text] = &[
+        Fixed(""),
+        Fixed(""),
+        Fixed(""),
+        Fixed(""),
+        Fixed(""),
+        Fixed(""),
+        Fixed("false"),
+        Fixed("1"),
+        First,
+        Fixed(""),
     ];
 
-    /// Either the request is refused, because XML cannot carry the text, or
-    /// a reader of XML finds the same elements as for plain words, and in
-    /// the same places exactly the texts that went in.
+    const LAYOUTS: &[Layout] = &[
+        Layout {
+            name: "tenant_method",
+            build: |a, b| tenant_method("AnyFunction", &[a, b]).ok().and_then(text_of),
+            elements: METHOD,
+            texts: METHOD_TEXTS,
+        },
+        Layout {
+            name: "version_report_job",
+            build: |a, b| version_report_job(a, b).ok().and_then(text_of),
+            elements: METHOD,
+            texts: METHOD_TEXTS,
+        },
+        Layout {
+            name: "VersionReport",
+            build: |a, b| {
+                through(&ReadPost::VersionReport {
+                    site: a.to_owned(),
+                    file: b.to_owned(),
+                })
+            },
+            elements: METHOD,
+            texts: METHOD_TEXTS,
+        },
+        Layout {
+            name: "Sites",
+            build: |a, _| {
+                through(&ReadPost::Sites {
+                    with_onedrive: true,
+                    start: a.to_owned(),
+                })
+            },
+            elements: FILTERED,
+            texts: FILTERED_TEXTS,
+        },
+        Layout {
+            name: "DeletedSites",
+            build: |a, _| {
+                through(&ReadPost::DeletedSites {
+                    start: a.to_owned(),
+                })
+            },
+            elements: PAGE,
+            texts: PAGE_TEXTS,
+        },
+        Layout {
+            name: "pages_of",
+            build: |a, _| {
+                let parameter = format!("<Parameter Type=\"String\">{}</Parameter>", xml(a).ok()?);
+                text_of(pages_of("AnyFunction", &parameter))
+            },
+            elements: PAGE,
+            texts: PAGE_TEXTS,
+        },
+    ];
+
+    /// Either the request is refused, because XML cannot carry a text that it
+    /// takes, or a reader of XML finds the elements that are written above,
+    /// with the attributes that they have for plain words, and in each place
+    /// exactly the text that belongs there.
     fn refused_or_whole(first: &str, second: &str) -> std::result::Result<(), String> {
-        for (name, build) in BUILDERS {
-            let plain = build("FIRST-TEXT", "SECOND-TEXT").ok_or("plain words were refused")?;
-            let (elements, texts) = shape(&plain).map_err(|error| format!("{name}: {error}"))?;
-            let Some(body) = build(first, second) else {
-                if !cannot_be_carried(first) && !cannot_be_carried(second) {
+        for layout in LAYOUTS {
+            let name = layout.name;
+            // A text that the request does not take cannot have it refused.
+            let takes_both = layout.texts.iter().any(|text| matches!(text, Second));
+            let lost = cannot_be_carried(first) || takes_both && cannot_be_carried(second);
+            let Some(body) = (layout.build)(first, second) else {
+                if !lost {
                     return Err(format!("{name} refused {first:?} and {second:?}"));
                 }
                 continue;
             };
-            // `Sites` and its like take one text only.
-            let takes_both = texts.iter().any(|text| text == "SECOND-TEXT");
-            if cannot_be_carried(first) || takes_both && cannot_be_carried(second) {
+            if lost {
                 return Err(format!("{name} did not refuse {first:?} and {second:?}"));
             }
-            let (got_elements, got_texts) =
+            let (elements, texts) =
                 shape(&body).map_err(|error| format!("{name} is not XML: {error}: {body}"))?;
-            if got_elements != elements {
-                return Err(format!("{name} has other elements: {body}"));
-            }
-            let wanted: Vec<String> = texts
+            // `shape` gives "depth name attributes".
+            let names: Vec<&str> = elements
                 .iter()
-                .map(|text| match text.as_str() {
-                    "FIRST-TEXT" => first.to_owned(),
-                    "SECOND-TEXT" => second.to_owned(),
-                    other => other.to_owned(),
+                .filter_map(|element| element.split(' ').nth(1))
+                .collect();
+            if names != layout.elements {
+                return Err(format!("{name} has the elements {names:?}: {body}"));
+            }
+            let wanted: Vec<&str> = layout
+                .texts
+                .iter()
+                .map(|text| match text {
+                    First => first,
+                    Second => second,
+                    Fixed(text) => text,
                 })
                 .collect();
-            if got_texts != wanted {
-                return Err(format!("{name} carried {got_texts:?}, not {wanted:?}"));
+            if texts != wanted {
+                return Err(format!("{name} carried {texts:?}, not {wanted:?}"));
+            }
+            // Depths and attributes are those of plain words.
+            let plain = (layout.build)("a", "b").ok_or("plain words were refused")?;
+            let (plain, _) = shape(&plain).map_err(|error| format!("{name}: {error}"))?;
+            if elements != plain {
+                return Err(format!("{name} has other attributes or depths: {body}"));
             }
         }
         Ok(())
@@ -1418,8 +1548,17 @@ mod tests {
             assert!(xml(text).is_err(), "{text:?}");
             assert_eq!(refused_or_whole(text, "plain"), Ok(()), "{text:?}");
             assert_eq!(refused_or_whole("plain", text), Ok(()), "{text:?}");
-            for (name, build) in BUILDERS {
-                assert_eq!(build(text, "plain"), None, "{name} {text:?}");
+            for layout in LAYOUTS {
+                assert_eq!(
+                    (layout.build)(text, "plain"),
+                    None,
+                    "{} {text:?}",
+                    layout.name
+                );
+                // The second text is refused only where it is taken.
+                let takes_both = layout.texts.iter().any(|text| matches!(text, Second));
+                let built = (layout.build)("plain", text);
+                assert_eq!(built.is_none(), takes_both, "{} {text:?}", layout.name);
             }
         }
         // Why: a reader does not take most of them, and changes this one.
