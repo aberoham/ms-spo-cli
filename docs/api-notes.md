@@ -662,7 +662,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   not follow it, and the result has a reason and exit code 4.
 - Whether the filter on `Title` gets the list-view threshold error on a site with more than 5,000 users and
   groups is not known. If it does, the list is read in windows of ID like any other, and the request that
-  was refused is not sent again. Nobody can give this list an index, so none is advised.
+  was refused is not sent again. Nobody can give this list an index, so none is advised. If a window of IDs is refused
+  too, its columns are not read and it is not read in windows of a column: that is for the lists that `item list` reads.
 - Assumption, for `--with-paths`: the id of the item in the name is the id that `GetFileById` and
   `GetFolderById` take, and both answer 404 for an id that the web does not have. Whether they find an item
   in a subsite, when asked at the site above it, is not known. `pathState` says what came: `found`, `not
