@@ -433,8 +433,8 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 ### Finding a person by an address
 
 `group member add` and `access grant` take an address and look up whose it is, with reads only. What is Observed below
-was seen on a tenant made for tests **as an app with full control; not yet as a person**, and not yet by `spo` itself:
-the requests were sent by hand. Where something is not Observed, the code takes either answer.
+was seen on a tenant made for tests **as an app with full control**, with requests sent by hand; what `spo` itself and a person have seen since
+is further down. Where something is not Observed, the code takes either answer.
 
 | Step | Request | Label |
 |---|---|---|
@@ -478,8 +478,12 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   in with, typed in capital letters. Steps 1 and 2 found nobody, the search found them (`preflight`: "knew one by
   that address; the site did not know the address"), they were added, and the check was `verified` against the new
   row that the site then had for them: kind user, `Email` empty. So a hit of the search has been seen by `spo`.
-- Not yet seen by `spo` itself: a guest by their own address, and anything as a person. `groups.json` and
-  `guest.json` are from before the lookup and wait for a signed build.
+- By `spo` as a person, an administrator of the site (Observed, 30 December 2026, 0.1.0-rc.20, `groups.json` and
+  `guest.json`): the search answers a person's token too, 200 and the same "nobody" form for an address that nobody
+  has (`groups.json` step 5) and for a guest's own address (`guest.json` step 3). That guest was found among the
+  people of the site by their email, with the login name in a guest's form, added to a group and verified.
+- Not yet seen: a hit of the search for a person's token, a person without rights on the site, an app for selected
+  sites that asks the search, and how a group looks in the search.
 
 What `spo` makes of it:
 

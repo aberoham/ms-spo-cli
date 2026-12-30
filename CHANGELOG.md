@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The recordings of `groups` and `guest` hold the lookup of an address now, recorded as a person: a guest named by their
+  own address is found, added to a group and verified.
+
 ## v0.1.0-rc.20 - 2026-12-30
 
 - `group member add` and `access grant` look up whose address it is before they plan, with reads only: whoever signs in

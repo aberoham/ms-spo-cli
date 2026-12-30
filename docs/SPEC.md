@@ -1281,10 +1281,9 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
 | An "own files only" mode that needs no administrator (`Files.ReadWrite` alone) | 12.3, Q5 | The four access levels all ask for `Sites.*.All` and `Files.*.All` (`src/auth.rs:48`) | Build later, once somebody without a role has been seen to consent (Q5) |
 
-Recorded evidence that waits: `tests/recordings/groups.json` and `guest.json` run as a person, and are from
-before an address was looked up. The steps that could not be played back were taken out, and both are
-recorded again with the next signed build. `app.json`, `limited.json` and `access.json` were recorded
-again as an app on 29 December 2026.
+Recorded evidence: `app.json`, `limited.json` and `access.json` were recorded again as an app on 29 December
+2026, and `groups.json` and `guest.json` as a person on 30 December 2026 with 0.1.0-rc.20, so all five hold
+the lookup of an address.
 
 ### 14.1 What the research did not look at, and the code does not handle
 
