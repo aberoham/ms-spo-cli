@@ -7,8 +7,8 @@ those of phase 7 on a tenant made for tests, for an app, a SharePoint Administra
 Administrator. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
 `docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
 
-This document was compared with the code on 29 December 2026. What it promised and the code does not
-do is in section 14, and is no longer stated as fact elsewhere. Section 13 lists what changed while
+This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
+were merged. What it promised and the code does not do is in section 14, and is no longer stated as fact elsewhere. Section 13 lists what changed while
 building.
 
 Target repository: `github.com/aberoham/ms-spo-cli`, MIT licence. Binary: `spo`.
@@ -172,8 +172,8 @@ verified, `false` when nothing was sent, and `null` when it is not known. With e
 also has `error`, and `--results-only` does not remove it.
 
 JSON is `{"results": …, "count": …}`, and errors are `{"error": {"code", "status", "message"}}`, with `retryAfterSeconds` when the server asked for a wait.
-Lists too large to hold in memory can stream JSON Lines with `--jsonl`. Only `file list` does. `item list`
-does not yet (section 14).
+Lists too large to hold in memory can stream JSON Lines with `--jsonl`: `file list`, `item list` and
+`file download --recursive` do. Each prints its rows or files as they arrive, then one line with the outcome.
 
 ### 3.4 Naming a target
 
@@ -211,9 +211,9 @@ does not yet (section 14).
 | `site get <site>` | read | G, R | 1 |
 | `file list <target> [--recursive]` | read | G, R | 1 |
 | `file get <target>`, `file versions <target>` | read | G, R | 1 |
-| `file download <target> --out PATH` | read | G, R | 1 |
+| `file download <target> --out PATH`, and `--recursive` for a folder or a library, file by file | read | G, R | 1 |
 | `list list <site>`, `list get <site> <list>`, `list fields <site> <list>` | read | R | 2 |
-| `item list <site> <list> [--filter EXPR] [--field NAME]`, `item get <site> <list> <id> [--field NAME]` | read | R | 2 |
+| `item list <site> <list> [--filter EXPR] [--field NAME] [--jsonl]`, `item get <site> <list> <id> [--field NAME]` | read | R | 2 |
 | `search <KQL>` | read | G | 2 |
 | `recycle-bin list <site> [--stage 1\|2]` | read | R | 2 |
 
@@ -221,7 +221,20 @@ The `file` commands look a target up by its address through Graph's `/shares`. M
 `Files.ReadWrite` as the least delegated permission for that (Docs), which a read-only sign-in does
 not have, so it may be refused (Q13). On 400, 403 or 404 the tool asks SharePoint which web holds
 the address, finds the library whose address contains the path, and reads the item by its path. If
-that fails too, it reports the first refusal.
+that fails too, it reports the first refusal, with one exception. Graph answers 403 for an address where
+nothing is (Observed). So when the site could be read and no library that Graph shows holds the path,
+SharePoint is asked about the path as a file, as a folder and as a list. Only if all three answer 404 is
+the answer "missing or hidden". Otherwise the first refusal stays, with the causes that fit a site that
+answered (section 6.4). A library typed by its title gets, besides the answer, the path of the library
+with that title.
+
+A list is named by its title or its id. A path such as `Lists/Tasks` is taken when no list has that as
+its title and SharePoint says that the list's root folder is at that path.
+
+`file download --recursive` goes on when one file fails. It leaves out, with a reason for each and exit
+code 4: names that cannot be used on this computer, names that begin with a dot, names that this computer
+cannot tell apart, folders behind a symbolic link, OneNote notebooks, and files that are here already
+unless `--force` is given.
 
 `site list` **must say that it is a search result**. Search is trimmed to what the caller can
 see, and Restricted Content Discovery hides sites without changing permissions (Docs). Absence
@@ -360,6 +373,11 @@ man/spo.1                     the manual page, written by hand
 tests/
   cli.rs flows.rs             whole commands: sign-in, options, reads
   regressions.rs              the rules of section 9.2
+  encodings.rs                R-07, R-25 and R-26: what goes onto the wire for awkward text
+  write_answers.rs            R-21 for 33 commands that write
+  large_lists.rs folder_downloads.rs messages.rs
+                              `item list` on long lists; `file download --recursive`; what is said
+                              when something is not as the person thought
   routes.rs                   the exact lists of requests; no HTTP call outside http.rs
   writes.rs uploads.rs relocations.rs deletes.rs empty_bin.rs rows.rs links.rs groups.rs access.rs
   outside.rs apps.rs tenant_writes.rs version_reports.rs version_trims.rs version_limits.rs
@@ -395,8 +413,9 @@ from that. A mismatch cannot be written (m365#113, #118, #1180; py#480, #735).
 | `WriteRoute` | everything else | **never**, only through `ApprovedWrite` |
 
 A CSOM request body can contain any operation, and there are no separate types for a CSOM read and a
-CSOM write (section 14). The XML is text, put together with `format!`. What keeps a read from being a
-write today:
+CSOM write (section 14). The XML is text, put together with `format!`. Every value in it goes through
+`routes::xml`, which escapes it, and refuses a control character before anything is sent. What keeps a
+read from being a write today:
 
 - A `ReadPost` makes its own body, and a caller gives it values only (an address, an id, where a page
   starts), never a method name. The three CSOM reads name their method in `ReadPost::body` itself:
@@ -467,10 +486,10 @@ The classifier uses HTTP status, Graph error code, SharePoint HRESULT and .NET t
 
 | Error | Recognised by | Message must say |
 |---|---|---|
-| `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent | missing, **or** hidden from this identity |
+| `NotFoundOrHidden` | 404, or 500 with `SpoNoSiteException`, which the `-admin` host sends. Only the 404 lets a write take something for absent. Also given in place of Graph's 403 when SharePoint answers 404 for the path as a file, a folder and a list (section 3.5) | missing, **or** hidden from this identity |
 | `PersonNotFound` | 404 with `-2130575276` | that it is the person who was not found |
-| `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4 |
-| `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. It does not say which column (section 14) |
+| `AccessDenied` | 403 | the identity, the host, and the likely causes in section 6.4. A refusal in a site that answered has the same code and fewer causes |
+| `ListViewThreshold` | `-2147024860` | to filter on an indexed column or on ID. `item list` with a filter does not stop there: it reads in windows of ID (section 4.8), and if those are refused too, the error names the columns that the filter looks at, as the ones to index |
 | `FileLocked` / `CheckedOut` | 423, told apart by `-2130575306` (Community: never seen live) | that it is locked or checked out; no bypass. It does not say by whom (section 14) |
 | `SiteLocked` | 423 with Graph's code `notAllowed`, to a question about a site, or `-2130575247` from SharePoint | the site itself is locked, and may be archived; not a file in it. Derived from two archived sites |
 | `Changed` | 412 | the item changed since the plan; run it again |
@@ -518,35 +537,48 @@ for almost four years (m365#7552).
 ### 4.8 Paging and completeness
 
 - Follow next links on the same origin and collection only. Stop on a repeated link or the page
-  ceiling, and then report exit 4 and `complete: false`.
+  ceiling, and then report exit 4 and `complete: false`. The ceiling is 500 pages (`MAX_PAGES`), and
+  5,000 for the lists of the `-admin` host. For the rows of a list it is 30,000,000 divided by the size
+  of a page, and 500 more: enough for the largest list that SharePoint allows (Docs).
 - A full page with no next link is not proof of the end on every endpoint (py#915). A total is compared
   in these places, and a shortfall exits 4:
   - any list whose answer carries `@odata.count` or `odata.count` (`http.rs`). No request asks for
     one, so this works only where the service sends it unasked;
-  - `file list`: each folder's `childCount` from Graph against what was listed;
+  - `file list` and `file download --recursive`: each folder's `childCount` from Graph against the
+    distinct items listed;
   - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
   - `search`: Graph's highest total against the results kept;
   - `admin storage` and the lists of the `-admin` host: a count or a word of more, if SharePoint sends one.
 - **No total of their own** is there to compare for `recycle-bin list`, `group list`, `group members`, `site admins`, the role
   assignments behind `access show`, `access broken` and `access outside`, `link list`, `list list`,
-  `list fields`, `file versions`, and `item list` with `--filter`. They are read by the same function as
+  `list fields`, `file versions`, and `item list` with `--filter`: nothing counts the rows that match a
+  filter. They are read by the same function as
   every list, so a count in the answer itself would be compared; `spo` asks for none, and none was seen
   there. Without one, the end is the page without a next link. `recycle-bin list` and `site admins` exit 4 when SharePoint does not treat the sign-in as an
   administrator of the site, because it may then send a part without saying so.
 - Where the tool knows that nothing tells whether a list is whole, `complete` is `null`, a note says why,
   and the exit code is 0. Today that is `admin site list` through Graph, `admin settings get --all` and
-  the what-if of a version trim. The lists of the line above report `complete: true` (section 14).
+  the what-if of a version trim, an `item list` that was read in windows of ID, and one whose rows did not
+  come in the order of their ids. The lists of the line above report `complete: true` (section 14).
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - `spo` searches through Graph alone, so the `IndexDocId` paging of REST search (m365#5710) does not
   apply to it. Graph search has only a position (Docs), and loses
   rows when it sorts by best match (Observed). `search` asks for the first page by best match, and
   starts again by date when there is more. It keeps what both gave, drops what comes twice and compares the number with
   Graph's highest total.
-- `item list` reads rows in pages of 500 and follows SharePoint's link to the next page. It does nothing
-  else for a list above the 5,000-item threshold: it does not choose an indexed column or split the read
-  by ID (section 14). A filter on a column without an index is refused there (Observed), and `spo`
-  reports `ListViewThreshold` without trying again. That a read without a filter gets through such a list
-  is an Assumption: `docs/api-notes.md` records it for `file list` through Graph only.
+- `item list` reads rows in pages of 500 and follows SharePoint's link to the next page; a page that is
+  too large is read again in pages of 100, then 10. With `--jsonl` each page is printed as it arrives, and
+  a page that is too large after rows were printed ends the read with exit 4. Without a filter the links
+  are followed to the end. That such a read is not refused past 5,000 rows is Community, not Observed
+  through `item list`. If it is refused, that is an error, and the request is not sent again.
+- A `--filter` that SharePoint refuses with the threshold error (Observed) is sent once and not again
+  (R-15). `spo` then asks for the newest row and reads the list in windows of 4,000 IDs, the range of IDs
+  first and the filter after it. A window that is refused is halved, down to 500 IDs; after that the
+  read ends, with the IDs that were not read and the columns to index. Such a read is never called
+  complete: `complete` is `null` when every window answered, and a window that fails gives exit 4. **That
+  SharePoint answers such a window is an Assumption.** It has not been tried on a tenant, and
+  `docs/api-notes.md` ("Long lists, and a filter past the threshold") has the commands that would show it.
+  `spo` does not choose an indexed column itself.
 
 ### 4.9 Transfer
 
@@ -729,7 +761,12 @@ listed only when what is known of the token and the command fits it:
    to become one of the site (section 6.5); an app for `Sites.Selected` without this site; a locked or
    archived site; Restricted Access Control;
 8. Conditional Access, for the device or location of a person, or for the app. **This one is always
-   listed**, because nothing in a plain 403 rules it out.
+   listed** but in the case below, because nothing in a plain 403 rules it out.
+
+One case ends after step 6. When Graph refused an address and SharePoint then read the site for the
+same account (section 3.5), nothing that closes a whole site fits. The causes are then two: the account
+can read the site and may not open this file or folder; or it is in a list or library that Graph does not
+show. A lock, Restricted Access Control, Conditional Access and `admin site admin add --me` are not named.
 
 The causes are offered as possibilities: the message says "Likely causes". Two that this section once
 named are not among them: an unmanaged device as a cause of its own (Q12 is open), and custom scripts
@@ -876,10 +913,10 @@ from the report alone. Long bodies were read in shortened form. The classes are 
 
 ### 9.2 Rules, each with a named test
 
-Each rule has a test named after it, `r05_token_audience_is_the_host` and so on, except R-23, R-25 and
-R-26, which are marked below. Most are in `tests/regressions.rs`; the others are beside the commands
-that they are about. A rule may not be dropped without editing this table. "Test" names the file and the
-tests; `…` stands for the rest of a name, and a number for how many tests begin so.
+Each rule has at least one test named after it, `r05_token_audience_is_the_host` and so on. Most are in
+`tests/regressions.rs`; the others are beside the commands that they are about. A rule may not be dropped
+without editing this table. "Test" names the file and the tests; `…` stands for the rest of a name, and a
+number for how many tests begin so.
 
 | Rule | Requirement | From | PR | Test |
 |---|---|---|---|---|
@@ -888,8 +925,8 @@ tests; `…` stands for the rest of a name, and a number for how many tests begi
 | R-03 | `authorization_pending` and `slow_down` are states, not errors | m365#6692 | 1.1 | `regressions.rs`: `r03_…` |
 | R-04 | Damaged saved state gives a clear error and can be logged out | m365#7589 | 1.1 | `regressions.rs`: `r04_…` (3) |
 | R-05 | Token audience is the host; a token never reaches another host | py#541; m365#113, #1180 | 1.2 | `regressions.rs`: `r05_…` (3) |
-| R-06 | Expiry is handled during paging, upload and waits (fake clock) | py#947, #974 | 1.2 | `regressions.rs`: `r06_…` (3), for paging, a refused token and two refreshes at once. Not for an upload or a wait [1] |
-| R-07 | Encoding round trip for `' # % + & ? * ~`, space, literal `%20`, Hebrew and emoji, on every endpoint | m365#7552; py#918, #978, #1052 | 1.4 | `regressions.rs`: `r07_…`, for `file get` by address and by path, `access mine` and a search. Not for a list of rows, and not for the writes |
+| R-06 | Expiry is handled during paging, upload and waits (fake clock) | py#947, #974 | 1.2 | `regressions.rs`: `r06_…` (3), for paging, a refused token and two refreshes at once; `uploads.rs`: `r06_…` (2), between two parts and before the read back; `relocations.rs`: `r06_…`, while a copy is waited for |
+| R-07 | Encoding round trip for `' # % + & ? * ~`, space, literal `%20`, Hebrew and emoji, on every endpoint | m365#7552; py#918, #978, #1052 | 1.4 | `regressions.rs`: `r07_…`, for `file get` by address and by path, `access mine` and a search; `encodings.rs`: `r07_…` (2), where each address is written out by hand, for the reads, `folder create`, `file rename` and a login name in a filter. Not every write is tried |
 | R-08 | URL table: root, `/sites/`, `/teams/`, `/personal/`, subsite, trailing slash, case, `/sites/a` against `/sites/archive` | m365#3823, #6618, #7610; py#722 | 1.4 | `regressions.rs`: `r08_…` |
 | R-09 | A subsite path reaches the subsite, and the output names it | py#115, #515 | 1.4 | `regressions.rs`: `r09_…` |
 | R-10 | Empty identifiers are refused before sign-in | m365#6055 | 1.4 | `regressions.rs`: `r10_…` |
@@ -898,17 +935,17 @@ tests; `…` stands for the rest of a name, and a number for how many tests begi
 | R-13 | HTML or text with status 200 is an error | py#425, #466 | 1.3 | `regressions.rs`: `r13_…` (3) |
 | R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 | `regressions.rs`: `r14_…` (6). Section 4.8 says which lists have no total to compare |
 | R-15 | The threshold error is recognised and not retried | py#636, #726, #949 | 1.3 | `regressions.rs`: `r15_…` (2) |
-| R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…`. Its samples are the clients' (Community). The mask seen for full control (Q6) is not among them [2] |
-| R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash. An upload starts at 1 byte: an empty one is refused by design (section 4.9) | m365#2199; py#265, #206 | 1.7, 5.2 | `regressions.rs`: `r17_…` (2), downloads from 0 bytes; `uploads.rs`: `r17_…`, from 1 byte |
+| R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…`. Its samples are the clients' (Community). The mask seen for full control (Q6) is not among them |
+| R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash. An upload starts at 1 byte: an empty one is refused by design (section 4.9) | m365#2199; py#265, #206 | 1.7, 5.2 | `regressions.rs`: `r17_…` (2), downloads from 0 bytes; `uploads.rs`: `r17_…` (2), uploads from 1 byte, and an empty file that is refused before anything is asked |
 | R-18 | Downloaded JSON is bytes, byte for byte | m365#7591; py#598 | 1.7 | `regressions.rs`: `r18_…` |
 | R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 | `regressions.rs`: `r19_…`. The command runs in the test's own process and writes into a pipe of the operating system that is read slowly. The built program's own stdout is not tried |
 | R-20 | Every write is read back; a silent no-op exits 4 | py#183, #868; m365#4055 | 5.1 | `regressions.rs`: `r20_…`, for `folder create`. Each write has tests of its read-back in its own file |
-| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create` and eleven answers [1] |
-| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…`, a failure of each of the three fragments of one file. It uploads to a free name, without `--replace`, so it shows that nothing is left behind, and does not show that an original is kept [1] |
-| R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 | **No test of that name** [3]. `relocations.rs`: `a_copy_is_followed_with_reads_and_leaves_the_source_in_place`, `the_wait_for_a_copy_has_an_end` |
+| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create`, with the waits; `write_answers.rs`: `every_write_is_sent_once_and_says_what_its_answer_was`, for 33 other commands that write. `file upload` has `uploads.rs` |
+| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…` (3): a failure of each fragment of an upload to a free name; a fault at each step of a replacement; a local file that changes while it is sent. The mock cannot show the file, so "intact" is read from which requests were sent |
+| R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 | `relocations.rs`: `r23_…` (4) |
 | R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 | `regressions.rs`: `r24_…` |
-| R-25 | CSOM XML keeps `& < > " '` in their place. A control character, a newline included, is refused in a write, not sent | m365#6430, #4167 | 3.1 | **No test of that name** [4]. `src/commands/admin_write.rs`: `what_goes_into_the_xml_cannot_leave_its_place`; `routes.rs`: `the_reads_that_are_posts_are_exactly_these` has one value with `& < > "` |
-| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`. No request of 6.1 answers that way | m365#511, #5685 | 3.1 | **No test of that name** [4]. `ErrorInfo` is read in `http.rs` and tried in `flows.rs`, `tenant_writes.rs` and `version_reports.rs` |
+| R-25 | CSOM XML keeps `& < > " '` in their place. A control character, a newline included, is refused before anything is sent | m365#6430, #4167 | 3.1 | `encodings.rs`: `r25_…` (2); property tests in `src/routes.rs` and `src/commands/admin_write.rs` |
+| R-26 | Errors inside HTTP 200 are found: CSOM `ErrorInfo`. No request of 6.1 answers that way. A column that is called `error` is not taken for one | m365#511, #5685 | 3.1 | `encodings.rs`: `r26_…` (2), for every read and both writes of the older protocol |
 | R-27 | A CAML or filter mistake cannot widen a result | py#290, #608, #706 | 2.2 | `regressions.rs`: `r27_…` (2). `spo` sends no CAML that a person wrote |
 | R-28 | Granting access never breaks inheritance as a side effect | m365#6555 | 6.3 | `access.rs`: `r28_…` |
 | R-29 | No match means empty, never "everything" | m365#7126 | 3.2 | `regressions.rs`: `r29_…` |
@@ -916,10 +953,8 @@ tests; `…` stands for the rest of a name, and a number for how many tests begi
 | R-31 | `--verbose` and `--trace` contain no token, pre-authenticated URL or key | m365 `Auth.ts:208` | 1.3 | `regressions.rs`: `r31_…` (2) |
 | R-32 | Query options are asserted as exact strings | py#1063 | 1.3 | `regressions.rs`: `r32_…` |
 
-1. Being widened on the branches `rule-tests-transfers` and `harness-strict`.
-2. `r16` takes `Low` 4294967295 for full control. The value seen live is 4294705151 (`docs/api-notes.md`, Q6).
-3. Being added on the branch `rule-tests-transfers`.
-4. Being added on the branch `rule-tests-encoding`.
+Of R-16: `r16` takes `Low` 4294967295 for full control. The value seen live is 4294705151
+(`docs/api-notes.md`, Q6), and no test holds it (section 14).
 
 Two parts of earlier wordings were dropped because the code has nothing that they could be about. R-25
 said "one `Method` per field": no request of `spo` writes fields over CSOM (section 11, 6.1). R-26 named
@@ -954,8 +989,10 @@ upstream is not planned (section 12.1, D5).
   an app, and mounts the answers it expects. What differs between kinds of account comes from the
   recordings: `tests/recordings.rs` plays back what a tenant made for tests answered to people with and
   without roles, a guest and apps.
-- Property tests cover paths (`src/path.rs`). OData literals, the XML of CSOM and `sanitize` have
-  example tests only (section 14).
+- Property tests cover paths (`src/path.rs`), OData literals (`src/odata.rs`), the XML of CSOM
+  (`src/routes.rs`, `src/commands/admin_write.rs`) and `sanitize` (`src/output.rs`).
+- The harness fails a run for any request that nothing was mounted for, and for a write that the test
+  did not allow or that is sent once more than allowed, whatever the command printed.
 - Only synthetic data: `contoso.example` people, `contoso.sharepoint.com` hosts and
   `00000000-0000-4000-8000-…` ids. The public-data lint is copied from `purview` and extended to
   refuse any other `*.sharepoint.com` host.
@@ -1179,46 +1216,49 @@ v1.0 they should replace `-admin` routes.
 | 8 | "Microsoft 365 group" as a way in | A group of the directory is one entry; `spo` cannot read who is in it |
 | 9.2 | Every rule's test in `tests/regressions.rs` | Some are beside their commands. The table says where |
 | 10 | Persona suites: six identities against one site | One sign-in a test, and recordings of several kinds of account |
+| 4.8 | A list stops after 500 pages | The rows of a list are read up to the largest list that SharePoint allows |
+| 4.8 | Items are read by indexed column or ID above the threshold | A filter that the threshold refuses is read in windows of ID, and never called complete. Not yet tried on a tenant |
+| 3.5 | A refused address is reported with its first refusal | Three 404s from SharePoint for the path make it "missing or hidden" |
+| 3.5 | One file a download | `file download --recursive` |
 
 ---
 
 ## 14. Promised and not built
 
-Earlier versions of this document stated each of these as fact. None is built at the commit this
-section was written against. "Instead" names what the code does, with the file and line that was read.
+Earlier versions of this document stated each of these as fact. None is built on `main` after pull
+request 92. "Instead" names what the code does, with the file and line that was read.
 A row marked ⚙ is being built on the branch it names: when that branch is merged, the row goes, and the
 sentence that points here is put right.
 
+Built since this section was first written, and so no longer here: `item list --jsonl`; a filter past
+the list-view threshold, read in windows of ID, with the columns to index named when that fails too (an
+Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
+R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
+characters in every CSOM request; and `file download --recursive`, which was never promised.
+
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
-| Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:47`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
-| `item list --jsonl` | 3.3 | Only `file list` has `--jsonl` (`src/commands/file.rs:264`). `item list` holds every row in memory | ⚙ Being built on branch `large-lists` |
-| Items are read by indexed column or ID above the 5,000-item threshold | 4.8 | `item list` reads pages of 500, 100 or 10 rows and follows the next link (`src/surface/rest.rs:185`, `:644`). Nothing chooses an index or splits by ID | ⚙ Being built on branch `large-lists` |
-| `ListViewThreshold` says which column to index | 4.6 | The message says "filter on an indexed column or on ID" and names no column (`src/error.rs:371`) | ⚙ Being built on branch `large-lists` |
-| `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:740` (`tenant_method`) and `:762` (`pages_of`), and in `src/commands/admin_write.rs:596`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
+| Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:48`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
+| `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:770` (`tenant_method`) and `:798` (`pages_of`), and in `src/commands/admin_write.rs:586`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
 | CSOM enums and dates have typed readers | 8 | JSON read field by field. One function reads the dates (`src/surface/admin.rs:779`) | Drop |
-| `quick-xml` for CSOM | 10 | Not a dependency (`Cargo.toml`). One function escapes `& < > "` (`src/routes.rs:730`). Only `commands/admin_write.rs:585` refuses control characters; the three CSOM reads do not, and the one value in them that comes from an answer is checked in `src/surface/admin.rs:653` | Drop the dependency. Build before 1.0: refuse control characters inside `routes::xml` itself, so that no caller can forget |
+| `quick-xml` for CSOM | 10 | Not a dependency (`Cargo.toml`). One function escapes `& < > "` and refuses control characters, for every CSOM request (`src/routes.rs:753`) | Drop |
 | `poll.rs`, `model/valid.rs`, `model/requests.rs`, `tests/flows/` | 4.2 | None exists. The wait for a copy is in `src/commands/relocate.rs:703`; `tests/flows.rs` is one file | Drop |
 | `UnsupportedAppOnlyToken`: a 401 on REST with a token from a secret says "use a certificate" | 4.6 | No such kind in `ErrorKind` (`src/error.rs:276`). `auth login` has no secret to sign in with and explains ACS instead (R-02), so `spo` cannot hold such a token. Any 401 that a new token does not cure is `TokenRefused` | Drop |
-| `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:375`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
-| Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:439`, `:139`, `:525`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
+| `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:380`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
+| Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:444`, `:139`, `:534`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
 | The HRESULTs are confirmed in PR 1.6 | 4.6 | Eight are Observed in `docs/api-notes.md`. `-2130575306` (checked out) and `-2147024893` (path not found) are Community still (`src/error.rs:245`, `:251`) | Build later: check out a made-up file in the test tenant and record the answer |
-| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none of their own, unless the answer itself carries a count, which `spo` does not ask for (`src/http.rs:469`). Without one they say `complete: true` when the last page had no next link. `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
-| REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:278`) | Drop |
-| The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:996`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
-| A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:336`). Conditional Access is always listed: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`src/capability.rs:448`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop. ⚙ Branch `plain-messages` changes the words of the causes, not which there are |
+| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none of their own, unless the answer itself carries a count, which `spo` does not ask for (`src/http.rs:489`). Without one they say `complete: true` when the last page had no next link. Besides a read of rows in windows, `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
+| REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:279`) | Drop |
+| The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
+| A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
 | "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
 | `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. ⚙ Branch `find-people` may change what can be looked up |
-| R-23, R-25 and R-26 each have a named test | 9.2 | No test begins `r23_`, `r25_` or `r26_`. Tests of the same things exist under other names (9.2) | ⚙ Being added on branches `rule-tests-transfers` (R-23) and `rule-tests-encoding` (R-25, R-26) |
-| R-06 covers expiry during an upload and during waits; R-21 every write; R-22 a fault at every step | 9.2 | R-06 is tested for paging and refusals, R-21 for `folder create`, R-22 for three fragments of one upload to a free name: no test on `main` replaces a file and fails, so none proves that the original stays | ⚙ Being widened on branches `rule-tests-transfers` and `harness-strict` |
 | R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151 | Build before 1.0: add the observed mask to the test, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
-| Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:192`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
-| Property tests for OData literals, CSOM XML and `sanitize` | 10 | `proptest` is used in `src/path.rs:659` alone | ⚙ Being built on branch `rule-tests-encoding` |
+| Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
 | An "own files only" mode that needs no administrator (`Files.ReadWrite` alone) | 12.3, Q5 | The four access levels all ask for `Sites.*.All` and `Files.*.All` (`src/auth.rs:48`) | Build later, once somebody without a role has been seen to consent (Q5) |
-| `file download --recursive` | not promised | One file a command | ⚙ Being built on branch `folder-download`: add it to 3.5 when merged |
 
 ### 14.1 What the research did not look at, and the code does not handle
 

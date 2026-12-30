@@ -514,4 +514,4 @@ The text above is as it was written, before any code. The line numbers are those
   the copy is then `unverified`, exit 4 (`docs/SPEC.md` section 3.3).
 - **Lines 90 and 373, issue 6430, "build XML with a writer, never by formatting strings".** `spo` does
   format strings: it has five fixed CSOM bodies, one function that escapes every value put into them,
-  and no XML library. Only the writes refuse control characters (`docs/SPEC.md` sections 4.4 and 14).
+  and no XML library. That function refuses control characters (`docs/SPEC.md` sections 4.4 and 14).

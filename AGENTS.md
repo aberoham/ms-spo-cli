@@ -75,8 +75,13 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 
 ## Tests
 
-- `tests/regressions.rs` has a named test for most rules of `docs/SPEC.md` section 9.2; that table says
-  where each one is, and which three have none yet. Do not drop one without editing that table.
+- Each rule of `docs/SPEC.md` section 9.2 has a test named after it. Most are in `tests/regressions.rs`; that
+  table says where each one is. Do not drop one without editing that table.
+- `tests/encodings.rs` has R-07, R-25 and R-26: the addresses and XML for awkward text, written out by hand and
+  never made with the encoder under test, and errors inside an HTTP 200.
+- `tests/large_lists.rs` has `item list` on long lists, with `--jsonl`, and a filter past the list-view threshold.
+  `tests/folder_downloads.rs` has `file download --recursive`. `tests/messages.rs` has what is said when
+  something is not as the person thought.
 - `tests/rows.rs` has the commands that write rows, `tests/links.rs` those that write links, and
   `tests/groups.rs` those that change groups, and `tests/tenant_writes.rs` the `admin` commands that write, with R-30; `tests/version_trims.rs` and
   `tests/version_limits.rs` have those for old versions. `tests/access.rs` has the `access` commands that write, with R-28.

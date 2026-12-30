@@ -27,10 +27,10 @@ Do those only when the person names the site or the setting: show them the `--dr
 | Look at a site | `spo site get <site> --json` |
 | List files | `spo file list <target> [--recursive] --jsonl` |
 | Look at one file | `spo file get <target> --json`, `spo file versions <target> --json` |
-| Download | `spo file download <target> --out <path> --json` |
+| Download | `spo file download <target> --out <path> --json`. A folder or a library: `--out <directory> --recursive --jsonl`. Exit code 4 means that files were left out: the outcome in the last line says which and why |
 | See a site's lists, or a list's columns | `spo list list <site> --json`, `spo list fields <site> <list> --json` |
 | Look at one list, or one row by its id | `spo list get <site> <list> --json`, `spo item get <site> <list> <id> --json` |
-| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json` |
+| Read the rows of a list | `spo item list <site> <list> [--field …] [--filter …] --json`, or `--jsonl` for a long list. If the outcome has `complete: null` and a note that begins `read in windows of ID`, the rows were not counted: do not call them all |
 | See what was deleted from a site | `spo recycle-bin list <site> [--stage 1\|2] --json` |
 | See who administers a site | `spo site admins <site> --json` |
 | See a site's SharePoint groups, or who is in one | `spo group list <site> --json`, `spo group members <site> <group> --json` |

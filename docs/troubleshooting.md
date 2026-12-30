@@ -43,7 +43,7 @@ are signed by one Apple team under one identifier, and the answer "Always Allow"
 | `AccessLevelTooLow` | The sign-in is for a lower level. Nothing was sent | `spo auth login --access <level>` |
 | `TenantHostUnknown` | Graph did not name the SharePoint host | Sign in again with `--tenant-host` |
 | `LinkNeedsRedeeming` | The sharing link has to be accepted first, or it is gone | Use the file's own address. Opening the link in a browser accepts it, which can give you lasting access |
-| `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault, and `spo` does not try again. Filter on a column that has an index, or on `ID`; the message does not say which columns have one |
+| `ListViewThreshold` | The list is over 5,000 items and the request cannot use an index | Not a passing fault, and `spo` does not send the same request again. `item list --filter` then reads the list in windows of ID by itself. If SharePoint refuses those too, the message names the columns that the filter looks at: give one of them an index in the settings of the list, or filter on `ID` |
 | `FileLocked`, `CheckedOut` | Someone has the file open or checked out; `spo` does not say who. `FileLocked` can also mean that the whole site is locked | Wait, or ask them. Look at the site with `spo doctor --site <site>` |
 | `SiteLocked` | The site itself is locked, and may be archived | A SharePoint administrator can look with `spo admin site get <site>` |
 | `ClaimsChallenge` | Conditional Access wants a new sign-in | `spo auth login` |

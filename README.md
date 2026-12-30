@@ -21,8 +21,8 @@ registration, and can then do no more than you can. For scripts, it can also sig
 SharePoint answers "no" in many ways and rarely says why. A 404 may mean "hidden from you". A
 SharePoint administrator has no automatic access to a site's files. Graph cannot list every site, even for an
 administrator. Before writing `spo` we read 583 bug reports against the two best-known open-source
-clients, and turned what they had in common into [32 rules. All but three have a test named after
-them](docs/SPEC.md#92-rules-each-with-a-named-test), and that table says which.
+clients, and turned what they had in common into [32 rules, each with a test named after
+it](docs/SPEC.md#92-rules-each-with-a-named-test).
 
 So `spo`:
 
@@ -132,7 +132,7 @@ spo file delete '/sites/finance/Shared Documents/2027/final.pdf'    # to the rec
 ```
 
 A target can be a path or almost any address copied from a browser. `--json` gives
-`{"results": …, "count": …}`, `--plain` gives tab-separated text, and `file list --jsonl` streams.
+`{"results": …, "count": …}`, `--plain` gives tab-separated text, and `--jsonl` streams `file list`, `item list` and a folder download.
 
 | Exit code | Meaning |
 |---|---|
