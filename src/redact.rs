@@ -553,8 +553,11 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
                 // option but text run together with one.
                 // `$count` is kept only as a switch: any other value of it is
                 // somebody's text.
+                // `$orderby` is kept only as an order: names of columns, each
+                // with `asc` or `desc` if it has one.
                 let kept = KEPT_QUERY_KEYS.contains(&key.as_str())
-                    || (key == "$count" && matches!(item.as_str(), "true" | "false"));
+                    || (key == "$count" && matches!(item.as_str(), "true" | "false"))
+                    || (key == "$orderby" && is_order(&item));
                 if kept && !secret_key && !holds_secret(raw_item, &item) && !item.contains("://") {
                     (key, item)
                 } else if is_plain_key(&key) && !secret_key {
@@ -573,6 +576,24 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
         }
     }
     clean.to_string()
+}
+
+/// Whether the value of `$orderby` is an order and nothing else: columns
+/// that every list has, separated by commas, each followed by `asc` or
+/// `desc` or by nothing. Anything else under that key is somebody's text.
+fn is_order(value: &str) -> bool {
+    // Only columns that every list has: another name could be somebody's
+    // text in an address that a server sent.
+    const NAMES: [&str; 6] = ["ID", "Id", "Modified", "Created", "Title", "FileLeafRef"];
+    !value.is_empty()
+        && value.split(',').all(|term| {
+            let mut words = term.split(' ').filter(|word| !word.is_empty());
+            let name = words.next().is_some_and(|name| NAMES.contains(&name));
+            let direction = words
+                .next()
+                .is_none_or(|word| matches!(word, "asc" | "desc"));
+            name && direction && words.next().is_none()
+        })
 }
 
 /// Tenant text as a human view shows it: registered secrets removed, then
@@ -1099,6 +1120,59 @@ mod tests {
         assert_eq!(
             super::url(&parse(&format!("{base}?$count=true")), &redactor),
             format!("{base}?%24count=REDACTED")
+        );
+    }
+
+    /// `$orderby` names columns and a direction. Anything else under that
+    /// key is not an order.
+    #[test]
+    fn url_keeps_an_order_of_columns_and_nothing_else_under_its_name() {
+        let parse = |text: &str| ::url::Url::parse(text).unwrap();
+        let base = "https://contoso.sharepoint.com/sites/a/_api/web/lists(guid'00000000-0000-4000-8000-000000000001')/items";
+        let shown = base;
+        let redactor = Redactor::new();
+        for (value, kept) in [
+            ("ID%20desc", "ID+desc"),
+            ("ID desc", "ID+desc"),
+            ("ID+desc", "ID+desc"),
+            ("Modified", "Modified"),
+            ("Title asc,ID desc", "Title+asc%2CID+desc"),
+            ("Title, Created desc", "Title%2C+Created+desc"),
+            ("fields/Due_x0020_Date asc", "REDACTED"),
+            ("Secret0Token asc", "REDACTED"),
+            ("", "REDACTED"),
+            ("ID DESC", "REDACTED"),
+            ("ID desc desc", "REDACTED"),
+            ("ID down", "REDACTED"),
+            ("ID,", "REDACTED"),
+            (",ID", "REDACTED"),
+            ("desc%2C", "REDACTED"),
+            ("Title eq 'canary-order-0001'", "REDACTED"),
+            ("sam@contoso.example", "REDACTED"),
+            ("https://two.example/x", "REDACTED"),
+            ("a.b", "REDACTED"),
+            ("a%26b", "REDACTED"),
+            ("Titl%C3%A9", "REDACTED"),
+        ] {
+            assert_eq!(
+                super::url(
+                    &parse(&format!("{base}?$top=1&$orderby={value}")),
+                    &redactor
+                ),
+                format!("{shown}?%24top=1&%24orderby={kept}"),
+                "{value}"
+            );
+        }
+        // Without the `$`, it is somebody else's parameter.
+        assert_eq!(
+            super::url(&parse(&format!("{base}?orderby=ID")), &redactor),
+            format!("{shown}?orderby=REDACTED")
+        );
+        // A registered secret is never an order, whatever it is made of.
+        redactor.register("Modified");
+        assert_eq!(
+            super::url(&parse(&format!("{base}?$orderby=Modified desc")), &redactor),
+            format!("{shown}?%24orderby=REDACTED")
         );
     }
 

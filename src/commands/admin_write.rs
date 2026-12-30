@@ -1338,7 +1338,9 @@ impl Run<'_> {
             // Nothing is taken for "no group" that could not be read.
             let known = ["teamsConnected", "teamsChannelConnected", "isHubSite"];
             let told = text_of_id && known.iter().all(|name| !site[*name].is_null());
-            if !odd.is_empty() || !told {
+            // A default for sharing that could not be read says nothing about a group.
+            let odd = odd.iter().any(|name| !name.contains("Link"));
+            if odd || !told {
                 return refuse(
                     "SharePoint did not say clearly whether the site belongs to a group, a team or \
                      a hub",

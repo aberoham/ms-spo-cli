@@ -158,6 +158,17 @@ pub enum SpoError {
     #[error("{0}")]
     Ambiguous(String),
 
+    /// Nobody was found by the address that was typed for a person, before
+    /// anything was sent. The code is the one of SharePoint's own refusal of
+    /// a person whom it does not know, with status 0: no answer said it.
+    #[error("{0}")]
+    PersonNotFound(String),
+
+    /// Something was found by the address that was typed for a person, and
+    /// it is no person: a group, or what stands for many.
+    #[error("{0}")]
+    NotAPerson(String),
+
     /// Something in SharePoint has the name that a new thing should get.
     #[error("{0}")]
     AlreadyExists(String),
@@ -672,6 +683,8 @@ impl SpoError {
             Self::UnknownAnswer { .. } => ("CommandFailed", 0),
             Self::NotFound(_) => ("NotFound", 0),
             Self::Ambiguous(_) => ("Ambiguous", 0),
+            Self::PersonNotFound(_) => ("PersonNotFound", 0),
+            Self::NotAPerson(_) => ("NotAPerson", 0),
             Self::AlreadyExists(_) => ("AlreadyExists", 0),
             Self::WriteRefused => ("WriteRefused", 0),
             Self::InterruptedWrite => ("InterruptedWrite", 0),

@@ -251,6 +251,24 @@ async fn a_filter_that_the_threshold_refuses_is_read_in_windows_of_id() {
     }
 }
 
+/// `--verbose` shows the order that the newest row is asked for in: it holds
+/// the name of a column and a direction, and nothing of anybody's.
+#[tokio::test]
+async fn verbose_shows_the_order_of_a_request() {
+    let harness = refused(3).await;
+    harness
+        .json(TENANT, &target(&window("500", 1, 4)), page(&[3], None))
+        .await;
+    let args = [ROWS, &["--filter", FILTER, "--json", "--verbose"]].concat();
+    let run = harness.run(&args).await.expect(0);
+    let said = run.stderr();
+    assert!(
+        said.contains("/items?%24select=Id&%24orderby=ID+desc&%24top=1"),
+        "{said}"
+    );
+    assert!(!said.contains("orderby=REDACTED"), "{said}");
+}
+
 /// Without a filter there is nothing to put a window around, and the error
 /// is the answer.
 #[tokio::test]

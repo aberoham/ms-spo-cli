@@ -291,8 +291,7 @@ async fn create(
         format!(
             "Makes a link that lets {} {} the {what} {}",
             match wanted.scope {
-                Scope::Organization =>
-                    "anyone signed in to your organisation who has the link".to_owned(),
+                Scope::Organization => crate::model::link::ORGANISATION.to_owned(),
                 Scope::Anyone => "anyone who has the link, without signing in,".to_owned(),
                 Scope::People => format!("only {}, signed in,", wanted.people.join(", ")),
             },
@@ -802,23 +801,39 @@ async fn revoke(
         link.who(),
         link.may(),
         item.kind.as_str(),
-        // The address of an Office file has only its id.
-        there.path.as_str()
+        // The address that Graph gives an Office file has only its id, so
+        // this one is made from the path, as the other plans show theirs.
+        there.address(session)?
     )];
-    if !link.people.is_empty() {
-        effects.push(format!("It was made for {}", link.named().join(", ")));
+    // Graph can name one person twice, and the plan names each once.
+    let losers: Vec<Loser> = other_ways::people(&link.people);
+    if !losers.is_empty() {
+        let names: Vec<&str> = losers.iter().map(|loser| loser.name.as_str()).collect();
+        effects.push(format!("It was made for {}", names.join(", ")));
     }
     effects.push(
         "Whoever has access only through this link loses it. The link cannot be brought back"
             .to_owned(),
     );
-    let losers: Vec<Loser> = link.people.iter().map(Loser::of_a_link).collect();
-    effects.extend(who_keeps_access(env, session, &there, link_id, &losers).await);
+    effects.push(old_address("The link's address", item.kind.as_str()));
+    // For a person, what is said of several in the same words is said once.
+    // `--json` has one line for each. The digest is of the request.
+    let mut read = effects.clone();
+    match who_keeps_access(env, session, &there, link_id, &losers).await {
+        Ok(kept) => {
+            effects.extend(kept.iter().map(other_ways::Kept::line));
+            read.extend(other_ways::together(&kept));
+        }
+        Err(unread) => {
+            effects.push(unread.clone());
+            read.push(unread);
+        }
+    }
     if item.kind == ItemKind::Folder {
-        effects.push(
-            "Items below with permissions of their own can have the same link. It ends there too"
-                .to_owned(),
-        );
+        let below =
+            "Items below with permissions of their own can have the same link. It ends there too";
+        effects.push(below.to_owned());
+        read.push(below.to_owned());
     }
     let plan = WritePlan::new(
         session,
@@ -842,7 +857,8 @@ async fn revoke(
                     .to_owned(),
             ],
         },
-    )?;
+    )?
+    .read_as(read);
     let look = async |env: &mut Env| {
         let now = current(env, session, drive, id, link_id).await?;
         if now.to_json() != link.to_json() {
@@ -918,16 +934,42 @@ pub(super) struct Spot {
     path: ServerRelativePath,
 }
 
-/// What else lets the people of a link in at the item.
+impl Spot {
+    /// The address of the item, encoded, as a browser would show it. It is
+    /// only shown: no request is made from it.
+    fn address(&self, session: &Session) -> Result<String> {
+        let place = Place {
+            resource: self.web.resource,
+            path: self.path.clone(),
+        };
+        Ok(place.address(session.hosts()?))
+    }
+}
+
+/// What a plan says of the address of a link that goes. After a revoke the
+/// address said that the link had been removed, and offered no way to ask for
+/// access, also to somebody who could still open the file in another way; the
+/// file's own address still worked for those, and offered others to ask for
+/// access (Observed in a browser, on one tenant, for a link for the
+/// organisation).
+pub(super) fn old_address(address: &str, what: &str) -> String {
+    format!(
+        "{address} stops working for everybody, also for those who keep access in another way: \
+         send them the address of the {what} itself"
+    )
+}
+
+/// What else lets the people of a link in at the item: of each of them, or
+/// one sentence if that could not be read.
 async fn who_keeps_access(
     env: &mut Env,
     session: &Session,
     spot: &Spot,
     link_id: &str,
     losers: &[Loser],
-) -> Vec<String> {
+) -> std::result::Result<Vec<other_ways::Kept>, String> {
     if losers.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let transport = &session.transport;
     let read = rest::assignments(transport, &spot.web, spot.on, &spot.path, &mut env.stderr).await;
@@ -936,17 +978,17 @@ async fn who_keeps_access(
         .filter(|listing| listing.stopped.is_none())
         .and_then(|listing| listing.items.iter().map(access_write::whole).collect());
     let Some(mut given) = given else {
-        return vec![
+        return Err(
             "Whether they keep access in another way is not known: this sign-in could not read who \
              has access there"
                 .to_owned(),
-        ];
+        );
     };
     given.retain(|one| {
         let link = one.member.title.as_deref().and_then(LinkName::read);
         !link.is_some_and(|name| name.link.eq_ignore_ascii_case(link_id))
     });
-    other_ways::lines(env, session, &spot.web, &given, losers).await
+    Ok(other_ways::verdicts(env, session, &spot.web, &given, losers).await)
 }
 
 /// Stops unless the item has permissions of its own. Graph has said

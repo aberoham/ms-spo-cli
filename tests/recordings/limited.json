@@ -9009,7 +9009,7 @@
      },
      {
       "check": "your permissions",
-      "evidence": "manage permissions and the site",
+      "evidence": "manage permissions and the site. Not held: AddAndCustomizePages. Everything else that spo knows is held. A site that does not allow custom scripts takes this one from everybody",
       "section": "Site",
       "status": "have"
      },

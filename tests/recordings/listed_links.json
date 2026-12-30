@@ -3921,6 +3921,7 @@
      "digest": "55f0f07b00a8ae8e2e5f62f75d6178d0ffadd7651695c6460ab363f187656830",
      "effects": [
       "Revokes 3 links. Whoever has access only through one of them loses it. A revoked link cannot be brought back",
+      "The address of each of these links stops working for everybody, also for those who keep access in another way: send them the address of the item itself",
       "folder /Shared Documents/spo-live-listed: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000001a)",
       "file /Shared Documents/spo-live-listed/one.txt: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000001f)",
       "file /Shared Documents/spo-live-listed/two.txt: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000002c)"
@@ -4768,6 +4769,7 @@
      "digest": "55f0f07b00a8ae8e2e5f62f75d6178d0ffadd7651695c6460ab363f187656830",
      "effects": [
       "Revokes 3 links. Whoever has access only through one of them loses it. A revoked link cannot be brought back",
+      "The address of each of these links stops working for everybody, also for those who keep access in another way: send them the address of the item itself",
       "folder /Shared Documents/spo-live-listed: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000001a)",
       "file /Shared Documents/spo-live-listed/one.txt: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000001f)",
       "file /Shared Documents/spo-live-listed/two.txt: lets anyone with the link read it (link 00000000-0000-4000-8000-00000000002c)"

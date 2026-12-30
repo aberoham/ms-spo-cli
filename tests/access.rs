@@ -2477,6 +2477,21 @@ async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
             vec!["search for people knows nobody by it"],
             vec![SEARCH],
         ),
+        // A group, as the search called the address of a mail-enabled
+        // security group (Observed, as a person, on one tenant).
+        (
+            PAT_MAIL,
+            Some(text(
+                json!({"Key": "c:0t.c|tenant|00000000-0000-4000-8000-000000000004",
+                "DisplayText": "All Staff", "IsResolved": true, "EntityType": "FormsRole",
+                "EntityData": {"Email": PAT_MAIL}, "MultipleMatches": []}),
+            )),
+            vec![
+                "is not a user but a security group. Give that login name if you mean it",
+                "\"All Staff\" (c:0t.c|tenant|00000000-0000-4000-8000-000000000004)",
+            ],
+            vec![SEARCH],
+        ),
         // An answer in a form that is not known is not "nobody".
         (
             PAT_MAIL,
@@ -2516,9 +2531,19 @@ async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
         let rest = ["--person", who, "--role", "Read"];
         let error = harness.run(&args("grant", &rest)).await.expect(1).json();
         let message = error["error"]["message"].as_str().unwrap();
-        for part in says {
+        for part in &says {
             assert!(message.contains(part), "{part}: {message}");
         }
+        // "Nobody" and "no person" each have a code that a script can read.
+        let code = if says.contains(&"search for people knows nobody by it") {
+            "PersonNotFound"
+        } else if says[0].contains("is not a user but") {
+            "NotAPerson"
+        } else {
+            "CommandFailed"
+        };
+        assert_eq!(error["error"]["code"], code, "{message}");
+        assert_eq!(error["error"]["status"], 0, "{message}");
         assert_eq!(posts(&harness).await, sent);
     }
     // The search says "user", and the site says that the login name is a group's.
@@ -2539,9 +2564,10 @@ async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
     let error = harness.run(&args("grant", &rest)).await.expect(1).json();
     let message = error["error"]["message"].as_str().unwrap();
     assert!(
-        message.contains("is not a user but: security group"),
+        message.contains("is not a user but a security group"),
         "{message}"
     );
+    assert_eq!(error["error"]["code"], "NotAPerson");
     assert_eq!(posts(&harness).await, [SEARCH]);
 }
 

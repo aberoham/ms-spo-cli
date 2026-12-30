@@ -117,6 +117,12 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   role on the site after that had no such role in the library. Revoking the link left it so (Observed). `spo access
   broken <site>` shows such a library. `spo access restore-inheritance <library>` makes it follow the site
   again. A link for anyone still opened its file after that (Observed). Links of the other kinds were not tried.
+- After a revoke the old address of the link stops working for everybody, also for those who keep access in another
+  way, and the plans of `link revoke` and `link revoke-listed` say so: send those people the address of the file itself.
+  Observed in a browser, on one tenant, for a link for the organisation on a made-up file: the link's address said
+  that the link had been removed and offered no way to ask for access, also to somebody who could still open the file
+  in another way. The plain address of the file still worked for those who kept access, and offered "request access"
+  to others. Other kinds of link were not looked at.
 - `link revoke` is final. It refuses an item without permissions of its own, because its links then belong to
   a folder above. On a folder, the same link can be on items below that have permissions of their own. It ends there too (Observed).
 - `link revoke`, and `access revoke` for a person, say in the plan who still gets in without what goes: through a role of their own, a SharePoint group,
@@ -124,6 +130,10 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   spo can see" is not a promise. SharePoint does not show who is in a security group or a Microsoft 365 group, and whether guests count as "everyone"
   is up to the tenant (Docs: its setting `ShowEveryoneClaim`, which these commands do not read), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
   administrator of the site. `link revoke-listed` counts on how many of its links each person is named, but not who keeps access.
+  Graph can name one person of a link twice, with a login name and without (Observed for guests, as a person, on one
+  tenant). The plan of `link revoke` names each person once: two entries are one person when they have the same id in the
+  directory, or else the same address, and nothing that both have differs. Two with one address and two ids stay two. For a
+  person, what holds for several is said once, with their names below it; `--json` keeps a line for each. The digest is of the request, and does not change with who is on the link.
 - `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
   each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and
   the plan says so. One that cannot be revoked where the file names it stops the whole list before anything is sent. `spo`

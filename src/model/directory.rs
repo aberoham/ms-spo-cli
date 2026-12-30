@@ -62,6 +62,12 @@ impl Claim {
         (whole && !parsed.is_nil()).then_some(Self { id: parsed, part })
     }
 
+    /// Whether a login name is that of a security group, by its form
+    /// (Community): `read` takes it, and it is not a Microsoft 365 group's.
+    pub fn is_security(login: &str) -> bool {
+        Self::read(login).is_some() && login.trim().to_lowercase().starts_with(SECURITY)
+    }
+
     pub fn of(member: &Member) -> Option<Self> {
         // A SharePoint group or a person never is one, whatever it is called.
         if matches!(member.principal_type, Some(1 | 8)) {

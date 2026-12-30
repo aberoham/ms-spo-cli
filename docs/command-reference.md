@@ -921,7 +921,7 @@ Needs:
 
 ## `spo link revoke`
 
-Revoke one sharing link of a file or folder. Whoever has access only through that link loses it. A revoked link cannot be brought back. A link on a folder is revoked on that folder.
+Revoke one sharing link of a file or folder. Whoever has access only through that link loses it. A revoked link cannot be brought back, and its address stops working for everybody, also for those who keep access in another way: send them the address of the file itself. A link on a folder is revoked on that folder.
 
 | Option | |
 |---|---|

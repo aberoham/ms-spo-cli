@@ -60,6 +60,60 @@ impl Reader<'_> {
     }
 }
 
+/// The numbers of a site's defaults for sharing, as SharePoint names them,
+/// with the name of each in `--json`.
+pub const SHARING_NUMBERS: &[(&str, &str)] = &[
+    ("DefaultSharingLinkType", "defaultSharingLinkType"),
+    ("DefaultLinkPermission", "defaultLinkPermission"),
+    ("DefaultShareLinkScope", "defaultShareLinkScope"),
+    ("DefaultShareLinkRole", "defaultShareLinkRole"),
+    ("DefaultMainLinkScope", "defaultMainLinkScope"),
+    (
+        "DisableCompanyWideSharingLinks",
+        "disableCompanyWideSharingLinks",
+    ),
+];
+
+/// What a number of `DefaultSharingLinkType` or `DefaultLinkPermission`
+/// stands for. The names are those of the enumerations `SharingLinkType` and
+/// `SharingPermissionType`, which Microsoft's page on `Set-SPOSite` gives with
+/// what each means (Docs). That page gives no numbers: that they count from
+/// zero in this order is how cli-microsoft365 reads them (Community). For
+/// the other numbers the same page names values and no numbers, and nothing
+/// else gave any, so they have no name here.
+pub fn sharing_name(key: &str, number: i64) -> Option<&'static str> {
+    Some(match (key, number) {
+        ("defaultSharingLinkType" | "defaultLinkPermission", 0) => {
+            "None: the default of the organisation"
+        }
+        ("defaultSharingLinkType", 1) => "Direct: specific people",
+        ("defaultSharingLinkType", 2) => "Internal: the organisation",
+        ("defaultSharingLinkType", 3) => "AnonymousAccess: anyone with the link",
+        ("defaultLinkPermission", 1) => "View",
+        ("defaultLinkPermission", 2) => "Edit",
+        _ => return None,
+    })
+}
+
+/// The defaults for sharing that the answer about a site carries, each as it
+/// came: `null` for one that it does not carry. `names` has a name for each
+/// number that `sharing_name` knows.
+fn sharing_defaults(read: &mut Reader) -> Value {
+    let mut shown = serde_json::Map::new();
+    let mut names = serde_json::Map::new();
+    for (property, key) in SHARING_NUMBERS {
+        let number = read.number(property);
+        if let Some(name) = number.and_then(|number| sharing_name(key, number)) {
+            names.insert((*key).to_owned(), name.into());
+        }
+        shown.insert((*key).to_owned(), number.into());
+    }
+    let existing = read.flag("DefaultLinkToExistingAccess");
+    shown.insert("defaultLinkToExistingAccess".to_owned(), existing.into());
+    shown.insert("names".to_owned(), names.into());
+    shown.into()
+}
+
 /// A site, and the properties that could not be read.
 pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
     let mut read = Reader {
@@ -87,6 +141,7 @@ pub fn site_json(site: &Value) -> (Value, Vec<&'static str>) {
             "expireAfterDays": read.number("ExpireVersionsAfterDays"),
         },
         "sharing": read.sharing(),
+        "sharingDefaults": sharing_defaults(&mut read),
         "lockState": read.text("LockState"),
         "lockIssue": read.text("LockIssue"),
         "archiveStatus": read.text("ArchiveStatus"),
@@ -259,6 +314,45 @@ mod tests {
         assert_eq!(shown["storageUsedMegabytes"], 12);
         assert_eq!(shown["lockState"], Value::Null);
         assert_eq!(odd, ["SharingCapability", "RestrictedAccessControl"]);
+    }
+
+    /// Each default for sharing is shown as it came, with a name only where
+    /// one is known, and one that did not come is `null`.
+    #[test]
+    fn the_defaults_for_sharing_are_shown_as_they_came() {
+        let (shown, odd) = site_json(&json!({
+            "DefaultSharingLinkType": 2,
+            "DefaultLinkPermission": 1,
+            "DefaultLinkToExistingAccess": false,
+            "DefaultShareLinkScope": -1,
+            "DefaultMainLinkScope": 1,
+            "DisableCompanyWideSharingLinks": 2,
+        }));
+        assert!(odd.is_empty(), "{odd:?}");
+        assert_eq!(
+            shown["sharingDefaults"],
+            json!({
+                "defaultSharingLinkType": 2,
+                "defaultLinkPermission": 1,
+                "defaultLinkToExistingAccess": false,
+                "defaultShareLinkScope": -1,
+                "defaultShareLinkRole": null,
+                "defaultMainLinkScope": 1,
+                "disableCompanyWideSharingLinks": 2,
+                "names": {
+                    "defaultSharingLinkType": "Internal: the organisation",
+                    "defaultLinkPermission": "View",
+                },
+            })
+        );
+        // A number that no name is known for has none, and is still shown.
+        let (shown, odd) = site_json(&json!({"DefaultSharingLinkType": 7}));
+        assert_eq!(shown["sharingDefaults"]["defaultSharingLinkType"], 7);
+        assert_eq!(shown["sharingDefaults"]["names"], json!({}));
+        assert!(odd.is_empty());
+        // What is no number is not passed off as none.
+        let (_, odd) = site_json(&json!({"DefaultLinkPermission": "View"}));
+        assert_eq!(odd, ["DefaultLinkPermission"]);
     }
 
     #[test]

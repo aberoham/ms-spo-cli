@@ -320,6 +320,69 @@ async fn doctor_knows_what_access_show_needs() {
     }
 }
 
+/// Somebody with nearly everything is told what they lack on the site, as
+/// `access mine` tells them. With more than five lacking, or none, there is
+/// no such line.
+#[tokio::test]
+async fn doctor_names_the_few_permissions_that_are_not_held_on_the_site() {
+    let all = "2147483647";
+    for (high, low, expected) in [
+        (all, "4294967295", None),
+        ("176", "138612833", None),
+        (
+            all,
+            "4294705151",
+            Some(
+                "AddAndCustomizePages. Everything else that spo knows is held. A site that does \
+                 not allow custom scripts takes this one from everybody",
+            ),
+        ),
+        // Without kinds 19, 26 and 31.
+        (
+            all,
+            "3187408895",
+            Some("AddAndCustomizePages, ManagePermissions, ManageWeb"),
+        ),
+        // Without kinds 19, 20, 21, 24, 25 and 26: six are too many to list.
+        (all, "4234412031", None),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_hosts(&harness).await;
+        mount_site(&harness, false, high, low).await;
+        let args = ["doctor", "--site", SITE];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let value = run.expect(0).json();
+        // It is part of "your permissions", which is no fault, and no check
+        // of its own: nearly every owner lacks the one for custom pages.
+        let (status, evidence) = check(&value, "Site", "your permissions");
+        assert_eq!(status, "have", "{low}");
+        assert_eq!(
+            evidence.contains("Not held"),
+            expected.is_some(),
+            "{evidence}"
+        );
+        if let Some(text) = expected {
+            assert!(
+                evidence.ends_with(&format!(". Not held: {text}")),
+                "{evidence}"
+            );
+        }
+        let checks = value["results"]["checks"].as_array().unwrap();
+        assert!(!checks.iter().any(|check| check["status"] == "missing"
+            && check["evidence"]
+                .to_string()
+                .contains("AddAndCustomizePages")));
+        // The same words as 'spo access mine' has in its JSON.
+        if let Some(text) = expected {
+            let missing = &value["results"]["siteFacts"]["permissions"]["missing"];
+            let first = missing[0].as_str().unwrap();
+            assert!(text.starts_with(first), "{missing}");
+            let table = harness.run(&args).await.expect(0);
+            assert!(table.stdout().contains(text), "{}", table.stdout());
+        }
+    }
+}
+
 #[tokio::test]
 async fn doctor_as_a_reader_a_site_admin_and_a_stranger() {
     for (admin, high, low, summary) in [
@@ -2536,10 +2599,16 @@ async fn a_hidden_group_named_like_everyone_is_not_merged_with_the_claim() {
     }
 }
 
-/// One person who has access three ways is one entry, a hidden group is a
-/// reason, and Limited Access is counted and not shown.
-#[tokio::test]
-async fn who_can_reach_a_file_and_how() {
+/// Somebody or something that was given one role.
+fn assigned(id: u32, title: &str, login: &str, kind: u32, role: &str, role_kind: u32) -> Value {
+    json!({"PrincipalId": id,
+           "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+           "RoleDefinitionBindings": [{"Id": 1, "Name": role, "RoleTypeKind": role_kind}]})
+}
+
+/// A file with ten entries of who was given what, and `more` after them:
+/// the address of the file, with everything mounted that `access show` reads.
+async fn a_file_that_many_can_reach(more: &[Value]) -> (Harness, String) {
     let file = format!("{SITE}/Docs/f.txt");
     let at = "GetFileByServerRelativePath(decodedUrl='%2Fsites%2Ffinance%2FDocs%2Ff.txt')\
               /ListItemAllFields";
@@ -2549,11 +2618,7 @@ async fn who_can_reach_a_file_and_how() {
                   RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind\
                   &$expand=Member,RoleDefinitionBindings";
     let sam = "i:0#.f|membership|sam@contoso.example";
-    let given = |id: u32, title: &str, login: &str, kind: u32, role: &str, role_kind: u32| {
-        json!({"PrincipalId": id,
-               "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
-               "RoleDefinitionBindings": [{"Id": 1, "Name": role, "RoleTypeKind": role_kind}]})
-    };
+    let given = assigned;
     let users = "users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin";
     let person = json!({"Id": 11, "Title": "Sam Rivera", "Email": "sam@contoso.example",
                         "LoginName": sam, "PrincipalType": 1, "IsSiteAdmin": true});
@@ -2575,7 +2640,7 @@ async fn who_can_reach_a_file_and_how() {
     )
     .await;
     let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
-    let assignments = json!({"value": [
+    let mut assignments = json!({"value": [
         given(11, "Sam Rivera", sam, 1, "Read", 2),
         given(5, "Finance Owners", "Finance Owners", 8, "Full Control", 5),
         given(6, "SharingLinks.x.OrganizationEdit.y", "SharingLinks.x", 8, "Edit", 6),
@@ -2587,6 +2652,10 @@ async fn who_can_reach_a_file_and_how() {
         given(13, "All Users (windows)", "c:0!.s|windows", 4, "Read", 2),
         given(14, "All Users (membership)", "c:0!.s|forms:membership", 4, "Read", 2),
     ]});
+    assignments["value"]
+        .as_array_mut()
+        .unwrap()
+        .extend(more.iter().cloned());
     mount(format!("{base}/{at}/RoleAssignments?{select}"), assignments).await;
     mount(
         format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
@@ -2625,7 +2694,14 @@ async fn who_can_reach_a_file_and_how() {
         json!({"IsSiteAdmin": true}),
     )
     .await;
+    (harness, file)
+}
 
+/// One person who has access three ways is one entry, a hidden group is a
+/// reason, and Limited Access is counted and not shown.
+#[tokio::test]
+async fn who_can_reach_a_file_and_how() {
+    let (harness, file) = a_file_that_many_can_reach(&[]).await;
     let run = harness.run(&["access", "show", &file, "--json"]).await;
     let answer = run.expect(4).json();
     let results = &answer["results"];
@@ -2651,7 +2727,7 @@ async fn who_can_reach_a_file_and_how() {
         types,
         [
             "user",
-            "link for the organization",
+            "link for the organisation",
             "SharePoint group",
             "everyone except guests",
             "everyone",
@@ -2724,6 +2800,68 @@ async fn who_can_reach_a_file_and_how() {
         assert!(text.contains(line), "{line}\n{text}");
     }
     assert!(!text.contains("guests included"), "{text}");
+}
+
+/// Somebody who gets in through a group of the directory is not named: with
+/// `--include-limited` only their Limited Access shows, and that was read as
+/// "no access". Where such a row and such a group are both shown, the note
+/// says that the one can come from the other, and does not say that it does.
+#[tokio::test]
+async fn limited_access_beside_a_directory_group_gets_a_hint_and_no_claim() {
+    const HINT: &str = "Somebody who is shown with only Limited Access here may have access \
+                        through such a group";
+    let kim = assigned(
+        21,
+        "Kim Akers",
+        "i:0#.f|membership|kim@contoso.example",
+        1,
+        "Limited Access",
+        1,
+    );
+    let staff = assigned(
+        22,
+        "All Staff",
+        "c:0t.c|tenant|00000000-0000-4000-8000-000000000004",
+        4,
+        "Read",
+        2,
+    );
+    for (more, limited, hinted) in [
+        (vec![kim.clone(), staff.clone()], true, true),
+        // The row is not shown, so nothing can be misread.
+        (vec![kim.clone(), staff.clone()], false, false),
+        // No group of the directory that somebody could be in.
+        (vec![kim.clone()], true, false),
+        // Nobody with only Limited Access.
+        (vec![staff.clone()], true, false),
+    ] {
+        let (harness, file) = a_file_that_many_can_reach(&more).await;
+        if limited {
+            // The group "Visitors" has only Limited Access, and is read then.
+            let users = "users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin";
+            let target = format!("{SITE}/_api/web/sitegroups(9)/{users}");
+            harness.json(TENANT, &target, json!({"value": []})).await;
+        }
+        let mut args = vec!["access", "show", file.as_str()];
+        if limited {
+            args.push("--include-limited");
+        }
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let answer = run.expect(4).json();
+        let note = answer["outcome"]["note"].as_str().unwrap();
+        assert_eq!(note.contains(HINT), hinted, "{note}");
+        let text = harness.run(&args).await.expect(4);
+        let said = format!("{}{}", text.stdout(), text.stderr());
+        assert_eq!(said.contains(HINT), hinted, "{said}");
+        if hinted {
+            assert!(note.contains("'spo access people <site>'"), "{note}");
+            assert!(note.contains("Limited Access alone says neither"), "{note}");
+            // Kim is shown as before: nothing is claimed in their row.
+            let rows = answer["results"]["principals"].as_array().unwrap();
+            let kim = rows.iter().find(|row| row["title"] == "Kim Akers").unwrap();
+            assert_eq!(kim["roles"], json!(["Limited Access"]), "{kim}");
+        }
+    }
 }
 
 /// Who was given what, who is in a group and who administers the site are
@@ -3175,6 +3313,9 @@ async fn mount_admin_site(harness: &Harness, answered: &str) {
         "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
         "StorageUsage": 12, "StorageMaximumLevel": "1024", "SharingCapability": 1,
         "LockState": "ReadOnly", "GroupId": "00000000-0000-0000-0000-000000000000",
+        "DefaultSharingLinkType": 2, "DefaultLinkPermission": 0,
+        "DefaultLinkToExistingAccess": false, "DefaultShareLinkScope": -1,
+        "DefaultMainLinkScope": 1, "DisableCompanyWideSharingLinks": 2,
         "Something new": {"from": "Microsoft"},
     });
     let body = json!({"url": format!("https://{TENANT}{SITE}"), "includeDetail": true});
@@ -3198,8 +3339,39 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
     assert_eq!(site["sharing"], "new and existing guests");
     assert_eq!(site["lockState"], "ReadOnly");
     assert_eq!(site["groupId"], Value::Null);
+    // The defaults for sharing, as far as the answer carries them: a name
+    // where one is known, and otherwise the number.
+    let defaults = &site["sharingDefaults"];
+    assert_eq!(defaults["defaultSharingLinkType"], 2);
+    assert_eq!(defaults["defaultMainLinkScope"], 1);
+    assert_eq!(defaults["defaultShareLinkRole"], Value::Null);
+    assert_eq!(
+        defaults["names"],
+        json!({"defaultSharingLinkType": "Internal: the organisation",
+               "defaultLinkPermission": "None: the default of the organisation"})
+    );
     let text = harness.run(&args[..4]).await.expect(0);
     assert!(text.stdout().contains("12 MB"), "{}", text.stdout());
+    let lines: Vec<String> = text
+        .stdout()
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    for line in [
+        "Default link type: 2, Internal: the organisation",
+        "Default link permission: 0, None: the default of the organisation",
+        "Default link to existing access: no",
+        "Default share link scope: -1 (number as SharePoint sent it)",
+        "Default main link scope: 1 (number as SharePoint sent it)",
+        "Organisation links disabled: 2 (number as SharePoint sent it)",
+    ] {
+        assert!(
+            lines.iter().any(|shown| shown == line),
+            "{line}\n{lines:#?}"
+        );
+    }
+    // The answer did not carry this one, so no line is made up for it.
+    assert!(!text.stdout().contains("Default share link role"));
     let args = ["admin", "site", "get", SITE, "--json", "--wrap-untrusted"];
     let wrapped = harness.run(&args).await.expect(0).json()["results"].clone();
     assert!(wrapped["ownerLoginName"].to_string().contains("UNTRUSTED"));

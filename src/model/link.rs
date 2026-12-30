@@ -4,6 +4,10 @@ use serde_json::{json, Value};
 
 use super::wire::text;
 
+/// Who can use a link for the organisation, in the one wording that every
+/// plan and table has for it. `audience` in `--json` keeps a short value.
+pub const ORGANISATION: &str = "anyone signed in to your organisation who has the link";
+
 /// Somebody whom a link was made for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Person {
@@ -139,7 +143,7 @@ impl Link {
     pub fn who(&self) -> String {
         match self.scope.as_deref() {
             Some("anonymous") => "anyone with the link".to_owned(),
-            Some("organization") => "anyone in the organization".to_owned(),
+            Some("organization") => ORGANISATION.to_owned(),
             Some("existingAccess") => "people who already have access".to_owned(),
             Some("users") if self.people.is_empty() => {
                 "specific people, not named by Microsoft Graph".to_owned()

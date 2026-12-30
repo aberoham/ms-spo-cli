@@ -102,7 +102,9 @@ where
 .Cm unknown
 means the check could not run and never means no.
 .Fl Fl site
-also inspects one site, and
+also inspects one site, and names with the account's permissions those that it lacks there when they are five or fewer, as
+.Cm access mine
+does, and
 .Fl Fl for
 checks the declared needs of one command.
 Without either, the commands whose answer depends on the site share one line of the table;
@@ -314,6 +316,9 @@ or for an application
 or full control of the selected site, and the right to see permissions, which owners of the site have.
 .Fl Fl include\-limited
 shows Limited Access entries, which are hidden by default.
+Somebody shown with only Limited Access may still have access through a security group or Microsoft 365 group that is listed; the note says so when both are shown, and
+.Cm access people
+shows who is inside.
 .It Cm access mine Ar target
 Show the signed-in account's effective permissions on a site, library, folder, file or list; tenant policies can still refuse what a permission allows.
 .It Cm access outside Ar site Oo Fl Fl include\-organization Oc
@@ -427,6 +432,7 @@ and what is kept only for a retention policy or a hold.
 Show administrative properties of
 .Ar site ,
 including quota, sharing settings, lock state, sensitivity label and owner.
+The site's defaults for sharing links are shown as far as SharePoint's answer carries them: by name where the number has a known one, and otherwise as the number that SharePoint sent.
 .It Cm admin site admins Ar site
 List the site administrators of
 .Ar site
@@ -535,7 +541,11 @@ Revoke a sharing link, by the id that
 .Cm link list
 .Fl Fl json
 shows, through Microsoft Graph; a revoked link cannot be restored.
+The address of a revoked link stops working for everybody, also for those who keep access in another way, so send them the address of the file itself.
 The plan says who keeps access in another way, as far as that can be seen; it looks inside groups of the directory when the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph.
+It names each person once, and says once what holds for several of them;
+.Fl Fl json
+has a line for each.
 .It Cm link revoke\-listed Ar file
 Revoke the sharing links that a JSON file names, such as the output of
 .Cm access outside
@@ -1169,6 +1179,17 @@ SharePoint returns 404 both when an object does not exist and when the signed-in
 never probes a site before reading a file inside it.
 .It Li PersonNotFound No (HTTP 404)
 Nobody has the sign-in address or login name in the request.
+With status 0 it comes from
+.Cm group member add
+or
+.Cm access grant Fl Fl person
+before anything was sent: neither the site nor SharePoint's search for people knew anybody by the address.
+.It Li NotAPerson
+The address given for a person stands for something else, such as a security group or a Microsoft 365 group.
+Nothing was sent.
+The message says what it is and shows the login name to give if the group is meant;
+.Fl Fl verbose
+shows what SharePoint's search called it.
 .It Li AccessDenied No (HTTP 403)
 Lists the identity, host, correlation identifier and only the causes matching the evidence: missing consent on that host, no permission on the site, a
 .Li Sites.Selected

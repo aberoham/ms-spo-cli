@@ -368,7 +368,7 @@ fn link_audience(title: &str) -> &'static str {
     if kind.starts_with("Anonymous") {
         "link for anyone"
     } else if matches!(kind, "OrganizationView" | "OrganizationEdit") {
-        "link for the organization"
+        "link for the organisation"
     } else if matches!(kind, "Flexible" | "Direct" | "DirectView" | "DirectEdit") {
         "link for specific people"
     } else {
@@ -410,6 +410,16 @@ pub enum Audience {
 }
 
 impl Audience {
+    /// For a person: the short value, but for a link for the organisation
+    /// the sentence that the plans have for it.
+    pub fn shown(self) -> &'static str {
+        match self {
+            Self::Organization => crate::model::link::ORGANISATION,
+            other => other.as_str(),
+        }
+    }
+
+    /// The short value that `--json` has, for a script to match on.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Guest => "guest",
@@ -422,7 +432,7 @@ impl Audience {
             }
             Self::Everyone(_) => "everyone; guests if the tenant says so",
             Self::EveryoneExceptGuests => "everyone except guests",
-            Self::Organization => "the organization, with the link",
+            Self::Organization => "the organisation, with the link",
             Self::UnknownLink => "a link, for whom is not known",
         }
     }
@@ -460,7 +470,7 @@ pub fn stands_for_a_link(member: &Member) -> bool {
 pub fn audience(member: &Member) -> Option<Audience> {
     match kind(member) {
         "link for anyone" => return Some(Audience::Anyone),
-        "link for the organization" => return Some(Audience::Organization),
+        "link for the organisation" => return Some(Audience::Organization),
         "link, audience unknown" => return Some(Audience::UnknownLink),
         _ => {}
     }
@@ -783,7 +793,7 @@ mod tests {
     fn a_links_group_says_who_can_use_it() {
         for (kind, wanted) in [
             ("AnonymousView", "link for anyone"),
-            ("OrganizationEdit", "link for the organization"),
+            ("OrganizationEdit", "link for the organisation"),
             ("Flexible", "link for specific people"),
             ("New", "link, audience unknown"),
         ] {

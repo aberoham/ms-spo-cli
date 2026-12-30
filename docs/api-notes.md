@@ -31,11 +31,11 @@ labels are those of [the specification](SPEC.md).
 | One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. 404 once it is revoked (Observed) |
 | Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs, and Observed for `organization`: 201, or 200 with an equal link that exists, which has the same id |
 | Make a link for named people | The same request, with `scope` `users` and `recipients`, a list of `email` | Docs name `recipients` for the beta only. `cli-microsoft365` sends it to v1.0 (Community). Heeded there, for one person on one file (Observed, Q25). The documented way takes a second write, `POST /shares/{id}/permission/grant` |
-| Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound` |
+| Revoke a link | Graph `DELETE /drives/{id}/items/{id}/permissions/{id}` | Docs, and Observed: 204. The link then gets 404 `itemNotFound`. In a browser (Observed, one tenant, a link for the organisation on a made-up file): the link's address then says that the link has been removed and offers no way to ask for access, also to somebody who can still open the file in another way; the plain address of the file still works for those who keep access, and offers "request access" to others |
 | Children, versions, content | Graph `GET /drives/{id}/items/{id}/…` | Observed |
 | Tenant settings | Graph `GET /admin/sharepoint/settings` | Docs |
 | The tenant settings that the administration has, for a tenant administrator | REST `GET {admin}/_api/SPO.Tenant` | Observed: 200 |
-| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200 |
+| One site, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSitePropertiesByUrl` | Observed: 200. The answer also carries the site's defaults for sharing: `DefaultSharingLinkType`, `DefaultLinkPermission`, `DefaultLinkToExistingAccess`, `DefaultShareLinkScope`, `DefaultShareLinkRole`, `DefaultMainLinkScope` and `DisableCompanyWideSharingLinks` (Observed, in every recorded answer of `admin site get` and at work). `admin site get` shows those that came, without another request. The names of the values of the first two are Docs (Microsoft's page on `Set-SPOSite`: `None`, `Direct`, `Internal`, `AnonymousAccess`, and `None`, `View`, `Edit`); that they are numbered 0 to 3 and 0 to 2 in that order is Community (cli-microsoft365 reads them so), and Microsoft's page of the enumeration itself was not found. For the other four the same page names values (`Anyone`, `Organization`, `SpecificPeople`, `Uninitialized`; `None`, `View`, `Edit`, `Review`, `RestrictedView`; `OnlyPeopleAdded`, `Organization`, `Anyone`; `Disabled`, `NotDisabled`, `Unknown`) and no numbers, so `spo` prints the number as SharePoint sent it. Observed with meaning unknown: `DefaultMainLinkScope` 1 and `DisableCompanyWideSharingLinks` 2 on more than one site at work, and the same two beside `DefaultShareLinkScope` -1 on sites of the test tenant, where other sites had 0 for all three |
 | Its administrators, for a tenant administrator | REST `POST {admin}/_api/SPO.Tenant/GetSiteAdministrators` | Observed: 200 |
 | The sites, and the deleted sites, for a tenant administrator | CSOM `POST {admin}/_vti_bin/client.svc/ProcessQuery`, for `GetSitePropertiesFromSharePointByFilters` and `GetDeletedSitePropertiesFromSharePoint` | Observed: 200 |
 | When the sites were last used | REST `POST {admin}/_api/SPO.Tenant/RenderAdminListData`, and `…/GetSPListItemCount` for how many it has | Observed: 200 |
@@ -557,10 +557,24 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   and by `access grant`, in dry runs, and each plan said that it is a guest (Observed). An
   older guest there has the login name `…|urn%3aspo%3aguest#` and then their own address; that form counts as a
   login name that holds the address, and as a guest's, too.
-- Not yet seen: a hit of the search for a member with a person's token, a person without rights on the site, an app for selected
-  sites that asks the search, and how a group looks in the search.
+- At work, by `spo` 0.1.0-rc.22 as a person (Observed, one tenant, one sign-in):
+  - Members whom the site did not know, each named by the address that they sign in with, typed in capital
+    letters, were each found by the search. So a hit of the search for a member with a person's token has been
+    seen.
+  - The address of a mail-enabled security group: the search resolved it and gave `EntityType` `FormsRole`, with
+    no `PrincipalType` in `EntityData`. 0.1.0-rc.22 refused it as "not a user but: FormsRole", which is right
+    and read badly. What the login name (`Key`) was in that answer was not noted.
+- Not yet seen: a person without rights on the site, an app for selected sites that asks the search, and how a
+  security group without mail, a Microsoft 365 group and a SharePoint group look in the search. The words
+  `SecGroup`, `SPGroup`, `SecurityGroup`, `SharePointGroup` and `DistributionList` for them are Community.
 
 What `spo` makes of it:
+
+- What the search calls something else than a user is said in plain words: "a security group" or "a Microsoft 365
+  group" when the login name has the form of one (Community, as for `access people`) or the search uses its word for
+  one (Community); for `FormsRole` alone "a group or role, which SharePoint's search calls FormsRole"; any other
+  word as it came. `--verbose` has the place and the word as they came, such as `EntityType FormsRole`. The error
+  code is `NotAPerson`. When nobody was found it is `PersonNotFound`, with status 0, because no answer said so.
 
 - Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
   address as their email is then not looked for.

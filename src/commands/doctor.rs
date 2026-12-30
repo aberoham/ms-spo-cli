@@ -609,7 +609,17 @@ async fn site(
                 (Err(error), _) => error.to_string(),
             },
         ));
-        let permissions = text(&details, &["permissions", "summary"]);
+        // With what is not held, as 'spo access mine' says it: only for
+        // somebody with nearly everything, whom the summary alone would tell
+        // too much. It is no check of its own: nearly every owner lacks one
+        // permission that the site takes from everybody, and that is no fault.
+        let mask = seen.web.as_ref().ok().and_then(rest::mask);
+        let permissions = text(&details, &["permissions", "summary"]).map(|summary| {
+            match mask.and_then(super::access::not_held) {
+                Some(missing) => format!("{summary}. Not held: {missing}"),
+                None => summary,
+            }
+        });
         checks.push(Check::new(
             "Site",
             "your permissions",

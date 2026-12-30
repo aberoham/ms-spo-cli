@@ -951,6 +951,149 @@ async fn revoking_a_link_says_who_keeps_access() {
     assert!(!effects.contains("another link"), "{effects}");
 }
 
+/// Graph named each guest of a link twice, once with a login name and once
+/// without (Observed, as a person, on one tenant). The plan names each person
+/// once, and says once what holds for several of them. `--json` has a line
+/// for each. Two with one address and two ids in the directory stay two.
+#[tokio::test]
+async fn a_plan_names_each_person_of_a_link_once_and_says_the_same_thing_once() {
+    use ms_spo_cli::model::access::Assignment;
+    use ms_spo_cli::model::group::Member;
+    const API: &str = "/sites/finance/_api/web";
+    let harness = ready(false).await;
+    owns(&harness, true.into()).await;
+    let gone = "00000000-0000-4000-8000-000000000009";
+    let id = |number: u32| format!("00000000-0000-4000-8000-0000000009{number:02}");
+    let guest =
+        |name: &str| format!("i:0#.f|membership|{name}_fabrikam.example#ext#@contoso.example");
+    let mail = |name: &str| format!("{name}@fabrikam.example");
+    // As an account of the site, with the login name.
+    let known = |number: u32, name: &str| {
+        json!({"user": {"id": id(number), "email": mail(name), "displayName": name},
+               "siteUser": {"id": number.to_string(), "loginName": guest(name), "email": mail(name)}})
+    };
+    let mut there = link(gone, "view", "users");
+    there["grantedToIdentitiesV2"] = json!([
+        {"siteUser": {"loginName": "i:0#.f|membership|sam@contoso.example", "email": "sam@contoso.example"}},
+        known(1, "pat"),
+        known(2, "robin"),
+        known(3, "lee"),
+        known(4, "kay"),
+        // Once more, without a login name: by the address alone, in other
+        // letters; by the id in the directory, in capitals; and by both.
+        {"user": {"email": "Pat@Fabrikam.example", "displayName": "pat"}},
+        {"user": {"id": id(2).to_uppercase(), "displayName": "robin"}},
+        {"user": {"id": id(3), "email": mail("lee"), "displayName": "lee"}},
+        // Two accounts with one address: the ids say that they are two.
+        {"user": {"id": id(5), "email": mail("jo"), "displayName": "jo"}},
+        {"user": {"id": id(6), "email": mail("jo"), "displayName": "jo"}},
+    ]);
+    harness.json(GRAPH, &one(gone), there).await;
+    let file = OWN.split_once('?').unwrap().0;
+    let given = |id: u32, title: &str, login: &str, kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": 2, "Name": "Read", "RoleTypeKind": 2}]})
+    };
+    let name = format!("SharingLinks.00000000-0000-4000-8000-000000000008.Flexible.{gone}");
+    // Two groups that SharePoint does not look into, and no claim that
+    // Microsoft Graph could be asked about.
+    let assignments = json!({"value": [
+        given(7, &name, &name, 8),
+        given(8, "Partners", "c:0-.f|rolemanager|partners", 4),
+        given(9, "Suppliers", "c:0-.f|rolemanager|suppliers", 4),
+        given(6, "Everyone", "c:0(.s|true", 4),
+    ]});
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let target =
+        format!("{file}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
+    harness.json(TENANT, &target, assignments).await;
+    let alex = json!({"Id": 1, "Title": "alex", "Email": "alex@contoso.example",
+                      "LoginName": "i:0#.f|membership|alex@contoso.example", "PrincipalType": 1,
+                      "IsSiteAdmin": true});
+    let target = format!(
+        "{API}/siteusers?$select={}&$filter=IsSiteAdmin%20eq%20true",
+        Member::SELECT
+    );
+    harness
+        .json(TENANT, &target, json!({"value": [alex]}))
+        .await;
+
+    let dry = ["link", "revoke", FILE, "--id", gone, "--dry-run"];
+    let value = harness
+        .run(&[&dry[..], &["--json"]].concat())
+        .await
+        .expect(0)
+        .json();
+    let effects: Vec<&str> = value["results"]["plan"]["effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|effect| effect.as_str().unwrap())
+        .collect();
+    // The item as the other plans show theirs: an address, encoded.
+    assert_eq!(
+        effects[0],
+        "Revokes a link that lets the people named read the file \
+         https://contoso.sharepoint.com/sites/finance/Docs/a.pdf"
+    );
+    assert_eq!(
+        effects[1],
+        "It was made for pat@fabrikam.example, jo@fabrikam.example, jo@fabrikam.example, \
+         kay@fabrikam.example, lee@fabrikam.example, robin@fabrikam.example, sam@contoso.example"
+    );
+    // One line for each of the seven, with its own verdict.
+    let groups = "SharePoint does not show who is in Partners, Suppliers";
+    let everyone = "access was given to everyone, which may or may not count for them";
+    let unnamed = "Microsoft Graph did not say which account that is on the site";
+    // Graph promises no order, so the people come in that of their names.
+    let unknown = |name: &str, why: &str| {
+        format!("Whether {name}@fabrikam.example keeps access here is not known: {why}")
+    };
+    let known = format!("{groups}; {everyone}");
+    let unnamed = format!("{unnamed}; {known}");
+    let expected = [
+        unknown("pat", &known),
+        unknown("jo", &unnamed),
+        unknown("jo", &unnamed),
+        unknown("kay", &known),
+        unknown("lee", &known),
+        unknown("robin", &known),
+        "sam@contoso.example keeps access here, and may have more than this: Read, given to \
+         everyone"
+            .to_owned(),
+    ];
+    assert_eq!(
+        effects[3],
+        "The link's address stops working for everybody, also for those who keep access in \
+         another way: send them the address of the file itself"
+    );
+    assert_eq!(effects[4..], expected, "{effects:#?}");
+
+    // For a person, each reason is there once, with the names below it.
+    let run = harness.run(&dry).await.expect(0);
+    let text = format!("{}{}", run.stdout(), run.stderr());
+    let wanted = format!(
+        "  It was made for pat@fabrikam.example, jo@fabrikam.example, jo@fabrikam.example, \
+         kay@fabrikam.example, lee@fabrikam.example, robin@fabrikam.example, sam@contoso.example\n  \
+         Whoever has access only through this link loses it. The link cannot be brought back\n  \
+         The link's address stops working for everybody, also for those who keep access in \
+         another way: send them the address of the file itself\n  \
+         Whether these 4 keep access here is not known: {known}\n    \
+         pat@fabrikam.example\n    kay@fabrikam.example\n    lee@fabrikam.example\n    \
+         robin@fabrikam.example\n  \
+         Whether these 2 keep access here is not known: {unnamed}\n    \
+         jo@fabrikam.example\n    jo@fabrikam.example\n  \
+         sam@contoso.example keeps access here, and may have more than this: Read, given to \
+         everyone\n"
+    );
+    assert!(text.contains(&wanted), "{text}");
+    assert_eq!(text.matches("Partners").count(), 2, "{text}");
+    // Both ways of reading the plan are one plan.
+    let digest = value["results"]["plan"]["digest"].as_str().unwrap();
+    assert!(text.contains(digest), "{text}");
+}
+
 /// A link names people by their id in the directory, which tells them
 /// from everybody in a group for certain, whatever they sign in with now.
 #[tokio::test]
