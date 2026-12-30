@@ -8,7 +8,7 @@ use clap::Args;
 use serde_json::{json, Value};
 
 use super::access::{about_one_list, scan, Own};
-use super::{cell, deliver, Completeness, Human, Session};
+use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -119,6 +119,10 @@ struct Search<'a> {
     /// Groups of the directory with access, whose members stay unknown, by login.
     unknown: BTreeMap<String, Member>,
     reasons: Vec<String>,
+    /// One of the lists read ended without a total to compare: who was
+    /// given what on the site, a list or a row, the people of the site, or
+    /// who is in a group.
+    no_total: bool,
     /// Links that were met on something.
     met: BTreeSet<u32>,
     unread: usize,
@@ -232,7 +236,12 @@ impl Search<'_> {
             return known.clone();
         }
         let everybody = match self.ahead.remove(&id) {
-            Some(people) => people,
+            // They came inside the answer about several groups, and no count
+            // of that answer is one of them.
+            Some(people) => {
+                self.no_total = true;
+                people
+            }
             None if self.halted => return Vec::new(),
             None => self.read_group(env, id, &cell(&group.title)).await,
         };
@@ -255,6 +264,7 @@ impl Search<'_> {
         let transport = &self.session.transport;
         match rest::members(transport, self.web, id, &mut env.stderr).await {
             Ok(listing) => {
+                self.no_total |= listing.no_total();
                 self.reasons.extend(listing.stopped.map(|stopped| {
                     format!("the group \"{title}\" was not read to the end: {stopped}")
                 }));
@@ -364,7 +374,10 @@ impl Search<'_> {
                     return self.failed(&what, &error);
                 }
             };
-            self.reasons.extend(listing.stopped);
+            // A count of this answer would be one of rows, not of the roles
+            // inside each.
+            self.no_total |= listing.stopped.is_none();
+            self.reasons.extend(listing.stopped.clone());
             let given: Vec<&Value> = listing
                 .items
                 .iter()
@@ -474,6 +487,7 @@ impl Ready {
             openings: Vec::new(),
             unknown: BTreeMap::new(),
             reasons: scan.reasons,
+            no_total: of_the_site.no_total() || users.no_total(),
             met: BTreeSet::new(),
             unread: 0,
             looked_at: 0,
@@ -519,6 +533,7 @@ impl Ready {
             };
             match read {
                 Ok(listing) => {
+                    search.no_total |= listing.no_total();
                     search.reasons.extend(listing.stopped);
                     search.assignments(env, index, &listing.items).await;
                 }
@@ -674,7 +689,10 @@ and subsites are not looked at";
             &Completeness {
                 reasons: search.reasons,
                 note: Some(if groups { WITH_GROUPS } else { NOTE }),
-                unknown: groups.then_some(WITH_GROUPS),
+                unknown: match search.no_total {
+                    true => Some(NO_TOTAL),
+                    false => groups.then_some(WITH_GROUPS),
+                },
                 ..Completeness::default()
             },
             Human::Table {

@@ -1583,7 +1583,11 @@ async fn r32_query_options_are_exact_strings() {
             json!({"value": []}),
         )
         .await;
-    harness.run(&["file", "versions", &address]).await.expect(0);
+    let args = ["file", "versions", &address, "--json"];
+    assert_no_total(
+        &harness.run(&args).await.expect(0).json(),
+        "Microsoft Graph",
+    );
     harness.run(&["admin", "settings", "get"]).await.expect(0);
     harness.run(&["site", "list", "q1 & q2"]).await.expect(0);
     assert_eq!(
@@ -1769,6 +1773,56 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
         assert_eq!(run.json()["count"], 1);
         assert_eq!(run.json()["outcome"]["complete"], false);
     }
+    // A later page that counts more than the first is believed.
+    let harness = Harness::signed_in(Access::Read).await;
+    let next = "/v1.0/sites?search=*&$skiptoken=2";
+    let link = format!("https://{GRAPH}{next}");
+    let first = json!({"@odata.count": 2, "value": [{"id": "S"}], "@odata.nextLink": link});
+    harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
+    let second = json!({"@odata.count": 3, "value": [{"id": "T"}]});
+    harness.json(GRAPH, next, second).await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(4);
+    assert_eq!(run.json()["count"], 2);
+    assert_eq!(run.json()["outcome"]["complete"], false);
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("counts 3 entries and sent 2"), "{reasons}");
+    // And so is an earlier page that counted more than the last.
+    let harness = Harness::signed_in(Access::Read).await;
+    let first = json!({"@odata.count": 3, "value": [{"id": "S"}], "@odata.nextLink": link});
+    harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
+    let second = json!({"@odata.count": 2, "value": [{"id": "T"}]});
+    harness.json(GRAPH, next, second).await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(4);
+    assert_eq!(run.json()["outcome"]["complete"], false);
+    let reasons = run.json()["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("counts 3 entries and sent 2"), "{reasons}");
+
+    // The same entry on two pages reaches the count, and one that should be
+    // there may be missing: the count shows nothing, and nothing is known
+    // to be lost.
+    // So does the same id with another name beside it.
+    for (last, name, complete) in [
+        ("S", "a", Value::Null),
+        ("S", "b", Value::Null),
+        ("T", "a", json!(true)),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let first = json!({"@odata.count": 2, "value": [{"id": "S", "displayName": "a"}], "@odata.nextLink": link});
+        harness.json(GRAPH, "/v1.0/sites?search=*", first).await;
+        let second = json!({"@odata.count": 2, "value": [{"id": last, "displayName": name}]});
+        harness.json(GRAPH, next, second).await;
+        let args = ["site", "list", "--json", "--verbose"];
+        let run = harness.run(&args).await.expect(0);
+        let answer = run.json();
+        // The repeat is not dropped.
+        assert_eq!(answer["count"], 2);
+        assert_eq!(answer["outcome"].get("complete"), Some(&complete), "{last}");
+        let said = run.stderr().contains("sent 1 entries twice");
+        assert_eq!(said, last == "S", "{}", run.stderr());
+        if last == "S" {
+            assert_no_total(&answer, "Microsoft Graph");
+        }
+    }
     // An entry that could not be read is not hidden by --limit.
     let harness = Harness::signed_in(Access::Read).await;
     harness
@@ -1782,6 +1836,85 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
         .run(&["site", "list", "--limit", "1"])
         .await
         .expect(4);
+}
+
+/// The page without a link to the next shows that the server stopped
+/// sending. Only a total shows that nothing is missing.
+#[tokio::test]
+async fn r14_a_list_without_a_total_is_not_called_complete() {
+    let sites = "/v1.0/sites?search=*";
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .json(GRAPH, sites, json!({"value": [{"id": "S"}, {"id": "T"}]}))
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(0);
+    assert_eq!(run.json()["count"], 2);
+    assert_no_total(&run.json(), "Microsoft Graph");
+    // The note that was there before is still said.
+    let note = run.json()["outcome"]["note"].to_string();
+    assert!(note.contains("search result"), "{note}");
+    let run = harness.run(&["site", "list"]).await.expect(0);
+    assert!(run
+        .stderr()
+        .contains("note: Microsoft Graph sent its list to the end"));
+    assert!(!run.stderr().contains("incomplete"), "{}", run.stderr());
+    // A limit is not the end of the list, so nothing is said of its end.
+    let args = ["site", "list", "--limit", "1", "--json"];
+    let outcome = harness.run(&args).await.expect(0).json()["outcome"].clone();
+    assert_eq!(outcome["complete"], false);
+    assert!(
+        !outcome["note"].to_string().contains("no total"),
+        "{outcome}"
+    );
+
+    // A total that the answer carries is compared, and then it is known.
+    let harness = Harness::signed_in(Access::Read).await;
+    let counted = json!({"@odata.count": 2, "value": [{"id": "S"}, {"id": "T"}]});
+    harness.json(GRAPH, sites, counted).await;
+    let outcome = harness
+        .run(&["site", "list", "--json"])
+        .await
+        .expect(0)
+        .json()["outcome"]
+        .clone();
+    assert_eq!(outcome["complete"], true);
+    assert!(
+        !outcome["note"].to_string().contains("no total"),
+        "{outcome}"
+    );
+
+    // A folder that Graph does not count has nothing to be compared with.
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut docs = folder("ROOT", "Docs", 0);
+    docs["folder"] = json!({});
+    harness.json(GRAPH, &share_target(DOCS), docs).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [file("A", "a", b"")]}),
+        )
+        .await;
+    let list = ["file", "list", "/sites/finance/Docs", "--json"];
+    let run = harness.run(&list).await.expect(0);
+    assert_no_total(&run.json(), "Microsoft Graph");
+
+    // The answer about its children can carry the count that the folder
+    // lacks, and that was compared.
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut docs = folder("ROOT", "Docs", 0);
+    docs["folder"] = json!({});
+    harness.json(GRAPH, &share_target(DOCS), docs).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"@odata.count": 1, "value": [file("A", "a", b"")]}),
+        )
+        .await;
+    let outcome = harness.run(&list).await.expect(0).json()["outcome"].clone();
+    assert_eq!(outcome["complete"], true, "{outcome}");
+    assert!(outcome.get("note").is_none(), "{outcome}");
 }
 
 #[tokio::test]
@@ -2002,6 +2135,13 @@ async fn r27_a_page_link_that_drops_the_filter_is_not_followed() {
             .await;
         let run = harness.run(&args).await.expect(exit);
         assert_eq!(run.json()["count"], count);
+        if exit == 0 {
+            // Nothing counts the rows that match a filter.
+            let outcome = &run.json()["outcome"];
+            assert_eq!(outcome.get("complete"), Some(&Value::Null), "{outcome}");
+            let note = outcome["note"].to_string();
+            assert!(note.contains("nothing counts the rows"), "{note}");
+        }
     }
 }
 

@@ -189,6 +189,11 @@ impl List {
             answer => answer?,
         };
         reasons.extend(listing.stopped);
+        // No total is compared, and none is needed: SharePoint sends the bin
+        // at once, thousands of entries with no link to more (Observed, on one
+        // site, `docs/api-notes.md` Q15), and whole to an administrator of the
+        // site and to an app with full control (Observed). Anybody else gets a
+        // reason below, and so exit code 4.
         let user = rest::current_user(transport, &place, &mut env.stderr).await;
         match user.map(|user| user.get("IsSiteAdmin").and_then(Value::as_bool)) {
             Ok(Some(true)) => {}

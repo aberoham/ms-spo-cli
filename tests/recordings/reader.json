@@ -13426,8 +13426,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint did not say how many regions the tenant has, so whether these numbers are those of all of them is not known",
     "reasons": []
    },
    "results": {
@@ -13932,9 +13933,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "an administrator can be a group; the people in it are not shown",
+    "note": "an administrator can be a group; the people in it are not shown. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [

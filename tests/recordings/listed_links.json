@@ -3376,7 +3376,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -6226,7 +6226,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {

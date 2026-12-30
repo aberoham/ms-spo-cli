@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- A list is called complete only when something shows that it is. `group members`, `site admins`, `access show`,
+  `access outside`, `list fields`, `link list`, `file versions`, `site list`, `admin site admins`,
+  `admin app-grant list`, an `item list` with `--filter` and a `file list` of a folder that Microsoft Graph does not
+  count now print `complete: null`, where they said `true` whenever the last page had no link to the next. A note says
+  that the list was sent to its end and that no total is there to compare. The exit code stays 0. An answer that
+  carries a count of its own is compared as before, and is then `true` or `false`. `group list`, `list list` and
+  `recycle-bin list` stay `true`: SharePoint was seen to send them at once.
+- `outcome.note` holds both a command's own note and the reason for `complete: null`, one sentence after the other.
+  The what-if of a version trim printed only the first of them.
+- The plans of `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and
+  `remove` say how many members, administrators or apps were listed, not how many there are. The plan of
+  `access restore-inheritance` warns that who loses and who gains is what SharePoint listed, with no total to compare,
+  and that a permission that was not listed is lost as well. It says "nobody who was listed loses a role" where it
+  said "nobody loses a role". An approval made from a list with a total does not hold when the list that is read
+  again has none.
+- `admin storage` prints `complete: null` unless SharePoint counted the regions that it sent, and `search` does when
+  Microsoft Graph says that there is no more without ever giving a total.
+- `access outside` is `complete: null` when any list that it read had no total, not only those of the site itself.
+- An entry of a list that holds a collection of its own, such as the roles of somebody or what was given on a row, can
+  say that the collection was cut short. Every list now notices that and exits 4, `access restore-inheritance` and the
+  other writes that need a whole list send nothing, and the link to the rest is not followed.
+- When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
+  only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+
 ## v0.1.0-rc.21 - 2026-12-30
 
 - `group member add` and `access grant` take a guest whom SharePoint's search for people finds: 0.1.0-rc.20 refused

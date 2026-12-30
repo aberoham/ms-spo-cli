@@ -2,7 +2,7 @@
 
 use clap::Args;
 
-use super::{cell, deliver, Completeness, Human, Session};
+use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL_GRAPH};
 use crate::capability::{Need, GRAPH_SITES};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -100,13 +100,13 @@ impl SearchArgs {
             found.hits.iter().map(Hit::to_json).collect(),
             found.hits.len(),
             &Completeness {
+                unknown: found.no_total.then_some(NO_TOTAL_GRAPH),
                 limited: found.limited,
                 reasons: found.reasons,
                 note: Some(
                     "this is a search result, trimmed to what the account can see; something \
                      that is missing here may still exist",
                 ),
-                unknown: None,
             },
             Human::Table {
                 about: Vec::new(),

@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use super::delete;
 use super::relocate::{self, FileRelocate, FileRename};
 use super::upload::{self, FileUpload};
-use super::{cell, deliver, Completeness, Human, Session};
+use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL_GRAPH};
 use crate::capability::{Need, GRAPH_FILES};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -1018,6 +1018,7 @@ impl Walk {
         };
         completeness.limited |= listing.limited;
         let ended = listing.stopped.is_none();
+        let no_total = listing.no_total();
         // Graph can give an item twice, and then it may have left another
         // out, whether or not it counts the folder. It is kept once.
         let mut seen = HashSet::new();
@@ -1044,6 +1045,10 @@ impl Walk {
                 "{shown}: Graph counts {expected} items and listed {distinct}; the rest may be \
                  hidden from this account"
             ));
+        } else if folder.children.is_none() && no_total {
+            // Without the count of a folder, and without one in the answer,
+            // there is nothing to compare.
+            completeness.unknown = Some(NO_TOTAL_GRAPH);
         }
         Ok(Step::Folder(prefix, items, ended))
     }
@@ -1204,6 +1209,7 @@ async fn versions(
     let (versions, listing) =
         graph::versions(&session.transport, drive, id, &mut env.stderr).await?;
     let completeness = Completeness {
+        unknown: listing.no_total().then_some(NO_TOTAL_GRAPH),
         reasons: listing.stopped.into_iter().collect(),
         ..Completeness::default()
     };

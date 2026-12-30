@@ -6,7 +6,7 @@ use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::{Need, SHAREPOINT_READ};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -309,6 +309,8 @@ async fn lists(
         options,
         lists.iter().map(List::to_json).collect(),
         lists.len(),
+        // No total is compared: `/lists` sends every list at once, and no
+        // link to more (Observed, `docs/api-notes.md`).
         &Completeness {
             reasons: listing.stopped.into_iter().collect(),
             ..Completeness::default()
@@ -368,6 +370,7 @@ async fn fields(
         &mut env.stderr,
     )
     .await?;
+    let unknown = listing.no_total().then_some(NO_TOTAL);
     let mut columns: Vec<Column> = listing.items.iter().map(Column::read).collect();
     if own {
         // One that says nothing about it stays.
@@ -395,6 +398,7 @@ async fn fields(
         columns.len(),
         &Completeness {
             reasons: listing.stopped.into_iter().collect(),
+            unknown,
             ..Completeness::default()
         },
         Human::Table {

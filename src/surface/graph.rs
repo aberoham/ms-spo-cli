@@ -266,6 +266,8 @@ pub struct Found {
     pub hits: Vec<Hit>,
     pub reasons: Vec<String>,
     pub limited: bool,
+    /// Graph said that nothing more is there, and never how many it found.
+    pub no_total: bool,
 }
 
 /// Everything that a query finds, or the first `limit` results. The next
@@ -288,6 +290,8 @@ pub async fn search(
     let (mut unread, mut changed) = (0, false);
     let mut unread_before = 0;
     let mut total = None;
+    // A number of our own making, below, is no total of Graph's.
+    let mut said_total = false;
     let mut whole = false;
     let several_pages = limit.is_none_or(|limit| limit > SEARCH_PAGE);
     let mut newest_first = false;
@@ -320,6 +324,7 @@ pub async fn search(
         };
         changed |= page.changed;
         // A number that falls on the way does not say that nothing was lost.
+        said_total |= page.total.is_some();
         total = total.max(page.total);
         let known = in_this_order.len();
         from += page.hits.len();
@@ -375,6 +380,7 @@ pub async fn search(
             ));
         }
     }
+    found.no_total = whole && !said_total;
     // The same ones may have come in both orders.
     let unread = unread.max(unread_before);
     if unread > 0 {

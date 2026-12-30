@@ -1040,6 +1040,7 @@ async fn columns_say_where_they_come_from() {
     assert_eq!(run.stdout(), own);
     let args = ["list", "fields", SITE, "Bills", "--own", "--json"];
     let run = harness.run(&args).await.expect(0).json();
+    assert_no_total(&run, "SharePoint");
     let found = |number: usize, key: &str| run["results"][number][key].clone();
     assert_eq!(found(0, "looksIn"), "Clients");
     assert_eq!(found(1, "looksIn"), Value::Null);
@@ -1481,6 +1482,8 @@ async fn lists_and_their_columns() {
             .await
             .expect(0);
         assert_eq!(run.json()["results"][0]["type"], "library");
+        // SharePoint sends every list at once (Observed).
+        assert_eq!(run.json()["outcome"]["complete"], true);
         assert_eq!(run.json()["results"][0]["path"], "/sites/finance/Log");
         assert_eq!(run.json()["results"][0]["itemCount"], 3);
     }
@@ -1752,6 +1755,8 @@ async fn groups_and_their_members() {
         .await;
     let run = harness.run(&["group", "list", SITE, "--json"]).await;
     let answer = run.expect(0).json();
+    // SharePoint sends every group at once (Observed).
+    assert_eq!(answer["outcome"]["complete"], true);
     assert_eq!(answer["results"][0]["id"], 5);
     assert_eq!(answer["results"][0]["onlyMembersSeeMembers"], false);
     let args = ["group", "list", SITE, "--json", "--wrap-untrusted"];
@@ -1776,8 +1781,14 @@ async fn groups_and_their_members() {
         // The people inside the second one are not known.
         let note = answer["outcome"]["note"].to_string();
         assert!(note.contains("not shown"), "{note}");
+        // Whether a large group comes whole is not known.
+        assert_no_total(&answer, "SharePoint");
         let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
-        assert!(run.expect(0).stdout().starts_with("Sam Rivera\tuser\t"));
+        let run = run.expect(0);
+        assert!(run.stdout().starts_with("Sam Rivera\tuser\t"));
+        assert!(run
+            .stderr()
+            .contains("note: SharePoint sent its list to the end"));
     }
 
     // Another group is not the one asked for, and a refusal is an error.
@@ -1972,6 +1983,10 @@ async fn site_admins_are_only_those_sharepoint_calls_so() {
         let answer = run.expect(exit).json();
         assert_eq!(answer["count"], shown);
         assert!(answer["outcome"].to_string().contains(says), "{answer}");
+        match exit {
+            0 => assert_no_total(&answer, "SharePoint"),
+            _ => assert_eq!(answer["outcome"]["complete"], false),
+        }
     }
 }
 
@@ -2078,7 +2093,10 @@ async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
         )
         .await;
     let args = ["access", "broken", SITE, "--list", "Papers", "--json"];
-    assert_eq!(harness.run(&args).await.expect(0).json()["count"], 2);
+    let answer = harness.run(&args).await.expect(0).json();
+    assert_eq!(answer["count"], 2);
+    // The rows were compared with the count of the list.
+    assert_eq!(answer["outcome"]["complete"], true);
     let run = harness
         .run(&[&args[..], &["--wrap-untrusted"]].concat())
         .await;
@@ -2208,6 +2226,12 @@ async fn sharing_links_say_who_can_use_them_and_what_is_not_shown() {
                 .contains("only the links that apply"),
             exit == 4
         );
+        match exit {
+            0 => assert_no_total(&answer, "Microsoft Graph"),
+            _ => assert_eq!(answer["outcome"]["complete"], false),
+        }
+        let note = answer["outcome"]["note"].to_string();
+        assert!(note.contains("a link on a folder above"), "{note}");
         let mut files = 0;
         for entry in std::fs::read_dir(&trace).unwrap() {
             let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
@@ -2446,6 +2470,103 @@ async fn who_can_reach_a_file_and_how() {
         text.contains("direct; group Finance Owners; link; site admin"),
         "{text}"
     );
+}
+
+/// Who was given what, who is in a group and who administers the site are
+/// lists without a total, so the report is not called complete.
+#[tokio::test]
+async fn who_can_reach_a_file_is_not_called_complete() {
+    let file = format!("{SITE}/Docs/f.txt");
+    let at = "GetFileByServerRelativePath(decodedUrl='%2Fsites%2Ffinance%2FDocs%2Ff.txt')\
+              /ListItemAllFields";
+    let base = format!("{SITE}/_api/web");
+    let select = "$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,\
+                  Member%2FPrincipalType,RoleDefinitionBindings%2FId,\
+                  RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind\
+                  &$expand=Member,RoleDefinitionBindings";
+    let users = "$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin";
+    let sam = "i:0#.f|membership|sam@contoso.example";
+    let person = json!({"Id": 11, "Title": "Sam Rivera", "Email": "sam@contoso.example",
+                        "LoginName": sam, "PrincipalType": 1, "IsSiteAdmin": true});
+    let owners = json!({"PrincipalId": 5,
+        "Member": {"Id": 5, "Title": "Finance Owners", "LoginName": "Finance Owners",
+                   "PrincipalType": 8},
+        "RoleDefinitionBindings": [{"Id": 1, "Name": "Full Control", "RoleTypeKind": 5}]});
+    let page = format!("{base}/sitegroups(5)/users?%24skiptoken=2");
+    // Each list without its total by itself, all of them, and none.
+    for without in ["given", "members", "admins", "all", "none"] {
+        let counted = without == "none";
+        let complete = if counted { json!(true) } else { Value::Null };
+        let harness = Harness::signed_in(Access::Read).await;
+        let count = |list: &str, mut answer: Value, count: u64| {
+            if without != list && without != "all" {
+                answer["odata.count"] = count.into();
+            }
+            answer
+        };
+        for (target, answer) in [
+            (
+                format!(
+                    "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                     sites%2Ffinance%2FDocs%2Ff.txt%27"
+                ),
+                json!({"value": format!("https://{TENANT}{SITE}")}),
+            ),
+            (
+                format!("{base}/{at}/EffectiveBasePermissions"),
+                json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+            ),
+            (
+                format!("{base}/{at}/RoleAssignments?{select}"),
+                count("given", json!({"value": [owners]}), 1),
+            ),
+            (
+                format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
+                json!({"HasUniqueRoleAssignments": true}),
+            ),
+            // Two pages, and the total is that of both.
+            (
+                format!("{base}/sitegroups(5)/users?{users}"),
+                count(
+                    "members",
+                    json!({"value": [person],
+                           "odata.nextLink": format!("https://{TENANT}{page}")}),
+                    2,
+                ),
+            ),
+            (
+                page.clone(),
+                json!({"value": [{"Id": 12, "Title": "Pat", "LoginName": "pat",
+                                  "PrincipalType": 1}]}),
+            ),
+            (
+                format!("{base}/siteusers?{users}&$filter=IsSiteAdmin%20eq%20true"),
+                count("admins", json!({"value": [person]}), 1),
+            ),
+            (
+                format!("{base}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"),
+                json!({"IsSiteAdmin": true}),
+            ),
+        ] {
+            harness.json(TENANT, &target, answer).await;
+        }
+        let run = harness.run(&["access", "show", &file, "--json"]).await;
+        let answer = run.expect(0).json();
+        assert_eq!(answer["count"], 2);
+        let said = answer["outcome"].get("complete");
+        assert_eq!(said, Some(&complete), "{without}: {answer:#}");
+        let note = answer["outcome"]["note"].to_string();
+        assert!(note.contains("are not shown"), "{note}");
+        assert_eq!(note.contains("no total to compare"), !counted, "{note}");
+        if !counted {
+            assert_no_total(&answer, "SharePoint");
+        }
+        if without == "all" {
+            let run = harness.run(&["access", "show", &file]).await.expect(0);
+            let said = run.stderr();
+            assert!(said.contains("note: SharePoint sent its list to the end"));
+        }
+    }
 }
 
 /// An ordinary member may not see permissions at all.
@@ -2688,7 +2809,24 @@ async fn more_results_are_not_forgotten_without_a_total() {
         harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
     }
     let run = harness.run(&["search", "budget", "--json"]).await;
-    assert_eq!(run.expect(0).json()["count"], 3);
+    let answer = run.expect(0).json();
+    assert_eq!(answer["count"], 3);
+    // One of the two answers gave a total, and it was compared.
+    assert_eq!(answer["outcome"]["complete"], true);
+
+    // Graph says that there is no more, and never how many there are.
+    let mut only = hits(&["a.txt", "b.txt"], 0, false);
+    let container = &mut only["value"][0]["hitsContainers"][0];
+    container.as_object_mut().unwrap().remove("total");
+    let harness = Harness::signed_in(Access::Read).await;
+    let body = search_body("budget", 0, 200, false);
+    harness
+        .on_read_post(GRAPH, SEARCH, &body, json_response(200, only))
+        .await;
+    let run = harness.run(&["search", "budget", "--json"]).await;
+    let answer = run.expect(0).json();
+    assert_eq!(answer["count"], 2);
+    assert_no_total(&answer, "Microsoft Graph");
 }
 
 /// The order by date finds nothing. What was found before is kept, and that
@@ -2835,6 +2973,10 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
         let args = ["admin", "site", "admins", SITE, "--json"];
         let answer = harness.run(&args).await.expect(code).json();
         assert_eq!(answer["count"], 2);
+        match code {
+            0 => assert_no_total(&answer, "SharePoint"),
+            _ => assert_eq!(answer["outcome"]["complete"], false),
+        }
         assert_eq!(answer["results"][0]["siteOwner"], true);
         assert_eq!(answer["results"][1]["siteOwner"], false);
     }
@@ -3238,7 +3380,15 @@ async fn the_storage_of_the_tenant() {
         assert_eq!(got["results"]["limitMegabytes"], 1000);
         assert_eq!(got["results"]["usedMegabytes"], used);
         assert_eq!(got["results"]["leftMegabytes"], left);
-        assert_eq!(got["outcome"]["complete"], code == 0);
+        // Nothing says how many regions there are, so it is not called whole.
+        match code {
+            0 => {
+                assert_eq!(got["outcome"].get("complete"), Some(&Value::Null));
+                let note = got["outcome"]["note"].to_string();
+                assert!(note.contains("how many regions"), "{note}");
+            }
+            _ => assert_eq!(got["outcome"]["complete"], false),
+        }
         if left == -300 {
             let text = harness.run(&["admin", "storage"]).await.expect(0).stdout();
             assert!(text.contains("Over the limit by"), "{text}");
@@ -3258,6 +3408,12 @@ async fn the_storage_of_the_tenant() {
         let got = harness.run(&["admin", "storage", "--json"]).await;
         assert_eq!(got.expect(4).json()["results"]["limitMegabytes"], limit);
     }
+    // A count that agrees is a total, and then it is known.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let sent = json!({"value": [region(json!("277"), 0)], "@odata.count": 1});
+    harness.json(ADMIN, target, sent).await;
+    let got = harness.run(&["admin", "storage", "--json"]).await;
+    assert_eq!(got.expect(0).json()["outcome"]["complete"], true);
     let harness = Harness::signed_in(Access::AdminRead).await;
     harness.json(ADMIN, target, json!({"value": []})).await;
     harness.run(&["admin", "storage"]).await.expect(1);

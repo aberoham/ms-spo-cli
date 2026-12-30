@@ -531,19 +531,25 @@ pub async fn settings(transport: &Transport, log: Log<'_>) -> Result<(Value, Opt
     Ok((settings, reason))
 }
 
-/// What the tenant uses of its storage, for each of its regions.
-pub async fn storage(transport: &Transport, log: Log<'_>) -> Result<(Vec<Value>, Option<String>)> {
+/// What the tenant uses of its storage, for each of its regions, why they are
+/// not all, and whether the answer carried a count of its own.
+pub async fn storage(
+    transport: &Transport,
+    log: Log<'_>,
+) -> Result<(Vec<Value>, Option<String>, bool)> {
     // The admin center asks for this version (Observed).
     let (mut answer, correlation) = transport
         .get_with_id(&ReadRoute::StorageQuotas, &[("api-version", "1.3.2")], log)
         .await?;
     match answer.get_mut("value").map(Value::take) {
         Some(Value::Array(regions)) if !regions.is_empty() => {
-            let more = names_more(&answer)
-                || counted(&answer).is_some_and(|count| count > regions.len() as u64);
+            let count = counted(&answer);
+            let more =
+                names_more(&answer) || count.is_some_and(|count| count > regions.len() as u64);
             Ok((
                 regions,
                 more.then(|| "SharePoint has more regions than it sent".to_owned()),
+                count.is_some(),
             ))
         }
         _ => Err(changed("the tenant's storage", &correlation)),
@@ -798,11 +804,13 @@ fn parts(time: &str) -> Option<jiff::civil::DateTime> {
 }
 
 /// The administrators, and why they may not be all of them.
+/// The administrators, why they are not all, and whether the answer carried
+/// a count of its own. Without one, nothing tells whether they are all.
 pub async fn site_administrators(
     transport: &Transport,
     site: Uuid,
     log: Log<'_>,
-) -> Result<(Vec<Value>, Option<String>)> {
+) -> Result<(Vec<Value>, Option<String>, bool)> {
     let route = ReadPost::SiteAdministrators { site };
     let (answer, correlation) = transport.ask(&route, log).await?;
     let Some(Value::Array(all)) = answer.get("value") else {
@@ -821,5 +829,5 @@ pub async fn site_administrators(
             all.len()
         )
     });
-    Ok((all.clone(), reason))
+    Ok((all.clone(), reason, counted.is_some()))
 }

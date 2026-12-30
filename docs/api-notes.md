@@ -92,7 +92,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - `GET {admin}/_api/StorageQuotas()?api-version=1.3.2` has the storage of the tenant in megabytes, with one entry in `value` for
   the one region that was seen. Without `api-version` it is a 404 (Observed). The admin center asks for that version. That a
   tenant with several regions has an entry for each, with the same `TenantStorageMB`, is an Assumption, and so is that the parts
-  for holds lie inside `GeoUsedStorageMB`.
+  for holds lie inside `GeoUsedStorageMB`. No count came with the answer (Observed), so `admin storage` says
+  `complete: null` with a note.
 - A site has `VersionSize` and `VersionCount`, in the list too, even when `IncludeDetail` is false. `VersionSize` is in bytes: for
   a file with one old version of 150 MiB it was 157,286,411, and the tenant's `GeoUsedVersionSizeStorageMB` was 150 (Observed).
   A Global Reader is sent the same (Observed).
@@ -407,6 +408,10 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `{"odata.null": true}` (Observed, on one site).
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
+- No total comes with `/users`, `/siteusers`, `/RoleAssignments`, `/fields`, or Graph's `/permissions` and `/versions`,
+  and `spo` asks for none (Observed: none came). That each sends everything, or a link to the rest, is an Assumption.
+  So what is read from them has `complete: null` and a note, and exit code 0. `/sitegroups`, `/lists` and the recycle
+  bin were seen to come at once and stay `complete: true`.
 - Since March 2018, guests count as "everyone" only if the tenant says so (Docs, support article 4089534).
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
   `spo-grid-all-users` is everyone except guests (Community).

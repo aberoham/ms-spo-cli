@@ -264,9 +264,19 @@ pub struct Listing {
     pub limited: bool,
     /// It stopped because a page was over the size limit.
     pub too_large: bool,
+    /// The answer carried a count of its own, which was compared with what
+    /// came. No request asks for one.
+    pub counted: bool,
 }
 
 impl Listing {
+    /// Whether it ran to a page without a link to the next and nothing said
+    /// how many entries there are. That shows that the server stopped
+    /// sending, not that nothing is missing.
+    pub fn no_total(&self) -> bool {
+        !self.counted && self.stopped.is_none() && !self.limited
+    }
+
     /// How many different rows of a list it holds.
     pub fn distinct_rows(&self) -> usize {
         let ids: HashSet<String> = self
@@ -443,13 +453,30 @@ impl Transport {
     ) -> Result<Listing> {
         let own = route.url(self.hosts(), query)?;
         let origin = Origin::of(&own);
-        let unreadable =
-            |odd: usize| (odd > 0).then(|| format!("{odd} entries of the list could not be read"));
+        // Entries that could not be read, and entries that hold a part of
+        // what the server has for them.
+        let unreadable = |odd: usize, cut: usize| {
+            (odd > 0)
+                .then(|| format!("{odd} entries of the list could not be read"))
+                .or_else(|| {
+                    (cut > 0).then(|| {
+                        format!(
+                            "{cut} entries of the list came with only a part of what is inside \
+                             them: the server says that it has more, and the rest was not asked for"
+                        )
+                    })
+                })
+        };
         let mut listing = Listing::default();
         let mut seen = HashSet::new();
         let mut sent = 0;
         let mut odd = 0;
+        let mut cut = 0;
         let mut total = None;
+        // What each entry hashes to, kept only when the first page brought a
+        // count: a count is compared with the entries that differ, and a long
+        // list without one costs no memory for it.
+        let mut distinct: Option<HashSet<u64>> = None;
         let mut url = own.clone();
         let mut kept = 0;
         for page in 0..most {
@@ -475,6 +502,7 @@ impl Transport {
                         .iter()
                         .filter(|item| !has_id(route.resource(), item))
                         .count();
+                    cut += items.iter().filter(|item| cut_inside(item)).count();
                     items.into_iter().filter(Value::is_object).collect()
                 }
                 _ if page == 0 => {
@@ -486,7 +514,15 @@ impl Transport {
                 }
             };
             kept += items.len();
-            total = total.or_else(|| counted(&body));
+            // A number that falls on the way does not say that nothing was
+            // lost, so the highest one counts.
+            total = total.max(counted(&body));
+            if page == 0 && total.is_some() {
+                distinct = Some(HashSet::new());
+            }
+            if let Some(distinct) = distinct.as_mut() {
+                distinct.extend(items.iter().map(fingerprint));
+            }
             let next = body
                 .get("@odata.nextLink")
                 .or_else(|| body.get("odata.nextLink"))
@@ -501,11 +537,23 @@ impl Transport {
             }
             if over.is_some() {
                 listing.limited = true;
-                listing.stopped = unreadable(odd);
+                listing.stopped = unreadable(odd, cut);
                 return Ok(listing);
             }
             let Some(next) = next else {
-                listing.stopped = unreadable(odd).or_else(|| {
+                // An entry that came twice may stand where another should
+                // be, so a count that is reached with it proves nothing. Nor
+                // does one that came after entries that were not looked at.
+                let twice = distinct.as_ref().map(|distinct| kept - distinct.len());
+                listing.counted = total.is_some() && twice == Some(0);
+                if let (Some(total), Some(twice @ 1..)) = (total, twice) {
+                    let line = format!(
+                        "the server sent {twice} entries twice, so its count of {total} does \
+                         not show that the list is whole"
+                    );
+                    self.log(&mut *log, &line);
+                }
+                listing.stopped = unreadable(odd, cut).or_else(|| {
                     total
                         .filter(|total| *total > sent as u64)
                         .map(|total| format!("the server counts {total} entries and sent {sent}"))
@@ -1956,6 +2004,67 @@ fn counted(body: &Value) -> Option<u64> {
     count
         .as_u64()
         .or_else(|| count.as_str().and_then(|text| text.parse().ok()))
+}
+
+/// A number for an entry, to tell whether one came twice: for its `id`
+/// where it has one, so that the same thing with another name on a later
+/// page is still the same thing, and else for the whole entry as it was sent.
+fn fingerprint(entry: &Value) -> u64 {
+    let named = entry.as_object().and_then(|fields| {
+        fields
+            .iter()
+            .find(|(key, value)| {
+                key.eq_ignore_ascii_case("id") && (value.is_string() || value.is_number())
+            })
+            .map(|(_, value)| value)
+    });
+    let entry = named.unwrap_or(entry);
+    use std::hash::Hasher;
+    struct Into(std::collections::hash_map::DefaultHasher);
+    impl std::io::Write for Into {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.write(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut hasher = Into(std::collections::hash_map::DefaultHasher::new());
+    // Writing into a hasher cannot fail.
+    let _ = serde_json::to_writer(&mut hasher, entry);
+    hasher.0.finish()
+}
+
+/// Whether something inside an entry says itself that it was cut short: a
+/// collection that came expanded, with a link to the rest of it or a count
+/// above what arrived, under the name of the collection with `@odata.nextLink`
+/// or `@odata.count` after it. The link is text from an answer and is never
+/// followed.
+pub fn cut_inside(value: &Value) -> bool {
+    match value {
+        Value::Array(all) => all.iter().any(cut_inside),
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            let named = |end: &str| key.strip_suffix(end).filter(|name| !name.is_empty());
+            let more = ["@odata.nextLink", "@nextLink"]
+                .iter()
+                .any(|end| named(end).is_some())
+                && !value.is_null();
+            let short = ["@odata.count", "@count"]
+                .iter()
+                .find_map(|end| named(end))
+                .is_some_and(|name| {
+                    let count = value
+                        .as_u64()
+                        .or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+                    let came = fields.get(name).and_then(Value::as_array).map(Vec::len);
+                    // A count of something that did not come says nothing here.
+                    matches!((count, came), (Some(count), Some(came)) if count > came as u64)
+                });
+            more || short || cut_inside(value)
+        }),
+        _ => false,
+    }
 }
 
 /// What came of asking for a file's content.

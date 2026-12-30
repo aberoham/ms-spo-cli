@@ -790,6 +790,30 @@ async fn an_app_gets_the_role_that_was_asked_for() {
     }
 }
 
+/// Microsoft Graph gives no total for the apps of a site.
+#[tokio::test]
+async fn the_apps_of_a_site_are_not_called_complete() {
+    let place = format!("/v1.0/sites/{TENANT}:{SITE}");
+    let grant = json!({"id": "P1", "roles": ["read"], "grantedToIdentitiesV2":
+                       [{"application": {"id": GROUP, "displayName": "Reader"}}]});
+    let harness = Harness::signed_in(Access::Admin).await;
+    harness
+        .json(GRAPH, &place, json!({"id": "S1", "webUrl": address()}))
+        .await;
+    harness
+        .on(GRAPH, "/v1.0/sites/S1/permissions", list(&[grant]))
+        .await;
+    let args = ["admin", "app-grant", "list", SITE, "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    assert_eq!(answer["count"], 1);
+    assert_no_total(&answer, "Microsoft Graph");
+    let note = answer["outcome"]["note"].to_string();
+    assert!(
+        note.contains("apps with a permission for every site"),
+        "{note}"
+    );
+}
+
 /// R-30: a site and its group are two things, and both are told of.
 #[tokio::test]
 async fn r30_a_group_is_never_taken_for_a_part_of_its_site() {

@@ -10791,9 +10791,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -12527,7 +12527,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(5)/users",
      "preflight": [
-      "the group is there, with 0 members",
+      "the group is there, and SharePoint listed 0 members",
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
@@ -13086,7 +13086,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(5)/users/removebyid(15)",
      "preflight": [
-      "the group is there, with 1 members"
+      "the group is there, and SharePoint listed 1 members"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"e4e81e1a139f29bd8b92e1134df11bc8bf451cdf1db77895536702e69222fcac\"",
@@ -13192,9 +13192,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "apps with a permission for every site are not in this list",
+    "note": "apps with a permission for every site are not in this list. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -13480,7 +13480,7 @@
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions",
      "preflight": [
-      "1 apps have a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"c470a82a88fbf4e396e2451e9931b7e41ee1d12fcd241fbfc633f00b54b0885e\"",
@@ -13733,7 +13733,7 @@
      "method": "DELETE",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "2 apps have a role on the site"
+      "Microsoft Graph listed 2 apps with a role on the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"5993e8eb56828526fed4ce2ffaa3b9a221c4c76e8c1c0b4d6cf0f045f07472e6\"",

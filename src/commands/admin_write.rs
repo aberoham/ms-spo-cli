@@ -603,7 +603,8 @@ fn set_site_admin(address: &str, login: &str, add: bool) -> Result<String> {
 /// The login names of a site's administrators, in lower case. A part of them
 /// is an error.
 async fn administrators(env: &mut Env, session: &Session, id: Uuid) -> Result<BTreeSet<String>> {
-    let (sent, short) = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
+    let (sent, short, _) =
+        admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
     let read: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
     if let Some(short) = short {
         return Err(SpoError::message(short));
@@ -847,7 +848,10 @@ impl Run<'_> {
                 content: None,
                 effects,
                 warnings,
-                preflight: vec![format!("the site has {} administrators", before.len())],
+                preflight: vec![format!(
+                    "SharePoint listed {} administrators of the site",
+                    before.len()
+                )],
             },
         )?;
         let again = async |env: &mut Env| {

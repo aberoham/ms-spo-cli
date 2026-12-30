@@ -494,7 +494,7 @@
      "method": "POST",
      "path": "/_vti_bin/client.svc/ProcessQuery",
      "preflight": [
-      "the site has 1 administrators"
+      "SharePoint listed 1 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"8a680aa1302970b10cab279bda8ed626ca1fb5e8ad10fb208d22b0d2e612d607\"",
@@ -1236,7 +1236,7 @@
      "method": "PATCH",
      "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
      "preflight": [
-      "the site has 2 administrators"
+      "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
@@ -1795,7 +1795,7 @@
      "method": "PATCH",
      "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
      "preflight": [
-      "the site has 2 administrators"
+      "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
@@ -2023,9 +2023,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "an administrator can be a group; the people in it are not shown",
+    "note": "an administrator can be a group; the people in it are not shown. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [

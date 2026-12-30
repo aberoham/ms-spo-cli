@@ -225,6 +225,8 @@ struct Found {
     id: Uuid,
     own: bool,
     given: Vec<Assignment>,
+    /// The list of them ended, and nothing gave a total to compare.
+    no_total: bool,
 }
 
 /// An assignment that leaves nothing open: a write is decided by it.
@@ -271,6 +273,7 @@ impl Found {
         let transport = &session.transport;
         let (id, own) = rest::identity(transport, &web, on, &place.path, &mut env.stderr).await?;
         let listing = rest::assignments(transport, &web, on, &place.path, &mut env.stderr).await?;
+        let no_total = listing.no_total();
         if let Some(reason) = listing.stopped {
             return Err(SpoError::message(format!(
                 "the permissions could not all be read: {reason}"
@@ -304,6 +307,7 @@ impl Found {
             id,
             own,
             given,
+            no_total,
         })
     }
 
@@ -337,7 +341,10 @@ impl Found {
             .collect();
         // SharePoint promises no order.
         given.sort_by_cached_key(Value::to_string);
-        json!([self.id.to_string(), self.own, given])
+        // Whether a total stood behind the list is a part of what was
+        // approved: a plan made from a counted list says more than one from
+        // a list that only ended.
+        json!([self.id.to_string(), self.own, given, self.no_total])
     }
 
     /// Those of its pairs that `other` lacks, for a person to read.
@@ -810,9 +817,17 @@ impl Ready {
                     format!("Makes {what} follow the permissions of {holder}. Its own are lost"),
                     below.to_owned(),
                 ];
+                // Every permission of its own goes, listed or not. Without a
+                // total, "nobody" is only nobody among those listed.
+                let no_total = found.no_total || above.no_total;
+                let nobody = if no_total {
+                    "Nobody who was listed"
+                } else {
+                    "Nobody"
+                };
                 let mut say = |verb: &str, changes: Vec<(&Member, Vec<&str>)>| {
                     if changes.is_empty() {
-                        effects.push(format!("Nobody {verb} a role there"));
+                        effects.push(format!("{nobody} {verb} a role there"));
                     }
                     for (member, names) in changes {
                         effects.push(format!("{} {verb}: {}", named(member), names.join(", ")));
@@ -828,6 +843,16 @@ impl Ready {
                 };
                 say("loses", found.beyond(&above.pairs()));
                 say("gains", above.beyond(&found.pairs()));
+                // The plan is the only record of what is lost, so it does
+                // not pass for more than SharePoint is known to have sent.
+                if no_total {
+                    warnings.push(
+                        "who loses and who gains is what SharePoint listed, to the end of its \
+                         lists. It gives no total to compare, so whether that is everybody is \
+                         not known. A permission that it did not list is lost as well"
+                            .to_owned(),
+                    );
+                }
                 effects.push(
                     "No command puts the old permissions back. Keep this plan, which lists them"
                         .to_owned(),

@@ -617,6 +617,9 @@ fn size(megabytes: i64) -> String {
     }
 }
 
+const REGIONS_UNTOLD: &str = "SharePoint did not say how many regions the tenant has, so whether \
+these numbers are those of all of them is not known";
+
 /// The tenant's storage. The limit is the tenant's, and the rest is told for
 /// each region.
 async fn tenant_storage(
@@ -624,7 +627,10 @@ async fn tenant_storage(
     options: &OutputOptions,
     session: &Session,
 ) -> Result<Outcome> {
-    let (sent, short) = admin::storage(&session.transport, &mut env.stderr).await?;
+    let (sent, short, counted) = admin::storage(&session.transport, &mut env.stderr).await?;
+    // One region was seen, in one entry. That a tenant with several has an
+    // entry for each is an Assumption (`docs/api-notes.md`).
+    let unknown = (!counted && short.is_none()).then_some(REGIONS_UNTOLD);
     let mut reasons: Vec<String> = short.into_iter().collect();
     // 0 is the only kind that has been seen.
     let other = sent.iter().filter(|region| region["QuotaType"] != 0);
@@ -695,6 +701,7 @@ async fn tenant_storage(
     });
     let completeness = Completeness {
         reasons,
+        unknown,
         ..Completeness::default()
     };
     deliver(
@@ -1219,7 +1226,8 @@ async fn site_admins(
     const HEADERS: &[&str] = &["NAME", "EMAIL", "OWNER", "LOGIN"];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let (id, site) = look(env, session, typed).await?;
-    let (sent, short) = admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
+    let (sent, short, counted) =
+        admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
     let admins: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
     // The owner's login can be written in another way than here. When nobody
     // matches, who the owner is among these is not known.
@@ -1232,6 +1240,9 @@ async fn site_admins(
         let owner = owner.as_deref()?;
         Some(owner.eq_ignore_ascii_case(&one.login))
     };
+    // The answer is one array, with no count and no word of more (Observed).
+    // That it always holds every administrator is an Assumption.
+    let unknown = (!counted && short.is_none()).then_some(super::NO_TOTAL);
     let mut reasons: Vec<String> = short.into_iter().collect();
     if admins.len() < sent.len() {
         reasons.push(format!(
@@ -1274,6 +1285,7 @@ async fn site_admins(
         &Completeness {
             reasons,
             note: Some("an administrator can be a group; the people in it are not shown"),
+            unknown,
             ..Completeness::default()
         },
         Human::Table {
