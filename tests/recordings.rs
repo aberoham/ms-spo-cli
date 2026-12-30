@@ -714,6 +714,10 @@ async fn cut_one(name: &str, steps: &[Value], at: usize, number: usize) {
     let (printed, all) = (&came.printed, &came.all);
     assert!(came.log.contains(&number), "{shown}\nit was not asked for");
     let wrote = came.log.iter().any(|at| is_write(&exchanges[*at]));
+    let wrote_after = came
+        .log
+        .iter()
+        .any(|at| *at > number && is_write(&exchanges[*at]));
     let named = [
         "leads to another host",
         "more regions than it sent",
@@ -735,12 +739,18 @@ async fn cut_one(name: &str, steps: &[Value], at: usize, number: usize) {
             );
         }
         1 => {
+            // Only a write may be refused for this. What a command that
+            // reads has got, it shows.
+            let plans = step["stdout"]["results"]["plan"].is_object();
+            assert!(plans, "{shown}\nwhat was read is not shown: {all}");
             assert!(named || all.contains("nothing was sent"), "{shown}\n{all}");
             assert!(!wrote, "{shown}\nsomething was sent: {:?}\n{all}", came.log);
         }
         4 => {
             assert!(named, "{shown}\n{all}");
             assert_eq!(printed["outcome"]["complete"], false, "{shown}\n{all}");
+            // It was the reading back that was cut, not a check before it.
+            assert!(!wrote_after, "{shown}\nsent after the cut: {:?}", came.log);
         }
         other => panic!("{shown}\nexit {other}\n{all}"),
     }
