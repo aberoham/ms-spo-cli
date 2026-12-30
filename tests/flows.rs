@@ -352,32 +352,32 @@ async fn doctor_names_the_few_permissions_that_are_not_held_on_the_site() {
         let args = ["doctor", "--site", SITE];
         let run = harness.run(&[&args[..], &["--json"]].concat()).await;
         let value = run.expect(0).json();
-        let found: Vec<(&str, &str)> = value["results"]["checks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|check| check["check"] == "permissions not held")
-            .map(|check| {
-                assert_eq!(check["section"], "Site");
-                (
-                    check["status"].as_str().unwrap(),
-                    check["evidence"].as_str().unwrap(),
-                )
-            })
-            .collect();
-        let wanted: Vec<(&str, &str)> = expected.iter().map(|text| ("missing", *text)).collect();
-        assert_eq!(found, wanted, "{low}");
+        // It is part of "your permissions", which is no fault, and no check
+        // of its own: nearly every owner lacks the one for custom pages.
+        let (status, evidence) = check(&value, "Site", "your permissions");
+        assert_eq!(status, "have", "{low}");
+        assert_eq!(
+            evidence.contains("Not held"),
+            expected.is_some(),
+            "{evidence}"
+        );
+        if let Some(text) = expected {
+            assert!(
+                evidence.ends_with(&format!(". Not held: {text}")),
+                "{evidence}"
+            );
+        }
+        let checks = value["results"]["checks"].as_array().unwrap();
+        assert!(!checks.iter().any(|check| check["status"] == "missing"
+            && check["evidence"]
+                .to_string()
+                .contains("AddAndCustomizePages")));
         // The same words as 'spo access mine' has in its JSON.
         if let Some(text) = expected {
             let missing = &value["results"]["siteFacts"]["permissions"]["missing"];
             let first = missing[0].as_str().unwrap();
             assert!(text.starts_with(first), "{missing}");
             let table = harness.run(&args).await.expect(0);
-            assert!(
-                table.stdout().contains("permissions not held"),
-                "{}",
-                table.stdout()
-            );
             assert!(table.stdout().contains(text), "{}", table.stdout());
         }
     }

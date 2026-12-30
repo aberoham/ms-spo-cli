@@ -609,7 +609,17 @@ async fn site(
                 (Err(error), _) => error.to_string(),
             },
         ));
-        let permissions = text(&details, &["permissions", "summary"]);
+        // With what is not held, as 'spo access mine' says it: only for
+        // somebody with nearly everything, whom the summary alone would tell
+        // too much. It is no check of its own: nearly every owner lacks one
+        // permission that the site takes from everybody, and that is no fault.
+        let mask = seen.web.as_ref().ok().and_then(rest::mask);
+        let permissions = text(&details, &["permissions", "summary"]).map(|summary| {
+            match mask.and_then(super::access::not_held) {
+                Some(missing) => format!("{summary}. Not held: {missing}"),
+                None => summary,
+            }
+        });
         checks.push(Check::new(
             "Site",
             "your permissions",
@@ -620,17 +630,6 @@ async fn site(
             },
             permissions.unwrap_or_else(|| "SharePoint's answer did not hold them".to_owned()),
         ));
-        // As 'spo access mine' says it: only for somebody with nearly
-        // everything, whom the summary alone would tell too much.
-        let mask = seen.web.as_ref().ok().and_then(rest::mask);
-        if let Some(missing) = mask.and_then(super::access::not_held) {
-            checks.push(Check::new(
-                "Site",
-                "permissions not held",
-                Status::Missing,
-                missing,
-            ));
-        }
         // Facts about the site, not things to have or lack.
         let known = |key: &str| yes_no(details.get(key).and_then(Value::as_bool));
         let word = |key: &str| text(&details, &[key]).unwrap_or_else(|| "not shown".to_owned());

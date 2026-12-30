@@ -780,7 +780,7 @@ impl Ready {
                                 .map_or(&one.who.title, |_| &one.who.email),
                         ),
                     },
-                    one.audience.as_str().to_owned(),
+                    one.audience.shown().to_owned(),
                     one.roles.join(", "),
                     {
                         let how = match &one.group {

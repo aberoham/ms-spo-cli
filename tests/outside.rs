@@ -249,8 +249,7 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
 
     let args = [&args[..], &["--include-organization"]].concat();
     let answer = harness.run(&args).await.expect(0).json();
-    let with_link =
-        format!("anyone signed in to your organisation who has the link | link | {docs}/4.txt");
+    let with_link = format!("the organisation, with the link | link | {docs}/4.txt");
     assert_eq!(found(&answer).len(), 8);
     assert!(found(&answer).contains(&with_link), "{answer:#}");
     // The organisation's own people: no guests, and no setting to read.

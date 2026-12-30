@@ -13883,7 +13883,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 86,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13949,15 +13949,9 @@
      },
      {
       "check": "your permissions",
-      "evidence": "manage permissions and the site",
+      "evidence": "manage permissions and the site. Not held: AddAndCustomizePages. Everything else that spo knows is held. A site that does not allow custom scripts takes this one from everybody",
       "section": "Site",
       "status": "have"
-     },
-     {
-      "check": "permissions not held",
-      "evidence": "AddAndCustomizePages. Everything else that spo knows is held. A site that does not allow custom scripts takes this one from everybody",
-      "section": "Site",
-      "status": "missing"
      },
      {
       "check": "read-only",

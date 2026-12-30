@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use super::wire::text;
 
 /// Who can use a link for the organisation, in the one wording that every
-/// plan, table and JSON text has for it.
+/// plan and table has for it. `audience` in `--json` keeps a short value.
 pub const ORGANISATION: &str = "anyone signed in to your organisation who has the link";
 
 /// Somebody whom a link was made for.

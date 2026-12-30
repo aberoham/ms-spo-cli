@@ -410,6 +410,16 @@ pub enum Audience {
 }
 
 impl Audience {
+    /// For a person: the short value, but for a link for the organisation
+    /// the sentence that the plans have for it.
+    pub fn shown(self) -> &'static str {
+        match self {
+            Self::Organization => crate::model::link::ORGANISATION,
+            other => other.as_str(),
+        }
+    }
+
+    /// The short value that `--json` has, for a script to match on.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Guest => "guest",
@@ -422,7 +432,7 @@ impl Audience {
             }
             Self::Everyone(_) => "everyone; guests if the tenant says so",
             Self::EveryoneExceptGuests => "everyone except guests",
-            Self::Organization => crate::model::link::ORGANISATION,
+            Self::Organization => "the organisation, with the link",
             Self::UnknownLink => "a link, for whom is not known",
         }
     }

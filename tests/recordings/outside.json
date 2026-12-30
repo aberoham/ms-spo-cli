@@ -6709,7 +6709,7 @@
       "via": "group"
      },
      {
-      "audience": "anyone signed in to your organisation who has the link",
+      "audience": "the organisation, with the link",
       "directoryGroup": null,
       "directoryId": null,
       "email": null,

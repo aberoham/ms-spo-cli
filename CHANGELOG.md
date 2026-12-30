@@ -20,9 +20,10 @@ From the first use of 0.1.0-rc.22 at work. Everything worked; this is what read 
   `REDACTED`. Anything else under that key still is.
 - **Changed wording, also in `--json`: one name for a link for the organisation.** `link create` said "anyone signed in
   to your organisation who has the link" and `link revoke` "anyone in the organization". All plans and tables now have
-  the first. Two values that a script may match on changed with it: `audience` in `access outside --json` was "the
-  organization, with the link", and the `type` of such a link among the principals of `access show` and `access
-  outside` was "link for the organization" and is "link for the organisation". `--scope organization`,
+  the first. Two values that a script may match on changed in their spelling only, and stay short: `audience` in
+  `access outside --json` was "the organization, with the link" and is "the organisation, with the link" (the table
+  has the sentence), and the `type` of such a link among the principals of `access show` and `access outside` was
+  "link for the organization" and is "link for the organisation". `--scope organization`,
   `--include-organization` and `scope` in the JSON of a link are Microsoft's words and stay.
 - The plan of `link revoke` shows the item as an address, encoded, as the other plans do. It showed a path.
 - **The plan of `link revoke` names each person once.** Microsoft Graph named each guest of a link twice, with a login
@@ -32,9 +33,9 @@ From the first use of 0.1.0-rc.22 at work. Everything worked; this is what read 
 - The plans of `link revoke` and `link revoke-listed` say that the address of the link stops working for everybody,
   also for those who keep access in another way, and to send them the address of the file itself (seen in a browser,
   on one tenant, for a link for the organisation).
-- `doctor --site` has a line `permissions not held`, with the status `missing`, that names the permissions the account
-  lacks on the site when they are five or fewer, as `access mine` does. On most sites that is `AddAndCustomizePages`,
-  which a site without custom scripts takes from everybody, and the line says so.
+- `doctor --site` names, in the line `your permissions`, the permissions that the account lacks on the site when they
+  are five or fewer, as `access mine` does. On most sites that is `AddAndCustomizePages`, which a site without custom
+  scripts takes from everybody, and the line says so. Its status stays `have`: this is no fault.
 - `access show --include-limited`: when somebody is shown with only Limited Access and a security group or Microsoft
   365 group is shown too, the note says that they may have access through such a group, and that `access people`
   shows who is inside. It does not say that they have it.
