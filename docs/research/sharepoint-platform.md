@@ -231,3 +231,35 @@ None found offers SharePoint tenant administration in Rust. No archived official
 - An official SharePoint `$batch` maximum, `SharingLinks.*` naming, or property-promotion statement.
 - Exact permissions for each `-admin` REST method (none documented).
 - Pages that refused automated reading (techcommunity.microsoft.com returned 403): facts from them are marked Search.
+
+---
+## Corrections after building (2026-12-29)
+
+The text above is as it was written, before any code. Building and the live checks of `docs/api-notes.md`
+contradict or settle these points. The line numbers are those of this file.
+
+- **Line 105, "`site admins list` must expand the group owners claim".** It does not, and cannot: `spo`
+  asks for no permission in the directory. `site admins` and `admin site admins` show the owners of a
+  Microsoft 365 group as one entry and say that the people in it are not shown (`docs/SPEC.md` section 14).
+- **Line 112, hidden `SharingLinks.*` groups, "Community only … no official description of the naming".**
+  Now Observed: a link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`, with the
+  kinds `AnonymousView`, `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`. A link for
+  anyone also has an entry `SLinkClaim.…` among the roles of the file (`docs/api-notes.md`, "Site users and
+  SharePoint groups"). Still no description by Microsoft, so the naming can change.
+- **Line 114, "Everyone except external users … excludes guests".** True of that claim. For the other
+  one, "Everyone", guests count only if the tenant says so, since March 2018 (Docs, support article
+  4089534, in `docs/api-notes.md`). `spo` calls `c:0(.s|true` "everyone, guests included" without reading
+  that setting, which can say too much (`docs/SPEC.md` section 14).
+- **Line 162, "parse RateLimit only if present".** `spo` does not read `RateLimit` headers at all. It
+  waits as `Retry-After` says (`docs/SPEC.md` section 4.5).
+- **"Not confirmed", at the end.** Since answered in `docs/api-notes.md`: 403 against 404 by surface (Q2),
+  Global Reader on the `-admin` host (Q1), and the naming of `SharingLinks.*` (above). Still not confirmed:
+  a `$batch` maximum, and the least permission for each `-admin` method.
+
+### Not looked at
+
+This report did not cover the following, and `spo` has no code for them. `docs/SPEC.md` section 14.1
+says what happens today: libraries that require check-out; content approval and minor versions; required
+columns on upload; managed metadata; regional settings, time zones and date-only columns; attachments of a
+row; a renamed tenant, whose old host redirects; a mail address that is not the sign-in name; and
+`ensureUser` with the forms of a guest's login.

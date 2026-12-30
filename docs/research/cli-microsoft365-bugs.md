@@ -496,3 +496,22 @@ Sign-in changes:
 | 2024-09-18 | `reconsent` removed | 89da08207 |
 | 2025-02-24 | Federated identity: GitHub, then Azure DevOps and GitLab | 41077fec7, 1a343058d, 1429004a4 |
 | 2026-09-22 | MSAL cache in the OS store, shipped in v12 | ccba7c98e |
+
+
+---
+## Corrections after building (2026-12-29)
+
+The text above is as it was written, before any code. The line numbers are those of this file.
+
+- **Line 133, issue 5710, "Page by `IndexDocId`, sorted by `[DocId]`".** Not applicable: `spo` searches
+  through Microsoft Graph alone, which has no `IndexDocId`, only a position. Graph loses results between
+  pages when it sorts by best match (Observed), so `search` reads again by date and compares the number
+  with Graph's total (`docs/SPEC.md` section 4.8).
+- **Line 129, issue 2199, "Test sizes 0, 1, chunk-1, …".** An upload of 0 bytes is refused by design
+  (`docs/SPEC.md` section 4.9), so the upload test starts at 1 byte. Downloads are tested from 0.
+- **Line 134, issues 5504 and 6422, "Poll with reads, deadline, bounded extra polls".** Built as a wait
+  of five minutes at most for a copy. There is no exit code of its own for the deadline and no `resume`:
+  the copy is then `unverified`, exit 4 (`docs/SPEC.md` section 3.3).
+- **Lines 90 and 373, issue 6430, "build XML with a writer, never by formatting strings".** `spo` does
+  format strings: it has five fixed CSOM bodies, one function that escapes every value put into them,
+  and no XML library. Only the writes refuse control characters (`docs/SPEC.md` sections 4.4 and 14).
