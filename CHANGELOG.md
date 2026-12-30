@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **`spo link made <site>` shows when each sharing link of a site was made, and by whom,** as far as the site tells. SharePoint
+  keeps a group for each sharing link, and the site's list of users and groups has a row for each group, with a date and an
+  author. The command reads those rows: the item's id, the kind of link and who can use it, the link's id, `created` and
+  `madeBy`. It is not an audit log. That the date and the author of the row are those of the link has not been compared with
+  one; a revoked link has no row; and "System Account" means that SharePoint named no person, which `madeBy.namesAPerson`
+  says as `false`. `--with-paths` asks where each item is, with one or two more requests for each. A name that is not in the
+  form of a link's group is shown as it came, with exit code 4. Nothing counts the rows, so `complete` is `null`. The route
+  has not been sent to a tenant by `spo` yet: an administrator of a site read the same rows with `item list`.
+- `access outside` and `link list` say in their notes that `spo link made` shows when the links were made and by whom, and
+  `spo access --help` lists it.
+- With `--wrap-untrusted`, `linkKind` is marked too.
+
 - **Recorded as a person:** the five removals that waited for a signed build. A tenant administrator gets the same answers as an app
   when the member, the administrator or the permission that was removed is asked for, and a site that the administrator may not
   open refuses the question, which ends `unverified`.

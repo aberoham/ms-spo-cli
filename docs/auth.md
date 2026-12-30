@@ -237,6 +237,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `group member add` | `write` | – | `AllSites.FullControl` | – | yes |
 | `group member remove` | `write` | – | `AllSites.FullControl` | – | yes |
 | `link list` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
+| `link made` | `read` | – | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
 | `link revoke` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library`; `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.Read` | – | yes |
 | `link revoke-listed` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |

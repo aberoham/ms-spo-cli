@@ -381,17 +381,48 @@ fn link_audience(title: &str) -> &'static str {
 #[derive(Debug)]
 pub struct LinkName {
     pub item: String,
+    /// As the name has it, such as `AnonymousView`.
+    pub kind: String,
     pub link: String,
 }
 
 impl LinkName {
     pub fn read(title: &str) -> Option<Self> {
         let mut parts = title.strip_prefix("SharingLinks.")?.split('.');
-        let (item, _, link) = (parts.next()?, parts.next()?, parts.next()?);
+        let (item, kind, link) = (parts.next()?, parts.next()?, parts.next()?);
         Some(Self {
             item: item.to_owned(),
+            kind: kind.to_owned(),
             link: link.to_owned(),
         })
+    }
+
+    /// The same, for a name that has these three parts and nothing else:
+    /// the ids as GUIDs, and a kind of letters and digits.
+    pub fn exact(title: &str) -> Option<Self> {
+        let name = Self::read(title)?;
+        let id = |text: &str| text.len() == 36 && uuid::Uuid::parse_str(text).is_ok();
+        let sound = title.matches('.').count() == 3
+            && id(&name.item)
+            && id(&name.link)
+            && !name.kind.is_empty()
+            && name.kind.chars().all(|c| c.is_ascii_alphanumeric());
+        sound.then_some(name)
+    }
+
+    /// Who can use a link of this kind, in the words of `Audience`. `None`
+    /// for one that is for the people it names.
+    pub fn audience(&self) -> Option<Audience> {
+        // The group is named like its link, and only that is asked here.
+        let group = Member {
+            principal_type: Some(8),
+            title: Some(format!(
+                "SharingLinks.{}.{}.{}",
+                self.item, self.kind, self.link
+            )),
+            ..Member::default()
+        };
+        audience(&group)
     }
 }
 

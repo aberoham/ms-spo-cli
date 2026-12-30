@@ -69,6 +69,7 @@ Which command answers \"who can get in?\":
     and those with Limited Access as well        spo access show TARGET --include-limited
   The people inside groups of the directory      spo access people SITE
   People from outside the organisation           spo access outside SITE
+  Who made the sharing links, and when           spo link made SITE
   My own rights                                  spo access mine TARGET
   Who is in one SharePoint group                 spo group members SITE GROUP
   The administrators of the site                 spo site admins SITE

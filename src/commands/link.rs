@@ -4,6 +4,7 @@ use clap::{Args, Subcommand};
 use jiff::Timestamp;
 
 use super::file::{ids, locate, Target, TargetArgs};
+use super::link_made::{self, MadeArgs};
 use super::link_revoke_listed::{self, Listed, RevokeListed};
 use super::link_write::{self, LinkCreate, LinkRevoke};
 use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL_GRAPH};
@@ -30,6 +31,7 @@ pub const NEEDS: &[Need] = &[
         role: None,
         per_site: true,
     },
+    link_made::NEED,
     link_write::CREATE,
     link_write::REVOKE,
     link_revoke_listed::NEED,
@@ -47,7 +49,8 @@ does not look for others.
 
 Somebody who does not own the item is shown only the links that apply to \
 them. Unless you may manage the permissions of the item, the command says so \
-and exits 4.
+and exits 4. Microsoft Graph does not say when a link was made or by whom: \
+'spo link made' shows what the site records of that.
 
 A link can be all that somebody needs to open the item. Take care where you \
 put the output.",
@@ -57,6 +60,16 @@ Examples:
   spo link list --site /sites/finance --library Documents --path 2026 --json"
     )]
     List(LinkList),
+    #[command(
+        about = "Show when the sharing links of a site were made, and by whom",
+        long_about = link_made::ABOUT,
+        after_help = "\
+Examples:
+  spo link made /sites/finance
+  spo link made /sites/finance --with-paths --json
+  spo link made /sites/finance --json | jq '.results.links[] | select(.madeBy.namesAPerson == false)'"
+    )]
+    Made(MadeArgs),
     #[command(
         about = "Create a sharing link",
         long_about = "\
@@ -120,6 +133,7 @@ pub struct LinkList {
 
 pub enum Ready {
     List(Target),
+    Made(link_made::Ready),
     Write(link_write::Ready),
     RevokeListed(Listed),
 }
@@ -128,6 +142,7 @@ impl LinkCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::List(_) => "link list",
+            Self::Made(_) => link_made::NEED.command,
             Self::Create(_) => link_write::CREATE.command,
             Self::Revoke(_) => link_write::REVOKE.command,
             Self::RevokeListed(_) => link_revoke_listed::NEED.command,
@@ -137,6 +152,7 @@ impl LinkCommand {
     pub fn check(self) -> Result<Ready> {
         Ok(match self {
             Self::List(list) => Ready::List(list.target.check()?),
+            Self::Made(args) => Ready::Made(args.check()?),
             Self::Create(args) => Ready::Write(args.check()?),
             Self::Revoke(args) => Ready::Write(args.check()?),
             Self::RevokeListed(args) => Ready::RevokeListed(args.check()?),
@@ -154,6 +170,7 @@ impl Ready {
     ) -> Result<Outcome> {
         match self {
             Self::List(target) => list(env, options, session, &target).await,
+            Self::Made(ready) => ready.run(env, options, session).await,
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::RevokeListed(listed) => listed.run(env, options, session, approval).await,
         }
@@ -261,7 +278,8 @@ async fn list(
             reasons,
             note: Some(
                 "a link on a folder above can open this as well; only those that Microsoft Graph \
-                 sent with the item are shown",
+                 sent with the item are shown. 'spo link made' shows when the links of a site \
+                 were made and by whom, as far as the site tells",
             ),
             unknown,
             ..Completeness::default()
