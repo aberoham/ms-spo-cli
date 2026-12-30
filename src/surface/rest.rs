@@ -514,16 +514,24 @@ pub async fn site_users_by_email(
     transport.list(&route, &query, None, log).await
 }
 
-/// What SharePoint's search for people makes of an address: one entry, which
-/// says whether it stands for one principal. The entry comes as JSON inside a
-/// text (Community); an entry that comes as it is, or in the older wrapping,
-/// is read too. Anything else is an error, and never "nobody".
+/// What SharePoint's search for people answered.
+pub enum PersonSearch {
+    /// One entry, which says whether it stands for one principal.
+    Entry(Value),
+    /// A form that this tool does not know: the search was not really asked.
+    UnknownForm { correlation: String },
+}
+
+/// What SharePoint's search for people makes of an address: one entry. It
+/// comes as JSON inside a text (Community); an entry that comes as it is, or
+/// in the older wrapping, is read too. Anything else is `UnknownForm`, and
+/// never "nobody".
 pub async fn find_person(
     transport: &Transport,
     web: &Place,
     text: &str,
     log: Log<'_>,
-) -> Result<Value> {
+) -> Result<PersonSearch> {
     let route = ReadPost::FindPerson {
         web: web.clone(),
         text: text.to_owned(),
@@ -543,19 +551,12 @@ pub async fn find_person(
         entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
         _ => None,
     });
-    match inner {
-        Some(entry) if entry.get("IsResolved").is_some_and(Value::is_boolean) => Ok(entry),
-        _ => Err(SpoError::message(format!(
-            "SharePoint's search for people answered in a form that this tool does not know, so \
-             it is not known whom the address stands for{}; run the command again with --trace to \
-             record it",
-            if correlation.is_empty() {
-                String::new()
-            } else {
-                format!(" (correlation id: {correlation})")
-            }
-        ))),
-    }
+    Ok(match inner {
+        Some(entry) if entry.get("IsResolved").is_some_and(Value::is_boolean) => {
+            PersonSearch::Entry(entry)
+        }
+        _ => PersonSearch::UnknownForm { correlation },
+    })
 }
 
 pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {

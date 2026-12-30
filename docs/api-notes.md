@@ -443,6 +443,18 @@ seen on a tenant since it was built. Until it has, every line below is as labell
 
 - Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
   address as their email is then not looked for.
+- A hit of step 2 is not taken alone: the email that a site keeps can be old, or somebody else's, while whoever signs
+  in with the address has not been to the site (Assumption that this happens). Step 3 is asked as well. The same login
+  name, or nobody: the person of the site is taken, and the plan says which it was. Another login name, several, or a
+  search that could not be asked: nothing is sent, and the error lists them.
+- What says that somebody is a user: `PrincipalType` 1 among the people of a site (Docs), and in the search
+  `EntityType` `User` and `EntityData.PrincipalType` `User` or `GUEST_USER` (Assumption, both names and all three
+  values). Any other value in one of them stops the command, however the login name begins. Where none of them is
+  there, the person is taken and the plan says "what kind of principal this is was not said".
+- If step 3 cannot be asked, `spo` does what it did before it looked anybody up, as long as steps 1 and 2 found nobody:
+  it sends `i:0#.f|membership|{address}`, the plan shows that login name and says why, and SharePoint answers (201, or
+  404 with `-2130575276`). "Cannot be asked" is HTTP 400, 401 or 403, or an answer in a form that is not known. Any
+  other failure stops the command, and so does "the search knows nobody".
 - A guest has their own address as `Email` among the members of a group, and `#ext#` only in the login name (Observed,
   the scenario `guest`). That `siteusers` gives the same `Email` is Derived from that. Somebody without a licence had no
   `Email` on a site (Observed), so step 2 can miss a person whom the site knows; step 3 then finds them, and `access
@@ -463,11 +475,11 @@ seen on a tenant since it was built. Until it has, every line below is as labell
   other names, which are those of SharePoint's `PickerEntity`): `{"value":"<JSON as text>"}`, and the JSON is one entry with
   `Key` (the login name), `DisplayText`, `IsResolved`, `EntityType`, `EntityData.Email` and `MultipleMatches`, a list of such
   entries when several fit. `spo` also reads the entry when it is not inside a text, or is under
-  `d.ClientPeoplePickerResolveUser`. `IsResolved` has to be there, as true or false. Anything else is an error that
-  says so, with the correlation id, and never "nobody".
+  `d.ClientPeoplePickerResolveUser`. `IsResolved` has to be there, as true or false. Anything else counts as "could
+  not be asked", with the correlation id in the plan, and never as "nobody".
 - What `spo` makes of an entry: resolved, with a login name of one person (`i:0#.f|membership|…`) that has the address
   as its email, as its sign-in name or as a guest's own address before `#ext#` (Observed for one guest: `@` becomes
-  `_`): that person. Resolved to a group, or to a person who has the address in no such way, such as a second address:
+  `_`), and no other matches beside it: that person. Resolved with `MultipleMatches` that is not empty: several. Resolved to a group, or to a person who has the address in no such way, such as a second address:
   an error that names them, so that the login name can be given. Not resolved, with `MultipleMatches`: an error that
   lists each with login name and display name. Not resolved without them, or a `Key` without `|`: nobody was found, and
   the message says that this does not prove that nobody has the address.
@@ -478,8 +490,12 @@ seen on a tenant since it was built. Until it has, every line below is as labell
   role: the error names their login name and the `group member add` that makes them known. `web/ensureuser` would do
   it alone, and is a write that no plan shows; one plan cannot hold "add, then give a role to the number that came
   back", because every request of a plan is fixed before it is approved.
-- `plan.preflight`, and `--verbose` in a line of its own, say which step found the person. A login name that was
-  typed is sent as it is, and nobody is looked up for it.
+- `plan.preflight`, and `--verbose` in a line of its own, say which step found the person, what was not said, and what
+  could not be asked: a 400 to step 2 is "the site could not be asked by email", not "the site does not know them". A
+  login name that was typed is sent as it is, and nobody is looked up for it.
+- The digest of a plan covers the login name, the number that the site has for the person, their name, their type and
+  that line. Both commands look the address up again just before the write and stop if any of it differs.
+  `group member add` reports `different` if the member with that login name then has another number than the plan named.
 
 ## Which permission is enough
 

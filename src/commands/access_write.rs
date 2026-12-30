@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
-use super::group_write::{is_guest, known, named, own_ending, refuse, stand_in, Way, Who};
+use super::group_write::{is_guest, known, named, own_ending, refuse, stand_in, Who};
 use super::other_ways::{self, Loser};
 use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
@@ -409,7 +409,7 @@ async fn principal(
     session: &Session,
     web: &Place,
     who: &Principal,
-) -> Result<(Member, Option<Way>)> {
+) -> Result<(Member, Option<String>)> {
     let mut way = None;
     let member = match who {
         Principal::Group(wanted) => {
@@ -424,7 +424,7 @@ async fn principal(
         }
         Principal::Person(who) => {
             let person = known(env, session, web, who).await?;
-            way = Some(person.way);
+            way = Some(person.how);
             person.member
         }
     };
@@ -445,7 +445,7 @@ async fn recipient(
     web: &Place,
     who: &Principal,
     wanted: &str,
-) -> Result<(Member, Role, Value, Option<Way>)> {
+) -> Result<(Member, Role, Value, Option<String>)> {
     let all = rest::roles(&session.transport, web, &mut env.stderr).await?;
     if let Some(reason) = all.stopped {
         return refuse(&format!("the roles could not all be read: {reason}"));
@@ -474,7 +474,8 @@ async fn recipient(
     };
     let rights = rights.get(&role.id).map(|mask| [mask.high(), mask.low()]);
     let (member, way) = principal(env, session, web, who).await?;
-    let basis = json!([member_state(&member), role.id, role.name, rights]);
+    // How the person was found is part of what an approval is about.
+    let basis = json!([member_state(&member), role.id, role.name, rights, way]);
     Ok((member, role.clone(), basis, way))
 }
 
@@ -544,7 +545,7 @@ struct Draft {
     /// Whom and what a grant names, as the site has them.
     basis: Value,
     /// How the person of a grant was found.
-    way: Option<Way>,
+    way: Option<String>,
     effects: Vec<String>,
     warnings: Vec<String>,
 }
@@ -875,7 +876,7 @@ impl Ready {
                     format!("before: {} has {}", named(member), names.join(", "))
                 }),
         );
-        preflight.extend(draft.way.map(|way| way.line().to_owned()));
+        preflight.extend(draft.way.clone());
         let plan = WritePlan::new(
             session,
             PlanInput {

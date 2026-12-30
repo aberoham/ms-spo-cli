@@ -808,7 +808,7 @@ Needs:
 
 Add one person or group to a SharePoint group of a site. They then have all the access that the group has, in the whole site collection. The plan shows what the group may do on the site; it does not look at every library and file.
 
-PERSON is an address or a login name. An address is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The plan shows the login name that was found and whose it is. If several people fit, or nobody, nothing is sent. A login name, as 'spo group members' shows it, is sent as typed; a security group needs one.
+PERSON is an address or a login name. An address is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The plan shows the login name that was found and whose it is. If several people fit, or nobody, or what was found does not agree, nothing is sent. If the search cannot be asked, the address is taken as the name that somebody signs in with, as before, and the plan says so. A login name, as 'spo group members' shows it, is sent as typed; a security group needs one.
 
 | Option | |
 |---|---|
