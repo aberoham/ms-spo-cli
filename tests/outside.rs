@@ -1279,6 +1279,20 @@ async fn a_link_that_only_graph_names_can_stay_unknown() {
     }
 }
 
+/// An entry of Graph that cannot be read may be a link, and is not passed
+/// over in silence.
+#[tokio::test]
+async fn an_entry_of_graph_that_cannot_be_read_is_told() {
+    let harness = flexible([&[1], &[], &[]]).await;
+    let odd = json!({"id": link_id(7), "roles": ["read"], "link": "organization"});
+    let first = values(&[scope(&link_id(1), "users"), odd]);
+    harness.json(GRAPH, &links_of(2), first).await;
+    let answer = harness.run(WHOLE).await.expect(4).json();
+    let reasons = answer["outcome"]["reasons"].to_string();
+    assert!(reasons.contains("a link may be missing"), "{reasons}");
+    assert!(reasons.contains("Docs/2.txt"), "{reasons}");
+}
+
 /// A link for anyone that SharePoint tells of without its id gets the id from
 /// Graph, and shows once.
 #[tokio::test]

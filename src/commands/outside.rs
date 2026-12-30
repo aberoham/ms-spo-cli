@@ -588,6 +588,15 @@ impl Search<'_> {
                 Ok(listing) => {
                     only_refused = false;
                     let links: Vec<Link> = listing.items.iter().filter_map(Link::read).collect();
+                    let unreadable = listing.items.iter().filter(|one| Link::unreadable(one));
+                    let unreadable = unreadable.count();
+                    if unreadable > 0 {
+                        self.reasons.push(format!(
+                            "{unreadable} entries that Microsoft Graph sent about {} are in a form \
+                             that this tool cannot read, so a link may be missing",
+                            cell(&own.path)
+                        ));
+                    }
                     for (key, id) in open {
                         let mut said = links
                             .iter()

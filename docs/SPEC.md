@@ -290,7 +290,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
 | `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while SharePoint does not find the account | 7 |
 | `admin site set` (sharing, quota, lock, and four settings for sharing links: the default type and permission of a link, a link to existing access first, and whether links for the organisation can be made) | A | plan records the earlier values; a site that had 0 for links for the organisation cannot get 0 back | 7 |
-| `admin site set-listed <file>`: whether the sites that a file names forbid links for everybody in the organisation, 200 at most | A | never for the links that people had. The report of a run, given back with the other value, changes back the sites that it changed. Digest needed, or `disable` or `enable` and the number of sites typed at the prompt, such as `disable 12` | 7 |
+| `admin site set-listed <file>`: whether the sites that a file names forbid links for everybody in the organisation, 200 at most | A | never for the links that people had. The report of a run, given back with the other value, changes back the sites that it changed, or may have changed. Digest needed, or `disable` or `enable` and the number of sites typed at the prompt, such as `disable 12` | 7 |
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin version-report start`, `status`, `show` (old versions of a site) | A; `show` reads a local file | start only makes a file | 7 |

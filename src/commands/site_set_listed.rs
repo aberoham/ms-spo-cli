@@ -100,6 +100,13 @@ impl Listed {
         let mut seen = HashSet::new();
         let mut sites = Vec::new();
         for (number, (name, id)) in named.into_iter().enumerate() {
+            // The path of a sharing link. No site has a colon in its own.
+            if name.trim_start_matches("https://").contains(':') {
+                return Err(SpoError::message(format!(
+                    "site {} in the file is no address or path of a site; a sharing link is none",
+                    number + 1
+                )));
+            }
             let typed = Typed::parse("SITE", &name)
                 .and_then(|typed| typed.site("SITE"))
                 .map_err(|error| {
@@ -588,11 +595,16 @@ mod tests {
             assert!(read(&bad.to_string()).is_err(), "{bad}");
         }
         // What cannot be a site is not repeated.
-        let secret = "https://contoso.sharepoint.com/:x:/s/a/made-up-share-token";
-        let error = read(&format!("/sites/a\n{secret}")).err().unwrap();
-        let error = error.to_string();
-        assert!(error.contains("site 2 in the file"), "{error}");
-        assert!(!error.contains("token"), "{error}");
+        for secret in [
+            "https://contoso.sharepoint.com/:x:/s/a/made-up-share-token",
+            "/:x:/s/a/made-up-share-token",
+            "/sites/a:made-up-token",
+        ] {
+            let error = read(&format!("/sites/a\n{secret}")).err().unwrap();
+            let error = error.to_string();
+            assert!(error.contains("site 2 in the file"), "{error}");
+            assert!(!error.contains("token"), "{error}");
+        }
         let many: Vec<String> = (0..=MOST).map(|n| format!("/sites/{n}")).collect();
         for bad in [
             "",

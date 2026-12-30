@@ -5,7 +5,7 @@
 - **`admin site set-listed <file> --company-wide-links disabled` forbids links for everybody in the organisation on up to 200
   sites under one plan**, or allows them again with `enabled`. The file has an address on each line, or is the output of
   `admin site list --json`. What the command prints with `--json` is the way back: given to it with the other value, it
-  changes the sites that the run changed, and no others. You type `disable` or `enable` and the number of sites, or give the
+  changes the sites that the run changed, or may have changed if an answer was not clear, and no others. You type `disable` or `enable` and the number of sites, or give the
   digest of the plan.
 - **`access outside --include-organization` finds links that 0.2.0 missed.** It asked Microsoft Graph at an address that leaves out
   the main link of a file or folder. It asks at another one now, and shows every link for the organisation or for anyone that
