@@ -37,8 +37,7 @@ pub const NEED: Need = super::list::need("link made");
 /// What `doctor` says of a sign-in that can read the site and does not have
 /// full control of it.
 pub const WHO_HAS_READ_IT: &str = "an administrator of a site and an app with full control have \
-read the site's list of users and groups; whether a member or a visitor may is not known, and \
-this sign-in does not have full control of the site";
+read the site's list of users and groups; whether a member or a visitor may is not known";
 
 pub const ABOUT: &str = "\
 Show when each sharing link of a site was made and by whom, as far as the \

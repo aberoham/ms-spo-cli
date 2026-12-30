@@ -523,6 +523,9 @@ struct SiteStatus {
     sees_access: Option<bool>,
     /// Whether it may change who has access, and the site itself.
     controls: Option<bool>,
+    /// Whether the mask has full control and may browse the site's users:
+    /// what the two had who were seen to read the list of users and groups.
+    lists_users: Option<bool>,
 }
 
 /// What can be told about one site.
@@ -675,6 +678,11 @@ async fn site(
             .ok()
             .and_then(rest::mask)
             .map(|mask| mask.has("ManagePermissions") && mask.has("ManageWeb")),
+        lists_users: seen.web.as_ref().ok().and_then(rest::mask).map(|mask| {
+            ["ManagePermissions", "ManageWeb", "BrowseUserInfo"]
+                .iter()
+                .all(|name| mask.has(name))
+        }),
     };
     Ok((checks, status, details))
 }
@@ -1033,13 +1041,23 @@ fn with_a_plain_target(
             ),
         }
     } else if need.command == super::link_made::NEED.command && site.web == Status::Have {
-        match site.controls {
+        match site.lists_users {
             Some(true) => (Status::Have, "on this site".to_owned()),
             // That the site answers does not show that its hidden list of
             // users and groups does.
-            _ => (
+            Some(false) => (
                 Status::Unknown,
-                super::link_made::WHO_HAS_READ_IT.to_owned(),
+                format!(
+                    "{}, and this sign-in does not have full control of the site",
+                    super::link_made::WHO_HAS_READ_IT
+                ),
+            ),
+            None => (
+                Status::Unknown,
+                format!(
+                    "{}, and SharePoint did not say what this sign-in may do on the site",
+                    super::link_made::WHO_HAS_READ_IT
+                ),
             ),
         }
     } else if !any(Status::Missing) && !any(Status::Unknown) {
