@@ -101,7 +101,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:29:34.81Z",
+      "LastContentModifiedDate": "2026-12-30T12:37:43.947Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -157,7 +157,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -294,7 +294,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:29:34.81Z",
+      "LastContentModifiedDate": "2026-12-30T12:37:43.947Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -350,7 +350,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -414,7 +414,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000000d"
       },
@@ -616,7 +616,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "LastContentModifiedDate": "2026-12-30T12:38:51.74Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -672,7 +672,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -815,7 +815,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "LastContentModifiedDate": "2026-12-30T12:38:51.74Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -871,7 +871,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -947,7 +947,7 @@
         "ErrorValue": null,
         "TraceCorrelationId": "00000000-0000-4000-8000-00000000000e"
        },
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000000e"
       }
@@ -963,7 +963,7 @@
    "error": {
     "code": "PersonNotFound",
     "correlationId": "00000000-0000-4000-8000-00000000000e",
-    "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted or disabled. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 20:28:32 GMT)",
+    "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted or disabled. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; correlation id: 00000000-0000-4000-8000-00000000000e; date: Wed, 30 Dec 2026 12:44:19 GMT)",
     "status": 200
    }
   }
@@ -1071,7 +1071,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "LastContentModifiedDate": "2026-12-30T12:38:51.74Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1127,7 +1127,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -1200,7 +1200,7 @@
        },
        {
         "Email": "",
-        "Id": 51,
+        "Id": 85,
         "IsSiteAdmin": true,
         "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
         "PrincipalType": 4,
@@ -1226,7 +1226,7 @@
       "IsSiteAdmin": false
      },
      "command": "admin site admin remove --gone",
-     "digest": "141e7eff6b77ededaee40393dfba1a97d97b8d4b0660fade0ad19a427f2e5aba",
+     "digest": "077bd125f71e7300d45045b6edae471d29a350f9f1e4d5411270709017bec090",
      "effects": [
       "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
       "They keep the access that they have in any other way",
@@ -1235,12 +1235,12 @@
      ],
      "host": "contoso.sharepoint.com",
      "method": "PATCH",
-     "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
+     "path": "/sites/spo-live/_api/web/siteusers/getbyid(85)",
      "preflight": [
       "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
+     "version": "\"4b59a8fe4301744cdf3405935184ab0c812f110e4f8c3825f63affb287a63cb8\"",
      "warnings": [
       "this login name does not look like one person's. It counts for everybody it stands for"
      ]
@@ -1352,7 +1352,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "LastContentModifiedDate": "2026-12-30T12:38:51.74Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1408,7 +1408,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -1481,7 +1481,7 @@
        },
        {
         "Email": "",
-        "Id": 51,
+        "Id": 85,
         "IsSiteAdmin": true,
         "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
         "PrincipalType": 4,
@@ -1582,7 +1582,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:30:57.337Z",
+      "LastContentModifiedDate": "2026-12-30T12:38:51.74Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1638,7 +1638,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -1711,7 +1711,7 @@
        },
        {
         "Email": "",
-        "Id": 51,
+        "Id": 85,
         "IsSiteAdmin": true,
         "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
         "PrincipalType": 4,
@@ -1735,7 +1735,7 @@
      "content-type": "application/json"
     },
     "status": 204,
-    "target": "/sites/spo-live/_api/web/siteusers/getbyid(51)"
+    "target": "/sites/spo-live/_api/web/siteusers/getbyid(85)"
    },
    {
     "headers": {
@@ -1765,29 +1765,46 @@
     },
     "status": 200,
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Email": "",
+      "Id": 85,
+      "IsSiteAdmin": false,
+      "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
+      "PrincipalType": 4,
+      "Title": "spo-test-gone"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers/getbyid(85)?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
    }
   ],
-  "exit": 4,
+  "exit": 0,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": false,
+    "complete": true,
     "limited": false,
-    "reasons": [
-     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:11 GMT)"
-    ]
+    "reasons": []
    },
    "results": {
-    "applied": null,
-    "check": "unverified",
+    "applied": true,
+    "check": "verified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000b",
      "body": {
       "IsSiteAdmin": false
      },
      "command": "admin site admin remove --gone",
-     "digest": "141e7eff6b77ededaee40393dfba1a97d97b8d4b0660fade0ad19a427f2e5aba",
+     "digest": "077bd125f71e7300d45045b6edae471d29a350f9f1e4d5411270709017bec090",
      "effects": [
       "Takes c:0t.c|tenant|00000000-0000-4000-8000-00000000000a away from the administrators of https://contoso.sharepoint.com/sites/spo-live",
       "They keep the access that they have in any other way",
@@ -1796,12 +1813,12 @@
      ],
      "host": "contoso.sharepoint.com",
      "method": "PATCH",
-     "path": "/sites/spo-live/_api/web/siteusers/getbyid(51)",
+     "path": "/sites/spo-live/_api/web/siteusers/getbyid(85)",
      "preflight": [
       "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"8316d53763e374ddb545cc2328ba558a411f560a16e48eb00c98a89fece46e29\"",
+     "version": "\"4b59a8fe4301744cdf3405935184ab0c812f110e4f8c3825f63affb287a63cb8\"",
      "warnings": [
       "this login name does not look like one person's. It counts for everybody it stands for"
      ]
@@ -1812,11 +1829,11 @@
      ],
      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000a",
      "removal": {
-      "asked": "unknown",
-      "code": "notRecorded",
+      "asked": "without",
+      "code": null,
       "listHadTotal": false,
-      "proof": null,
-      "status": 418
+      "proof": "asked",
+      "status": null
      },
      "signedInAccount": false,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live"
@@ -1923,7 +1940,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:32:06.1Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:00.633Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1979,7 +1996,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",
@@ -2151,7 +2168,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T18:32:06.1Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:00.633Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2207,7 +2224,7 @@
       "Status": "Active",
       "StorageMaximumLevel": "26214400",
       "StorageQuotaType": null,
-      "StorageUsage": "132",
+      "StorageUsage": "676",
       "StorageWarningLevel": "25574400",
       "TeamsChannelType": 0,
       "Template": "SITEPAGEPUBLISHING#0",

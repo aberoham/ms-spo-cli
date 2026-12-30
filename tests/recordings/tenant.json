@@ -59,7 +59,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000000b"
       },
@@ -197,7 +197,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000000f"
       },
@@ -279,7 +279,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000001a"
       },
@@ -394,7 +394,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -439,7 +439,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:25.883Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:15.25Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -563,7 +563,7 @@
      "hubSiteId": null,
      "id": "00000000-0000-4000-8000-00000000000e",
      "isHubSite": false,
-     "lastContentModified": "2026-12-29T15:41:25.883Z",
+     "lastContentModified": "2026-12-30T12:40:15.25Z",
      "lockIssue": null,
      "lockState": "Unlock",
      "owner": "Alex Wilber",
@@ -652,7 +652,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -697,7 +697,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:27.947Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:17.203Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -837,7 +837,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -882,7 +882,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:29.64Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:18.877Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -974,7 +974,7 @@
     "hubSiteId": null,
     "id": "00000000-0000-4000-8000-00000000000e",
     "isHubSite": false,
-    "lastContentModified": "2026-12-29T15:41:29.64Z",
+    "lastContentModified": "2026-12-30T12:40:18.877Z",
     "lockIssue": null,
     "lockState": "Unlock",
     "owner": "Alex Wilber",
@@ -1060,7 +1060,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -1105,7 +1105,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:31.26Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:20.127Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1253,7 +1253,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -1298,7 +1298,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:31.393Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:21.22Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1418,7 +1418,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000001b"
       },
@@ -1487,7 +1487,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">true</Parameter></Parameters></Method></ObjectPaths></Request>",
      "command": "admin site admin add",
-     "digest": "ee0cd33c4a2c5618978759025974158253131d71482f5e538467bcf577019bd8",
+     "digest": "9a319fa4da0539a4a7b855cc5d95af4f07bf19f9e2dbc5f190d02498ab7705f9",
      "effects": [
       "Makes i:0#.f|membership|kim.akers@contoso.example an administrator of https://contoso.sharepoint.com/sites/spo-live-made",
       "They get full control of everything in the site",
@@ -1501,7 +1501,7 @@
       "SharePoint listed 1 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"3a6b073ab1a127b56e581fa20fbd526e921068d78ac6b20da35d2660da067a80\"",
+     "version": "\"d4a3f1e3fe04ab7aa552d1e20dd75cdc0a723190343ea384a82378f86c328b97\"",
      "warnings": []
     },
     "result": {
@@ -1573,7 +1573,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -1618,7 +1618,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:34.133Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:23.44Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1796,7 +1796,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -1841,7 +1841,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:35.803Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:25.223Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -1995,7 +1995,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -2040,7 +2040,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:36.54Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:25.917Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2172,7 +2172,7 @@
         "ErrorValue": null,
         "TraceCorrelationId": "00000000-0000-4000-8000-00000000001c"
        },
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000001c"
       }
@@ -2188,7 +2188,7 @@
    "error": {
     "code": "PersonNotFound",
     "correlationId": "00000000-0000-4000-8000-00000000001c",
-    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 16:47:41 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; correlation id: 00000000-0000-4000-8000-00000000001c; date: Wed, 30 Dec 2026 12:44:22 GMT)",
     "status": 200
    }
   }
@@ -2250,7 +2250,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -2295,7 +2295,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:38.713Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:27.983Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2449,7 +2449,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -2494,7 +2494,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:39.45Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:28.697Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2620,7 +2620,7 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
        "TraceCorrelationId": "00000000-0000-4000-8000-00000000001d"
       },
@@ -2665,22 +2665,43 @@
     },
     "status": 200,
     "target": "/_api/SPO.Tenant/GetSiteAdministrators"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Email": "",
+        "Id": 9,
+        "IsSiteAdmin": false,
+        "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+        "PrincipalType": 1,
+        "Title": "Kim Akers"
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live-made/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27"
    }
   ],
-  "exit": 4,
+  "exit": 0,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": false,
+    "complete": true,
     "limited": false,
-    "reasons": [
-     "SharePoint accepted the request, and the administrators that SharePoint listed no longer include them. That list came without a total, so it does not show that they are no administrator of the site, and the question about them alone did not tell: contoso.sharepoint.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:14 GMT)"
-    ]
+    "reasons": []
    },
    "results": {
-    "applied": null,
-    "check": "unverified",
+    "applied": true,
+    "check": "verified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions><ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" /></Actions><ObjectPaths><Constructor Id=\"1\" TypeId=\"{268004ae-ef6b-4e9b-8425-127220d84719}\" /><Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters><Parameter Type=\"String\">https://contoso.sharepoint.com/sites/spo-live-made</Parameter><Parameter Type=\"String\">i:0#.f|membership|kim.akers@contoso.example</Parameter><Parameter Type=\"Boolean\">false</Parameter></Parameters></Method></ObjectPaths></Request>",
@@ -2708,11 +2729,11 @@
      ],
      "loginName": "i:0#.f|membership|kim.akers@contoso.example",
      "removal": {
-      "asked": "unknown",
-      "code": "notRecorded",
+      "asked": "without",
+      "code": null,
       "listHadTotal": false,
-      "proof": null,
-      "status": 418
+      "proof": "asked",
+      "status": null
      },
      "signedInAccount": false,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
@@ -2777,7 +2798,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -2822,7 +2843,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:41.647Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:31.13Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -2956,11 +2977,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:33Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3027,11 +3048,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:44Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:33Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3254,11 +3275,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:46Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:33Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3338,11 +3359,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:47Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:33Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3437,11 +3458,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:47Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:33Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3549,22 +3570,42 @@
     },
     "status": 200,
     "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "innerError": {
+        "client-request-id": "00000000-0000-4000-8000-00000000002a",
+        "date": "2026-12-30T12:40:39",
+        "request-id": "00000000-0000-4000-8000-00000000002a"
+       },
+       "message": "App doesnt have any permissions on this site"
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWZAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
    }
   ],
-  "exit": 4,
+  "exit": 0,
   "files": {},
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": false,
+    "complete": true,
     "limited": false,
-    "reasons": [
-     "Microsoft Graph accepted the request, and the apps that Microsoft Graph listed no longer include it. That list came without a total, so it does not show that the app has no role on the site, and the question about the role alone did not tell: graph.microsoft.com answered HTTP 418 (code: notRecorded; the server said: not recorded; date: Wed, 30 Dec 2026 12:24:15 GMT)"
-    ]
+    "reasons": []
    },
    "results": {
-    "applied": null,
-    "check": "unverified",
+    "applied": true,
+    "check": "verified",
     "plan": {
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
@@ -3599,11 +3640,11 @@
       }
      ],
      "removal": {
-      "asked": "unknown",
-      "code": "notRecorded",
+      "asked": "notFound",
+      "code": "itemNotFound",
       "listHadTotal": false,
-      "proof": null,
-      "status": 418
+      "proof": "asked",
+      "status": 404
      }
     }
    }
@@ -3631,11 +3672,11 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#sites/$entity",
-      "createdDateTime": "2026-12-29T15:41:24.927Z",
+      "createdDateTime": "2026-12-30T12:40:14.01Z",
       "description": "",
       "displayName": "Made & kept",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000e,00000000-0000-4000-8000-00000000001e",
-      "lastModifiedDateTime": "2026-12-29T15:41:47Z",
+      "lastModifiedDateTime": "2026-12-30T12:40:40Z",
       "name": "spo-live-made",
       "root": {},
       "siteCollection": {
@@ -3730,7 +3771,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -3775,7 +3816,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -3869,7 +3910,7 @@
       "SharingCapability": 1
      },
      "command": "admin site set",
-     "digest": "ec168a2e76b354b0d5e69995f876164cca5103c3b45406b1cb116a31452af6a4",
+     "digest": "ffb55c1a3d04b597aeedf6af5755f656388a8147c2e5e3c4d91a488d33a30a9e",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "sharing: nobody outside -> new and existing guests",
@@ -3947,7 +3988,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -3992,7 +4033,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4081,7 +4122,7 @@
       "SharingCapability": 1
      },
      "command": "admin site set",
-     "digest": "ec168a2e76b354b0d5e69995f876164cca5103c3b45406b1cb116a31452af6a4",
+     "digest": "ffb55c1a3d04b597aeedf6af5755f656388a8147c2e5e3c4d91a488d33a30a9e",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "sharing: nobody outside -> new and existing guests",
@@ -4161,7 +4202,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -4206,7 +4247,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4325,7 +4366,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -4370,7 +4411,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4503,7 +4544,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -4548,7 +4589,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4642,7 +4683,7 @@
       "SharingCapability": 1
      },
      "command": "admin site set",
-     "digest": "ec168a2e76b354b0d5e69995f876164cca5103c3b45406b1cb116a31452af6a4",
+     "digest": "ffb55c1a3d04b597aeedf6af5755f656388a8147c2e5e3c4d91a488d33a30a9e",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "sharing: nobody outside -> new and existing guests",
@@ -4667,7 +4708,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -4701,7 +4742,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -4789,7 +4830,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -4834,7 +4875,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -4923,7 +4964,7 @@
       "StorageMaximumLevel": "2048"
      },
      "command": "admin site set",
-     "digest": "2794919a8e24f3ce24334525b118b81aeafe0ecf659174ae0ad6aa5f8c73f099",
+     "digest": "e3224f307f3efac7e1ccc450f0e08081592b03f23215e312b3b74816f64b4f88",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "storageLimitMegabytes: 26214400 -> 2048",
@@ -5003,7 +5044,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -5048,7 +5089,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5167,7 +5208,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -5212,7 +5253,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5345,7 +5386,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -5390,7 +5431,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5486,7 +5527,7 @@
       "StorageMaximumLevel": "2048"
      },
      "command": "admin site set",
-     "digest": "2794919a8e24f3ce24334525b118b81aeafe0ecf659174ae0ad6aa5f8c73f099",
+     "digest": "e3224f307f3efac7e1ccc450f0e08081592b03f23215e312b3b74816f64b4f88",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "storageLimitMegabytes: 26214400 -> 2048",
@@ -5511,7 +5552,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -5545,7 +5586,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -5633,7 +5674,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -5678,7 +5719,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5797,7 +5838,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -5842,7 +5883,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -5931,7 +5972,7 @@
       "LockState": "ReadOnly"
      },
      "command": "admin site set",
-     "digest": "6a0af9f4b7134dc03d27ee62544b45c612eef956d030620e462f653318ad3c63",
+     "digest": "d3f492aad33f845522cf2316cac9c30642b23631a03bde1626c14c5b1c3031ef",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "lockState: Unlock -> ReadOnly",
@@ -6013,7 +6054,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -6058,7 +6099,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6177,7 +6218,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -6222,7 +6263,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6355,7 +6396,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -6400,7 +6441,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6494,7 +6535,7 @@
       "LockState": "ReadOnly"
      },
      "command": "admin site set",
-     "digest": "6a0af9f4b7134dc03d27ee62544b45c612eef956d030620e462f653318ad3c63",
+     "digest": "d3f492aad33f845522cf2316cac9c30642b23631a03bde1626c14c5b1c3031ef",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "lockState: Unlock -> ReadOnly",
@@ -6521,7 +6562,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "ReadOnly",
       "owner": "Alex Wilber",
@@ -6555,7 +6596,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -6643,7 +6684,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -6688,7 +6729,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -6829,7 +6870,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -6874,7 +6915,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7017,7 +7058,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -7062,335 +7103,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
-      "Lcid": "1033",
-      "LimitedAccessFileType": 1,
-      "ListsShowHeaderAndNavigation": false,
-      "LockIssue": null,
-      "LockReason": 0,
-      "LockState": "ReadOnly",
-      "LoopDefaultSharingLinkRole": 0,
-      "LoopDefaultSharingLinkScope": -1,
-      "MajorVersionLimit": 0,
-      "MajorWithMinorVersionsLimit": 0,
-      "MediaTranscription": 0,
-      "OrganizationLinkMaxExpirationInDays": 0,
-      "OrganizationLinkRecommendedExpirationInDays": 0,
-      "OverrideBlockUserInfoVisibility": 0,
-      "OverrideSharingCapability": false,
-      "OverrideTenantAnonymousLinkExpirationPolicy": false,
-      "OverrideTenantExternalUserExpirationPolicy": false,
-      "OverrideTenantOrganizationLinkExpirationPolicy": false,
-      "Owner": "alex.wilber@contoso.example",
-      "OwnerEmail": "alex.wilber@contoso.example",
-      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
-      "OwnerName": "Alex Wilber",
-      "PWAEnabled": 1,
-      "ReadOnlyAccessPolicy": false,
-      "ReadOnlyForBlockDownloadPolicy": false,
-      "ReadOnlyForUnmanagedDevices": false,
-      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
-      "RemoveVersionExpirationFileTypeOverride": null,
-      "RequestFilesLinkEnabled": false,
-      "RequestFilesLinkExpirationInDays": -1,
-      "RestrictAccessControlForAgenticUser": false,
-      "RestrictContentOrgWideSearch": false,
-      "RestrictedAccessControl": false,
-      "RestrictedAccessControlGroups": [],
-      "RestrictedAccessControlGroupsToAdd": null,
-      "RestrictedAccessControlGroupsToRemove": null,
-      "RestrictedContentDiscoveryforCopilotAndAgents": false,
-      "RestrictedToRegion": 3,
-      "SandboxedCodeActivationCapability": 2,
-      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
-      "SensitivityLabel2": null,
-      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
-      "SharingAllowedDomainList": "",
-      "SharingBlockedDomainList": "",
-      "SharingCapability": 1,
-      "SharingDomainRestrictionMode": 0,
-      "SharingLockDownCanBeCleared": true,
-      "SharingLockDownEnabled": false,
-      "ShowPeoplePickerSuggestionsForGuestUsers": false,
-      "SiteDefinedSharingCapability": 1,
-      "SiteId": "00000000-0000-4000-8000-00000000000e",
-      "SocialBarOnSitePagesDisabled": false,
-      "Status": "Updating",
-      "StorageMaximumLevel": "26214400",
-      "StorageQuotaType": null,
-      "StorageUsage": "1",
-      "StorageWarningLevel": "0",
-      "TeamsChannelType": 0,
-      "Template": "SITEPAGEPUBLISHING#0",
-      "TimeZoneId": 13,
-      "Title": "Made & kept",
-      "TitleTranslations": null,
-      "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-      "UserCodeMaximumLevel": 300.0,
-      "UserCodeWarningLevel": 100.0,
-      "VersionCount": "0",
-      "VersionPolicyFileTypeOverride": [],
-      "VersionSize": "0",
-      "WebsCount": 1
-     }
-    },
-    "status": 200,
-    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso-admin.sharepoint.com",
-    "method": "POST",
-    "request": {
-     "json": {
-      "includeDetail": true,
-      "url": "https://contoso.sharepoint.com/sites/spo-live-made"
-     }
-    },
-    "requestHeaders": {
-     "content-type": "application/json"
-    },
-    "response": {
-     "json": {
-      "AllowDownloadingNonWebViewableFiles": false,
-      "AllowEditing": true,
-      "AllowFileArchive": true,
-      "AllowSelfServiceUpgrade": true,
-      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
-      "AnonymousLinkExpirationInDays": 0,
-      "AnyoneLinkRecommendedExpirationInDays": 0,
-      "ApplyToExistingDocumentLibraries": false,
-      "ApplyToNewDocumentLibraries": false,
-      "ArchiveStatus": "NotArchived",
-      "ArchivedBy": "",
-      "ArchivedFileDiskUsed": "0",
-      "ArchivedTime": "0001-01-01T00:00:00",
-      "AuthContextStrength": null,
-      "AuthenticationContextLimitedAccess": false,
-      "AuthenticationContextName": null,
-      "AverageResourceUsage": 0.0,
-      "BlockDownloadLinksFileType": 1,
-      "BlockDownloadMicrosoft365GroupIds": null,
-      "BlockDownloadPolicy": false,
-      "BlockGuestsAsSiteAdmin": 0,
-      "BonusDiskQuota": "0",
-      "ClearGroupId": false,
-      "ClearRestrictedAccessControl": false,
-      "CommentsOnSitePagesDisabled": false,
-      "CompatibilityLevel": 15,
-      "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
-      "CurrentResourceUsage": 0.0,
-      "DefaultLinkPermission": 0,
-      "DefaultLinkToExistingAccess": false,
-      "DefaultLinkToExistingAccessReset": false,
-      "DefaultMainLinkScope": 1,
-      "DefaultShareLinkRole": 0,
-      "DefaultShareLinkScope": -1,
-      "DefaultSharingLinkType": 0,
-      "DenyAddAndCustomizePages": 2,
-      "Description": "",
-      "DisableAppViews": 2,
-      "DisableClassicPageBaselineSecurityMode": false,
-      "DisableCompanyWideSharingLinks": 2,
-      "DisableFlows": 2,
-      "DisableSiteBranding": false,
-      "EffectiveHideAddShortcutsToOneDrive": false,
-      "EffectiveHideSyncButtonOnTeamSite": false,
-      "EnableAutoExpirationVersionTrim": false,
-      "ExcludeBlockDownloadPolicySiteOwners": false,
-      "ExcludeBlockDownloadSharePointGroups": [],
-      "ExcludedBlockDownloadGroupIds": [],
-      "ExpireVersionsAfterDays": 0,
-      "ExternalUserExpirationInDays": 0,
-      "FileAnonymousLinkType": 0,
-      "FileTypesForVersionExpiration": null,
-      "FolderAnonymousLinkType": 0,
-      "GroupId": "00000000-0000-0000-0000-000000000000",
-      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
-      "HasHolds": false,
-      "HideAddShortcutsToOneDrive": false,
-      "HidePeoplePreviewingFiles": false,
-      "HidePeopleWhoHaveListsOpen": false,
-      "HideSyncButtonOnTeamSite": false,
-      "HubSiteId": "00000000-0000-0000-0000-000000000000",
-      "IBMode": "",
-      "IBSegments": [],
-      "IBSegmentsToAdd": null,
-      "IBSegmentsToRemove": null,
-      "InheritVersionPolicyFromTenant": true,
-      "IsAuthoritative": false,
-      "IsGroupOwnerSiteAdmin": false,
-      "IsHubSite": false,
-      "IsTeamsChannelConnected": false,
-      "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
-      "Lcid": "1033",
-      "LimitedAccessFileType": 1,
-      "ListsShowHeaderAndNavigation": false,
-      "LockIssue": null,
-      "LockReason": 0,
-      "LockState": "ReadOnly",
-      "LoopDefaultSharingLinkRole": 0,
-      "LoopDefaultSharingLinkScope": -1,
-      "MajorVersionLimit": 0,
-      "MajorWithMinorVersionsLimit": 0,
-      "MediaTranscription": 0,
-      "OrganizationLinkMaxExpirationInDays": 0,
-      "OrganizationLinkRecommendedExpirationInDays": 0,
-      "OverrideBlockUserInfoVisibility": 0,
-      "OverrideSharingCapability": false,
-      "OverrideTenantAnonymousLinkExpirationPolicy": false,
-      "OverrideTenantExternalUserExpirationPolicy": false,
-      "OverrideTenantOrganizationLinkExpirationPolicy": false,
-      "Owner": "alex.wilber@contoso.example",
-      "OwnerEmail": "alex.wilber@contoso.example",
-      "OwnerLoginName": "i:0#.f|membership|alex.wilber@contoso.example",
-      "OwnerName": "Alex Wilber",
-      "PWAEnabled": 1,
-      "ReadOnlyAccessPolicy": false,
-      "ReadOnlyForBlockDownloadPolicy": false,
-      "ReadOnlyForUnmanagedDevices": false,
-      "RelatedGroupId": "00000000-0000-0000-0000-000000000000",
-      "RemoveVersionExpirationFileTypeOverride": null,
-      "RequestFilesLinkEnabled": false,
-      "RequestFilesLinkExpirationInDays": -1,
-      "RestrictAccessControlForAgenticUser": false,
-      "RestrictContentOrgWideSearch": false,
-      "RestrictedAccessControl": false,
-      "RestrictedAccessControlGroups": [],
-      "RestrictedAccessControlGroupsToAdd": null,
-      "RestrictedAccessControlGroupsToRemove": null,
-      "RestrictedContentDiscoveryforCopilotAndAgents": false,
-      "RestrictedToRegion": 3,
-      "SandboxedCodeActivationCapability": 2,
-      "SensitivityLabel": "00000000-0000-0000-0000-000000000000",
-      "SensitivityLabel2": null,
-      "SetOwnerWithoutUpdatingSecondaryAdmin": false,
-      "SharingAllowedDomainList": "",
-      "SharingBlockedDomainList": "",
-      "SharingCapability": 1,
-      "SharingDomainRestrictionMode": 0,
-      "SharingLockDownCanBeCleared": true,
-      "SharingLockDownEnabled": false,
-      "ShowPeoplePickerSuggestionsForGuestUsers": false,
-      "SiteDefinedSharingCapability": 1,
-      "SiteId": "00000000-0000-4000-8000-00000000000e",
-      "SocialBarOnSitePagesDisabled": false,
-      "Status": "Updating",
-      "StorageMaximumLevel": "26214400",
-      "StorageQuotaType": null,
-      "StorageUsage": "1",
-      "StorageWarningLevel": "0",
-      "TeamsChannelType": 0,
-      "Template": "SITEPAGEPUBLISHING#0",
-      "TimeZoneId": 13,
-      "Title": "Made & kept",
-      "TitleTranslations": null,
-      "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-      "UserCodeMaximumLevel": 300.0,
-      "UserCodeWarningLevel": 100.0,
-      "VersionCount": "0",
-      "VersionPolicyFileTypeOverride": [],
-      "VersionSize": "0",
-      "WebsCount": 1
-     }
-    },
-    "status": 200,
-    "target": "/_api/SPO.Tenant/GetSitePropertiesByUrl"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso-admin.sharepoint.com",
-    "method": "POST",
-    "request": {
-     "json": {
-      "includeDetail": true,
-      "url": "https://contoso.sharepoint.com/sites/spo-live-made"
-     }
-    },
-    "requestHeaders": {
-     "content-type": "application/json"
-    },
-    "response": {
-     "json": {
-      "AllowDownloadingNonWebViewableFiles": false,
-      "AllowEditing": true,
-      "AllowFileArchive": true,
-      "AllowSelfServiceUpgrade": true,
-      "AllowWebPropertyBagUpdateWhenDenyAddAndCustomizePagesIsEnabled": false,
-      "AnonymousLinkExpirationInDays": 0,
-      "AnyoneLinkRecommendedExpirationInDays": 0,
-      "ApplyToExistingDocumentLibraries": false,
-      "ApplyToNewDocumentLibraries": false,
-      "ArchiveStatus": "NotArchived",
-      "ArchivedBy": "",
-      "ArchivedFileDiskUsed": "0",
-      "ArchivedTime": "0001-01-01T00:00:00",
-      "AuthContextStrength": null,
-      "AuthenticationContextLimitedAccess": false,
-      "AuthenticationContextName": null,
-      "AverageResourceUsage": 0.0,
-      "BlockDownloadLinksFileType": 1,
-      "BlockDownloadMicrosoft365GroupIds": null,
-      "BlockDownloadPolicy": false,
-      "BlockGuestsAsSiteAdmin": 0,
-      "BonusDiskQuota": "0",
-      "ClearGroupId": false,
-      "ClearRestrictedAccessControl": false,
-      "CommentsOnSitePagesDisabled": false,
-      "CompatibilityLevel": 15,
-      "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
-      "CurrentResourceUsage": 0.0,
-      "DefaultLinkPermission": 0,
-      "DefaultLinkToExistingAccess": false,
-      "DefaultLinkToExistingAccessReset": false,
-      "DefaultMainLinkScope": 1,
-      "DefaultShareLinkRole": 0,
-      "DefaultShareLinkScope": -1,
-      "DefaultSharingLinkType": 0,
-      "DenyAddAndCustomizePages": 2,
-      "Description": "",
-      "DisableAppViews": 2,
-      "DisableClassicPageBaselineSecurityMode": false,
-      "DisableCompanyWideSharingLinks": 2,
-      "DisableFlows": 2,
-      "DisableSiteBranding": false,
-      "EffectiveHideAddShortcutsToOneDrive": false,
-      "EffectiveHideSyncButtonOnTeamSite": false,
-      "EnableAutoExpirationVersionTrim": false,
-      "ExcludeBlockDownloadPolicySiteOwners": false,
-      "ExcludeBlockDownloadSharePointGroups": [],
-      "ExcludedBlockDownloadGroupIds": [],
-      "ExpireVersionsAfterDays": 0,
-      "ExternalUserExpirationInDays": 0,
-      "FileAnonymousLinkType": 0,
-      "FileTypesForVersionExpiration": null,
-      "FolderAnonymousLinkType": 0,
-      "GroupId": "00000000-0000-0000-0000-000000000000",
-      "GroupOwnerLoginName": "c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-000000000000_o",
-      "HasHolds": false,
-      "HideAddShortcutsToOneDrive": false,
-      "HidePeoplePreviewingFiles": false,
-      "HidePeopleWhoHaveListsOpen": false,
-      "HideSyncButtonOnTeamSite": false,
-      "HubSiteId": "00000000-0000-0000-0000-000000000000",
-      "IBMode": "",
-      "IBSegments": [],
-      "IBSegmentsToAdd": null,
-      "IBSegmentsToRemove": null,
-      "InheritVersionPolicyFromTenant": true,
-      "IsAuthoritative": false,
-      "IsGroupOwnerSiteAdmin": false,
-      "IsHubSite": false,
-      "IsTeamsChannelConnected": false,
-      "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7479,7 +7192,7 @@
       "LockState": "Unlock"
      },
      "command": "admin site set",
-     "digest": "8a773ae5c8ca0ace62ad2f7c3760ef1bc65df0f931e14969cf084c955006a9c5",
+     "digest": "91b4797effae90971aedb8ea29807c90c7d51519f6c9e4042f53f65a9bde94aa",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "lockState: ReadOnly -> Unlock",
@@ -7559,7 +7272,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -7604,7 +7317,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7723,7 +7436,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -7768,7 +7481,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -7901,7 +7614,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -7946,7 +7659,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8040,7 +7753,7 @@
       "LockState": "Unlock"
      },
      "command": "admin site set",
-     "digest": "8a773ae5c8ca0ace62ad2f7c3760ef1bc65df0f931e14969cf084c955006a9c5",
+     "digest": "91b4797effae90971aedb8ea29807c90c7d51519f6c9e4042f53f65a9bde94aa",
      "effects": [
       "Changes https://contoso.sharepoint.com/sites/spo-live-made for everybody who uses it",
       "lockState: ReadOnly -> Unlock",
@@ -8065,7 +7778,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -8099,7 +7812,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "ReadOnly",
       "owner": "Alex Wilber",
@@ -8185,7 +7898,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -8230,7 +7943,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8319,7 +8032,7 @@
       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "command": "admin site delete",
-     "digest": "162fb7db3cb4ae244a6d115cb9dfe874fdfd3528bd457c6122166050a9f6353c",
+     "digest": "3360c8f30aed2416e0f77265bc1d52c55fc203560a588e913811138e66b3065a",
      "effects": [
       "Deletes the site \"Made & kept\" at https://contoso.sharepoint.com/sites/spo-live-made, for everybody",
       "With everything in it: 1 MB, and its subsites",
@@ -8335,7 +8048,7 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live-made",
-     "version": "\"e1e813752dafe852cffd3d8cbe96c2f693da61361dd4eeb5e17c6c96d29cae86\"",
+     "version": "\"d360fa96dd3e6f49bf4d257160317b96f91621cee1284a4e0ac01c3ac9c7f7d3\"",
      "warnings": []
     },
     "result": null
@@ -8399,7 +8112,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -8444,7 +8157,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8563,7 +8276,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -8608,7 +8321,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -8752,9 +8465,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12003",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002a"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002b"
       },
       2,
       {
@@ -8771,6 +8484,18 @@
        "_Child_Items_": [
         {
          "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 92,
+         "DeletionTime": "/Date(2026,11,30,12,41,22,210)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002b|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        },
+        {
+         "ArchiveStatus": "NotArchived",
          "DaysRemaining": 91,
          "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
          "SiteId": "/Guid(00000000-0000-4000-8000-00000000000d)/",
@@ -8778,19 +8503,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002a|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
-         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
-        },
-        {
-         "ArchiveStatus": "NotArchived",
-         "DaysRemaining": 92,
-         "DeletionTime": "/Date(2026,11,29,15,42,36,773)/",
-         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
-         "Status": "Recycled",
-         "StorageMaximumLevel": 26214400,
-         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-         "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002a|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002b|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -8820,7 +8533,7 @@
       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "command": "admin site delete",
-     "digest": "162fb7db3cb4ae244a6d115cb9dfe874fdfd3528bd457c6122166050a9f6353c",
+     "digest": "3360c8f30aed2416e0f77265bc1d52c55fc203560a588e913811138e66b3065a",
      "effects": [
       "Deletes the site \"Made & kept\" at https://contoso.sharepoint.com/sites/spo-live-made, for everybody",
       "With everything in it: 1 MB, and its subsites",
@@ -8836,14 +8549,14 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "typeToApprove": "https://contoso.sharepoint.com/sites/spo-live-made",
-     "version": "\"e1e813752dafe852cffd3d8cbe96c2f693da61361dd4eeb5e17c6c96d29cae86\"",
+     "version": "\"d360fa96dd3e6f49bf4d257160317b96f91621cee1284a4e0ac01c3ac9c7f7d3\"",
      "warnings": []
     },
     "result": {
      "deletedSite": {
       "archiveStatus": "NotArchived",
       "daysRemaining": 92,
-      "deletedAt": "2026-12-29T15:42:36.773",
+      "deletedAt": "2026-12-30T12:41:22.21",
       "id": "00000000-0000-4000-8000-00000000000e",
       "status": "Recycled",
       "storageLimitMegabytes": 26214400,
@@ -8919,9 +8632,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002b"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002c"
       },
       2,
       {
@@ -8938,6 +8651,18 @@
        "_Child_Items_": [
         {
          "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 92,
+         "DeletionTime": "/Date(2026,11,30,12,41,22,210)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002c|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        },
+        {
+         "ArchiveStatus": "NotArchived",
          "DaysRemaining": 91,
          "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
          "SiteId": "/Guid(00000000-0000-4000-8000-00000000000d)/",
@@ -8945,19 +8670,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002b|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
-         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
-        },
-        {
-         "ArchiveStatus": "NotArchived",
-         "DaysRemaining": 92,
-         "DeletionTime": "/Date(2026,11,29,15,42,36,773)/",
-         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
-         "Status": "Recycled",
-         "StorageMaximumLevel": 26214400,
-         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-         "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002b|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002c|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -9004,9 +8717,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002c"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002d"
       },
       2,
       {
@@ -9023,6 +8736,18 @@
        "_Child_Items_": [
         {
          "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 92,
+         "DeletionTime": "/Date(2026,11,30,12,41,22,210)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002d|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        },
+        {
+         "ArchiveStatus": "NotArchived",
          "DaysRemaining": 91,
          "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
          "SiteId": "/Guid(00000000-0000-4000-8000-00000000000d)/",
@@ -9030,19 +8755,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002c|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
-         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
-        },
-        {
-         "ArchiveStatus": "NotArchived",
-         "DaysRemaining": 92,
-         "DeletionTime": "/Date(2026,11,29,15,42,36,773)/",
-         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
-         "Status": "Recycled",
-         "StorageMaximumLevel": 26214400,
-         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-         "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002c|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002d|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -9066,21 +8779,21 @@
    "results": [
     {
      "archiveStatus": "NotArchived",
+     "daysRemaining": 92,
+     "deletedAt": "2026-12-30T12:41:22.21",
+     "id": "00000000-0000-4000-8000-00000000000e",
+     "status": "Recycled",
+     "storageLimitMegabytes": 26214400,
+     "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
+    },
+    {
+     "archiveStatus": "NotArchived",
      "daysRemaining": 91,
      "deletedAt": "2026-12-29T07:29:55.927",
      "id": "00000000-0000-4000-8000-00000000000d",
      "status": "Recycled",
      "storageLimitMegabytes": 26214400,
      "webUrl": "https://contoso.sharepoint.com/sites/spo-made-0129"
-    },
-    {
-     "archiveStatus": "NotArchived",
-     "daysRemaining": 92,
-     "deletedAt": "2026-12-29T15:42:36.773",
-     "id": "00000000-0000-4000-8000-00000000000e",
-     "status": "Recycled",
-     "storageLimitMegabytes": 26214400,
-     "webUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
     }
    ]
   }
@@ -9112,9 +8825,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002d"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002e"
       },
       2,
       {
@@ -9131,6 +8844,18 @@
        "_Child_Items_": [
         {
          "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 92,
+         "DeletionTime": "/Date(2026,11,30,12,41,22,210)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002e|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        },
+        {
+         "ArchiveStatus": "NotArchived",
          "DaysRemaining": 91,
          "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
          "SiteId": "/Guid(00000000-0000-4000-8000-00000000000d)/",
@@ -9138,19 +8863,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002d|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
-         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
-        },
-        {
-         "ArchiveStatus": "NotArchived",
-         "DaysRemaining": 92,
-         "DeletionTime": "/Date(2026,11,29,15,42,36,773)/",
-         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
-         "Status": "Recycled",
-         "StorageMaximumLevel": 26214400,
-         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-         "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002d|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002e|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -9206,9 +8919,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002e"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002f"
       },
       2,
       {
@@ -9225,6 +8938,18 @@
        "_Child_Items_": [
         {
          "ArchiveStatus": "NotArchived",
+         "DaysRemaining": 92,
+         "DeletionTime": "/Date(2026,11,30,12,41,22,210)/",
+         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
+         "Status": "Recycled",
+         "StorageMaximumLevel": 26214400,
+         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
+         "UserCodeMaximumLevel": 300,
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002f|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
+        },
+        {
+         "ArchiveStatus": "NotArchived",
          "DaysRemaining": 91,
          "DeletionTime": "/Date(2026,11,29,7,29,55,927)/",
          "SiteId": "/Guid(00000000-0000-4000-8000-00000000000d)/",
@@ -9232,19 +8957,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002e|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
-         "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
-        },
-        {
-         "ArchiveStatus": "NotArchived",
-         "DaysRemaining": 92,
-         "DeletionTime": "/Date(2026,11,29,15,42,36,773)/",
-         "SiteId": "/Guid(00000000-0000-4000-8000-00000000000e)/",
-         "Status": "Recycled",
-         "StorageMaximumLevel": 26214400,
-         "Url": "https://contoso.sharepoint.com/sites/spo-live-made",
-         "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002e|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-live-made",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002f|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -9352,7 +9065,7 @@
       "CommentsOnSitePagesDisabled": false,
       "CompatibilityLevel": 15,
       "ConditionalAccessPolicy": 0,
-      "CreatedTime": "2026-12-29T15:41:24.927Z",
+      "CreatedTime": "2026-12-30T12:40:14.01Z",
       "CurrentResourceUsage": 0.0,
       "DefaultLinkPermission": 0,
       "DefaultLinkToExistingAccess": false,
@@ -9397,7 +9110,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": false,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:41:47.8Z",
+      "LastContentModifiedDate": "2026-12-30T12:40:39.64Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -9491,7 +9204,7 @@
       "siteUrl": "https://contoso.sharepoint.com/sites/spo-live-made"
      },
      "command": "admin deleted-site restore",
-     "digest": "eece99bfb5fd3b33da7c5fddbbe726a28b4feeccd221d7b9e90a833a038f9052",
+     "digest": "ab92ad949129f866e490d7c379a97ed5c9fc3c6723793cebf5d610d76462c28f",
      "effects": [
       "Brings back the site at https://contoso.sharepoint.com/sites/spo-live-made, with everything in it",
       "Whoever had access when it was deleted has it again",
@@ -9502,11 +9215,11 @@
      "method": "POST",
      "path": "/_api/SPO.Tenant/RestoreDeletedSite",
      "preflight": [
-      "it was deleted at 2026-12-29T15:42:36.773",
+      "it was deleted at 2026-12-30T12:41:22.21",
       "no site has that address now"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"605957b7fc285e07846b6ee13e9fc34bdbf6e4f9025208b93a388ff24e883e5f\"",
+     "version": "\"0a21c40572922052681e89d16d54303fcf3a07a3e87d1fe9b160fcb86299aa1f\"",
      "warnings": []
     },
     "result": {
@@ -9521,7 +9234,7 @@
       "hubSiteId": null,
       "id": "00000000-0000-4000-8000-00000000000e",
       "isHubSite": false,
-      "lastContentModified": "2026-12-29T15:41:47.8Z",
+      "lastContentModified": "2026-12-30T12:40:39.64Z",
       "lockIssue": null,
       "lockState": "Unlock",
       "owner": "Alex Wilber",
@@ -9579,9 +9292,9 @@
      "json": [
       {
        "ErrorInfo": null,
-       "LibraryVersion": "16.0.28016.12002",
+       "LibraryVersion": "16.0.28023.12001",
        "SchemaVersion": "15.0.0.0",
-       "TraceCorrelationId": "00000000-0000-4000-8000-00000000002f"
+       "TraceCorrelationId": "00000000-0000-4000-8000-00000000003a"
       },
       2,
       {
@@ -9605,7 +9318,7 @@
          "StorageMaximumLevel": 26214400,
          "Url": "https://contoso.sharepoint.com/sites/spo-made-0129",
          "UserCodeMaximumLevel": 300,
-         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000002f|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
+         "_ObjectIdentity_": "00000000-0000-4000-8000-00000000003a|00000000-0000-4000-8000-00000000000c:00000000-0000-4000-8000-000000000002\nDeletedSiteProperties\nhttps%3a%2f%2fcontoso.sharepoint.com%2fsites%2fspo-made-0129",
          "_ObjectType_": "Microsoft.Online.SharePoint.TenantAdministration.DeletedSiteProperties"
         }
        ],
@@ -9727,7 +9440,7 @@
       "IsHubSite": false,
       "IsTeamsChannelConnected": true,
       "IsTeamsConnected": false,
-      "LastContentModifiedDate": "2026-12-29T15:37:57.073Z",
+      "LastContentModifiedDate": "2026-12-30T00:30:01.53Z",
       "Lcid": "1033",
       "LimitedAccessFileType": 1,
       "ListsShowHeaderAndNavigation": false,
@@ -9754,7 +9467,7 @@
       "ReadOnlyAccessPolicy": false,
       "ReadOnlyForBlockDownloadPolicy": false,
       "ReadOnlyForUnmanagedDevices": false,
-      "RelatedGroupId": "00000000-0000-4000-8000-00000000003a",
+      "RelatedGroupId": "00000000-0000-4000-8000-00000000003b",
       "RemoveVersionExpirationFileTypeOverride": null,
       "RequestFilesLinkEnabled": false,
       "RequestFilesLinkExpirationInDays": -1,
@@ -9778,7 +9491,7 @@
       "SharingLockDownEnabled": false,
       "ShowPeoplePickerSuggestionsForGuestUsers": false,
       "SiteDefinedSharingCapability": 1,
-      "SiteId": "00000000-0000-4000-8000-00000000003b",
+      "SiteId": "00000000-0000-4000-8000-00000000003c",
       "SocialBarOnSitePagesDisabled": false,
       "Status": "Active",
       "StorageMaximumLevel": "26214400",

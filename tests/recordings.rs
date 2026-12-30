@@ -124,26 +124,14 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
 /// and then taken out of this table: a step that has the exchange fails here
 /// until it is.
 const AWAITED: &[(&str, usize, &str)] = &[
-    // `access revoke`: what the principal was given, alone.
-    ("access", 16, "/RoleAssignments/getbyprincipalid("),
-    ("access", 26, "/RoleAssignments/getbyprincipalid("),
-    ("row_access", 6, "/RoleAssignments/getbyprincipalid("),
-    ("row_access", 9, "/RoleAssignments/getbyprincipalid("),
     // `group member remove`: the one member.
-    ("app", 13, "/users/getbyid("),
     ("groups", 8, "/users/getbyid("),
     ("guest", 7, "/users/getbyid("),
-    ("limited", 44, "/users/getbyid("),
-    // `admin site admin remove --gone`: the entry of the site.
-    ("gone_admin", 4, "/siteusers/getbyid("),
     // `admin site admin remove`: who has the login name at the site.
     ("person", 8, "/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20"),
     ("person", 50, "/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20"),
-    ("tenant", 8, "/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20"),
     // `admin app-grant remove`: the permission, by its id.
-    ("limited", 47, "/permissions/"),
     ("person", 15, "/permissions/"),
-    ("tenant", 14, "/permissions/"),
 ];
 
 /// The status for a question that no recording has an answer to. Neither
