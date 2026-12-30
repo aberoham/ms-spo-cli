@@ -1062,7 +1062,9 @@ async fn an_interrupt_keeps_the_finished_files_and_no_partial_one() {
                     .file_name()
                     .to_string_lossy()
                     .starts_with(".spo-download-")
-                    && entry.metadata().is_ok_and(|found| found.len() > 0)
+                    // Asked of the file itself: on Windows the directory's own
+                    // entry keeps the length 0 while the file is open.
+                    && std::fs::metadata(entry.path()).is_ok_and(|found| found.len() > 0)
                     && watched.join("a.txt").exists()
             });
             if written {
