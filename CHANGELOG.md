@@ -8,6 +8,7 @@
   A link that Graph does not tell about is in the new `linksNotChecked` of `--json`, with the reason, and the command ends with
   exit code 4. `linksNotChecked` is `null` without the option, because then nobody asked. This needs `Files.Read.All` or more
   for Graph, which every access level of `spo` asks for; `spo doctor` and `--help` name it as optional.
+  With `--wrap-untrusted`, `why` is marked too, because it can hold Microsoft Graph's words.
 - **Changed wording, also in `--json`: a `Flexible` link is no longer said to be for named people alone.** `audience` of
   `link made` was "the people it names" and is "the people it names, or more: its kind does not tell". The `type` of such a link
   in `access show` was "link for specific people" and is "link for specific people, or for more".

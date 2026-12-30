@@ -422,6 +422,12 @@ impl LinkName {
         self.kind == FLEXIBLE
     }
 
+    /// The same for the title of a link's group, also when the rest of it is
+    /// not in the form of one.
+    pub fn title_is_flexible(title: &str) -> bool {
+        title.starts_with("SharingLinks.") && title.split('.').nth(2) == Some(FLEXIBLE)
+    }
+
     /// Who can use a link of this kind, in the words of `Audience`. `None`
     /// for one that is for the people it names, and for one whose kind does
     /// not tell (`is_flexible`).

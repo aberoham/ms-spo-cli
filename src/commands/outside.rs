@@ -7,13 +7,14 @@ use std::time::{Duration, Instant};
 use clap::Args;
 use serde_json::{json, Value};
 
-use super::access::{about_one_list, scan, Own};
+use super::access::{about_one_list, refused_for_one, scan, Own};
 use super::directory::{Looked, Lookup};
 use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL, NO_TOTAL_GRAPH};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
+use crate::http::Stop;
 use crate::model::access::{
     audience, is_link, stands_for_a_link, Assignment, Audience, ClaimSettings, LinkName,
 };
@@ -45,8 +46,8 @@ there, and not again for each file in it.
 With --include-organization it also shows what is open to the whole \
 organisation: such links, and roles given to everyone except guests. The name \
 that SharePoint gives a link tells its audience only for some kinds. For a \
-link of the kind Flexible, which can be for named people or for everybody in \
-the organisation, the command asks Microsoft Graph: one request for each item \
+link of the kind Flexible, which can be for named people, for everybody in \
+the organisation or for anyone, the command asks Microsoft Graph: one request for each item \
 that has one. An item that Graph does not answer for is named, and the command \
 exits 4.
 
@@ -153,11 +154,24 @@ pub(super) fn whole(group: &Value) -> Option<Vec<Member>> {
 /// A link of a kind that does not tell who can use it, on one thing.
 #[derive(Clone)]
 struct Flexible {
-    link: String,
+    /// `None` when the name of the group is not in the form of a link's.
+    link: Option<String>,
     group: Member,
     roles: Vec<String>,
     /// Which of `places`.
     place: usize,
+}
+
+impl Flexible {
+    /// What tells one link from another: the name of its group has the id of
+    /// the item that it was made on and its own.
+    fn key(&self) -> String {
+        self.group
+            .title
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase()
+    }
 }
 
 /// How often Microsoft Graph may refuse the first questions about links
@@ -412,9 +426,10 @@ impl Search<'_> {
             self.met.extend(member.id);
             let name = member.title.as_deref().and_then(LinkName::read);
             let link = name.as_ref().map(|name| name.link.clone());
-            if let Some(name) = name.filter(|name| self.organization && name.is_flexible()) {
+            let title = member.title.as_deref().unwrap_or_default();
+            if self.organization && LinkName::title_is_flexible(title) {
                 self.flexible.push(Flexible {
-                    link: name.link,
+                    link: LinkName::exact(title).map(|name| name.link),
                     group: member.clone(),
                     roles: roles.clone(),
                     place,
@@ -508,20 +523,28 @@ impl Search<'_> {
 
     /// Asks Microsoft Graph who can use the links whose kind does not tell:
     /// one request for each thing that has one, for all the links on it. An
-    /// answer holds for the link wherever it was met, because what gets
-    /// permissions of its own can keep the link of the folder above.
+    /// answer about one of them holds for the same link wherever it was met,
+    /// because what gets permissions of its own can keep the link of the
+    /// folder above. What Graph says of other links there is not used.
     async fn ask_about_links(&mut self, env: &mut Env, places: &[Own]) {
         let flexible = std::mem::take(&mut self.flexible);
+        // By `Flexible::key`. `None` if Graph said nothing of use.
         let mut scopes: BTreeMap<String, Option<String>> = BTreeMap::new();
         let mut why: BTreeMap<usize, String> = BTreeMap::new();
-        let (mut answered, mut refused) = (false, 0);
+        // Until something else than a refusal comes.
+        let (mut only_refused, mut refused) = (true, 0);
         let mut stopped = self
             .halted
             .then(|| "not asked, because reading had stopped before".to_owned());
         let wanted: BTreeSet<usize> = flexible.iter().map(|one| one.place).collect();
         for (done, place) in wanted.iter().enumerate() {
-            let here = || flexible.iter().filter(|one| one.place == *place);
-            if here().all(|one| scopes.contains_key(&one.link.to_lowercase())) {
+            // A link without an id cannot be found in any answer.
+            let open: Vec<(String, String)> = flexible
+                .iter()
+                .filter(|one| one.place == *place && !scopes.contains_key(&one.key()))
+                .filter_map(|one| Some((one.key(), one.link.as_ref()?.to_lowercase())))
+                .collect();
+            if open.is_empty() {
                 continue;
             }
             if let Some(stopped) = &stopped {
@@ -547,22 +570,41 @@ impl Search<'_> {
             };
             match graph::permissions_by_address(transport, &address, &mut env.stderr).await {
                 Ok(listing) => {
-                    answered = true;
-                    for link in listing.items.iter().filter_map(Link::read) {
-                        let Some(id) = link.id else { continue };
-                        // Two answers that differ leave it unknown.
-                        scopes
-                            .entry(id.to_lowercase())
-                            .and_modify(|known| {
-                                if *known != link.scope {
-                                    *known = None;
-                                }
+                    only_refused = false;
+                    let links: Vec<Link> = listing.items.iter().filter_map(Link::read).collect();
+                    for (key, id) in open {
+                        let mut said = links
+                            .iter()
+                            .filter(|link| {
+                                link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
                             })
-                            .or_insert(link.scope);
+                            .map(|link| &link.scope);
+                        if let Some(first) = said.next() {
+                            // Two that differ leave it unknown.
+                            let same = said.all(|other| other == first);
+                            scopes.insert(key, first.clone().filter(|_| same));
+                        }
                     }
-                    let short = listing.stopped.unwrap_or_else(|| {
-                        "Microsoft Graph did not name the link among those of the item".to_owned()
-                    });
+                    let mut short =
+                        "Microsoft Graph did not name the link among those of the item".to_owned();
+                    if let Some(ended) = listing.stopped {
+                        short =
+                            format!("Microsoft Graph's answer was not read to the end: {ended}");
+                        self.reasons.push(format!(
+                            "the links of {} were not read to the end: {ended}",
+                            cell(&places[*place].path)
+                        ));
+                        let for_one = match listing.stopped_by {
+                            Some(Stop::Refused(kind, status)) => refused_for_one(kind, status),
+                            Some(Stop::Unanswered) => false,
+                            None => true,
+                        };
+                        if !for_one {
+                            stopped = Some(format!(
+                                "not asked, because an earlier question failed: {ended}"
+                            ));
+                        }
+                    }
                     why.insert(*place, short);
                 }
                 Err(error) => {
@@ -570,14 +612,16 @@ impl Search<'_> {
                         stopped = Some(format!(
                             "not asked, because an earlier question failed: {error}"
                         ));
-                    } else if !answered && error.kind() == Some(ErrorKind::AccessDenied) {
+                    } else if error.kind() == Some(ErrorKind::AccessDenied) {
                         refused += 1;
-                        if refused == REFUSED {
+                        if only_refused && refused == REFUSED {
                             stopped = Some(format!(
                                 "not asked, because Microsoft Graph refused the first {REFUSED} \
                                  questions: {error}"
                             ));
                         }
+                    } else {
+                        only_refused = false;
                     }
                     why.insert(*place, error.to_string());
                 }
@@ -596,7 +640,12 @@ impl Search<'_> {
         }
         let mut unchecked = Vec::new();
         for one in flexible {
-            let audience = match scopes.get(&one.link.to_lowercase()) {
+            let Some(link) = one.link.clone() else {
+                let why = "the name of the link's group does not hold the id of the link";
+                unchecked.push((one, why.to_owned()));
+                continue;
+            };
+            let audience = match scopes.get(&one.key()) {
                 Some(Some(scope)) => match scope.as_str() {
                     "users" | "existingAccess" => continue,
                     "organization" => Audience::Organization,
@@ -620,7 +669,7 @@ impl Search<'_> {
             };
             // A link for anyone has an entry of its own, which told of it
             // without its id (Observed).
-            let entry = one.link.to_lowercase().replace('-', "");
+            let entry = link.to_lowercase().replace('-', "");
             if let Some(known) = self.openings.iter_mut().find(|known| {
                 audience == Audience::Anyone
                     && known.place == one.place
@@ -631,7 +680,7 @@ impl Search<'_> {
                         .as_deref()
                         .is_some_and(|login| login.to_lowercase().ends_with(&entry))
             }) {
-                known.link = Some(one.link);
+                known.link = Some(link);
                 continue;
             }
             self.openings.push(Opening {
@@ -640,7 +689,7 @@ impl Search<'_> {
                 roles: one.roles,
                 via: "link",
                 group: None,
-                link: Some(one.link),
+                link: Some(link),
                 place: one.place,
                 inside: None,
                 principal: None,
@@ -1048,6 +1097,7 @@ impl Ready {
                 all.iter()
                     .map(|(one, why)| json!({
                         "linkId": one.link,
+                        "title": one.group.title,
                         "type": places[one.place].kind,
                         "path": places[one.place].path,
                         "list": places[one.place].list,

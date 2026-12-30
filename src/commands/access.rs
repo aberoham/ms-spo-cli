@@ -1026,12 +1026,17 @@ async fn administers(
 /// Whether an error says something about one list, and not about the sign-in,
 /// the connection or a busy server.
 pub(super) fn about_one_list(error: &SpoError) -> bool {
-    error.api().is_some_and(|refusal| {
-        matches!(
-            refusal.kind,
-            ErrorKind::AccessDenied | ErrorKind::NotFoundOrHidden | ErrorKind::ListViewThreshold
-        ) || matches!(refusal.status, 400 | 500)
-    })
+    error
+        .api()
+        .is_some_and(|refusal| refused_for_one(refusal.kind, refusal.status))
+}
+
+/// The same for a refusal of which only the kind and the status are left.
+pub(super) fn refused_for_one(kind: ErrorKind, status: u16) -> bool {
+    matches!(
+        kind,
+        ErrorKind::AccessDenied | ErrorKind::NotFoundOrHidden | ErrorKind::ListViewThreshold
+    ) || matches!(status, 400 | 500)
 }
 
 const HEADERS: &[&str] = &["TYPE", "PATH", "LIST", "ID"];
