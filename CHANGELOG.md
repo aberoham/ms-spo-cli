@@ -16,8 +16,9 @@
   sign in with. Whether the site knows it is then not known, and the plan says so.
 - Both commands look the address up again just before the write. A number, a login name or a kind that the group or the
   permissions give to somebody else stops them. After a write that SharePoint accepted it makes the check `different`,
-  for `group member add` also when the answer to the write itself says so; after a write without a clear answer, and
-  for `group member remove`, the check is `unverified`. In a plan of `access grant`, a principal whose kind SharePoint
+  for `group member add` also when the answer to the write itself gives another number or kind; when that answer
+  gives another login name, after a write without a clear answer, and for `group member remove`, the check is
+  `unverified`. In a plan of `access grant`, a principal whose kind SharePoint
   did not give is no longer called a group.
 
 - A site's libraries are listed by their paths, with the title besides: `Documents` is the title of the library at
@@ -37,8 +38,9 @@
 - `item list --jsonl` prints each row as its page arrives, so a list of any size is read without holding it in memory.
   `item list` no longer stops after 500 pages: the ceiling is the largest list that SharePoint allows.
 - A `--filter` that SharePoint refuses because the list is over the list view threshold is sent once and then read in
-  windows of ID, and the output says so. Such a read is never called complete; a window that fails gives exit code 4 and
-  the IDs that were not read. If SharePoint refuses the windows too, the error names the columns to index. This way of
+  windows of ID, and the output says so. Such a read is never called complete; a window that fails after rows were read
+  gives exit code 4 and the IDs that were not read. If SharePoint refuses even the smallest window before any row, the
+  command ends with exit code 1 and names the columns to index. This way of
   reading has not been tried on a tenant yet.
 - `spo item get` and the other reads of rows no longer fail when a list has a column called `error` that holds a link, a
   person or a lookup: only an `error` with a code is taken for a failure.
