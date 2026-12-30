@@ -6106,7 +6106,7 @@
      "command": "link revoke",
      "digest": "22cd26b5b335735bf77be871057becb4027288531b48a1c9d91cede11de67b7d",
      "effects": [
-      "Revokes a link that lets anyone in the organization read the folder /sites/spo-live/Shared Documents/links",
+      "Revokes a link that lets anyone signed in to your organisation who has the link read the folder /sites/spo-live/Shared Documents/links",
       "Whoever has access only through this link loses it. The link cannot be brought back",
       "Items below with permissions of their own can have the same link. It ends there too"
      ],
@@ -6433,7 +6433,7 @@
      "command": "link revoke",
      "digest": "b274649a15df6f3b5932eedbd3d42af86e12fcd668f42944a83e7b1eb476ac1a",
      "effects": [
-      "Revokes a link that lets anyone in the organization read the file /sites/spo-live/Shared Documents/links/a.txt",
+      "Revokes a link that lets anyone signed in to your organisation who has the link read the file /sites/spo-live/Shared Documents/links/a.txt",
       "Whoever has access only through this link loses it. The link cannot be brought back"
      ],
      "host": "graph.microsoft.com",
@@ -7924,7 +7924,7 @@
        "Contribute"
       ],
       "title": "SharingLinks.00000000-0000-4000-8000-00000000001a.OrganizationEdit.00000000-0000-4000-8000-00000000001e",
-      "type": "link for the organization",
+      "type": "link for the organisation",
       "ways": [
        {
         "group": null,

@@ -291,8 +291,7 @@ async fn create(
         format!(
             "Makes a link that lets {} {} the {what} {}",
             match wanted.scope {
-                Scope::Organization =>
-                    "anyone signed in to your organisation who has the link".to_owned(),
+                Scope::Organization => crate::model::link::ORGANISATION.to_owned(),
                 Scope::Anyone => "anyone who has the link, without signing in,".to_owned(),
                 Scope::People => format!("only {}, signed in,", wanted.people.join(", ")),
             },

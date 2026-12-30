@@ -591,7 +591,9 @@ fn is_order(value: &str) -> bool {
                 name.chars()
                     .all(|one| one.is_ascii_alphanumeric() || matches!(one, '_' | '/'))
             });
-            let direction = words.next().is_none_or(|word| matches!(word, "asc" | "desc"));
+            let direction = words
+                .next()
+                .is_none_or(|word| matches!(word, "asc" | "desc"));
             name && direction && words.next().is_none()
         })
 }
@@ -1154,7 +1156,10 @@ mod tests {
             ("Titl%C3%A9", "REDACTED"),
         ] {
             assert_eq!(
-                super::url(&parse(&format!("{base}?$top=1&$orderby={value}")), &redactor),
+                super::url(
+                    &parse(&format!("{base}?$top=1&$orderby={value}")),
+                    &redactor
+                ),
                 format!("{shown}?%24top=1&%24orderby={kept}"),
                 "{value}"
             );

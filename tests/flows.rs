@@ -2651,7 +2651,7 @@ async fn who_can_reach_a_file_and_how() {
         types,
         [
             "user",
-            "link for the organization",
+            "link for the organisation",
             "SharePoint group",
             "everyone except guests",
             "everyone",

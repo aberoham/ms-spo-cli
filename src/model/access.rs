@@ -368,7 +368,7 @@ fn link_audience(title: &str) -> &'static str {
     if kind.starts_with("Anonymous") {
         "link for anyone"
     } else if matches!(kind, "OrganizationView" | "OrganizationEdit") {
-        "link for the organization"
+        "link for the organisation"
     } else if matches!(kind, "Flexible" | "Direct" | "DirectView" | "DirectEdit") {
         "link for specific people"
     } else {
@@ -422,7 +422,7 @@ impl Audience {
             }
             Self::Everyone(_) => "everyone; guests if the tenant says so",
             Self::EveryoneExceptGuests => "everyone except guests",
-            Self::Organization => "the organization, with the link",
+            Self::Organization => crate::model::link::ORGANISATION,
             Self::UnknownLink => "a link, for whom is not known",
         }
     }
@@ -460,7 +460,7 @@ pub fn stands_for_a_link(member: &Member) -> bool {
 pub fn audience(member: &Member) -> Option<Audience> {
     match kind(member) {
         "link for anyone" => return Some(Audience::Anyone),
-        "link for the organization" => return Some(Audience::Organization),
+        "link for the organisation" => return Some(Audience::Organization),
         "link, audience unknown" => return Some(Audience::UnknownLink),
         _ => {}
     }
@@ -783,7 +783,7 @@ mod tests {
     fn a_links_group_says_who_can_use_it() {
         for (kind, wanted) in [
             ("AnonymousView", "link for anyone"),
-            ("OrganizationEdit", "link for the organization"),
+            ("OrganizationEdit", "link for the organisation"),
             ("Flexible", "link for specific people"),
             ("New", "link, audience unknown"),
         ] {
