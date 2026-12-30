@@ -930,7 +930,7 @@ URLs. It knows no CSOM digest, because none is asked for or sent (section 4.4). 
 the caller asked for them and may open them. In errors, `--verbose` and `--trace` an address loses
 the values in its query, because those get pasted into tickets. `redact.rs` lists the few it keeps, such
 as `$filter`. Two are kept only in a form that holds nobody's text: `$count` as `true` or `false`, and
-`$orderby` as names of columns (ASCII letters, digits, `_` and `/`) with `asc` or `desc` or neither.
+`$orderby` as columns that every list has (`ID`, `Modified`, `Created`, `Title`, `FileLeafRef`) with `asc` or `desc` or neither.
 
 ---
 

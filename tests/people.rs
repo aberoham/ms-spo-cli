@@ -1214,6 +1214,9 @@ async fn a_site_that_cannot_be_searched_by_email_leaves_it_to_the_search() {
         "{text}"
     );
     assert!(!text.contains("as their email"), "{text}");
+    // Whether the site knows the address is not known, so this is not "nobody found".
+    assert_eq!(error["error"]["code"], "CommandFailed", "{error}");
+    assert_eq!(text.matches("nothing was sent").count(), 1, "{text}");
     // Another refusal of that question stops the command.
     let harness = ready().await;
     harness.on(TENANT, &members(), list(&[])).await;

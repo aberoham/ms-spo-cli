@@ -267,6 +267,17 @@ const FORMS_ROLE: &str = "FormsRole";
 /// has for a security group, a SharePoint group and a distribution list
 /// (Community; none was seen). `FormsRole` alone says only "a group or role".
 /// Any other word is given as it came.
+/// The words of the search that spo knows. Only these are repeated.
+const KNOWN_KINDS: [&str; 7] = [
+    FORMS_ROLE,
+    "UNVALIDATED_EMAIL_ADDRESS",
+    "SecGroup",
+    "SecurityGroup",
+    "SPGroup",
+    "SharePointGroup",
+    "DistributionList",
+];
+
 fn plain_kind(word: &str, login: Option<&str>) -> String {
     let is = |names: &[&str]| names.iter().any(|name| word.eq_ignore_ascii_case(name));
     let known = match login.and_then(Claim::read) {
@@ -285,7 +296,17 @@ fn plain_kind(word: &str, login: Option<&str>) -> String {
         None if is(&[FORMS_ROLE]) => {
             format!("a group or role, which SharePoint's search calls {FORMS_ROLE}")
         }
-        None => format!("something that SharePoint's search calls {word}"),
+        // A word that spo does not know is the server's text, and is not
+        // repeated.
+        None if KNOWN_KINDS
+            .iter()
+            .any(|known| word.eq_ignore_ascii_case(known)) =>
+        {
+            format!("something that SharePoint's search calls {word}")
+        }
+        None => {
+            "something that SharePoint's search calls by a name that spo does not know".to_owned()
+        }
     }
 }
 
@@ -320,13 +341,12 @@ fn search_kind(value: &Value) -> Kind {
         } else if !word.is_empty() {
             return Err(Other {
                 plain: plain_kind(&word, login),
-                // Only a plain word is repeated: anything else is the
-                // server's text, which could hold an address.
+                // Only a word that spo knows is repeated: anything else is
+                // the server's text.
                 said: Some(
-                    if word.len() <= 40
-                        && word
-                            .chars()
-                            .all(|one| one.is_ascii_alphanumeric() || one == '_')
+                    if KNOWN_KINDS
+                        .iter()
+                        .any(|known| word.eq_ignore_ascii_case(known))
                     {
                         format!("SharePoint's search for people gave {place} {word}")
                     } else {
@@ -920,7 +940,7 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             if asked_email {
                 Err(SpoError::PersonNotFound(message))
             } else {
-                refuse(&message)
+                Err(SpoError::message(message))
             }
         }
         // As it was before anybody was looked up: SharePoint decides.

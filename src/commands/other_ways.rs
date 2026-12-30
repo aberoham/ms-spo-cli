@@ -478,15 +478,15 @@ pub fn people(people: &[Person]) -> Vec<Loser> {
     // other entry has that address.
     let bare = |one: &Known| one.len() == 1 && one.contains_key("email");
     let mut full: BTreeMap<String, usize> = BTreeMap::new();
+    let mut lone: BTreeMap<String, usize> = BTreeMap::new();
     for person in people
         .iter()
         .filter(|person| !Loser::of_a_link(person).is_many)
     {
         let facts = known(person);
-        if !bare(&facts) {
-            for mail in facts.get("email").into_iter().flatten() {
-                *full.entry(mail.clone()).or_default() += 1;
-            }
+        let count = if bare(&facts) { &mut lone } else { &mut full };
+        for mail in facts.get("email").into_iter().flatten() {
+            *count.entry(mail.clone()).or_default() += 1;
         }
     }
     let mut found: Vec<(Known, Loser)> = Vec::new();
@@ -502,7 +502,10 @@ pub fn people(people: &[Person]) -> Vec<Loser> {
                 // naming of the one account that has the address, when
                 // exactly one has it.
                 let alone = |one: &Known| {
-                    bare(one) && one["email"].iter().all(|mail| full.get(mail) == Some(&1))
+                    bare(one)
+                        && one["email"].iter().all(|mail| {
+                            full.get(mail) == Some(&1) && lone.get(mail) == Some(&1)
+                        })
                 };
                 (named || alone(other) || alone(&facts))
                     && !loser.is_many
@@ -692,6 +695,15 @@ mod tests {
                 person(mail, Some(PAT), [Some(ONE), None])
             ]),
             1
+        );
+        // One account, and the address alone twice: who the two are is not known.
+        assert_eq!(
+            count(&[
+                person(mail, Some(PAT), [Some(ONE), None]),
+                person(mail, None, [None, None]),
+                person(mail, None, [None, None]),
+            ]),
+            3
         );
         for two in [
             // Two ids in the directory, two ids on the site, two login names.
