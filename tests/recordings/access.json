@@ -23,7 +23,7 @@
        "childCount": 4
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-29T23:23:41Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:29Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -98,11 +98,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T23:23:43Z",
+      "createdDateTime": "2026-12-30T04:11:32Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T23:23:43Z",
-       "lastModifiedDateTime": "2026-12-29T23:23:43Z"
+       "createdDateTime": "2026-12-30T04:11:32Z",
+       "lastModifiedDateTime": "2026-12-30T04:11:32Z"
       },
       "folder": {
        "childCount": 0
@@ -117,7 +117,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T23:23:43Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -153,7 +153,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T23:23:43Z",
+      "createdDateTime": "2026-12-30T04:11:32Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -168,7 +168,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T23:23:43Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -187,7 +187,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "236",
+       "listItemId": "278",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -239,11 +239,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-29T23:23:43Z",
+     "createdAt": "2026-12-30T04:11:32Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-29T23:23:43Z",
+     "lastModifiedAt": "2026-12-30T04:11:32Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "access",
@@ -276,7 +276,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-29T23:23:43Z",
+      "createdDateTime": "2026-12-30T04:11:32Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -291,7 +291,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T23:23:43Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -310,7 +310,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "236",
+       "listItemId": "278",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -361,7 +361,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-29T23:38:44.718Z",
+      "expirationDateTime": "2026-12-30T04:26:35.673Z",
       "nextExpectedRanges": [
        "0-"
       ],
@@ -398,7 +398,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-29T23:23:45Z",
+      "createdDateTime": "2026-12-30T04:11:35Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -410,8 +410,8 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-29T23:23:45Z",
-       "lastModifiedDateTime": "2026-12-29T23:23:46Z"
+       "createdDateTime": "2026-12-30T04:11:35Z",
+       "lastModifiedDateTime": "2026-12-30T04:11:37Z"
       },
       "id": "01MADEUPITEM0003",
       "isAuthoritative": false,
@@ -424,7 +424,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T23:23:46Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -457,7 +457,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
-      "createdDateTime": "2026-12-29T23:23:45Z",
+      "createdDateTime": "2026-12-30T04:11:35Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -476,7 +476,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-29T23:23:46Z",
+      "lastModifiedDateTime": "2026-12-30T04:11:37Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -495,7 +495,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "237",
+       "listItemId": "279",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001a",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -558,11 +558,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-29T23:23:45Z",
+     "createdAt": "2026-12-30T04:11:35Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-29T23:23:46Z",
+     "lastModifiedAt": "2026-12-30T04:11:37Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "a.txt",
@@ -1031,8 +1031,8 @@
       "IsMultilingual": true,
       "IsRevertHomepageLinkHidden": false,
       "Language": 1033,
-      "LastItemModifiedDate": "2026-12-29T23:23:45Z",
-      "LastItemUserModifiedDate": "2026-12-29T23:23:45Z",
+      "LastItemModifiedDate": "2026-12-30T04:11:36Z",
+      "LastItemUserModifiedDate": "2026-12-30T04:11:36Z",
       "LogoAlignment": 0,
       "MasterUrl": "/sites/spo-live/_catalogs/masterpage/seattle.master",
       "MegaMenuEnabled": true,
@@ -3197,7 +3197,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "5617cd1b923c13460b9cab0da2223b9c39e2cd8dd95c8a6e8a337d1241cdbbe6",
+     "digest": "8983ab7c15a3889b414c81c9c16dd7ce0c5f0b8ce526e2d00515b2197ef021d6",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access",
       "It counts for everything below that follows the permissions of the target",
@@ -3214,7 +3214,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"920be923cda9f556982882fc9286604f718bf93df02762f6e94af867121569da\"",
+     "version": "\"0b977ece8eb8b6a422fcc6b2a609d93d7b1aa6154a7211181b9fd4237fe52190\"",
      "warnings": []
     },
     "result": {
@@ -4181,7 +4181,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "f1448b87c18dd3201b9f4e00a56faaf69b42fd9f45f344ff97f03c186a828f2a",
+     "digest": "70921f2006b8a9841cbc5244dfef86cc1cb5338c623f48b3fe5ef929efa39b1e",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Edit on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access",
       "It counts for everything below that follows the permissions of the target",
@@ -4199,7 +4199,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"bb24ce107cbc432566f6b2494b2eadd0a861a8bf5968ac1499b272058dafe497\"",
+     "version": "\"114162f19cab349825e595a0428a8578c402094db1656ad10bcf8f4bc71bab02\"",
      "warnings": []
     },
     "result": {
@@ -4523,6 +4523,334 @@
    "error": {
     "code": "CommandFailed",
     "message": "nothing was sent, because the site has no such role that can be given. It has: Full Control (1073741829), Design (1073741828), Edit (1073741830), Contribute (1073741827), Read (1073741826), System.LimitedView (1073741924), System.LimitedEdit (1073741925)",
+    "status": 0
+   }
+  }
+ },
+ {
+  "account": "app-00000000-0000-4000-8000-00000000000a",
+  "args": [
+   "access",
+   "grant",
+   "/sites/spo-live/Shared Documents/access",
+   "--person",
+   "nobody.here@contoso.example",
+   "--role",
+   "Read",
+   "--yes",
+   "--json"
+  ],
+  "exchanges": [
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": "https://contoso.sharepoint.com/sites/spo-live"
+     }
+    },
+    "status": 200,
+    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FShared%2520Documents%2Faccess%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-2130575338, Microsoft.SharePoint.SPException",
+       "message": {
+        "lang": "en-US",
+        "value": "The file /sites/spo-live/Shared Documents/access does not exist."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "High": "2147483647",
+      "Low": "4294967295"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/EffectiveBasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
+     "etag": "\"00000000-0000-4000-8000-00000000000b,2\""
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "GUID": "00000000-0000-4000-8000-00000000001f",
+      "HasUniqueRoleAssignments": true
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "Member": {
+         "Id": 3,
+         "LoginName": "Live Owners",
+         "PrincipalType": 8,
+         "Title": "Live Owners"
+        },
+        "PrincipalId": 3,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741829,
+          "Name": "Full Control",
+          "RoleTypeKind": 5
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 4,
+         "LoginName": "Live Visitors",
+         "PrincipalType": 8,
+         "Title": "Live Visitors"
+        },
+        "PrincipalId": 4,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 5,
+         "LoginName": "Live Members",
+         "PrincipalType": 8,
+         "Title": "Live Members"
+        },
+        "PrincipalId": 5,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         }
+        ]
+       },
+       {
+        "Member": {
+         "Id": 10,
+         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+         "PrincipalType": 1,
+         "Title": "Kim Akers"
+        },
+        "PrincipalId": 10,
+        "RoleDefinitionBindings": [
+         {
+          "Id": 1073741830,
+          "Name": "Edit",
+          "RoleTypeKind": 6
+         },
+         {
+          "Id": 1073741826,
+          "Name": "Read",
+          "RoleTypeKind": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": [
+       {
+        "BasePermissions": {
+         "High": "2147483647",
+         "Low": "4294967295"
+        },
+        "Id": 1073741829,
+        "Name": "Full Control",
+        "RoleTypeKind": 5
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1012866047"
+        },
+        "Id": 1073741828,
+        "Name": "Design",
+        "RoleTypeKind": 4
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011030767"
+        },
+        "Id": 1073741830,
+        "Name": "Edit",
+        "RoleTypeKind": 6
+       },
+       {
+        "BasePermissions": {
+         "High": "432",
+         "Low": "1011028719"
+        },
+        "Id": 1073741827,
+        "Name": "Contribute",
+        "RoleTypeKind": 3
+       },
+       {
+        "BasePermissions": {
+         "High": "176",
+         "Low": "138612833"
+        },
+        "Id": 1073741826,
+        "Name": "Read",
+        "RoleTypeKind": 2
+       },
+       {
+        "BasePermissions": {
+         "High": "48",
+         "Low": "134287360"
+        },
+        "Id": 1073741825,
+        "Name": "Limited Access",
+        "RoleTypeKind": 1
+       },
+       {
+        "BasePermissions": {
+         "High": "560",
+         "Low": "134221824"
+        },
+        "Id": 1073741833,
+        "Name": "Web-Only Limited Access",
+        "RoleTypeKind": 9
+       },
+       {
+        "BasePermissions": {
+         "High": "48",
+         "Low": "134418465"
+        },
+        "Id": 1073741924,
+        "Name": "System.LimitedView",
+        "RoleTypeKind": 255
+       },
+       {
+        "BasePermissions": {
+         "High": "48",
+         "Low": "134418471"
+        },
+        "Id": 1073741925,
+        "Name": "System.LimitedEdit",
+        "RoleTypeKind": 255
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/roledefinitions?$select=Id,Name,RoleTypeKind,BasePermissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Cnobody.here%40contoso.example%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "value": []
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=Email%20eq%20%27nobody.here%40contoso.example%27"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "POST",
+    "request": {
+     "json": {
+      "queryParams": {
+       "AllUrlZones": false,
+       "AllowEmailAddresses": false,
+       "AllowMultipleEntities": false,
+       "MaximumEntitySuggestions": 30,
+       "PrincipalSource": 15,
+       "PrincipalType": 15,
+       "QueryString": "nobody.here@contoso.example"
+      }
+     }
+    },
+    "requestHeaders": {
+     "content-type": "application/json"
+    },
+    "response": {
+     "json": {
+      "value": "{\"Key\":\"nobody.here@contoso.example\",\"DisplayText\":\"\",\"IsResolved\":false,\"Description\":\"We couldn't find an exact match.\",\"EntityType\":\"\",\"EntityData\":{\"AccountName\":\"nobody.here@contoso.example\",\"Email\":\"nobody.here@contoso.example\",\"IsBlocked\":true,\"PrincipalType\":\"UNVALIDATED_EMAIL_ADDRESS\",\"BlockingSharingPolicy\":200},\"MultipleMatches\":[{\"Key\":\"nobody.here@contoso.example\",\"DisplayText\":\"\",\"IsResolved\":false,\"Description\":\"We couldn't find an exact match.\",\"EntityType\":\"\",\"EntityData\":{\"AccountName\":\"nobody.here@contoso.example\",\"Email\":\"nobody.here@contoso.example\",\"IsBlocked\":true,\"PrincipalType\":\"UNVALIDATED_EMAIL_ADDRESS\",\"BlockingSharingPolicy\":200},\"MultipleMatches\":[],\"ProviderName\":\"\",\"ProviderDisplayName\":\"\"}],\"ProviderName\":\"\",\"ProviderDisplayName\":\"\"}"
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser"
+   }
+  ],
+  "exit": 1,
+  "files": {},
+  "stdout": {
+   "error": {
+    "code": "CommandFailed",
+    "message": "nothing was sent, because nobody on the site signs in with the address nobody.here@contoso.example, nobody there has it as their email, and SharePoint's search for people knows nobody by it. That does not prove that nobody has it: the search can leave somebody out, such as a guest who was invited a moment ago. If you know their login name, give that",
     "status": 0
    }
   }
@@ -6366,7 +6694,7 @@
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000c",
       "ItemCount": 11,
-      "LastItemModifiedDate": "2026-12-29T23:23:45Z",
+      "LastItemModifiedDate": "2026-12-30T04:11:36Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
       },
@@ -6389,78 +6717,78 @@
         "FileRef": "/sites/spo-live/Shared Documents/files",
         "FileSystemObjectType": 1,
         "HasUniqueRoleAssignments": false,
-        "ID": 148,
-        "Id": 148
-       },
-       {
-        "FileRef": "/sites/spo-live/Shared Documents/guest",
-        "FileSystemObjectType": 1,
-        "HasUniqueRoleAssignments": false,
-        "ID": 157,
-        "Id": 157
-       },
-       {
-        "FileRef": "/sites/spo-live/Shared Documents/columns",
-        "FileSystemObjectType": 1,
-        "HasUniqueRoleAssignments": false,
-        "ID": 159,
-        "Id": 159
+        "ID": 248,
+        "Id": 248
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/links",
         "FileSystemObjectType": 1,
         "HasUniqueRoleAssignments": true,
-        "ID": 234,
-        "Id": 234
+        "ID": 255,
+        "Id": 255
+       },
+       {
+        "FileRef": "/sites/spo-live/Shared Documents/guest",
+        "FileSystemObjectType": 1,
+        "HasUniqueRoleAssignments": false,
+        "ID": 257,
+        "Id": 257
+       },
+       {
+        "FileRef": "/sites/spo-live/Shared Documents/columns",
+        "FileSystemObjectType": 1,
+        "HasUniqueRoleAssignments": false,
+        "ID": 259,
+        "Id": 259
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/access",
         "FileSystemObjectType": 1,
         "HasUniqueRoleAssignments": true,
-        "ID": 236,
-        "Id": 236
+        "ID": 278,
+        "Id": 278
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/files/R&D #1 ü.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": false,
-        "ID": 151,
-        "Id": 151
+        "ID": 251,
+        "Id": 251
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/files/d.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": false,
-        "ID": 152,
-        "Id": 152
-       },
-       {
-        "FileRef": "/sites/spo-live/Shared Documents/guest/a.txt",
-        "FileSystemObjectType": 0,
-        "HasUniqueRoleAssignments": false,
-        "ID": 158,
-        "Id": 158
-       },
-       {
-        "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
-        "FileSystemObjectType": 0,
-        "HasUniqueRoleAssignments": false,
-        "ID": 160,
-        "Id": 160
+        "ID": 252,
+        "Id": 252
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/links/a.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": true,
-        "ID": 235,
-        "Id": 235
+        "ID": 256,
+        "Id": 256
+       },
+       {
+        "FileRef": "/sites/spo-live/Shared Documents/guest/a.txt",
+        "FileSystemObjectType": 0,
+        "HasUniqueRoleAssignments": false,
+        "ID": 258,
+        "Id": 258
+       },
+       {
+        "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
+        "FileSystemObjectType": 0,
+        "HasUniqueRoleAssignments": false,
+        "ID": 260,
+        "Id": 260
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/access/a.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": true,
-        "ID": 237,
-        "Id": 237
+        "ID": 279,
+        "Id": 279
        }
       ]
      }
@@ -6481,25 +6809,25 @@
    },
    "results": [
     {
-     "id": 234,
+     "id": 255,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/links",
      "type": "folder"
     },
     {
-     "id": 236,
+     "id": 278,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/access",
      "type": "folder"
     },
     {
-     "id": 235,
+     "id": 256,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/links/a.txt",
      "type": "file"
     },
     {
-     "id": 237,
+     "id": 279,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/access/a.txt",
      "type": "file"
@@ -10593,7 +10921,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "c44bad59730adffd38ce2dbef2ed9241e5907c39da7ae21703988e1eaccb2a69",
+     "digest": "db2b773eab827716a54368b916cae649bf496cffe7a4a0afbf32b95504b2f7b5",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents",
       "It counts for everything below that follows the permissions of the target",
@@ -10610,7 +10938,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"f4d69ef46d0ecc8ed68c72cf5a071c41c5d103678795b483a57cd76eeb5cd069\"",
+     "version": "\"20506e066f57a248d611e5e6bd45445074782fa6f235ee6ea481789d7c3d95d4\"",
      "warnings": []
     },
     "result": {
