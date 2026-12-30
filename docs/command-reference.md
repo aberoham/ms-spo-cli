@@ -504,6 +504,8 @@ Show the columns of a list, with the names that 'spo item list' takes.
 
 BUILT-IN says whether every list of that kind has the column. With --own the command leaves those out. SharePoint adds a few others by itself, which are shown, and so are columns of unknown origin. LOOKS IN is the list that a lookup column takes its values from, or its id if the title cannot be read.
 
+INDEXED says whether the column has an index, and 'unknown' when SharePoint does not say. It matters for 'spo item list --filter' on a list of more than 5,000 rows. With an index on the column, SharePoint can answer the filter itself, which is quick. It refuses a filter that would make it look through more than 5,000 rows, as one on a column without an index does there. spo then reads the list in windows of ID instead, each with the filter: one request or more for every 4,000 IDs.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
@@ -530,7 +532,7 @@ Read the rows of a list or library, to the end. If the command cannot reach the 
 
 A list of any size is read, page by page. With --jsonl each row is printed as its page arrives, and the rows are never all in memory.
 
-SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at.
+SharePoint refuses a filter that would make it look through more than 5,000 rows: one on a column without an index, in a list that has more. spo does not send that filter again. It reads the list in windows of ID, each with your filter, from the first row to the newest, and says so. That takes one request or more for every 4,000 IDs; an index on the column takes one. If SharePoint refuses a window too, spo says which IDs it did not read, and which columns the filter looks at. 'spo list fields' shows under INDEXED which columns have an index.
 
 Columns go by the names that 'spo list fields' shows. A person or lookup column needs the part of it that you want: Author/Title. Without --field, SharePoint chooses the columns, and leaves out some that it computes; for a library, spo adds the file's name (FileLeafRef) and path (FileRef).
 

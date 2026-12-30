@@ -996,7 +996,8 @@ async fn columns_say_where_they_come_from() {
         .await;
     let column = |name: &str, kind: &str, built_in: bool, list: &str| {
         json!({"Id": id("80"), "InternalName": name, "Title": name, "TypeAsString": kind, "Required": false,
-               "ReadOnlyField": false, "FromBaseType": built_in, "LookupList": list})
+               "ReadOnlyField": false, "FromBaseType": built_in, "LookupList": list,
+               "Indexed": name == "Client"})
     };
     let braces = |last: &str| format!("{{{}}}", id(last));
     let columns = json!({"value": [
@@ -1010,7 +1011,7 @@ async fn columns_say_where_they_come_from() {
     ]});
     let target = format!(
         "{SITE}/_api/web/lists(guid'{}')/fields?$select=Id,InternalName,EntityPropertyName,Title,\
-         TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList\
+         TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList,Indexed\
          &$filter=Hidden%20eq%20false",
         id("71")
     );
@@ -1046,6 +1047,19 @@ async fn columns_say_where_they_come_from() {
     assert_eq!(found(1, "looksIn"), Value::Null);
     assert_eq!(found(2, "looksInId"), id("71"));
     assert_eq!(found(3, "builtIn"), Value::Null);
+    // Whether a column has an index, and `null` when the answer does not say.
+    assert_eq!(found(0, "indexed"), true);
+    assert_eq!(found(1, "indexed"), false);
+    assert_eq!(found(3, "indexed"), Value::Null);
+    let plain = ["list", "fields", SITE, "Bills", "--own", "--plain"];
+    let run = harness
+        .run(&[&plain[..], &["--select", "NAME,INDEXED"]].concat())
+        .await
+        .expect(0);
+    assert_eq!(
+        run.stdout(),
+        "Client\tyes\nOther\tno\nParent\tno\nOdd\tunknown\n"
+    );
     let run = harness
         .run(&[&args[..], &["--wrap-untrusted"]].concat())
         .await
@@ -1511,7 +1525,7 @@ async fn lists_and_their_columns() {
                 &format!(
                     "{SITE}/_api/web/lists(guid'{id}')/fields?$select=Id,InternalName,\
                      EntityPropertyName,Title,\
-                     TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList\
+                     TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList,Indexed\
                      &$filter=Hidden%20eq%20false"
                 ),
                 json!({"value": [{"Id": id, "InternalName": "_State",
@@ -1524,7 +1538,7 @@ async fn lists_and_their_columns() {
         let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
         assert_eq!(
             run.expect(0).stdout(),
-            "OData__State\tStatus\tChoice\tyes\tno\tunknown\t\n"
+            "OData__State\tStatus\tChoice\tyes\tno\tunknown\tunknown\t\n"
         );
         let run = harness
             .run(&[&args[..], &["--json", "--wrap-untrusted"]].concat())

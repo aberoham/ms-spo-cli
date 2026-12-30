@@ -44,7 +44,8 @@ not send that filter again. It reads the list in windows of ID, each with \
 your filter, from the first row to the newest, and says so. That takes one \
 request or more for every 4,000 IDs; an index on the column takes one. If \
 SharePoint refuses a window too, spo says which IDs it did not read, and \
-which columns the filter looks at.
+which columns the filter looks at. 'spo list fields' shows under INDEXED \
+which columns have an index.
 
 Columns go by the names that 'spo list fields' shows. A person or lookup \
 column needs the part of it that you want: Author/Title. Without --field, \

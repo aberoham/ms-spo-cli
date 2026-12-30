@@ -100,6 +100,9 @@ pub struct Column {
     pub looks_in_id: Option<String>,
     /// Its title, which only another request gives.
     pub looks_in: Option<String>,
+    /// Whether the column has an index (Docs: `SP.Field.Indexed`). `None`
+    /// when the answer does not say, as when it was not asked for.
+    pub indexed: Option<bool>,
 }
 
 impl Column {
@@ -107,7 +110,7 @@ impl Column {
         "Id,InternalName,EntityPropertyName,Title,TypeAsString,Required,ReadOnlyField,Hidden,Choices";
     /// Where a column comes from too, for the command that shows columns.
     pub const SELECT_WITH_ORIGIN: &'static str = "Id,InternalName,EntityPropertyName,Title,\
-TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList";
+TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList,Indexed";
 
     pub fn read(value: &Value) -> Self {
         let flag = |name: &str| value.get(name).and_then(Value::as_bool);
@@ -124,6 +127,7 @@ TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList";
             .is_some_and(|kind| kind.starts_with("Lookup"));
         Self {
             built_in: flag("FromBaseType"),
+            indexed: flag("Indexed"),
             // SharePoint's own have none, or a word (Observed).
             looks_in_id: text(value, &["LookupList"])
                 .filter(|_| looks)
@@ -158,6 +162,7 @@ TypeAsString,Required,ReadOnlyField,Hidden,Choices,FromBaseType,LookupList";
             "builtIn": self.built_in,
             "looksInId": self.looks_in_id,
             "looksIn": self.looks_in,
+            "indexed": self.indexed,
         })
     }
 }

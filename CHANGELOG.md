@@ -36,6 +36,9 @@
   and every reason is printed as before.
 - The note of `access show` and of `site admins` points to `spo access people <site>` when a security group or
   Microsoft 365 group of the directory is among what they show.
+- `list fields` shows which columns have an index: a column INDEXED in the table and `indexed` in JSON, `null` when
+  SharePoint does not say. A filter on a long list depends on it, and the help of `list fields` and `item list` says how.
+  The request asks for `Indexed` as well.
 - `spo access --help` and the manual page have a table of which command answers "who can get in?": `access show`,
   `access people`, `access outside`, `access mine`, `group members`, `site admins` and `admin site admins`.
 - The help of `access show`, `access outside` and `access people` says who may run them: the account must be allowed

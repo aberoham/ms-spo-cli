@@ -195,6 +195,14 @@ including hidden columns with
 .Fl Fl include\-hidden ,
 or without the ones that every list of that kind has with
 .Fl Fl own .
+INDEXED says whether a column has an index, and
+.Li unknown
+when SharePoint does not say;
+.Fl Fl json
+has it as
+.Li indexed ,
+which is then
+.Li null .
 .It Cm list get Ar site Ar list
 Show metadata for one list or library on a site.
 Here and in the
@@ -228,7 +236,10 @@ stops after
 rows, and
 .Fl Fl jsonl
 streams JSON Lines, so that a list of any size is read without holding it in memory.
-A filter that SharePoint refuses because the list is over the list view threshold is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
+With an index on the column, SharePoint can answer a filter on a long list itself, which is quick;
+.Cm list fields
+shows which columns have one.
+A filter that SharePoint refuses because the list is over the list view threshold, as one on a column without an index is, is not sent again: the rows are read in windows of ID, each with the filter, and the output says so.
 .It Cm item get Ar site Ar list Ar id Oo Fl Fl field Ar name Oc
 Show one row of a list or library by the id that
 .Cm item list
