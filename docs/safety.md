@@ -38,7 +38,9 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
   request: if "Everyone" has joined since the plan was made, or the members can no longer be read, nothing is sent.
   The list of members comes without a total, like the permissions themselves; the digest covers whether it had one,
   so an approval made from a list with a total does not hold for one without.
-  Members count as read only if each has an id and a login name and neither comes twice, as for `group member add`.
+  Members count as read only if each has an id and a login name and neither comes twice, as for `group member add`,
+  and here also only if each has a kind and no login name has spaces before or after it: a claim is known by its
+  kind and its login name as written. The groups are under the digest by their ids, whatever order they came in.
 - **The digest says which approval was asked.** A plan that affects everyone has another digest than the same
   request without that, so a digest from a plan that `--yes` alone approves never passes for one that needs more.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link

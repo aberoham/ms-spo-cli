@@ -1368,6 +1368,23 @@ async fn a_group_that_holds_everyone_needs_the_digest_of_the_plan() {
         // could one whose login name is only spaces.
         (all(&[kim(), json!({"Id": 30, "Title": "?"})]), not_known),
         (all(&[kim(), other(30, "  ")]), "who one of the members is"),
+        // A member without a kind is not known to be a person, and a login
+        // name with spaces around it is not known to be no claim.
+        (
+            all(&[
+                kim(),
+                json!({"Id": 30, "Title": "?", "LoginName": "c:0(.s|true"}),
+            ]),
+            "what kind one of the members is",
+        ),
+        (
+            all(&[
+                kim(),
+                json!({"Id": 30, "Title": "?", "LoginName": " c:0(.s|true ",
+                                "PrincipalType": 4}),
+            ]),
+            "has spaces around it",
+        ),
         // One number for two login names: it is not plain who that is.
         (
             all(&[kim(), other(21, "i:0#.f|membership|x@contoso.example")]),
@@ -1598,6 +1615,96 @@ async fn the_digest_differs_with_what_is_in_the_group() {
     assert_ne!(digests[0], digests[2]);
     assert_ne!(digests[1], digests[2]);
     assert_eq!(digests[2], digests[3]);
+}
+
+/// The groups that gain a role are under the digest by their ids, not in the
+/// order in which SharePoint happened to list them.
+#[tokio::test]
+async fn the_digest_does_not_depend_on_the_order_of_the_groups() {
+    let everyone = json!({"Id": 12, "Title": "Everyone", "LoginName": "c:0(.s|true",
+                          "PrincipalType": 4, "IsSiteAdmin": false});
+    let (nine, ten) = (
+        given(9, "Visitors", 8, &[READ]),
+        given(10, "Members", 8, &[EDIT]),
+    );
+    let mine = [owners()];
+    let mut digests = Vec::new();
+    for holder in [[owners(), nine.clone(), ten.clone()], [ten, owners(), nine]] {
+        let harness = ready().await;
+        above(&harness).await;
+        in_group(&harness, 9, all(&[kim()])).await;
+        in_group(&harness, 10, all(std::slice::from_ref(&everyone))).await;
+        states(&harness, &file(), (true, &mine), (true, &mine)).await;
+        states(&harness, &library(), (true, &holder), (true, &holder)).await;
+        let args = ["access", "restore-inheritance", FILE, "--dry-run", "--json"];
+        let value = harness.run(&args).await.expect(0).json();
+        let plan = &value["results"]["plan"];
+        assert!(plan["warnings"].to_string().contains("holds a login"));
+        digests.push(plan["digest"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(digests[0], digests[1]);
+}
+
+/// The members of a group come without a total, as a rule. If they came with
+/// one when the plan was made and come without one before the request, what
+/// was approved is no longer what is known: nothing is sent.
+#[tokio::test]
+async fn an_approval_from_counted_members_does_not_hold_without_the_count() {
+    let visitors = given(9, "Visitors", 8, &[READ]);
+    let (without, with) = ([owners()], [owners(), visitors]);
+    let counted = json_response(200, json!({"value": [kim()], "odata.count": 1}));
+    let target = format!("{API}/sitegroups(9)/users?$select={}", Member::SELECT);
+    let group_at = format!(
+        "{API}/sitegroups/getbyname('Visitors')?$select={}",
+        Group::SELECT
+    );
+    let rest = ["--group", "Visitors", "--role", "2"];
+    let mut digests = Vec::new();
+    // Counted both times, which is sent; then counted only for the plan.
+    for (plain_after, exit) in [(false, 0), (true, 1)] {
+        let harness = ready().await;
+        match plain_after {
+            true => {
+                harness.first(TENANT, &target, 1, counted.clone()).await;
+                in_group(&harness, 9, all(&[kim()])).await;
+            }
+            false => {
+                harness.on(TENANT, &target, counted.clone()).await;
+                let request = "/roleassignments/addroleassignment(principalid=9,roledefid=2)";
+                allow(&harness, request, done()).await;
+            }
+        }
+        states(&harness, &file(), (true, &without), (true, &with)).await;
+        let group = json!({"Id": 9, "Title": "Visitors"});
+        harness.json(TENANT, &group_at, group).await;
+        let value = harness.run(&args("grant", &rest)).await.expect(exit).json();
+        digests.push(
+            value["results"]["plan"]["digest"]
+                .as_str()
+                .map(str::to_owned),
+        );
+        if plain_after {
+            let message = value["error"]["message"].as_str().unwrap();
+            assert!(message.contains("changed since the plan"), "{message}");
+            assert_eq!(harness.written(TENANT).await, 0);
+        } else {
+            assert_eq!(harness.written(TENANT).await, 1);
+        }
+    }
+    // The digest of a plan from a list without a count is another one.
+    let harness = ready().await;
+    in_group(&harness, 9, all(&[kim()])).await;
+    states(&harness, &file(), (true, &without), (true, &without)).await;
+    let group = json!({"Id": 9, "Title": "Visitors"});
+    harness.json(TENANT, &group_at, group).await;
+    let dry: Vec<&str> = args("grant", &rest)
+        .into_iter()
+        .filter(|arg| *arg != "--yes")
+        .chain(["--dry-run"])
+        .collect();
+    let value = harness.run(&dry).await.expect(0).json();
+    let plain = value["results"]["plan"]["digest"].as_str().unwrap();
+    assert_ne!(digests[0].as_deref(), Some(plain));
 }
 
 /// A group that is named as the group of a sharing link is read like any

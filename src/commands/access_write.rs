@@ -678,6 +678,23 @@ async fn inside(
             Err(error) => Inside::NotKnown("not read", error.to_string()),
             Ok(listing) => match super::group_write::whole(&listing) {
                 Err(why) => Inside::NotKnown(why.word(), why.text()),
+                // A claim is known by its kind and by its login name as it
+                // is written. Without a kind, or with spaces around the
+                // login name, a member is not plainly anybody.
+                Ok(members) if members.iter().any(|one| one.principal_type.is_none()) => {
+                    let why = "SharePoint did not say what kind one of the members is";
+                    Inside::NotKnown("no kind", why.to_owned())
+                }
+                Ok(members)
+                    if members.iter().any(|one| {
+                        one.login
+                            .as_deref()
+                            .is_some_and(|login| login != login.trim())
+                    }) =>
+                {
+                    let why = "the login name of one of the members has spaces around it";
+                    Inside::NotKnown("spaces", why.to_owned())
+                }
                 Ok(members) => {
                     let mut claims: Vec<_> = members
                         .iter()
@@ -697,7 +714,10 @@ async fn inside(
 /// What an approval covers of it: for each group its id, and the claims in
 /// it or the word for why they are not known.
 fn inside_state(all: &[(Member, Inside)]) -> Value {
-    all.iter()
+    // By id: SharePoint promises no order for what it lists.
+    let mut all: Vec<&(Member, Inside)> = all.iter().collect();
+    all.sort_by_key(|(group, _)| group.id);
+    all.into_iter()
         .map(|(group, found)| match found {
             Inside::Claims(claims, no_total) => {
                 let names: Vec<&str> = claims.iter().map(|claim| claim.name()).collect();
