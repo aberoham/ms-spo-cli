@@ -84,6 +84,31 @@ spo admin site set /sites/finance --storage-limit-mb 2048 --storage-warning-mb 1
 
 When the tenant manages storage automatically (`isSitesStorageLimitAutomatic` is `true` in `spo admin settings get`), SharePoint accepts the request and ignores it. `spo` reads back the unchanged limit and exits `4`.
 
+## Change what a site offers when people share
+
+Four options of `admin site set` change a site's settings for sharing links:
+
+```sh
+spo admin site set /sites/finance --default-link-type people --default-link-permission view
+spo admin site set /sites/finance --default-link-existing-access on
+spo admin site set /sites/finance --company-wide-links disabled
+```
+
+- `--default-link-type`: the kind of link that the sharing window has selected. `people` is for the people that the link names, `organization` for everybody in the organisation who has the link, `anyone` for anyone who has it, without signing in. `none` follows the tenant.
+- `--default-link-permission`: `view` or `edit`; `none` follows the tenant.
+- `--default-link-existing-access on`: the link offered first is for people who have access already, and gives nobody access. SharePoint puts it before the default link type.
+- `--company-wide-links disabled`: nobody can make a link for everybody in the organisation in this site. People may then have to name those they share with, at most 50 for a link. Microsoft does not say whether such links that exist go on working. `enabled` allows them again.
+
+The first three are defaults: people can still choose another kind of link that the site allows. The plan shows each setting with the value that the site has now and the new one, as SharePoint's number with Microsoft's name for it in brackets, and it warns about what the change means for people on the site.
+
+SharePoint has a newer setting beside the default type (`DefaultShareLinkScope`) and beside the default permission (`DefaultShareLinkRole`). `spo` does not change them, because the numbers that SharePoint has for their values are not known. The plan shows what the site has there. Which of the two SharePoint follows is not known.
+
+Afterwards `spo` compares each setting with what SharePoint then reports. If SharePoint accepted the request and still reports the old value, the result is `different` and the exit code `4`. Run the same command again later: it sends nothing if the site is as asked by then. With `--json`, `results.result.before.sharingDefaults` and `results.result.after.sharingDefaults` have each setting as SharePoint sent it.
+
+A site can show `0 (Unknown)` for `disableCompanyWideSharingLinks`. Microsoft says that this value cannot be set, so the command that undoes `disabled` there is `--company-wide-links enabled`.
+
+These options have not been tried on a tenant yet.
+
 ## Create a site
 
 Create a communication site or a team site without a Microsoft 365 group:
