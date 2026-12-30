@@ -813,9 +813,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown",
+    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -5591,9 +5591,9 @@
   "stdout": {
    "count": 6,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown",
+    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -7827,9 +7827,9 @@
   "stdout": {
    "count": 5,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -9122,7 +9122,9 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"80b13f8ddbb5dd1f807f60c9b8f040fde81491677aa98dd42a73bf6d637706f6\"",
-     "warnings": []
+     "warnings": [
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+     ]
     },
     "result": {
      "given": [
@@ -10502,9 +10504,9 @@
   "stdout": {
    "count": 2,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown",
+    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [

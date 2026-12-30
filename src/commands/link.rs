@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use super::file::{ids, locate, Target, TargetArgs};
 use super::link_revoke_listed::{self, Listed, RevokeListed};
 use super::link_write::{self, LinkCreate, LinkRevoke};
-use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL_GRAPH};
 use crate::capability::{Need, GRAPH_FILES, SHAREPOINT_READ};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -202,6 +202,7 @@ async fn list(
     let (drive, id) = ids(&item)?;
     let listing = graph::permissions(&session.transport, drive, id, &mut env.stderr).await?;
     let links: Vec<Link> = listing.items.iter().filter_map(Link::read).collect();
+    let unknown = listing.no_total().then_some(NO_TOTAL_GRAPH);
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     let unreadable = listing
         .items
@@ -260,6 +261,7 @@ async fn list(
                 "a link on a folder above can open this as well; only those that Microsoft Graph \
                  sent with the item are shown",
             ),
+            unknown,
             ..Completeness::default()
         },
         Human::Table {

@@ -189,6 +189,9 @@ during the read are not in it, and nothing counts the rows that match a filter";
 const WINDOWS_PART: &str = "\
 read in windows of ID, because the list is over the list view threshold and SharePoint refused \
 the filter whole";
+const FILTERED: &str = "\
+SharePoint sent the rows to the end, and nothing counts the rows that match a filter, so whether \
+any is missing is not known";
 const UNORDERED: &str = "\
 SharePoint did not send the rows in the order of their IDs, so a row sent twice would not have \
 been noticed";
@@ -361,6 +364,7 @@ impl Rows {
         } else {
             listing.distinct_rows()
         };
+        let no_total = listing.no_total();
         let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
         if read.repeated > 0 {
             reasons.push(format!(
@@ -397,7 +401,8 @@ impl Rows {
             note: windows,
             unknown: windows
                 .filter(|_| read.windows.as_ref().is_some_and(|windows| windows.whole))
-                .or(read.unordered.then_some(UNORDERED)),
+                .or(read.unordered.then_some(UNORDERED))
+                .or((self.filter.is_some() && no_total).then_some(FILTERED)),
         };
         if self.jsonl {
             write_json_line(

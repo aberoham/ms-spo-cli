@@ -4,7 +4,7 @@
 use clap::{Args, Subcommand};
 
 use super::group_write::{self, MemberCommand};
-use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::Need;
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -161,6 +161,8 @@ async fn groups(
         options,
         groups.iter().map(Group::to_json).collect(),
         groups.len(),
+        // No total is compared: `/sitegroups` sends every group at once, far
+        // past the usual page of 100 (Observed, `docs/api-notes.md`).
         &Completeness {
             reasons: listing.stopped.into_iter().collect(),
             ..Completeness::default()
@@ -239,6 +241,8 @@ async fn members(
         })
         .collect();
     let nested = members.iter().any(|member| member.kind() != "user");
+    // That `/users` sends a large group at once is an Assumption.
+    let unknown = listing.no_total().then_some(NO_TOTAL);
     deliver(
         env,
         options,
@@ -247,6 +251,7 @@ async fn members(
         &Completeness {
             reasons: listing.stopped.into_iter().collect(),
             note: nested.then_some("the people inside a member that is a group are not shown"),
+            unknown,
             ..Completeness::default()
         },
         Human::Table {

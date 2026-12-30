@@ -220,6 +220,10 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     assert_eq!(groups.as_array().unwrap().len(), 1, "{groups}");
     assert_eq!(groups[0]["title"], "Finance team");
     assert_eq!(answer["outcome"]["complete"], Value::Null);
+    // Why not: the groups, and that no list of who was given what has a total.
+    let note = answer["outcome"]["note"].to_string();
+    assert!(note.contains("SharePoint does not show who is"), "{note}");
+    assert_no_total(&answer, "SharePoint");
 
     let args = [&args[..], &["--include-organization"]].concat();
     let answer = harness.run(&args).await.expect(0).json();

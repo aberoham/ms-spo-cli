@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::group_write::{refuse, stand_in};
-use super::{deliver, Completeness, Human, Session};
+use super::{deliver, Completeness, Human, Session, NO_TOTAL_GRAPH};
 use crate::capability::{Need, GRAPH_FULL_CONTROL};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -218,9 +218,15 @@ impl Grant {
     }
 }
 
-/// The grants of a site, and why they may not be all.
-async fn grants(env: &mut Env, session: &Session, site: &str) -> Result<(Vec<Grant>, Vec<String>)> {
+/// The grants of a site, why they may not be all, and whether nothing tells:
+/// the list ended, and Microsoft Graph gives no total.
+async fn grants(
+    env: &mut Env,
+    session: &Session,
+    site: &str,
+) -> Result<(Vec<Grant>, Vec<String>, bool)> {
     let listing = graph::app_grants(&session.transport, site, &mut env.stderr).await?;
+    let no_total = listing.no_total();
     let read: Vec<Grant> = listing.items.iter().filter_map(Grant::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     if read.len() < listing.items.len() {
@@ -229,12 +235,12 @@ async fn grants(env: &mut Env, session: &Session, site: &str) -> Result<(Vec<Gra
             listing.items.len() - read.len()
         ));
     }
-    Ok((read, reasons))
+    Ok((read, reasons, no_total))
 }
 
 /// The grants of a site, where a part of them is not enough.
 async fn all(env: &mut Env, session: &Session, site: &str) -> Result<Vec<Grant>> {
-    let (grants, reasons) = grants(env, session, site).await?;
+    let (grants, reasons, _) = grants(env, session, site).await?;
     if reasons.is_empty() {
         return Ok(grants);
     }
@@ -284,7 +290,7 @@ async fn list(
     const HEADERS: &[&str] = &["APP", "NAME", "ROLES"];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let (site, address) = find(env, session, typed).await?;
-    let (grants, reasons) = grants(env, session, &site).await?;
+    let (grants, reasons, no_total) = grants(env, session, &site).await?;
     let rows = grants
         .iter()
         .map(|grant| {
@@ -303,6 +309,7 @@ async fn list(
         &Completeness {
             reasons,
             note: Some("apps with a permission for every site are not in this list"),
+            unknown: no_total.then_some(NO_TOTAL_GRAPH),
             ..Completeness::default()
         },
         Human::Table {
@@ -405,7 +412,10 @@ async fn change(
             content: None,
             effects,
             warnings,
-            preflight: vec![format!("{} apps have a role on the site", before.len())],
+            preflight: vec![format!(
+                "Microsoft Graph listed {} apps with a role on the site",
+                before.len()
+            )],
         },
     )?;
     let look = async |env: &mut Env| {

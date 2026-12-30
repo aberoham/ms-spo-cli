@@ -503,8 +503,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -575,9 +576,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside an administrator that is a group are not shown",
+    "note": "the people inside an administrator that is a group are not shown. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -954,9 +955,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -1264,9 +1265,9 @@
   "stdout": {
    "count": 4,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -1760,9 +1761,9 @@
   "stdout": {
    "count": 4,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {

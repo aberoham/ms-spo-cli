@@ -569,17 +569,30 @@ for almost four years (m365#7552).
   - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
   - `search`: Graph's highest total against the results kept;
   - `admin storage` and the lists of the `-admin` host: a count or a word of more, if SharePoint sends one.
-- **No total of their own** is there to compare for `recycle-bin list`, `group list`, `group members`, `site admins`, the role
-  assignments behind `access show`, `access broken` and `access outside`, `link list`, `list list`,
-  `list fields`, `file versions`, and `item list` with `--filter`: nothing counts the rows that match a
-  filter. They are read by the same function as
-  every list, so a count in the answer itself would be compared; `spo` asks for none, and none was seen
-  there. Without one, the end is the page without a next link. `recycle-bin list` and `site admins` exit 4 when SharePoint does not treat the sign-in as an
-  administrator of the site, because it may then send a part without saying so.
-- Where the tool knows that nothing tells whether a list is whole, `complete` is `null`, a note says why,
-  and the exit code is 0. Today that is `admin site list` through Graph, `admin settings get --all` and
-  the what-if of a version trim, an `item list` that was read in windows of ID, and one whose rows did not
-  come in the order of their ids. The lists of the line above report `complete: true` (section 14).
+- **Sent at once, with no link to more** (Observed, `docs/api-notes.md`): `group list` (`/sitegroups`, far past the usual
+  page of 100), `list list` and the libraries of `admin version-limit show` (`/lists`), and `recycle-bin list`
+  (thousands of entries at once, on one site, and whole to an administrator of the site and to an app with full
+  control). No total is compared there, and they report `complete: true`. `recycle-bin list` exits 4 when SharePoint does
+  not treat the sign-in as an administrator of the site, because it may then send a part without saying so, and so does
+  `site admins`. `access broken` reads the lists so, and compares the rows of each with its `ItemCount`.
+- **Nothing tells** whether these are whole: `group members`, `site admins`, the role assignments behind `access show`
+  and `access outside`, `list fields`, an `item list` with `--filter` (nothing counts the rows that match a filter),
+  `admin site admins` (one answer, with no count and no word of more), and from Graph `site list`, `link list`,
+  `file versions`, `admin app-grant list` and a `file list` of a folder that Graph does not count. The page without a
+  next link shows that the service stopped sending, not that nothing is missing. So `complete` is `null`, and the note
+  says that the list was sent to its end and that no total is there to compare (`Listing::no_total`, and `NO_TOTAL` in
+  `commands/mod.rs`). They are read by the same function as every list, so a count in the answer itself is compared,
+  and `complete` is then `true` or `false`; `spo` asks for none, and none was seen there. That each of them comes whole
+  is an Assumption.
+- `complete: null` with nothing else wrong is exit code 0. It is not a failure, and not a claim: exit 4 is for what is
+  known to be short or could not be checked (`outcome.reasons`). The same holds where `null` has another cause:
+  `admin site list` through Graph, `admin settings get --all`, the what-if of a version trim, an `item list` that was
+  read in windows of ID, and one whose rows did not come in the order of their ids. A note of the command's own and the
+  reason for `null` are both in `outcome.note`, one sentence after the other.
+- A write that reads such a list first treats it as what SharePoint listed, never as a count. The plans of
+  `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and `remove` say "listed N",
+  and the plan of `access restore-inheritance`, which is the only record of what is lost, warns that no total was there
+  to compare. None of them deletes or revokes what it did not list.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - `spo` searches through Graph alone, so the `IndexDocId` paging of REST search (m365#5710) does not
   apply to it. Graph search has only a position (Docs), and loses
@@ -953,7 +966,7 @@ number for how many tests begin so.
 | R-11 | 404 is worded "missing or hidden". A file can be read without reading its web | py#824, #897 | 1.5 | `regressions.rs`: `r11_…` (2) |
 | R-12 | Errors are classified by code; tests use a German error body | m365#2861, #5889 | 1.3 | `regressions.rs`: `r12_…` |
 | R-13 | HTML or text with status 200 is an error | py#425, #466 | 1.3 | `regressions.rs`: `r13_…` (3) |
-| R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 | `regressions.rs`: `r14_…` (6). Section 4.8 says which lists have no total to compare |
+| R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 | `regressions.rs`: `r14_…` (7). Section 4.8 says which lists have no total to compare, and that they are not called complete |
 | R-15 | The threshold error is recognised and not retried | py#636, #726, #949 | 1.3 | `regressions.rs`: `r15_…` (2) |
 | R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…`. Its samples are the clients' (Community). The mask seen for full control (Q6) is not among them |
 | R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash. An upload starts at 1 byte: an empty one is refused by design (section 4.9) | m365#2199; py#265, #206 | 1.7, 5.2 | `regressions.rs`: `r17_…` (2), downloads from 0 bytes; `uploads.rs`: `r17_…` (2), uploads from 1 byte, and an empty file that is refused before anything is asked |
@@ -1228,6 +1241,7 @@ v1.0 they should replace `-admin` routes.
 | 3.5 | `list` and `item` use Graph and REST | REST alone, which has every column type and counts hidden rows |
 | 4.5 | One `Accept` header for both APIs | One for each: Graph refuses SharePoint's |
 | 4.8 | A short list is found by the server's count of the answer | Rows are also compared with the list's own `ItemCount` |
+| 4.8 | A list that ended on a page without a next link is `complete: true` | Only where a total was compared, or SharePoint was seen to send the list at once. Elsewhere `complete: null` with a note, exit 0 |
 | 3.3, 4.1 | Exit code 5 and `resume`, as in `purview` | Neither. A copy that is not seen to finish is `unverified`, exit 4 |
 | 4.2, 4.4, 10 | `surface/csom.rs` with typed requests and readers, `quick-xml` | XML as text in two files, escaped by one function, and a test that lists every read that is a `POST` |
 | 4.2 | `poll.rs`, `model/valid.rs`, `model/requests.rs`, `tests/flows/` | None of them. `tests/flows.rs` is one file |
@@ -1268,7 +1282,6 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 | `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:380`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
 | Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:444`, `:139`, `:534`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
 | The HRESULTs are confirmed in PR 1.6 | 4.6 | Eight are Observed in `docs/api-notes.md`. `-2130575306` (checked out) and `-2147024893` (path not found) are Community still (`src/error.rs:245`, `:251`) | Build later: check out a made-up file in the test tenant and record the answer |
-| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none of their own, unless the answer itself carries a count, which `spo` does not ask for (`src/http.rs:489`). Without one they say `complete: true` when the last page had no next link. Besides a read of rows in windows, `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
 | REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:279`) | Drop |
 | The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
 | A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |

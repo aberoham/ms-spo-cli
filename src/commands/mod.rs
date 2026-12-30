@@ -93,6 +93,12 @@ impl Session {
     }
 }
 
+/// What is said of a list that SharePoint sent to a page without a link to
+/// the next, when nothing gives a total to compare (`Listing::no_total`).
+pub const NO_TOTAL: &str = "SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known";
+/// The same for a list from Microsoft Graph.
+pub const NO_TOTAL_GRAPH: &str = "Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known";
+
 /// Whether a result is whole. Any reason makes the exit code 4.
 #[derive(Debug, Default, Clone)]
 pub struct Completeness {
@@ -115,11 +121,14 @@ impl Completeness {
         }
     }
 
-    /// The note. That it is not known whether more is there is left out when
-    /// a reason says that there is.
-    fn said(&self) -> Option<&'static str> {
-        self.note
-            .or(self.unknown.filter(|_| self.reasons.is_empty()))
+    /// The notes: the command's own, then why nobody can tell. The second is
+    /// left out when a reason or a limit says that more is there.
+    fn said(&self) -> Vec<&'static str> {
+        let whole = self.reasons.is_empty() && !self.limited;
+        let unknown = self
+            .unknown
+            .filter(|unknown| whole && self.note != Some(*unknown));
+        self.note.into_iter().chain(unknown).collect()
     }
 
     pub fn to_json(&self) -> Value {
@@ -129,8 +138,10 @@ impl Completeness {
             "limited": self.limited,
             "reasons": self.reasons,
         });
-        if let (Some(note), Some(object)) = (self.said(), value.as_object_mut()) {
-            object.insert("note".into(), note.into());
+        let said = self.said();
+        if let (false, Some(object)) = (said.is_empty(), value.as_object_mut()) {
+            // One text, as before; each part is a sentence of its own.
+            object.insert("note".into(), said.join(". ").into());
         }
         value
     }
@@ -145,7 +156,7 @@ impl Completeness {
         if self.limited {
             lines.push("note: --limit left out the rest".to_owned());
         }
-        lines.extend(self.said().map(|note| format!("note: {note}")));
+        lines.extend(self.said().iter().map(|note| format!("note: {note}")));
         lines
     }
 }

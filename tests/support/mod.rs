@@ -977,6 +977,17 @@ impl Run {
     }
 }
 
+/// A list that ended without a total to compare: `complete` is `null`, not
+/// `true`, a note says why, and nothing calls it incomplete.
+pub fn assert_no_total(answer: &Value, service: &str) {
+    let outcome = &answer["outcome"];
+    assert_eq!(outcome["complete"], Value::Null, "{outcome}");
+    assert_eq!(outcome["reasons"], serde_json::json!([]), "{outcome}");
+    let note = outcome["note"].as_str().unwrap_or_default();
+    let said = format!("{service} sent its list to the end and gives no total to compare");
+    assert!(note.contains(&said), "{outcome}");
+}
+
 pub fn json_response(status: u16, body: Value) -> ResponseTemplate {
     ResponseTemplate::new(status).set_body_json(body)
 }

@@ -8,7 +8,7 @@ use clap::Args;
 use serde_json::{json, Value};
 
 use super::access::{about_one_list, scan, Own};
-use super::{cell, deliver, Completeness, Human, Session};
+use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -119,6 +119,9 @@ struct Search<'a> {
     /// Groups of the directory with access, whose members stay unknown, by login.
     unknown: BTreeMap<String, Member>,
     reasons: Vec<String>,
+    /// Who was given what on the site, or its people, came as a list that
+    /// ended without a total to compare.
+    no_total: bool,
     /// Links that were met on something.
     met: BTreeSet<u32>,
     unread: usize,
@@ -474,6 +477,7 @@ impl Ready {
             openings: Vec::new(),
             unknown: BTreeMap::new(),
             reasons: scan.reasons,
+            no_total: of_the_site.no_total() || users.no_total(),
             met: BTreeSet::new(),
             unread: 0,
             looked_at: 0,
@@ -674,7 +678,10 @@ and subsites are not looked at";
             &Completeness {
                 reasons: search.reasons,
                 note: Some(if groups { WITH_GROUPS } else { NOTE }),
-                unknown: groups.then_some(WITH_GROUPS),
+                unknown: match search.no_total {
+                    true => Some(NO_TOTAL),
+                    false => groups.then_some(WITH_GROUPS),
+                },
                 ..Completeness::default()
             },
             Human::Table {

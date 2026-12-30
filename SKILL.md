@@ -111,6 +111,10 @@ browser. Quote it. Type a path as people see it, without `%20`.
   as a whole, advice from `spo` included: use its `code` and `status` to decide what to do.
 - **Exit code 4 means the answer is incomplete.** Tell the person what is missing, from
   `outcome.reasons`. Never report a partial list as the whole.
+- **`complete: null` means that nobody can tell**, and the exit code is then 0. SharePoint sent its list to the end
+  and gives no total to compare: the members of a group, who was given what, links, versions, columns, the
+  administrators of a site, the apps of a site, and rows read with `--filter`. Report what is there, and say that
+  SharePoint does not confirm that it is all. `outcome.note` has the reason. Only `complete: true` is a whole list.
 - **`site list` is a search.** A site that is not there may still exist. Do not say that it does not.
 - **"Not found" may mean "hidden from this account".** Say both.
 - **`unknown` in `doctor` is not `missing`.** It was not tested, or could not be.

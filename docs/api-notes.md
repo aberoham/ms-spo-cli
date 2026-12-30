@@ -407,6 +407,10 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   `{"odata.null": true}` (Observed, on one site).
 - `/sitegroups` sends every group at once, far past the usual page of 100 (Observed). Assumption:
   `/users` does too, or sends a link to the rest.
+- No total comes with `/users`, `/siteusers`, `/RoleAssignments`, `/fields`, or Graph's `/permissions` and `/versions`,
+  and `spo` asks for none (Observed: none came). That each sends everything, or a link to the rest, is an Assumption.
+  So what is read from them has `complete: null` and a note, and exit code 0. `/sitegroups`, `/lists` and the recycle
+  bin were seen to come at once and stay `complete: true`.
 - Since March 2018, guests count as "everyone" only if the tenant says so (Docs, support article 4089534).
 - `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
   `spo-grid-all-users` is everyone except guests (Community).

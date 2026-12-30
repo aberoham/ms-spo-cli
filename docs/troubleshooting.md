@@ -66,6 +66,11 @@ printed, and `outcome.reasons` says what is missing. After a change it means tha
 not show what was asked for, or could not be done. It also means that the change was sent and its
 result could not be printed; then only a warning on stderr says so. Look before you repeat the command.
 
+**`"complete": null` with exit code 0** is not an error. SharePoint sent the list to its end and gives no total to
+compare, so `spo` does not call it whole: the members of a group, who was given what, links, versions and columns are
+such lists. `outcome.note` says so, and in a table it is a line on stderr that begins `note:`. A script that needs
+proof of a whole list should test for `true`, not for "not `false`".
+
 **Exit code 3** means that a change was not approved, so nothing was changed.
 
 **A site is missing from `spo site list`.** That is a search. Search leaves out new sites, hidden

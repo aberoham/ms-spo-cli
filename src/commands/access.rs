@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::access_write::{self, GrantArgs, InheritanceArgs, RevokeArgs};
 use super::file::Target;
 use super::outside::{self, OutsideArgs};
-use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -402,6 +402,9 @@ async fn show(
     let path = &place.path;
     // Refused here, there is nothing to show.
     let listing = rest::assignments(transport, &web, on, path, &mut env.stderr).await?;
+    // Who was given what, who is in each group and who administers the site
+    // each come as a list without a total. One that ended so is enough.
+    let mut no_total = listing.no_total();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     let own = rest::inheritance(transport, &web, on, path, &mut env.stderr).await;
     let own = match own {
@@ -494,6 +497,7 @@ async fn show(
         };
         let count = match people {
             Ok(people) => {
+                no_total |= people.no_total();
                 if let Some(stopped) = &people.stopped {
                     reasons.push(format!(
                         "the group \"{}\" was not read to the end: {stopped}",
@@ -544,7 +548,8 @@ async fn show(
     }
 
     let admins = match super::site::administrators(env, session, &web).await {
-        Ok((admins, doubts)) => {
+        Ok((admins, doubts, untold)) => {
+            no_total |= untold;
             reasons.extend(doubts);
             admins
         }
@@ -633,6 +638,7 @@ async fn show(
                 "the people inside a security group or Microsoft 365 group are not shown, and a \
                  policy can still refuse somebody who is",
             ),
+            unknown: no_total.then_some(NO_TOTAL),
             ..Completeness::default()
         },
         Human::Table {
@@ -987,6 +993,9 @@ async fn broken(
         options,
         scan.found.iter().map(Own::to_json).collect(),
         scan.found.len(),
+        // Totals are compared here: the rows of each list with its
+        // `ItemCount` (`Scan::rows`), and `/lists` sends every list at once
+        // (Observed, `docs/api-notes.md`).
         &Completeness {
             reasons: scan.reasons,
             note: Some(if only.is_some() {

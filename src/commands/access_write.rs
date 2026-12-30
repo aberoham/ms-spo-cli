@@ -225,6 +225,8 @@ struct Found {
     id: Uuid,
     own: bool,
     given: Vec<Assignment>,
+    /// The list of them ended, and nothing gave a total to compare.
+    no_total: bool,
 }
 
 /// An assignment that leaves nothing open: a write is decided by it.
@@ -271,6 +273,7 @@ impl Found {
         let transport = &session.transport;
         let (id, own) = rest::identity(transport, &web, on, &place.path, &mut env.stderr).await?;
         let listing = rest::assignments(transport, &web, on, &place.path, &mut env.stderr).await?;
+        let no_total = listing.no_total();
         if let Some(reason) = listing.stopped {
             return Err(SpoError::message(format!(
                 "the permissions could not all be read: {reason}"
@@ -304,6 +307,7 @@ impl Found {
             id,
             own,
             given,
+            no_total,
         })
     }
 
@@ -828,6 +832,16 @@ impl Ready {
                 };
                 say("loses", found.beyond(&above.pairs()));
                 say("gains", above.beyond(&found.pairs()));
+                // The plan is the only record of what is lost, so it does
+                // not pass for more than SharePoint is known to have sent.
+                if found.no_total || above.no_total {
+                    warnings.push(
+                        "who loses and who gains is what SharePoint listed, to the end of its \
+                         lists. It gives no total to compare, so whether that is everybody is \
+                         not known"
+                            .to_owned(),
+                    );
+                }
                 effects.push(
                     "No command puts the old permissions back. Keep this plan, which lists them"
                         .to_owned(),

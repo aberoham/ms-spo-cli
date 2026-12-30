@@ -1583,7 +1583,11 @@ async fn r32_query_options_are_exact_strings() {
             json!({"value": []}),
         )
         .await;
-    harness.run(&["file", "versions", &address]).await.expect(0);
+    let args = ["file", "versions", &address, "--json"];
+    assert_no_total(
+        &harness.run(&args).await.expect(0).json(),
+        "Microsoft Graph",
+    );
     harness.run(&["admin", "settings", "get"]).await.expect(0);
     harness.run(&["site", "list", "q1 & q2"]).await.expect(0);
     assert_eq!(
@@ -1782,6 +1786,68 @@ async fn r14_a_list_shorter_than_its_own_count_is_incomplete() {
         .run(&["site", "list", "--limit", "1"])
         .await
         .expect(4);
+}
+
+/// The page without a link to the next shows that the server stopped
+/// sending. Only a total shows that nothing is missing.
+#[tokio::test]
+async fn r14_a_list_without_a_total_is_not_called_complete() {
+    let sites = "/v1.0/sites?search=*";
+    let harness = Harness::signed_in(Access::Read).await;
+    harness
+        .json(GRAPH, sites, json!({"value": [{"id": "S"}, {"id": "T"}]}))
+        .await;
+    let run = harness.run(&["site", "list", "--json"]).await.expect(0);
+    assert_eq!(run.json()["count"], 2);
+    assert_no_total(&run.json(), "Microsoft Graph");
+    // The note that was there before is still said.
+    let note = run.json()["outcome"]["note"].to_string();
+    assert!(note.contains("search result"), "{note}");
+    let run = harness.run(&["site", "list"]).await.expect(0);
+    assert!(run
+        .stderr()
+        .contains("note: Microsoft Graph sent its list to the end"));
+    assert!(!run.stderr().contains("incomplete"), "{}", run.stderr());
+    // A limit is not the end of the list, so nothing is said of its end.
+    let args = ["site", "list", "--limit", "1", "--json"];
+    let outcome = harness.run(&args).await.expect(0).json()["outcome"].clone();
+    assert_eq!(outcome["complete"], false);
+    assert!(
+        !outcome["note"].to_string().contains("no total"),
+        "{outcome}"
+    );
+
+    // A total that the answer carries is compared, and then it is known.
+    let harness = Harness::signed_in(Access::Read).await;
+    let counted = json!({"@odata.count": 2, "value": [{"id": "S"}, {"id": "T"}]});
+    harness.json(GRAPH, sites, counted).await;
+    let outcome = harness
+        .run(&["site", "list", "--json"])
+        .await
+        .expect(0)
+        .json()["outcome"]
+        .clone();
+    assert_eq!(outcome["complete"], true);
+    assert!(
+        !outcome["note"].to_string().contains("no total"),
+        "{outcome}"
+    );
+
+    // A folder that Graph does not count has nothing to be compared with.
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut docs = folder("ROOT", "Docs", 0);
+    docs["folder"] = json!({});
+    harness.json(GRAPH, &share_target(DOCS), docs).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"value": [file("A", "a", b"")]}),
+        )
+        .await;
+    let list = ["file", "list", "/sites/finance/Docs", "--json"];
+    let run = harness.run(&list).await.expect(0);
+    assert_no_total(&run.json(), "Microsoft Graph");
 }
 
 #[tokio::test]
@@ -2002,6 +2068,13 @@ async fn r27_a_page_link_that_drops_the_filter_is_not_followed() {
             .await;
         let run = harness.run(&args).await.expect(exit);
         assert_eq!(run.json()["count"], count);
+        if exit == 0 {
+            // Nothing counts the rows that match a filter.
+            let outcome = &run.json()["outcome"];
+            assert_eq!(outcome["complete"], Value::Null, "{outcome}");
+            let note = outcome["note"].to_string();
+            assert!(note.contains("nothing counts the rows"), "{note}");
+        }
     }
 }
 

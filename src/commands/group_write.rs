@@ -1250,7 +1250,7 @@ impl Ready {
                 effects,
                 warnings,
                 preflight: std::iter::once(format!(
-                    "the group is there, with {} members",
+                    "the group is there, and SharePoint listed {} members",
                     before.len()
                 ))
                 .chain(found.as_ref().map(|person| person.how.clone()))

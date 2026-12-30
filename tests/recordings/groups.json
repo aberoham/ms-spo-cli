@@ -908,7 +908,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(4)/users",
      "preflight": [
-      "the group is there, with 0 members",
+      "the group is there, and SharePoint listed 0 members",
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
@@ -1512,7 +1512,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(4)/users",
      "preflight": [
-      "the group is there, with 0 members",
+      "the group is there, and SharePoint listed 0 members",
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
@@ -1828,8 +1828,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -2375,7 +2376,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(4)/users/removebyid(10)",
      "preflight": [
-      "the group is there, with 1 members"
+      "the group is there, and SharePoint listed 1 members"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"4e34250e31f236ab03ee89a1e162b89f67f425abac6816df0c66eed3dedf2e0d\"",
@@ -2505,8 +2506,9 @@
   "stdout": {
    "count": 0,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": []

@@ -572,6 +572,8 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
         "you lose",
         "a sharing link can stop",
         "everyone except guests",
+        // The plan is the only record of what is lost.
+        "It gives no total to compare",
     ] {
         assert!(warnings.contains(says), "{warnings}");
     }

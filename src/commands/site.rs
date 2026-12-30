@@ -3,7 +3,7 @@
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
-use super::{cell, deliver, yes_no, Completeness, Human, Session};
+use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL, NO_TOTAL_GRAPH};
 use crate::capability::{Need, GRAPH_SITES, SHAREPOINT_READ};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -169,9 +169,9 @@ async fn list(
     let sites: Vec<Site> = listing.items.iter().map(Site::read).collect();
     let completeness = Completeness {
         limited: listing.limited,
+        unknown: listing.no_total().then_some(NO_TOTAL_GRAPH),
         reasons: listing.stopped.into_iter().collect(),
         note: Some(TRIMMED),
-        unknown: None,
     };
     let rows = sites
         .iter()
@@ -354,13 +354,15 @@ async fn get(
     )
 }
 
-/// The administrators of a site, and why they may not be all of them.
+/// The administrators of a site, why they may not be all of them, and
+/// whether nothing tells: the list ended, and SharePoint gives no total.
 pub async fn administrators(
     env: &mut Env,
     session: &Session,
     place: &Place,
-) -> Result<(Vec<Member>, Vec<String>)> {
+) -> Result<(Vec<Member>, Vec<String>, bool)> {
     let listing = rest::site_admins(&session.transport, place, &mut env.stderr).await?;
+    let no_total = listing.no_total();
     let mut admins: Vec<Member> = listing.items.iter().map(Member::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     // Never call somebody an administrator because a filter was ignored.
@@ -396,7 +398,7 @@ pub async fn administrators(
              not, administrators may be missing: {error}"
         )),
     }
-    Ok((admins, reasons))
+    Ok((admins, reasons, no_total))
 }
 
 async fn admins(
@@ -406,7 +408,7 @@ async fn admins(
     typed: &Typed,
 ) -> Result<Outcome> {
     let place = place(session, typed)?;
-    let (admins, reasons) = administrators(env, session, &place).await?;
+    let (admins, reasons, no_total) = administrators(env, session, &place).await?;
     let rows = admins
         .iter()
         .map(|user| {
@@ -429,6 +431,7 @@ async fn admins(
             reasons,
             note: nested
                 .then_some("the people inside an administrator that is a group are not shown"),
+            unknown: no_total.then_some(NO_TOTAL),
             ..Completeness::default()
         },
         Human::Table {

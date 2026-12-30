@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A list is called complete only when something shows that it is. `group members`, `site admins`, `access show`,
+  `access outside`, `list fields`, `link list`, `file versions`, `site list`, `admin site admins`,
+  `admin app-grant list`, an `item list` with `--filter` and a `file list` of a folder that Microsoft Graph does not
+  count now print `complete: null`, where they said `true` whenever the last page had no link to the next. A note says
+  that the list was sent to its end and that no total is there to compare. The exit code stays 0. An answer that
+  carries a count of its own is compared as before, and is then `true` or `false`. `group list`, `list list` and
+  `recycle-bin list` stay `true`: SharePoint was seen to send them at once.
+- `outcome.note` holds both a command's own note and the reason for `complete: null`, one sentence after the other.
+  The what-if of a version trim printed only the first of them.
+- The plans of `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and
+  `remove` say how many members, administrators or apps were listed, not how many there are. The plan of
+  `access restore-inheritance` warns that who loses and who gains is what SharePoint listed, with no total to compare.
+
 ## v0.1.0-rc.21 - 2026-12-30
 
 - `group member add` and `access grant` take a guest whom SharePoint's search for people finds: 0.1.0-rc.20 refused

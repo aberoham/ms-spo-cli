@@ -2615,9 +2615,9 @@
   "stdout": {
    "count": 2,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -3843,7 +3843,9 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"7dc2686e3e4510b6a0dba3e4d198a24f048a544cfb1f8f6034a42f2701f3cb98\"",
-     "warnings": []
+     "warnings": [
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+     ]
     },
     "result": {
      "given": [

@@ -3009,8 +3009,9 @@
   "stdout": {
    "count": 2,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [

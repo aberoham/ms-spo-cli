@@ -11,9 +11,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -71,9 +71,9 @@
   "stdout": {
    "count": 0,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": []

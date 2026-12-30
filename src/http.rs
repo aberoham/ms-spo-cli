@@ -264,9 +264,19 @@ pub struct Listing {
     pub limited: bool,
     /// It stopped because a page was over the size limit.
     pub too_large: bool,
+    /// The answer carried a count of its own, which was compared with what
+    /// came. No request asks for one.
+    pub counted: bool,
 }
 
 impl Listing {
+    /// Whether it ran to a page without a link to the next and nothing said
+    /// how many entries there are. That shows that the server stopped
+    /// sending, not that nothing is missing.
+    pub fn no_total(&self) -> bool {
+        !self.counted && self.stopped.is_none() && !self.limited
+    }
+
     /// How many different rows of a list it holds.
     pub fn distinct_rows(&self) -> usize {
         let ids: HashSet<String> = self
@@ -505,6 +515,7 @@ impl Transport {
                 return Ok(listing);
             }
             let Some(next) = next else {
+                listing.counted = total.is_some();
                 listing.stopped = unreadable(odd).or_else(|| {
                     total
                         .filter(|total| *total > sent as u64)

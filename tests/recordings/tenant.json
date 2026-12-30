@@ -1498,7 +1498,7 @@
      "method": "POST",
      "path": "/_vti_bin/client.svc/ProcessQuery",
      "preflight": [
-      "the site has 1 administrators"
+      "SharePoint listed 1 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"3a6b073ab1a127b56e581fa20fbd526e921068d78ac6b20da35d2660da067a80\"",
@@ -2693,7 +2693,7 @@
      "method": "POST",
      "path": "/_vti_bin/client.svc/ProcessQuery",
      "preflight": [
-      "the site has 2 administrators"
+      "SharePoint listed 2 administrators of the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"c4f7e3475daed3ed3b492299a84e4436e6ec3a7dceb549c469debe8b39ea35af\"",
@@ -2983,9 +2983,9 @@
   "stdout": {
    "count": 0,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "apps with a permission for every site are not in this list",
+    "note": "apps with a permission for every site are not in this list. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": []
@@ -3193,7 +3193,7 @@
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions",
      "preflight": [
-      "0 apps have a role on the site"
+      "Microsoft Graph listed 0 apps with a role on the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"",
@@ -3386,9 +3386,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "apps with a permission for every site are not in this list",
+    "note": "apps with a permission for every site are not in this list. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -3565,7 +3565,7 @@
      "method": "DELETE",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000e%2C00000000-0000-4000-8000-00000000001e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWZAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "1 apps have a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"f4ed6ffccd95523e6d30850fcc545b5e5d06fb55acd829a163e393a37e529818\"",

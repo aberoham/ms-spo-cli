@@ -653,9 +653,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -2718,9 +2718,9 @@
   "stdout": {
    "count": 2,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown",
+    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -3992,7 +3992,9 @@
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"e9fb4fdc2e9936e979146f6e783622ed859e18d52b56db69b731c83ea172926c\"",
-     "warnings": []
+     "warnings": [
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+     ]
     },
     "result": {
      "given": [
@@ -4648,7 +4650,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(5)/users",
      "preflight": [
-      "the group is there, with 0 members",
+      "the group is there, and SharePoint listed 0 members",
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
@@ -5206,7 +5208,7 @@
      "method": "POST",
      "path": "/sites/spo-live/_api/web/sitegroups(5)/users/removebyid(15)",
      "preflight": [
-      "the group is there, with 1 members"
+      "the group is there, and SharePoint listed 1 members"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"e4e81e1a139f29bd8b92e1134df11bc8bf451cdf1db77895536702e69222fcac\"",
@@ -6591,9 +6593,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "an administrator can be a group; the people in it are not shown",
+    "note": "an administrator can be a group; the people in it are not shown. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -13212,9 +13214,9 @@
   "stdout": {
    "count": 9,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
-    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist",
+    "note": "this is a search result, trimmed to what the account can see; a site that is missing here may still exist. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [

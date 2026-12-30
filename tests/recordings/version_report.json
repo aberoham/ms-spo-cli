@@ -576,7 +576,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "versions that a retention policy or a hold keeps are counted too",
+    "note": "versions that a retention policy or a hold keeps are counted too. the file does not say whether SharePoint had finished it. 'spo admin version-report status' does. In an unfinished one the shares are wrong too, because SharePoint does not take the files in a random order",
     "reasons": []
    },
    "results": {
