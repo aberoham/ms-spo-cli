@@ -327,9 +327,24 @@ async fn only_what_is_plain_is_given_or_taken_away() {
     states(&harness, &file(), (true, &one), (true, &one)).await;
     harness.on(TENANT, &roles_target(), site_roles("1")).await;
     harness.on(TENANT, &people_target(), all(&[])).await;
+    // SharePoint's search for people knows them, and the site does not.
+    let by_email = site_people("Email", "sam@contoso.example");
+    harness.on(TENANT, &by_email, all(&[])).await;
+    let found = person_found(SAM, "Sam Rivera", "sam@contoso.example");
+    search(&harness, "sam@contoso.example", found).await;
     let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
     let message = error["error"]["message"].as_str().unwrap();
-    assert!(message.contains("does not know"), "{message}");
+    for part in [
+        "the site does not know \"Sam Rivera\" (i:0#.f|membership|sam@contoso.example) yet",
+        "search for people found them",
+        "This command adds nobody to a site",
+        "spo group member add https://contoso.sharepoint.com/sites/finance GROUP \
+         'i:0#.f|membership|sam@contoso.example'",
+    ] {
+        assert!(message.contains(part), "{part}: {message}");
+    }
+    // Only the search was a POST, and it reads.
+    assert_eq!(harness.written(TENANT).await, 1);
 }
 
 #[tokio::test]
@@ -1061,4 +1076,160 @@ async fn whether_a_guest_is_everyone_is_not_known() {
     let effects = value["results"]["plan"]["effects"].to_string();
     let said = "keeps access here is not known: access was given to everyone, which may";
     assert!(effects.contains(said), "{effects}");
+}
+
+/// Everything but letters, digits and `-._~`, as it is in an address.
+fn encoded(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (byte as char).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+/// The people of the site with this login name, or with this email.
+fn site_people(field: &str, value: &str) -> String {
+    let filter = encoded(&format!("{field} eq '{value}'"));
+    format!(
+        "{API}/siteusers?$select={}&$filter={filter}",
+        Member::SELECT
+    )
+}
+
+/// What SharePoint's search for people answers for one person: JSON in a text.
+fn person_found(login: &str, name: &str, email: &str) -> ResponseTemplate {
+    let entry = json!({"Key": login, "DisplayText": name, "IsResolved": true,
+        "EntityType": "User", "EntityData": {"Email": email}, "MultipleMatches": []});
+    json_response(200, json!({"value": entry.to_string()}))
+}
+
+/// The search for people, asked with exactly this body. It is a read.
+async fn search(harness: &Harness, text: &str, answer: ResponseTemplate) {
+    let target = "/sites/finance/_api/SP.UI.ApplicationPages\
+                  .ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser";
+    let body = json!({"queryParams": {
+        "AllowEmailAddresses": false,
+        "AllowMultipleEntities": false,
+        "AllUrlZones": false,
+        "MaximumEntitySuggestions": 30,
+        "PrincipalSource": 15,
+        "PrincipalType": 15,
+        "QueryString": text,
+    }});
+    harness.on_write(TENANT, target, &body, answer).await;
+}
+
+const PAT_MAIL: &str = "pat.guest@fabrikam.example";
+const PAT: &str = "i:0#.f|membership|pat.guest_fabrikam.example#ext#@contoso.example";
+
+fn pat() -> Value {
+    json!({"Id": 13, "Title": "Pat Guest", "LoginName": PAT, "Email": PAT_MAIL,
+           "PrincipalType": 1, "IsSiteAdmin": false})
+}
+
+/// A guest is named by their own address, and gets the role by the number
+/// that the site has for them.
+#[tokio::test]
+async fn a_guest_whom_the_site_knows_is_given_a_role_by_their_own_address() {
+    let to_pat = &["--person", PAT_MAIL, "--role", "Read"][..];
+    let login = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
+    let (before, after) = ([owners()], [owners(), given(13, PAT, 1, &[READ])]);
+    // Known by their email, or only by the login name that the search gives.
+    for searched in [false, true] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        harness.on(TENANT, &login, all(&[])).await;
+        let by_email = site_people("Email", PAT_MAIL);
+        if searched {
+            harness.on(TENANT, &by_email, all(&[])).await;
+            search(&harness, PAT_MAIL, person_found(PAT, "Pat Guest", PAT_MAIL)).await;
+            let known = site_people("LoginName", PAT);
+            harness.on(TENANT, &known, all(&[pat()])).await;
+        } else {
+            harness.on(TENANT, &by_email, all(&[pat()])).await;
+        }
+        states(&harness, &file(), (true, &before), (true, &after)).await;
+        let grant = "/roleassignments/addroleassignment(principalid=13,roledefid=2)";
+        allow(&harness, grant, done()).await;
+        let value = harness.run(&args("grant", to_pat)).await.expect(0).json();
+        assert_eq!(value["results"]["check"], "verified");
+        let plan = &value["results"]["plan"];
+        let effects = plan["effects"].to_string();
+        assert!(
+            effects.contains("Gives \\\"Pat Guest\\\" (i:0#.f|"),
+            "{effects}"
+        );
+        assert!(effects.contains("#ext#@contoso.example"), "{effects}");
+        assert!(effects.contains("This is a guest"), "{effects}");
+        let earlier = plan["preflight"].to_string();
+        let way = if searched {
+            "SharePoint's search for people"
+        } else {
+            "by their email address"
+        };
+        assert!(earlier.contains(way), "{earlier}");
+        // One write. The search, where it was needed, was asked for the plan
+        // and again just before the write, as everything else is read again.
+        assert_eq!(harness.written(TENANT).await, 1 + 2 * usize::from(searched));
+    }
+}
+
+/// Nobody is added to the site for a role, and nobody is guessed. No write is
+/// mounted: sending one would fail the test.
+#[tokio::test]
+async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
+    let login = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
+    let several = json!({"Key": "", "IsResolved": false, "MultipleMatches": [
+        {"Key": PAT, "DisplayText": "Pat Guest"},
+        {"Key": "i:0#.f|membership|pat@contoso.example", "DisplayText": "Pat G."}]});
+    for (who, answer, says, posts) in [
+        // A login name that the site does not know is not looked up further.
+        (
+            PAT,
+            None,
+            "the site does not know i:0#.f|membership|pat.guest_",
+            0,
+        ),
+        (
+            PAT_MAIL,
+            Some(json!({"value": several.to_string()})),
+            "\"Pat G.\" (i:0#.f|membership|pat@contoso.example)",
+            1,
+        ),
+        (
+            PAT_MAIL,
+            Some(json!({"value": json!({"IsResolved": false}).to_string()})),
+            "know anybody by the address pat.guest@fabrikam.example",
+            1,
+        ),
+        (
+            PAT_MAIL,
+            Some(json!({"value": 5})),
+            "a form that this tool does not know",
+            1,
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        let one = [owners()];
+        states(&harness, &file(), (true, &one), (true, &one)).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        harness.on(TENANT, &login, all(&[])).await;
+        let known = site_people("LoginName", PAT);
+        harness.on(TENANT, &known, all(&[])).await;
+        let by_email = site_people("Email", PAT_MAIL);
+        harness.on(TENANT, &by_email, all(&[])).await;
+        if let Some(answer) = answer {
+            search(&harness, PAT_MAIL, json_response(200, answer)).await;
+        }
+        let rest = ["--person", who, "--role", "Read"];
+        let error = harness.run(&args("grant", &rest)).await.expect(1).json();
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{message}");
+        assert_eq!(harness.written(TENANT).await, posts);
+    }
 }

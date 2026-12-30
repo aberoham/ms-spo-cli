@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
-use super::group_write::{named, own_ending, refuse, stand_in, Who};
+use super::group_write::{is_guest, known, named, own_ending, refuse, stand_in, Way, Who};
 use super::other_ways::{self, Loser};
 use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
@@ -58,8 +58,13 @@ holds it, nothing is sent: give the access there, or use \
 A row of a list is a target too, by its path, such as \
 /sites/finance/Lists/Tasks/91_.000; 'spo access broken' shows such paths.
 
-The person must be known to the site already. If they are not, add them to a \
-SharePoint group with 'spo group member add'.";
+An address after --person is looked up, and nothing is guessed: first among \
+the people of the site, by the name that they sign in with and then by their \
+email address, and then with SharePoint's own search for people. So a guest \
+can be named by their own address. The person must be known to the site \
+already, because this command adds nobody to a site. If they are not, nothing \
+is sent, and the error gives their login name: add them to a SharePoint group \
+with 'spo group member add'.";
 
 pub const REVOKE_ABOUT: &str = "\
 Take one role on a site, library, folder, file or list away from one person or \
@@ -69,7 +74,10 @@ Rows, files and folders below with permissions of their own are not changed: \
 find them with 'spo access broken'.
 
 The target must have permissions of its own. Use 'spo link revoke' for a \
-sharing link.";
+sharing link.
+
+An address after --person has to be the one that they sign in with. For a \
+guest, give the login name that 'spo access show' shows.";
 
 pub const BREAK_ABOUT: &str = "\
 Give a library, list, folder or file permissions of its own. They start as a \
@@ -92,7 +100,7 @@ pub struct WhoArgs {
     #[arg(
         long,
         value_name = "PERSON",
-        help = "Address that they sign in with, or a login name as 'spo access show' shows it"
+        help = "Their address, or a login name as 'spo access show' shows it"
     )]
     person: Option<String>,
     #[arg(
@@ -401,43 +409,25 @@ async fn principal(
     session: &Session,
     web: &Place,
     who: &Principal,
-) -> Result<Member> {
-    let member =
-        match who {
-            Principal::Group(wanted) => {
-                let (group, id) = find(env, session, web, wanted).await?;
-                Member {
-                    id: Some(id),
-                    login: group.title.clone(),
-                    title: group.title,
-                    principal_type: Some(8),
-                    ..Member::default()
-                }
+) -> Result<(Member, Option<Way>)> {
+    let mut way = None;
+    let member = match who {
+        Principal::Group(wanted) => {
+            let (group, id) = find(env, session, web, wanted).await?;
+            Member {
+                id: Some(id),
+                login: group.title.clone(),
+                title: group.title,
+                principal_type: Some(8),
+                ..Member::default()
             }
-            Principal::Person(who) => {
-                let listing =
-                    rest::site_user(&session.transport, web, &who.login, &mut env.stderr).await?;
-                if let Some(reason) = listing.stopped {
-                    return Err(SpoError::message(format!(
-                        "the people of the site could not all be read: {reason}"
-                    )));
-                }
-                let mut found = listing
-                    .items
-                    .iter()
-                    .map(Member::read)
-                    .filter(|member| who.is(member));
-                match (found.next(), found.next()) {
-                    (Some(member), None) => member,
-                    (None, _) => return refuse(
-                        "the site does not know that sign-in address or login name. A guest has a \
-                         login name of another form. To let somebody new in, add them to a \
-                         SharePoint group with 'spo group member add'",
-                    ),
-                    _ => return refuse("the site knows several people by that login name"),
-                }
-            }
-        };
+        }
+        Principal::Person(who) => {
+            let person = known(env, session, web, who).await?;
+            way = Some(person.way);
+            person.member
+        }
+    };
     if member
         .title
         .as_ref()
@@ -445,7 +435,7 @@ async fn principal(
     {
         return refuse("SharePoint did not give the name of the person or group");
     }
-    Ok(member)
+    Ok((member, way))
 }
 
 /// Whom a grant names, and the role with the rights that it holds now.
@@ -455,7 +445,7 @@ async fn recipient(
     web: &Place,
     who: &Principal,
     wanted: &str,
-) -> Result<(Member, Role, Value)> {
+) -> Result<(Member, Role, Value, Option<Way>)> {
     let all = rest::roles(&session.transport, web, &mut env.stderr).await?;
     if let Some(reason) = all.stopped {
         return refuse(&format!("the roles could not all be read: {reason}"));
@@ -483,9 +473,9 @@ async fn recipient(
         ));
     };
     let rights = rights.get(&role.id).map(|mask| [mask.high(), mask.low()]);
-    let member = principal(env, session, web, who).await?;
+    let (member, way) = principal(env, session, web, who).await?;
     let basis = json!([member_state(&member), role.id, role.name, rights]);
-    Ok((member, role.clone(), basis))
+    Ok((member, role.clone(), basis, way))
 }
 
 /// What was given to `who` directly.
@@ -553,6 +543,8 @@ struct Draft {
     goal: Goal,
     /// Whom and what a grant names, as the site has them.
     basis: Value,
+    /// How the person of a grant was found.
+    way: Option<Way>,
     effects: Vec<String>,
     warnings: Vec<String>,
 }
@@ -590,7 +582,7 @@ impl Ready {
         let mut warnings = Vec::new();
         Ok(match &self.change {
             Change::Grant(who, wanted) => {
-                let (member, role, basis) =
+                let (member, role, basis, way) =
                     recipient(env, session, &found.web, who, wanted).await?;
                 no_link(&member)?;
                 // The id is what is sent, so it has to mean one role.
@@ -621,6 +613,13 @@ impl Ready {
                             .to_owned(),
                     );
                 }
+                if is_guest(member.login.as_deref().unwrap_or_default()) {
+                    effects.push(
+                        "This is a guest: an account from outside the organisation, as its login \
+                         name with #ext# says"
+                            .to_owned(),
+                    );
+                }
                 effects.push("To undo it, use 'spo access revoke'".to_owned());
                 warn_of(&mut warnings, &member);
                 Draft {
@@ -635,6 +634,7 @@ impl Ready {
                         Goal { own: true, pairs }
                     },
                     basis,
+                    way,
                     effects,
                     warnings,
                 }
@@ -728,6 +728,7 @@ impl Ready {
                         Goal { own: true, pairs }
                     },
                     basis: Value::Null,
+                    way: None,
                     effects,
                     warnings,
                 }
@@ -740,6 +741,7 @@ impl Ready {
                     pairs: found.pairs(),
                 },
                 basis: Value::Null,
+                way: None,
                 effects: vec![
                     format!("Gives {what} permissions of its own, a copy of those it follows now"),
                     "Nobody gains or loses access now".to_owned(),
@@ -791,6 +793,7 @@ impl Ready {
                         pairs: above.pairs(),
                     },
                     basis: Value::Null,
+                    way: None,
                     effects,
                     warnings,
                 }
@@ -872,6 +875,7 @@ impl Ready {
                     format!("before: {} has {}", named(member), names.join(", "))
                 }),
         );
+        preflight.extend(draft.way.map(|way| way.line().to_owned()));
         let plan = WritePlan::new(
             session,
             PlanInput {

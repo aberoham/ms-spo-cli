@@ -65,7 +65,7 @@ fn only_the_transport_sends_http() {
     assert_eq!(http.matches("route: &ReadPost").count(), 2);
     assert_eq!(
         files_with("ReadPost::"),
-        ["surface/admin.rs", "surface/graph.rs"]
+        ["surface/admin.rs", "surface/graph.rs", "surface/rest.rs"]
     );
     assert_eq!(files_with(".post_form("), ["auth.rs"]);
     // One is the approved write, and one is on the credential store.
@@ -400,6 +400,13 @@ fn the_reads_that_are_posts_are_exactly_these() {
             site: "https://contoso.sharepoint.com/sites/a".into(),
             library: "D".into(),
         },
+        ReadPost::FindPerson {
+            web: Place {
+                resource: Resource::Tenant,
+                path: ServerRelativePath::from_decoded("/sites/a b").unwrap(),
+            },
+            text: "pat's.guest+x@fabrikam.example".into(),
+        },
     ];
     // No wildcard arm: a new route does not compile until it is listed.
     for route in &routes {
@@ -413,6 +420,7 @@ fn the_reads_that_are_posts_are_exactly_these() {
             | ReadPost::VersionReport { .. }
             | ReadPost::TrimState { .. }
             | ReadPost::VersionLimits { .. }
+            | ReadPost::FindPerson { .. }
             | ReadPost::SiteUseCount => {}
         }
     }
@@ -524,6 +532,14 @@ fn the_reads_that_are_posts_are_exactly_these() {
                 "{admin}/GetFileVersionPolicyForLibrary {{\"listParams\":\
                  {{\"Title\":\"D\"}},\"siteUrl\":\"https://contoso.sharepoint.com/sites/a\"}}"
             ),
+            // It never asks to take an address that nobody has as a new guest.
+            "https://contoso.sharepoint.com/sites/a%20b/_api/\
+             SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface\
+             .clientPeoplePickerResolveUser {\"queryParams\":{\"AllUrlZones\":false,\
+             \"AllowEmailAddresses\":false,\"AllowMultipleEntities\":false,\
+             \"MaximumEntitySuggestions\":30,\"PrincipalSource\":15,\"PrincipalType\":15,\
+             \"QueryString\":\"pat's.guest+x@fabrikam.example\"}}"
+                .to_owned(),
         ]
     );
 }

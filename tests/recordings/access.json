@@ -3210,7 +3210,8 @@
       "the target has permissions of its own",
       "before: \"Live Owners\" (Live Owners) has Full Control",
       "before: \"Live Visitors\" (Live Visitors) has Read",
-      "before: \"Live Members\" (Live Members) has Edit"
+      "before: \"Live Members\" (Live Members) has Edit",
+      "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"920be923cda9f556982882fc9286604f718bf93df02762f6e94af867121569da\"",
@@ -4194,7 +4195,8 @@
       "before: \"Live Owners\" (Live Owners) has Full Control",
       "before: \"Live Visitors\" (Live Visitors) has Read",
       "before: \"Live Members\" (Live Members) has Edit",
-      "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
+      "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read",
+      "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"bb24ce107cbc432566f6b2494b2eadd0a861a8bf5968ac1499b272058dafe497\"",
@@ -4521,290 +4523,6 @@
    "error": {
     "code": "CommandFailed",
     "message": "nothing was sent, because the site has no such role that can be given. It has: Full Control (1073741829), Design (1073741828), Edit (1073741830), Contribute (1073741827), Read (1073741826), System.LimitedView (1073741924), System.LimitedEdit (1073741925)",
-    "status": 0
-   }
-  }
- },
- {
-  "account": "app-00000000-0000-4000-8000-00000000000a",
-  "args": [
-   "access",
-   "grant",
-   "/sites/spo-live/Shared Documents/access",
-   "--person",
-   "nobody.here@contoso.example",
-   "--role",
-   "Read",
-   "--yes",
-   "--json"
-  ],
-  "exchanges": [
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "value": "https://contoso.sharepoint.com/sites/spo-live"
-     }
-    },
-    "status": 200,
-    "target": "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fspo-live%2FShared%2520Documents%2Faccess%27"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "odata.error": {
-       "code": "-2130575338, Microsoft.SharePoint.SPException",
-       "message": {
-        "lang": "en-US",
-        "value": "The file /sites/spo-live/Shared Documents/access does not exist."
-       }
-      }
-     }
-    },
-    "status": 404,
-    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/EffectiveBasePermissions"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "High": "2147483647",
-      "Low": "4294967295"
-     }
-    },
-    "status": 200,
-    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/EffectiveBasePermissions"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-00000000000b,2\""
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "GUID": "00000000-0000-4000-8000-00000000001f",
-      "HasUniqueRoleAssignments": true
-     }
-    },
-    "status": 200,
-    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields?$select=GUID,HasUniqueRoleAssignments"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "value": [
-       {
-        "Member": {
-         "Id": 3,
-         "LoginName": "Live Owners",
-         "PrincipalType": 8,
-         "Title": "Live Owners"
-        },
-        "PrincipalId": 3,
-        "RoleDefinitionBindings": [
-         {
-          "Id": 1073741829,
-          "Name": "Full Control",
-          "RoleTypeKind": 5
-         }
-        ]
-       },
-       {
-        "Member": {
-         "Id": 4,
-         "LoginName": "Live Visitors",
-         "PrincipalType": 8,
-         "Title": "Live Visitors"
-        },
-        "PrincipalId": 4,
-        "RoleDefinitionBindings": [
-         {
-          "Id": 1073741826,
-          "Name": "Read",
-          "RoleTypeKind": 2
-         }
-        ]
-       },
-       {
-        "Member": {
-         "Id": 5,
-         "LoginName": "Live Members",
-         "PrincipalType": 8,
-         "Title": "Live Members"
-        },
-        "PrincipalId": 5,
-        "RoleDefinitionBindings": [
-         {
-          "Id": 1073741830,
-          "Name": "Edit",
-          "RoleTypeKind": 6
-         }
-        ]
-       },
-       {
-        "Member": {
-         "Id": 10,
-         "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
-         "PrincipalType": 1,
-         "Title": "Kim Akers"
-        },
-        "PrincipalId": 10,
-        "RoleDefinitionBindings": [
-         {
-          "Id": 1073741830,
-          "Name": "Edit",
-          "RoleTypeKind": 6
-         },
-         {
-          "Id": 1073741826,
-          "Name": "Read",
-          "RoleTypeKind": 2
-         }
-        ]
-       }
-      ]
-     }
-    },
-    "status": 200,
-    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "value": [
-       {
-        "BasePermissions": {
-         "High": "2147483647",
-         "Low": "4294967295"
-        },
-        "Id": 1073741829,
-        "Name": "Full Control",
-        "RoleTypeKind": 5
-       },
-       {
-        "BasePermissions": {
-         "High": "432",
-         "Low": "1012866047"
-        },
-        "Id": 1073741828,
-        "Name": "Design",
-        "RoleTypeKind": 4
-       },
-       {
-        "BasePermissions": {
-         "High": "432",
-         "Low": "1011030767"
-        },
-        "Id": 1073741830,
-        "Name": "Edit",
-        "RoleTypeKind": 6
-       },
-       {
-        "BasePermissions": {
-         "High": "432",
-         "Low": "1011028719"
-        },
-        "Id": 1073741827,
-        "Name": "Contribute",
-        "RoleTypeKind": 3
-       },
-       {
-        "BasePermissions": {
-         "High": "176",
-         "Low": "138612833"
-        },
-        "Id": 1073741826,
-        "Name": "Read",
-        "RoleTypeKind": 2
-       },
-       {
-        "BasePermissions": {
-         "High": "48",
-         "Low": "134287360"
-        },
-        "Id": 1073741825,
-        "Name": "Limited Access",
-        "RoleTypeKind": 1
-       },
-       {
-        "BasePermissions": {
-         "High": "560",
-         "Low": "134221824"
-        },
-        "Id": 1073741833,
-        "Name": "Web-Only Limited Access",
-        "RoleTypeKind": 9
-       },
-       {
-        "BasePermissions": {
-         "High": "48",
-         "Low": "134418465"
-        },
-        "Id": 1073741924,
-        "Name": "System.LimitedView",
-        "RoleTypeKind": 255
-       },
-       {
-        "BasePermissions": {
-         "High": "48",
-         "Low": "134418471"
-        },
-        "Id": 1073741925,
-        "Name": "System.LimitedEdit",
-        "RoleTypeKind": 255
-       }
-      ]
-     }
-    },
-    "status": 200,
-    "target": "/sites/spo-live/_api/web/roledefinitions?$select=Id,Name,RoleTypeKind,BasePermissions"
-   },
-   {
-    "headers": {
-     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
-    },
-    "host": "contoso.sharepoint.com",
-    "method": "GET",
-    "response": {
-     "json": {
-      "value": []
-     }
-    },
-    "status": 200,
-    "target": "/sites/spo-live/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin&$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Cnobody.here%40contoso.example%27"
-   }
-  ],
-  "exit": 1,
-  "files": {},
-  "stdout": {
-   "error": {
-    "code": "CommandFailed",
-    "message": "nothing was sent, because the site does not know that sign-in address or login name. A guest has a login name of another form. To let somebody new in, add them to a SharePoint group with 'spo group member add'",
     "status": 0
    }
   }
@@ -10888,7 +10606,8 @@
       "the target has permissions of its own",
       "before: \"Live Owners\" (Live Owners) has Full Control",
       "before: \"Live Visitors\" (Live Visitors) has Read",
-      "before: \"Live Members\" (Live Members) has Edit"
+      "before: \"Live Members\" (Live Members) has Edit",
+      "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"f4d69ef46d0ecc8ed68c72cf5a071c41c5d103678795b483a57cd76eeb5cd069\"",

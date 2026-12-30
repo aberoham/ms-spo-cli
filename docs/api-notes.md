@@ -430,6 +430,57 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 
+### Finding a person by an address (not yet seen live)
+
+`group member add` and `access grant` take an address and look up whose it is, with reads only. None of this has been
+seen on a tenant since it was built. Until it has, every line below is as labelled, and the code takes either answer.
+
+| Step | Request | Label |
+|---|---|---|
+| 1. Whoever signs in with the address, among the people of the site | `GET {site}/_api/web/siteusers?$select=…&$filter=LoginName eq 'i:0#.f\|membership\|{address}'` | Observed: this request and its answer, for a person of the organisation (`access grant`, Q24) |
+| 2. Whoever has the address as their email, among the people of the site | `GET {site}/_api/web/siteusers?$select=…&$filter=Email eq '{address}'` | Assumption: that `Email` can be filtered. Community: cli-microsoft365 filters the same collection by `UserPrincipalName` and reads one person with `GetByEmail('…')` |
+| 3. SharePoint's own search for people | `POST {site}/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser` with `{"queryParams":{"AllowEmailAddresses":false,"AllowMultipleEntities":false,"AllUrlZones":false,"MaximumEntitySuggestions":30,"PrincipalSource":15,"PrincipalType":15,"QueryString":"{address}"}}` | Community: the Python client sends this call, with `__metadata` for the type and the right to read the site. cli-microsoft365 does not use it |
+
+- Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
+  address as their email is then not looked for.
+- A guest has their own address as `Email` among the members of a group, and `#ext#` only in the login name (Observed,
+  the scenario `guest`). That `siteusers` gives the same `Email` is Derived from that. Somebody without a licence had no
+  `Email` on a site (Observed), so step 2 can miss a person whom the site knows; step 3 then finds them, and `access
+  grant` asks step 1 again with the login name that step 3 gave.
+- Whether the filter of step 2 compares letters exactly is an Assumption either way: the address is sent as typed, and
+  the answer is compared again without regard to case. A 400 to step 2 is taken as "this cannot be asked" and step 3
+  follows; any other refusal stops the command.
+- Step 3 is a `POST` that reads (Community: the Python client asks only for the right to read; adding somebody to a
+  site is another call, `web/ensureuser`, which `spo` never sends). Assumption: it adds nobody to the site's people.
+  A live check must look at `siteusers` before and after.
+- The body: 15 is every kind of principal from every source (Community, the Python client's `PrincipalType.All` and
+  `PrincipalSource.All`). `AllowEmailAddresses` is false so that an address that nobody has is not offered as a new
+  guest to invite (Community for the meaning of the field: the Python client describes it in the words of Microsoft's
+  protocol text; that `false` has this effect is an Assumption). The type of `queryParams` is not named, because the request is not in the verbose
+  form (Assumption: SharePoint takes it so). The Python client sends `MaximumEntitySuggestions` 1; `spo` sends 30
+  (Assumption: it bounds `MultipleMatches`).
+- The answer (Community for `IsResolved` and for JSON inside a text, which the Python client reads; Assumption for the
+  other names, which are those of SharePoint's `PickerEntity`): `{"value":"<JSON as text>"}`, and the JSON is one entry with
+  `Key` (the login name), `DisplayText`, `IsResolved`, `EntityType`, `EntityData.Email` and `MultipleMatches`, a list of such
+  entries when several fit. `spo` also reads the entry when it is not inside a text, or is under
+  `d.ClientPeoplePickerResolveUser`. `IsResolved` has to be there, as true or false. Anything else is an error that
+  says so, with the correlation id, and never "nobody".
+- What `spo` makes of an entry: resolved, with a login name of one person (`i:0#.f|membership|…`) that has the address
+  as its email, as its sign-in name or as a guest's own address before `#ext#` (Observed for one guest: `@` becomes
+  `_`): that person. Resolved to a group, or to a person who has the address in no such way, such as a second address:
+  an error that names them, so that the login name can be given. Not resolved, with `MultipleMatches`: an error that
+  lists each with login name and display name. Not resolved without them, or a `Key` without `|`: nobody was found, and
+  the message says that this does not prove that nobody has the address.
+- Not known: whether the search finds a guest who has not accepted the invitation, a guest on a tenant that hides guests
+  from the search (`ShowPeoplePickerSuggestionsForGuestUsers`), a person who may not sign in, or anybody at all for an
+  app without a signed-in person; and which permission on the site the call needs.
+- `access grant` needs the number that a site gives each of its people, so somebody whom the site does not know gets no
+  role: the error names their login name and the `group member add` that makes them known. `web/ensureuser` would do
+  it alone, and is a write that no plan shows; one plan cannot hold "add, then give a role to the number that came
+  back", because every request of a plan is fixed before it is approved.
+- `plan.preflight`, and `--verbose` in a line of its own, say which step found the person. A login name that was
+  typed is sent as it is, and nobody is looked up for it.
+
 ## Which permission is enough
 
 Microsoft publishes no list of permissions for each address of SharePoint's REST interface. Most of the answer

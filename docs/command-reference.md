@@ -808,13 +808,13 @@ Needs:
 
 Add one person or group to a SharePoint group of a site. They then have all the access that the group has, in the whole site collection. The plan shows what the group may do on the site; it does not look at every library and file.
 
-PERSON is the address that somebody signs in with, or a login name as 'spo group members' shows it. A guest and a security group need the login name: the address of a guest is not what they sign in to SharePoint with.
+PERSON is an address or a login name. An address is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The plan shows the login name that was found and whose it is. If several people fit, or nobody, nothing is sent. A login name, as 'spo group members' shows it, is sent as typed; a security group needs one.
 
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
 | `<GROUP>` | Name of the group, exactly as 'spo group list' shows it, or its id |
-| `<PERSON>` | Address that they sign in with, or a login name as 'spo group members' shows it |
+| `<PERSON>` | Their address, or a login name as 'spo group members' shows it |
 
 ```text
 Examples:
@@ -838,7 +838,7 @@ PERSON is the address that somebody signs in with, or the login name that 'spo g
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
 | `<GROUP>` | Name of the group, exactly as 'spo group list' shows it, or its id |
-| `<PERSON>` | Address that they sign in with, or a login name as 'spo group members' shows it |
+| `<PERSON>` | Their address, or a login name as 'spo group members' shows it |
 
 ```text
 Examples:
@@ -1084,7 +1084,7 @@ The target must have permissions of its own. If it follows those of what holds i
 
 A row of a list is a target too, by its path, such as /sites/finance/Lists/Tasks/91_.000; 'spo access broken' shows such paths.
 
-The person must be known to the site already. If they are not, add them to a SharePoint group with 'spo group member add'.
+An address after --person is looked up, and nothing is guessed: first among the people of the site, by the name that they sign in with and then by their email address, and then with SharePoint's own search for people. So a guest can be named by their own address. The person must be known to the site already, because this command adds nobody to a site. If they are not, nothing is sent, and the error gives their login name: add them to a SharePoint group with 'spo group member add'.
 
 | Option | |
 |---|---|
@@ -1092,7 +1092,7 @@ The person must be known to the site already. If they are not, add them to a Sha
 | `--site <SITE>` | Address or path of the site |
 | `--library <NAME>` | Name of the library, exactly as the site shows it |
 | `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
-| `--person <PERSON>` | Address that they sign in with, or a login name as 'spo access show' shows it |
+| `--person <PERSON>` | Their address, or a login name as 'spo access show' shows it |
 | `--group <GROUP>` | Name of a SharePoint group of the site, or its id |
 | `--role <ROLE>` | Name of the role in the language of the site, such as Read, or its id |
 
@@ -1116,13 +1116,15 @@ Take one role on a site, library, folder, file or list away from one person or S
 
 The target must have permissions of its own. Use 'spo link revoke' for a sharing link.
 
+An address after --person has to be the one that they sign in with. For a guest, give the login name that 'spo access show' shows.
+
 | Option | |
 |---|---|
 | `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
 | `--site <SITE>` | Address or path of the site |
 | `--library <NAME>` | Name of the library, exactly as the site shows it |
 | `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
-| `--person <PERSON>` | Address that they sign in with, or a login name as 'spo access show' shows it |
+| `--person <PERSON>` | Their address, or a login name as 'spo access show' shows it |
 | `--group <GROUP>` | Name of a SharePoint group of the site, or its id |
 | `--role <ROLE>` | Name or id of the role to take away; needed when they have several |
 

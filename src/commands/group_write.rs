@@ -48,9 +48,13 @@ Add one person or group to a SharePoint group of a site. They then have all \
 the access that the group has, in the whole site collection. The plan shows \
 what the group may do on the site; it does not look at every library and file.
 
-PERSON is the address that somebody signs in with, or a login name as \
-'spo group members' shows it. A guest and a security group need the login \
-name: the address of a guest is not what they sign in to SharePoint with.",
+PERSON is an address or a login name. An address is looked up, and nothing \
+is guessed: first among the people of the site, by the name that they sign \
+in with and then by their email address, and then with SharePoint's own \
+search for people. So a guest can be named by their own address. The plan \
+shows the login name that was found and whose it is. If several people fit, \
+or nobody, nothing is sent. A login name, as 'spo group members' shows it, is \
+sent as typed; a security group needs one.",
         after_help = "\
 Examples:
   spo group member add /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -81,7 +85,7 @@ pub struct MemberArgs {
     group: MembersArgs,
     #[arg(
         value_name = "PERSON",
-        help = "Address that they sign in with, or a login name as 'spo group members' shows it"
+        help = "Their address, or a login name as 'spo group members' shows it"
     )]
     person: String,
 }
@@ -96,7 +100,272 @@ pub struct Ready {
 /// Somebody, as typed.
 pub struct Who {
     typed: String,
+    /// The login name that was typed, or the one that a member of the
+    /// directory has who signs in with the address that was typed.
     pub login: String,
+    /// Whether an address was typed, which can be somebody's email instead.
+    address: bool,
+}
+
+/// How it became known whom an address stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// A login name was typed, and is used as it is.
+    Typed,
+    SiteLogin,
+    SiteEmail,
+    Search,
+}
+
+impl Way {
+    /// For the plan and for `--verbose`.
+    pub fn line(self) -> &'static str {
+        match self {
+            Self::Typed => "the login name is as typed; nobody was looked up by an address",
+            Self::SiteLogin => {
+                "the person was found among the people of the site, by the name that they sign \
+                 in with"
+            }
+            Self::SiteEmail => {
+                "the person was found among the people of the site, by their email address"
+            }
+            Self::Search => {
+                "the person was found by SharePoint's search for people, which knew one by that \
+                 address; the site did not know the address"
+            }
+        }
+    }
+}
+
+/// Somebody as SharePoint knows them.
+pub struct Person {
+    /// With an id only if the site knows them.
+    pub member: Member,
+    pub way: Way,
+}
+
+/// Whether a login name is that of a guest (Observed: it holds `#ext#`).
+pub fn is_guest(login: &str) -> bool {
+    login.to_lowercase().contains("#ext#")
+}
+
+/// Several people or groups, for an error: each with its login name.
+fn listed(found: &[Member]) -> String {
+    let all: Vec<String> = found.iter().map(|one| sanitize(&named(one))).collect();
+    all.join("; ")
+}
+
+/// What the search for people says about one principal. Every part may be
+/// missing.
+fn entry(value: &Value) -> Member {
+    let text = |value: &Value, name: &str| {
+        let text = value.get(name)?.as_str()?.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    Member {
+        login: text(value, "Key"),
+        title: text(value, "DisplayText"),
+        email: value.get("EntityData").and_then(|data| text(data, "Email")),
+        ..Member::default()
+    }
+}
+
+/// Whether what was found has the address that was typed: as its email, as
+/// the name it signs in with, or as a guest's own address, which a login name
+/// holds with `_` for `@` before `#ext#` (Observed for one guest). The search
+/// can also find somebody by a second address of theirs, and that is not
+/// taken without a person saying so.
+fn has_address(found: &Member, typed: &str) -> bool {
+    let typed = typed.to_lowercase();
+    let login = found.login.as_deref().unwrap_or_default().to_lowercase();
+    let name = login.rsplit('|').next().unwrap_or_default();
+    same_text(&found.email, &typed)
+        || name == typed
+        || name.starts_with(&format!("{}#ext#@", typed.replace('@', "_")))
+}
+
+/// The one among the people of the site with this login name, if it knows them.
+async fn on_site(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    login: &str,
+) -> Result<Option<Member>> {
+    let listing = rest::site_user(&session.transport, web, login, &mut env.stderr).await?;
+    if let Some(reason) = listing.stopped {
+        return Err(SpoError::message(format!(
+            "the people of the site could not all be read: {reason}"
+        )));
+    }
+    let found: Vec<Member> = listing
+        .items
+        .iter()
+        .map(Member::read)
+        .filter(|member| same_text(&member.login, login))
+        .collect();
+    match found.as_slice() {
+        [] => Ok(None),
+        [one] => Ok(Some(one.clone())),
+        several => refuse(&format!(
+            "the site knows several by that login name: {}",
+            listed(several)
+        )),
+    }
+}
+
+/// Whom an address stands for. Only reads: nobody is added to the site.
+/// Whoever signs in with the address comes first, as PERSON always meant
+/// that; then whoever has it as their email on the site; then SharePoint's
+/// search for people. Several, or nobody, is an error.
+async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Person> {
+    let found = |member: Member, way: Way| Ok(Person { member, way });
+    if let Some(member) = on_site(env, session, web, &who.login).await? {
+        return found(member, Way::SiteLogin);
+    }
+    let by_email =
+        rest::site_users_by_email(&session.transport, web, &who.typed, &mut env.stderr).await;
+    let by_email = match by_email {
+        Ok(listing) => {
+            if let Some(reason) = listing.stopped {
+                return Err(SpoError::message(format!(
+                    "the people of the site could not all be read: {reason}"
+                )));
+            }
+            listing.items.iter().map(Member::read).collect()
+        }
+        // Assumption: SharePoint can filter the people of a site by email.
+        // If it cannot, it says so with a 400, and the search is asked.
+        Err(SpoError::Api(refusal)) if refusal.status == 400 => {
+            session.transport.note(
+                &mut env.stderr,
+                "the site did not let its people be searched by email (HTTP 400); asking \
+                 SharePoint's search for people",
+            );
+            Vec::new()
+        }
+        Err(error) => return Err(error),
+    };
+    let by_email: Vec<Member> = by_email
+        .into_iter()
+        .filter(|member: &Member| same_text(&member.email, &who.typed))
+        .collect();
+    match by_email.as_slice() {
+        [] => {}
+        [one] if Who::is_person(one.login.as_deref().unwrap_or_default()) => {
+            return found(one.clone(), Way::SiteEmail)
+        }
+        [one] => {
+            return refuse(&format!(
+                "on the site that address is the email of {}, which is not one person. Give \
+                 that login name if you mean it",
+                listed(std::slice::from_ref(one))
+            ))
+        }
+        several => {
+            return refuse(&format!(
+                "on the site that address is the email of several: {}. Give the login name of \
+                 the one that you mean",
+                listed(several)
+            ))
+        }
+    }
+    let answer = rest::find_person(&session.transport, web, &who.typed, &mut env.stderr).await?;
+    let one = entry(&answer);
+    let login = one.login.clone().unwrap_or_default();
+    if answer.get("IsResolved") != Some(&Value::Bool(true)) {
+        let several: Vec<Member> = answer
+            .get("MultipleMatches")
+            .and_then(Value::as_array)
+            .map(|all| all.iter().map(entry).collect())
+            .unwrap_or_default();
+        if !several.is_empty() {
+            return refuse(&format!(
+                "SharePoint's search for people knows several by that address: {}. Give the \
+                 login name of the one that you mean",
+                listed(&several)
+            ));
+        }
+        return nobody(who);
+    }
+    // A login name has a claim before its bars. Without one, the search gave
+    // the address back and knows nobody by it.
+    if !login.contains('|') {
+        return nobody(who);
+    }
+    if !Who::is_person(&login) {
+        return refuse(&format!(
+            "SharePoint's search for people takes that address for {}, which is not one person. \
+             Give that login name if you mean it",
+            listed(std::slice::from_ref(&one))
+        ));
+    }
+    if !has_address(&one, &who.typed) {
+        return refuse(&format!(
+            "SharePoint's search for people answered with {}, who has neither that email nor \
+             that name to sign in with. Give that login name if you mean them",
+            listed(std::slice::from_ref(&one))
+        ));
+    }
+    found(one, Way::Search)
+}
+
+/// No more is said than is known: the search can leave somebody out.
+fn nobody<T>(who: &Who) -> Result<T> {
+    refuse(&format!(
+        "neither the people of the site nor SharePoint's search for people know anybody by the \
+         address {}. That does not prove that nobody has it: the search can leave somebody out, \
+         such as a guest who was invited a moment ago. If you know their login name, give that",
+        sanitize(&who.typed)
+    ))
+}
+
+/// Whom to add to a group. A login name is sent as typed, and SharePoint
+/// says whether it knows it.
+async fn newcomer(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Person> {
+    let person = if who.address {
+        resolve(env, session, web, who).await?
+    } else {
+        Person {
+            member: Member {
+                login: Some(who.login.clone()),
+                ..Member::default()
+            },
+            way: Way::Typed,
+        }
+    };
+    session.transport.note(&mut env.stderr, person.way.line());
+    Ok(person)
+}
+
+/// Whom a role is for: they must be among the people of the site, because
+/// SharePoint takes the number that the site gave them. Nobody is added to
+/// the site for it: that would be a second change, which no plan showed.
+pub async fn known(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Person> {
+    let person = newcomer(env, session, web, who).await?;
+    let login = person.member.login.clone().unwrap_or_default();
+    let member = match person.member.id {
+        Some(_) => Some(person.member.clone()),
+        None => on_site(env, session, web, &login).await?,
+    };
+    let Some(member) = member else {
+        let site = web.address(session.hosts()?);
+        return refuse(&format!(
+            "the site does not know {} yet{}. A role is given to the number that a site gives each \
+             of its people, and they have none there. This command adds nobody to a site. Add them \
+             to a SharePoint group of the site, which gives them what that group has: spo group \
+             member add {site} GROUP '{}'",
+            sanitize(&named(&person.member)),
+            match person.way {
+                Way::Search => "; SharePoint's search for people found them by that address",
+                _ => "",
+            },
+            sanitize(&login),
+        ));
+    };
+    Ok(Person {
+        member,
+        way: person.way,
+    })
 }
 
 impl Who {
@@ -104,7 +373,8 @@ impl Who {
         let typed = text.trim();
         let spaced = typed.chars().any(char::is_whitespace);
         // A login name has a claim before its bars.
-        let login = if typed.contains('|') && !spaced {
+        let is_login = typed.contains('|') && !spaced;
+        let login = if is_login {
             typed.to_owned()
         } else {
             let parts: Vec<&str> = typed.split('@').collect();
@@ -119,6 +389,7 @@ impl Who {
         };
         Ok(Self {
             typed: typed.to_owned(),
+            address: !is_login,
             login,
         })
     }
@@ -324,23 +595,32 @@ impl Ready {
         let before = everybody(env, session, &place, id)
             .await
             .map_err(|error| error.context("nothing was sent"))?;
-        let member = pick(&before, &self.who)?.cloned();
-        if self.add {
-            if let Some(member) = &member {
-                return Err(SpoError::AlreadyExists(format!(
-                    "nothing was sent, because {} is in the group already",
-                    sanitize(&named(member))
-                )));
+        let already = |member: &Member| {
+            Err(SpoError::AlreadyExists(format!(
+                "nothing was sent, because {} is in the group already",
+                sanitize(&named(member))
+            )))
+        };
+        let mut way = None;
+        let wanted = if self.add {
+            // Whoever signs in with what was typed needs no looking up.
+            if let Some(member) = before.iter().find(|member| self.who.is(member)) {
+                return already(member);
             }
-        }
-        let wanted = match (self.add, member) {
-            (true, _) => Member {
-                login: Some(self.who.login.clone()),
-                ..Member::default()
-            },
-            (false, Some(member)) => member,
-            (false, None) => {
-                return refuse("nobody in the group has that sign-in address or login name")
+            let person = newcomer(env, session, &place, &self.who)
+                .await
+                .map_err(|error| error.context("nothing was sent"))?;
+            if let Some(member) = before.iter().find(|member| is_same(member, &person.member)) {
+                return already(member);
+            }
+            way = Some(person.way);
+            person.member
+        } else {
+            match pick(&before, &self.who)?.cloned() {
+                Some(member) => member,
+                None => {
+                    return refuse("nobody in the group has that sign-in address or login name")
+                }
             }
         };
         let site = place.address(session.hosts()?);
@@ -360,6 +640,13 @@ impl Ready {
             rights_now.text.clone(),
         ];
         let login = wanted.login.clone().unwrap_or_default();
+        if self.add && is_guest(&login) {
+            effects.push(
+                "This is a guest: an account from outside the organisation, as its login name \
+                 with #ext# says"
+                    .to_owned(),
+            );
+        }
         if !Who::is_person(&login) {
             effects.push(
                 "This login name does not look like one person's. It counts for everybody it stands \
@@ -414,7 +701,7 @@ impl Ready {
                 },
                 route,
                 body: if self.add {
-                    json!({ "LoginName": self.who.login })
+                    json!({ "LoginName": login })
                 } else {
                     Value::Null
                 },
@@ -425,7 +712,12 @@ impl Ready {
                 content: None,
                 effects,
                 warnings,
-                preflight: vec![format!("the group is there, with {} members", before.len())],
+                preflight: std::iter::once(format!(
+                    "the group is there, with {} members",
+                    before.len()
+                ))
+                .chain(way.map(|way| way.line().to_owned()))
+                .collect(),
             },
         )?;
         let look = async |env: &mut Env| {
@@ -445,7 +737,11 @@ impl Ready {
                 error.context("nothing was sent, because the group could not be read again")
             })?;
             let (now, members, rights_then) = now;
-            let there = pick(&members, &self.who)?;
+            let there = if self.add {
+                members.iter().find(|member| is_same(member, &wanted))
+            } else {
+                pick(&members, &self.who)?
+            };
             let same = there.map(|member| (member.id, member.login.clone()))
                 == (!self.add).then(|| (wanted.id, wanted.login.clone()));
             if now.id == Some(id) && now.title == group.title && same && rights_then == rights_now {

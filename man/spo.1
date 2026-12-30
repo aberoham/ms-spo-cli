@@ -457,7 +457,8 @@ Give a library, list, folder or file permissions of its own, which start as a co
 Make a library, list, folder or file follow the permissions of what holds it again; its own are lost, and the plan lists who loses and who gains access.
 .It Cm group member add Ar site Ar group Ar person
 Add a person or group to a SharePoint group through SharePoint REST.
-The person is named by the address that they sign in with, or by a login name.
+The person is named by an address or by a login name.
+An address is looked up among the people of the site, by the name that they sign in with and then by their email, and then with SharePoint\(aqs search for people, so a guest can be named by their own address; several matches or none send nothing.
 .It Cm group member remove Ar site Ar group Ar person
 Remove a person or group from a SharePoint group through SharePoint REST; they keep the access that they have in any other way.
 .It Cm admin site admin add Ar site Ar person | Fl Fl me

@@ -608,7 +608,24 @@ pub enum ReadPost {
     },
     /// How many old versions the library with this title keeps.
     VersionLimits { site: String, library: String },
+    /// Whom SharePoint's own search for people takes a text for, as seen from
+    /// one site: the call behind the box in which a person types a name to
+    /// share something. It answers with the login name, and with every match
+    /// when there are several. It is a `POST` because the question is in the
+    /// body. It adds nobody to the site and gives nothing to anybody
+    /// (Community: one client calls it with the right to read the site, and
+    /// uses `ensureuser`, another call, to add somebody). The body never asks
+    /// to take an unknown address as a new guest.
+    FindPerson {
+        web: Place,
+        /// An address, as typed.
+        text: String,
+    },
 }
+
+/// How many matches the search for people may list (Assumption: it is the
+/// limit of what `MultipleMatches` holds).
+const MOST_PEOPLE: u8 = 30;
 
 impl ReadPost {
     pub fn resource(&self) -> Resource {
@@ -623,6 +640,7 @@ impl ReadPost {
             | Self::TrimState { .. }
             | Self::VersionLimits { .. }
             | Self::VersionReport { .. } => Resource::Admin,
+            Self::FindPerson { web, .. } => web.resource,
         }
     }
 
@@ -630,7 +648,16 @@ impl ReadPost {
         // A request whose body cannot be written has no address either, so
         // it is refused before a token is asked for.
         self.client_body()?;
+        let of_site;
         let path = match self {
+            Self::FindPerson { web, .. } => {
+                of_site = api(
+                    web,
+                    "SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface\
+                     .clientPeoplePickerResolveUser",
+                );
+                of_site.as_str()
+            }
             Self::Search { .. } => "v1.0/search/query",
             Self::SiteProperties { .. } => "_api/SPO.Tenant/GetSitePropertiesByUrl",
             Self::SiteAdministrators { .. } => "_api/SPO.Tenant/GetSiteAdministrators",
@@ -694,6 +721,18 @@ impl ReadPost {
             Self::TrimState { site, library } => {
                 crate::surface::admin::trim_scope(site, library.as_deref())
             }
+            // 15 is every kind of principal from every source (Community).
+            // Without `AllowEmailAddresses`, an address that nobody has is
+            // not taken as somebody to invite.
+            Self::FindPerson { text, .. } => json!({"queryParams": {
+                "AllowEmailAddresses": false,
+                "AllowMultipleEntities": false,
+                "AllUrlZones": false,
+                "MaximumEntitySuggestions": MOST_PEOPLE,
+                "PrincipalSource": 15,
+                "PrincipalType": 15,
+                "QueryString": text,
+            }}),
         }
     }
 

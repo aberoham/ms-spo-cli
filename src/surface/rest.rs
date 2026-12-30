@@ -15,7 +15,7 @@ use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{GroupRef, ListRef, ReadRoute, Securable, Security};
+use crate::routes::{GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -495,6 +495,67 @@ pub async fn site_user(
     let filter = format!("LoginName eq '{}'", login.replace('\'', "''"));
     let query = [("$select", Member::SELECT), ("$filter", filter.as_str())];
     transport.list(&route, &query, None, log).await
+}
+
+/// Whoever has this email address among the users of a site collection. A
+/// guest has their own address here, and not in their login name (Community).
+/// Whether SharePoint compares the letters exactly is not known, so the
+/// caller compares again.
+pub async fn site_users_by_email(
+    transport: &Transport,
+    web: &Place,
+    email: &str,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::SiteUsers(web.clone());
+    // The query is encoded when the request is built.
+    let filter = format!("Email eq '{}'", email.replace('\'', "''"));
+    let query = [("$select", Member::SELECT), ("$filter", filter.as_str())];
+    transport.list(&route, &query, None, log).await
+}
+
+/// What SharePoint's search for people makes of an address: one entry, which
+/// says whether it stands for one principal. The entry comes as JSON inside a
+/// text (Community); an entry that comes as it is, or in the older wrapping,
+/// is read too. Anything else is an error, and never "nobody".
+pub async fn find_person(
+    transport: &Transport,
+    web: &Place,
+    text: &str,
+    log: Log<'_>,
+) -> Result<Value> {
+    let route = ReadPost::FindPerson {
+        web: web.clone(),
+        text: text.to_owned(),
+    };
+    let (answer, correlation) = transport.ask(&route, log).await?;
+    let inner = [
+        answer.get("value"),
+        answer
+            .get("d")
+            .and_then(|d| d.get("ClientPeoplePickerResolveUser")),
+        Some(&answer),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|part| match part {
+        Value::String(json) => serde_json::from_str::<Value>(json).ok(),
+        entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
+        _ => None,
+    });
+    match inner {
+        Some(entry) if entry.get("IsResolved").is_some_and(Value::is_boolean) => Ok(entry),
+        _ => Err(SpoError::message(format!(
+            "SharePoint's search for people answered in a form that this tool does not know, so \
+             it is not known whom the address stands for{}; run the command again with --trace to \
+             record it",
+            if correlation.is_empty() {
+                String::new()
+            } else {
+                format!(" (correlation id: {correlation})")
+            }
+        ))),
+    }
 }
 
 pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
