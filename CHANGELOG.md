@@ -12,6 +12,14 @@
   person or a lookup: only an `error` with a code is taken for a failure.
 - Every request over the older client protocol refuses text with a control character before anything is sent; before,
   only `admin site admin add` and `remove` did.
+- `spo file download <folder> --out DIR --recursive` downloads a folder or a library, file by file, each checked as a
+  single download is. Names that cannot be used here, names that begin with a dot, names that this computer cannot tell
+  apart, folders behind a symbolic link, OneNote notebooks and files that exist here already (without `--force`) are left
+  out, each with a reason, and the exit code is then 4. `--json` lists each file with its size and SHA-256; `--jsonl`
+  prints them as they are saved. Do not download into a directory that others can write to.
+- `spo file download` of a folder without `--recursive` now names the flag.
+- `file list` shows an item once, with a reason and exit code 4, when Graph lists it twice in one folder, and compares a
+  folder's count with the distinct items listed.
 - The plan of `link revoke` names the file by its path. Where something could not be looked into, such as a group, it says that
   somebody who keeps access may have more than the role that it names. The plan of `access revoke` does too.
 - `file download` into a directory refuses a file whose name in SharePoint begins with a dot, such as `.zshenv`: whoever

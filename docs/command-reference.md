@@ -242,19 +242,29 @@ Needs:
 
 Download one file. The content goes to a temporary file beside the destination, is checked against the size and hash that Graph gives, and is then renamed. A failed or interrupted download leaves nothing behind. On Unix the file can be read by you alone.
 
+With --recursive, download a folder or a library: every file in it and in the folders below, one after the other, each as above. --out is then a directory, which is made if it is not there. What is in the folder goes straight into it, in the same folders as in SharePoint.
+
+A folder download goes on when one file fails. It leaves out, and says so for each: a file that could not be read or did not pass the check; a file that is here already, unless --force is given; a file or folder whose name cannot be used here, or begins with a dot, or is the same to this computer as one that was just saved; a folder where a symbolic link has its name here; and a OneNote notebook. If anything was left out, or a folder could not be listed to its end, the exit code is 4. It stops early when it cannot sign in, or when the service cannot be reached three times in a row. Ctrl-C keeps the files that are finished.
+
+The directories are looked at again before each file is written, but another program could still change one in between: do not download into a directory that others can write to.
+
 | Option | |
 |---|---|
 | `<TARGET>` | Address copied from a browser, or a path such as '/sites/finance/Shared Documents/2026' |
 | `--site <SITE>` | Address or path of the site |
 | `--library <NAME>` | Name of the library, exactly as the site shows it |
 | `--path <PATH>` | Path below the library, such as 2026/Q1.xlsx |
-| `--out <PATH>` | File to write, or an existing directory to keep the file's own name in |
-| `--force` | Replace the local file if it exists |
+| `--out <PATH>` | File to write, or an existing directory to keep the file's own name in; with --recursive, the directory to fill, which is made if it is not there |
+| `--force` | Replace the local file if it exists; with --recursive, each file that exists, which is otherwise left as it is and reported |
+| `-r, --recursive` | Download a folder: its files and those of the folders below |
+| `--jsonl` | Print one JSON object per file as it is saved, then one with the outcome; wins over --json and --plain |
 
 ```text
 Examples:
   spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
   spo file download <address> --out report.xlsx --force
+  spo file download '/sites/finance/Shared Documents/2026' --out 2026 --recursive
+  spo file download <address> --out backup --recursive --jsonl
 
 Needs:
   access level   read
