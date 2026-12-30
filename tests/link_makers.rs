@@ -240,8 +240,8 @@ async fn a_refusal_says_who_has_read_the_list_and_that_no_more_is_known() {
     let message = error["message"].as_str().unwrap();
     for part in [
         "did not show the site's list of users and groups",
-        "An administrator of the site has read it, and an app with full control",
-        "whether a member or a visitor of a site may is not known",
+        "An administrator of a site has read it, an app with full control and, on one site, a member",
+        "whether every member or a visitor may is not known",
     ] {
         assert!(message.contains(part), "{part}: {message}");
     }
@@ -517,8 +517,8 @@ async fn when_the_login_name_is_refused_the_name_alone_is_asked_for_and_the_resu
     for part in [
         "and then with their names alone",
         "did not show the site's list of users and groups",
-        "An administrator of the site has read it, and an app with full control",
-        "whether a member or a visitor of a site may is not known",
+        "An administrator of a site has read it, an app with full control and, on one site, a member",
+        "whether every member or a visitor may is not known",
     ] {
         assert!(message.contains(part), "{part}: {message}");
     }
@@ -815,7 +815,7 @@ async fn a_subsite_asks_its_own_web_and_the_help_says_what_the_dates_are() {
         "A link that was revoked has no row",
         "'System Account' means that SharePoint named no",
         "--with-paths",
-        "Whether SharePoint shows it to a member or a visitor is not known",
+        "Whether SharePoint shows it to every member or to a visitor is not known",
     ] {
         let wrapped = help.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(wrapped.contains(part), "{part}: {help}");

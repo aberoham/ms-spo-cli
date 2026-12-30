@@ -1621,9 +1621,9 @@ impl Asked<'_> {
 ///
 /// A window that the threshold refuses is cut in two, and each half is
 /// another request, so nothing is sent twice. A window that cannot be cut
-/// ends the read, and so do `MOST_WINDOWS` windows. That SharePoint answers
-/// a range on an indexed column that matches fewer rows than the threshold
-/// is an Assumption; either answer is taken.
+/// ends the read, and so do `MOST_WINDOWS` windows. SharePoint answered
+/// narrow ranges of an indexed column of dates on one list (Observed); for a
+/// column of numbers it is an Assumption. Either answer is taken.
 async fn in_windows_of_column(
     asked: &Asked<'_>,
     whole: Window,
