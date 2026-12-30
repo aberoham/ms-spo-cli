@@ -87,7 +87,8 @@ impl Listed {
             let text = |name: &str| entry.get(name).and_then(Value::as_str).map(str::trim);
             if entry.get("fromAbove") == Some(&true.into())
                 || (entry.get("type").is_some_and(|kind| kind == "library")
-                    && entry.get("via").is_some_and(|via| via == "link"))
+                    && (text("linkId").is_some()
+                        || entry.get("via").is_some_and(|via| via == "link")))
             {
                 if let Some(path) = text("path").filter(|path| !path.is_empty()) {
                     elsewhere.push((text("linkId").map(str::to_lowercase), path.to_owned()));

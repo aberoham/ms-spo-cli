@@ -890,6 +890,8 @@ async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
         "L3",
         json!({"type": "library", "path": "/sites/finance/Docs", "linkId": null}),
     );
+    // Written by hand.
+    let bare = json!({"type": "library", "path": "/sites/finance/Docs", "linkId": "L4"});
     // This one is in the file at its own place too, and is revoked there.
     let twice = entry(
         "L1",
@@ -903,6 +905,7 @@ async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
                 entry("L1", json!({"fromAbove": null})),
                 above.clone(),
                 library.clone(),
+                bare,
                 twice,
             ],
             0,
