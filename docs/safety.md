@@ -312,8 +312,9 @@ Three things to know:
   one administrator. A site does not answer somebody who may not open it. So when a tenant administrator takes
   themselves away with `--me`, or takes somebody away from a site that they cannot open, the result is `unverified`,
   although the administration no longer lists the person. An app with full control of every site gets an answer.
-- **These answers were seen for an app, not for a person.** Microsoft documents the read of one permission of a site
-  for apps only, so `admin app-grant remove` by a person may end `unverified`. If a tenant answers otherwise than
+- **These answers were seen for an app, and for a person who is a tenant administrator** except those of `access revoke`
+  and `admin site admin remove --gone`. Microsoft documents the read of one permission of a site for apps only; a person
+  was answered all the same. If a tenant answers otherwise than
   above, the result is `unverified`, and `code` shows what came.
 - **The code does not say what was not found.** If the site, or the file, folder or row, went away between the list and
   the question, SharePoint might answer with the same code, and `spo` would take the thing for gone. It was seen to
