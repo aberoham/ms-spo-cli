@@ -225,6 +225,7 @@ pub async fn run(
                 "names": named.own,
                 "ofTheOtherApi": named.other,
                 "alsoNamed": named.unknown,
+                "namedByTheToken": !named.unnamed,
             }))
         }).collect::<serde_json::Map<_, _>>(),
         "siteFacts": site_facts,
@@ -406,7 +407,7 @@ async fn settings(
             // The request may have renewed the token.
             let credential = &session.provider.credential().await;
             let scope = credential.scope(Resource::Graph).unwrap_or_default();
-            let holds = scope_holds(scope, GRAPH_SETTINGS);
+            let holds = scope_holds(scope, GRAPH_SETTINGS, credential.is_app());
             if holds == Some(false) {
                 check(
                     Status::Missing,
@@ -526,7 +527,7 @@ async fn site(
         let credential = session.provider.credential().await;
         let full = capability::named_for(SHAREPOINT_ADMIN[0], credential.is_app());
         let scope = credential.scope(place.resource).unwrap_or_default();
-        let held = scope_holds(scope, SHAREPOINT_ADMIN);
+        let held = scope_holds(scope, SHAREPOINT_ADMIN, credential.is_app());
         checks.push(Check::new(
             "Site",
             "site admin",
@@ -663,7 +664,7 @@ fn command(
         let scope = credential.scope(host).unwrap_or_default();
         let mut site_is_named = false;
         for target in targets {
-            if need.is_held(scope, target.sufficient) == Some(false) {
+            if need.is_held(scope, target.sufficient, credential.is_app()) == Some(false) {
                 site_is_named |= target.target != "a sharing link";
                 let least = capability::named_for(target.sufficient[0], credential.is_app());
                 add(
@@ -705,7 +706,7 @@ fn with_control_of_the_site(
     site: Option<&SiteStatus>,
 ) -> (Status, String) {
     let scope = credential.scope(Resource::Graph).unwrap_or_default();
-    let held = need.is_held(scope, need.graph);
+    let held = need.is_held(scope, need.graph, credential.is_app());
     let app = credential.is_app();
     // What the site says comes from SharePoint's own permission, which can be
     // wider than the one for Graph.
@@ -836,7 +837,8 @@ fn with_a_plain_target(
         let Some(least) = sufficient.first().filter(|_| !need.controls_a_site()) else {
             continue;
         };
-        let holds = need.is_held(credential.scope(resource).unwrap_or_default(), sufficient);
+        let scope = credential.scope(resource).unwrap_or_default();
+        let holds = need.is_held(scope, sufficient, credential.is_app());
         if holds.is_none() {
             untold = Some(format!(
                 "the {} token does not show whether it holds {}",

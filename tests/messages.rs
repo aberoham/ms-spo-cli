@@ -46,6 +46,9 @@ async fn mount_libraries(harness: &Harness) {
     let libraries = json!({"value": [
         {"id": "D1", "name": "Documents", "webUrl": format!("{address}/Shared%20Documents")},
         {"id": "D2", "name": "Plans", "webUrl": format!("{address}/Plans")},
+        // Graph's word for an address is not taken for a path in this site.
+        {"id": "D3", "name": "Elsewhere", "webUrl": format!("https://{TENANT}/sites/other/Docs")},
+        {"id": "D4", "name": "Other host", "webUrl": format!("https://{MY}{SITE}/Docs")},
     ]});
     harness.json(GRAPH, DRIVES, libraries).await;
 }
@@ -106,53 +109,89 @@ async fn the_libraries_of_a_site_are_named_by_the_path_to_type() {
         assert_eq!(
             message(&run),
             "that is a site, and this command needs a library, folder or file in it. Its \
-             libraries, by the path to type: '/sites/finance/Shared Documents' (its title is \
-             Documents), '/sites/finance/Plans'"
+             libraries, by path: /sites/finance/Shared Documents (its title is Documents); \
+             /sites/finance/Plans; a library with the title Elsewhere; a library with the title \
+             Other host"
         );
     }
 }
 
-/// `Documents` is the title of the library at `Shared Documents`. Graph
-/// refuses the address with 403, which says nothing: the answer names the
-/// path, and no further question is asked.
+/// Everything that SharePoint was asked after the question which site holds
+/// the path, in order.
+async fn asked_about(harness: &Harness) -> Vec<String> {
+    let mut all = harness.asked(TENANT).await;
+    assert!(all
+        .remove(0)
+        .starts_with("/_api/SP.Web.GetWebUrlFromPageUrl(@v)?"));
+    all
+}
+
+/// `Documents` is the title of the library at `Shared Documents`. That is
+/// said besides, and does not replace what was found out about the path as
+/// typed: something else can be there. With three 404s from SharePoint it is
+/// missing or hidden; with anything else Graph's refusal stays.
 #[tokio::test]
-async fn a_library_typed_by_its_title_is_told_its_path() {
-    let harness = Harness::signed_in(Access::Admin).await;
-    mount_libraries(&harness).await;
-    for (typed, meant) in [
+async fn a_library_typed_by_its_title_is_told_its_path_besides() {
+    for (typed, meant, there) in [
         (
             "/sites/finance/Documents",
             "/sites/finance/Shared Documents",
+            false,
         ),
         (
             "/sites/finance/documents/2026/a b.txt",
             "/sites/finance/Shared Documents/2026/a b.txt",
+            true,
         ),
+        // A library in another site has that title: no hint.
+        ("/sites/finance/Elsewhere/a.txt", "", false),
     ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        mount_libraries(&harness).await;
         harness.on(GRAPH, &shares(typed), refused_address()).await;
         mount_web_of(&harness, typed).await;
+        let [file, folder, list] = probes(typed);
+        if there {
+            // A closed library can be at the path that was typed.
+            let denied = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+            harness.on(TENANT, &file, denied).await;
+        } else {
+            for probe in [&file, &folder, &list] {
+                harness.on(TENANT, probe, missing()).await;
+            }
+        }
         let run = harness
             .run(&["file", "list", typed, "--json"])
             .await
             .expect(1);
-        assert_eq!(run.json()["error"]["code"], "NotFound");
+        let error = &run.json()["error"];
         let text = message(&run);
-        assert!(
-            text.contains("is the title of a library there")
-                && text.contains("which is '/sites/finance/Shared Documents'")
-                && text.ends_with(&format!("Use '{meant}'")),
-            "{text}"
+        let first = typed.split('/').nth(3).unwrap();
+        let hint = format!(
+            "{first} is also the title of the library at /sites/finance/Shared Documents. If you \
+             meant that one, its path is {meant}. For the path as it was typed: "
         );
-        assert!(!text.contains("access denied") && !text.contains("admin add"));
+        assert_eq!(text.starts_with(&hint), !meant.is_empty(), "{text}");
+        assert_eq!(text.contains("is also the title"), !meant.is_empty());
+        if there {
+            assert_eq!(error["code"], "AccessDenied");
+            assert_eq!(error["status"], 403);
+            assert!(text.contains("graph.microsoft.com answered HTTP 403: access denied"));
+            assert!(!text.contains("admin add"), "{text}");
+            assert_eq!(asked_about(&harness).await, [file]);
+        } else {
+            assert_eq!(error["code"], "NotFoundOrHidden");
+            assert_eq!(error["status"], 404);
+            assert!(text.contains("it is missing, or hidden from this account"));
+            assert_eq!(asked_about(&harness).await, [file, folder, list]);
+        }
     }
-    // Only the question which site holds the path went to SharePoint.
-    assert_eq!(harness.asked(TENANT).await.len(), 2);
 }
 
 /// Graph says 403 and SharePoint says 404 for the path, as a file, a folder
-/// and a list: the 404 is the answer.
+/// and a list: the 404 is the answer. Each of the three was asked, in order.
 #[tokio::test]
-async fn a_path_where_sharepoint_has_nothing_is_missing_and_not_refused() {
+async fn a_path_where_sharepoint_shows_nothing_is_missing_and_not_refused() {
     let harness = Harness::signed_in(Access::Admin).await;
     mount_libraries(&harness).await;
     let typed = "/sites/finance/Nowhere/a.txt";
@@ -171,12 +210,44 @@ async fn a_path_where_sharepoint_has_nothing_is_missing_and_not_refused() {
     let text = message(&run);
     assert!(
         text.starts_with(
-            "Microsoft Graph refused the address, and SharePoint has nothing at that path: \
+            "Microsoft Graph refused the address, and SharePoint shows nothing at that path: \
              contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account"
         ),
         "{text}"
     );
     assert!(!text.contains("Likely causes"), "{text}");
+    assert_eq!(asked_about(&harness).await, probes(typed));
+}
+
+/// A 400 is not a 404: one among the three answers leaves Graph's refusal.
+#[tokio::test]
+async fn an_answer_that_is_not_a_404_is_no_proof_that_nothing_is_there() {
+    for unclear in 0..3 {
+        let harness = Harness::signed_in(Access::Read).await;
+        mount_libraries(&harness).await;
+        let typed = "/sites/finance/Nowhere/a.txt";
+        harness.on(GRAPH, &shares(typed), refused_address()).await;
+        mount_web_of(&harness, typed).await;
+        let probes = probes(typed);
+        for (number, probe) in probes.iter().enumerate().take(unclear + 1) {
+            let answer = if number == unclear {
+                sharepoint_error(400, "-1, System.ArgumentException")
+            } else {
+                missing()
+            };
+            harness.on(TENANT, probe, answer).await;
+        }
+        let run = harness
+            .run(&["file", "get", typed, "--json"])
+            .await
+            .expect(1);
+        let error = &run.json()["error"];
+        assert_eq!(error["code"], "AccessDenied", "{unclear}");
+        assert_eq!(error["status"], 403);
+        assert!(message(&run).starts_with("graph.microsoft.com answered HTTP 403"));
+        // Nothing was asked after the answer that settled it.
+        assert_eq!(asked_about(&harness).await, probes[..=unclear]);
+    }
 }
 
 /// Something is at the path, in no library that Graph shows. The first
@@ -214,8 +285,8 @@ async fn a_refusal_in_a_site_that_answered_lists_only_causes_that_fit() {
                 "graph.microsoft.com answered HTTP 403: access denied for \
                  alex.wilber@contoso.example. Likely causes: the account can read the site, and \
                  may not open this file or folder; it is in a list or library that Microsoft \
-                 Graph does not show, where this command does not reach; 'spo list list' shows \
-                 them all (code: accessDenied;"
+                 Graph does not show, where this command does not reach; 'spo list list <site> \
+                 --include-hidden' shows more of them (code: accessDenied;"
             ),
             "{text}"
         );
@@ -386,9 +457,9 @@ async fn a_list_named_by_its_path_is_found_or_the_message_says_how_to_name_it() 
     let text = message(&run);
     assert!(
         text.starts_with(
-            "no list of the site has that title, and SharePoint showed no list at that path. A \
-             list is named by its title or its id, as 'spo list list <site>' shows them: \
-             contoso.sharepoint.com answered HTTP 404"
+            "the site shows no list with that title, and SharePoint shows no list at that \
+             path. A list is named by its title or its id, as 'spo list list <site>' shows \
+             them: contoso.sharepoint.com answered HTTP 404"
         ),
         "{text}"
     );
@@ -400,11 +471,94 @@ async fn a_list_named_by_its_path_is_found_or_the_message_says_how_to_name_it() 
     let text = message(&run);
     assert!(
         text.starts_with(
-            "no list of the site has that title. A list is named by its title or its id, as \
-             'spo list list <site>' shows them: contoso.sharepoint.com answered HTTP 404"
+            "the site shows no list with that title. A list is named by its title or its id, \
+             as 'spo list list <site>' shows them: contoso.sharepoint.com answered HTTP 404"
         ),
         "{text}"
     );
+
+    // A path that is not below the site is not asked about.
+    let outside = "/sites/other/Lists/Invoices";
+    let title = outside.replace('/', "%2F");
+    harness.on(TENANT, &by_title(&title), none()).await;
+    let run = harness.run(&["list", "get", SITE, outside, "--json"]).await;
+    assert_eq!(run.expect(1).json()["error"]["status"], 404);
+}
+
+/// The question about the path can fail in its own way. That is then the
+/// answer, and not the 404 about the title.
+#[tokio::test]
+async fn a_refusal_of_the_question_about_a_list_path_is_reported_as_itself() {
+    let at = format!(
+        "{SITE}/_api/web/GetList('%2Fsites%2Ffinance%2FLists%2FClosed')\
+         ?$select=Id,HasUniqueRoleAssignments"
+    );
+    for (answer, code, status) in [
+        (
+            sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+            "AccessDenied",
+            403,
+        ),
+        // An answer without the id.
+        (
+            json_response(200, json!({"Title": "x"})),
+            "CommandFailed",
+            0,
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let none = sharepoint_error(404, "-1, System.ArgumentException");
+        harness.on(TENANT, &by_title("Lists%2FClosed"), none).await;
+        harness.on(TENANT, &at, answer).await;
+        let run = harness
+            .run(&["list", "get", SITE, "Lists/Closed", "--json"])
+            .await
+            .expect(1);
+        let error = &run.json()["error"];
+        assert_eq!(error["code"], code);
+        assert_eq!(error["status"], status);
+        let text = message(&run);
+        assert!(
+            text.starts_with(
+                "the site shows no list with that title, and asking for a list at that path \
+                 failed: "
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("HTTP 404"), "{text}");
+    }
+}
+
+/// The path leads to one list, and SharePoint then describes another: the
+/// command stops before anything is planned, since a change would go to the
+/// list that was described.
+#[tokio::test]
+async fn a_list_found_by_path_must_be_the_list_that_is_then_described() {
+    let harness = Harness::signed_in(Access::Write).await;
+    let none = sharepoint_error(404, "-1, System.ArgumentException");
+    harness
+        .on(TENANT, &by_title("Lists%2FInvoices"), none)
+        .await;
+    let at = format!(
+        "{SITE}/_api/web/GetList('%2Fsites%2Ffinance%2FLists%2FInvoices')\
+         ?$select=Id,HasUniqueRoleAssignments"
+    );
+    let found = json!({"Id": LIST, "HasUniqueRoleAssignments": false});
+    harness.json(TENANT, &at, found).await;
+    let mut other = about_the_list();
+    other["Id"] = "00000000-0000-4000-8000-000000000072".into();
+    harness.json(TENANT, &by_id(), other).await;
+    let args = ["item", "delete", SITE, "Lists/Invoices", "7", "--yes"];
+    let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+    let run = run.expect(1);
+    assert!(
+        message(&run).starts_with("SharePoint answered about another list than the one at that"),
+        "{}",
+        message(&run)
+    );
+    // Three reads, and nothing after them.
+    assert_eq!(harness.asked(TENANT).await.len(), 3);
+    assert_eq!(harness.written(TENANT).await, 0);
 }
 
 const CURRENT_USER: &str = "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin";
@@ -480,12 +634,14 @@ async fn doctor_shows_each_api_its_own_permissions() {
     assert_eq!(
         results["permissions"]["graph"],
         json!({"names": ["Files.Read.All", "Sites.Read.All"],
-               "ofTheOtherApi": ["AllSites.Read"], "alsoNamed": ["openid"]})
+               "ofTheOtherApi": ["AllSites.Read"], "alsoNamed": ["openid"],
+               "namedByTheToken": true})
     );
     assert_eq!(
         results["permissions"]["tenant"],
         json!({"names": ["AllSites.Read"],
-               "ofTheOtherApi": ["Files.Read.All", "Sites.Read.All"], "alsoNamed": []})
+               "ofTheOtherApi": ["Files.Read.All", "Sites.Read.All"], "alsoNamed": [],
+               "namedByTheToken": true})
     );
     // Every command has its own check there.
     let depend = |check: &&Value| check["evidence"] == "depends on the site: doctor --site <site>";
@@ -497,6 +653,49 @@ async fn doctor_shows_each_api_its_own_permissions() {
     // One command, or a site: each row is shown.
     let run = harness.run(&["doctor", "--for", "file list"]).await;
     assert!(run.expect(0).stdout().contains("depends on the site"));
+}
+
+/// A person's token for SharePoint that names only what the sign-in service
+/// repeats from Graph holds no permission of SharePoint: the check says so,
+/// as the line above the table does.
+#[tokio::test]
+async fn doctor_does_not_count_a_repeated_graph_name_as_a_sharepoint_permission() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut credential = harness.stored(ALEX).unwrap();
+    for host in ["tenant", "my"] {
+        credential["tokens"][host]["scope"] = format!("https://{TENANT}/Sites.Read.All").into();
+    }
+    ms_spo_cli::secrets::store_value(
+        harness.store.as_ref(),
+        &format!("spo:token:{ALEX}"),
+        &credential.to_string(),
+    )
+    .unwrap();
+    harness
+        .json(
+            GRAPH,
+            ROOT_SITE,
+            json!({"siteCollection": {"hostname": TENANT}}),
+        )
+        .await;
+    for host in [TENANT, MY] {
+        harness.json(host, CURRENT_USER, json!({"Id": 1})).await;
+    }
+    let printed = harness.run(&["doctor"]).await.expect(0).stdout();
+    assert!(
+        printed.contains("SharePoint permissions: none that spo knows"),
+        "{printed}"
+    );
+    let value = harness.run(&["doctor", "--json"]).await.expect(0).json();
+    let checks = value["results"]["checks"].as_array().unwrap();
+    let found = checks.iter().find(|check| check["check"] == "list list");
+    let found = found.unwrap();
+    assert_eq!(found["status"], "missing", "{found}");
+    let evidence = found["evidence"].as_str().unwrap();
+    assert!(
+        evidence.contains("does not hold AllSites.Read"),
+        "{evidence}"
+    );
 }
 
 /// The first page of help says what the tool does now, changes included.

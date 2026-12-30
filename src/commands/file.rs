@@ -659,7 +659,7 @@ async fn survey(
     let found = drives
         .iter()
         .filter_map(|drive| {
-            let root = root_of(drive, hosts)?;
+            let root = Place::from_address(drive.web_url.as_deref()?, hosts)?;
             (root.resource == place.resource).then_some(())?;
             let rest = place.path.below(&root.path)?;
             Some((
@@ -674,20 +674,24 @@ async fn survey(
     })
 }
 
-/// Where a library is: the path that a person can type.
-fn root_of(drive: &Drive, hosts: &crate::hosts::TenantHosts) -> Option<Place> {
-    Place::from_address(drive.web_url.as_deref()?, hosts)
+/// Where a library is, if that is in `site`: on its host and below its path.
+/// Graph's word for the address is not taken for more than that.
+fn root_of(drive: &Drive, site: &Place, hosts: &crate::hosts::TenantHosts) -> Option<Place> {
+    let root = Place::from_address(drive.web_url.as_deref()?, hosts)?;
+    (root.resource == site.resource && root.path.below(&site.path).is_some()).then_some(root)
 }
 
 /// The error for a path in a site that could be read, where no library that
 /// Graph shows holds the path. Graph's `/shares` answers 403 for an address
 /// where nothing is (Observed), so its refusal alone says little.
 ///
-/// A library is often typed by its title, which is not its path: that is
-/// said without another request. Otherwise SharePoint is asked about the
-/// path itself, as each kind of thing that can be there. Only if every
-/// answer is "not found" is that the answer; anything else leaves the first
-/// refusal, with the causes that fit a site that answered.
+/// SharePoint is asked about the path itself, as each kind of thing that can
+/// be there. Only if each of the three answers is a 404 is the answer
+/// "missing or hidden". Anything else, a 400 too, leaves the first refusal,
+/// with the causes that fit a site that answered. A library is often typed by
+/// its title, which is not its path: either answer then says where the
+/// library with that title is. It does not replace the answer, because
+/// something else can be at the path that was typed.
 async fn in_no_library(
     env: &mut Env,
     session: &Session,
@@ -696,9 +700,6 @@ async fn in_no_library(
     drives: &[Drive],
     mut first: SpoError,
 ) -> SpoError {
-    if let Some(error) = titled(session, place, web, drives) {
-        return error;
-    }
     let mut absent = None;
     for kind in [Securable::File, Securable::Folder, Securable::List] {
         let asked =
@@ -707,8 +708,6 @@ async fn in_no_library(
             Err(error) if error.is_absent() => {
                 absent.get_or_insert(error);
             }
-            // SharePoint's "not one of these" can be a 400 (as in `access`).
-            Err(error) if error.api().is_some_and(|refusal| refusal.status == 400) => {}
             // Something is there, or SharePoint did not say.
             _ => {
                 absent = None;
@@ -716,30 +715,36 @@ async fn in_no_library(
             }
         }
     }
-    if let Some(absent) = absent {
-        return absent.context(
-            "Microsoft Graph refused the address, and SharePoint has nothing at that path",
-        );
-    }
-    if let Some(refusal) = first.api_mut() {
-        if refusal.kind == ErrorKind::AccessDenied {
-            refusal.kind = ErrorKind::RefusedInOpenSite;
+    let error = match absent {
+        Some(absent) => absent.context(
+            "Microsoft Graph refused the address, and SharePoint shows nothing at that path",
+        ),
+        None => {
+            if let Some(refusal) = first.api_mut() {
+                if refusal.kind == ErrorKind::AccessDenied {
+                    refusal.kind = ErrorKind::RefusedInOpenSite;
+                }
+            }
+            first
         }
+    };
+    match titled(session, place, web, drives) {
+        Some(hint) => error.context(hint),
+        None => error,
     }
-    first
 }
 
-/// The error for a path whose first part below the site is the title of a
-/// library and not its address, such as `Documents` for `Shared Documents`.
-fn titled(session: &Session, place: &Place, web: &Place, drives: &[Drive]) -> Option<SpoError> {
+/// What to say besides when the first part of a path below the site is the
+/// title of a library and not its address, such as `Documents` for
+/// `Shared Documents`.
+fn titled(session: &Session, place: &Place, web: &Place, drives: &[Drive]) -> Option<String> {
     let hosts = session.hosts().ok()?;
     let below = place.path.below(&web.path)?;
     let (typed, rest) = below.split_first()?;
     let mut roots = drives.iter().filter_map(|drive| {
         let title = drive.name.as_deref()?;
         (title.to_lowercase() == typed.to_lowercase()).then_some(())?;
-        let root = root_of(drive, hosts)?;
-        (root.resource == place.resource).then_some(root.path)
+        Some(root_of(drive, web, hosts)?.path)
     });
     let root = roots.next()?;
     // Two libraries can have one title.
@@ -751,15 +756,13 @@ fn titled(session: &Session, place: &Place, web: &Place, drives: &[Drive]) -> Op
     } else {
         root.join(&rest.join("/")).ok()?
     };
-    let root = root.as_str().to_owned();
-    Some(SpoError::NotFound(format!(
-        "Microsoft Graph shows nothing at the path '{}'. '{}' is the title of a library there, \
-         and a path names a library by its address, which is '{}'. Use '{}'",
-        crate::output::sanitize(place.path.as_str()),
+    Some(format!(
+        "{} is also the title of the library at {}. If you meant that one, its path is {}. For \
+         the path as it was typed",
         crate::output::sanitize(typed),
-        crate::output::sanitize(&root),
+        crate::output::sanitize(root.as_str()),
         crate::output::sanitize(meant.as_str()),
-    )))
+    ))
 }
 
 /// The first refusal, unless the second says more: that the whole site is
@@ -806,7 +809,7 @@ async fn libraries(env: &mut Env, session: &Session, site: &Place) -> Result<Vec
 }
 
 /// The error for a site where a library or a file is needed. It lists the
-/// libraries when they can be read, each by the path that a person can type.
+/// libraries when they can be read, each by its path.
 async fn name_a_library(env: &mut Env, session: &Session, site: &Place) -> SpoError {
     match libraries(env, session, site).await {
         Err(error) => error,
@@ -814,33 +817,38 @@ async fn name_a_library(env: &mut Env, session: &Session, site: &Place) -> SpoEr
             let hosts = session.hosts().ok();
             let shown: Vec<String> = drives
                 .iter()
-                .filter_map(|drive| shown_library(drive, hosts))
+                .filter_map(|drive| shown_library(drive, site, hosts))
                 .collect();
             SpoError::message(format!(
                 "that is a site, and this command needs a library, folder or file in it. {}",
                 if shown.is_empty() {
                     "Microsoft Graph shows no library in it".to_owned()
                 } else {
-                    format!("Its libraries, by the path to type: {}", shown.join(", "))
+                    format!("Its libraries, by path: {}", shown.join("; "))
                 }
             ))
         }
     }
 }
 
-/// A library as a person can type it: its path, and its title when the last
-/// part of the path is not the title. A library named `Documents` is at
-/// `Shared Documents` (Observed).
-fn shown_library(drive: &Drive, hosts: Option<&crate::hosts::TenantHosts>) -> Option<String> {
+/// A library by its path, and by its title when the last part of the path is
+/// not the title. A library named `Documents` is at `Shared Documents`
+/// (Observed). The path is shown as it is, without quotes: what quotes a
+/// shell needs depends on the shell and on the path.
+fn shown_library(
+    drive: &Drive,
+    site: &Place,
+    hosts: Option<&crate::hosts::TenantHosts>,
+) -> Option<String> {
     let title = drive.name.as_deref().map(crate::output::sanitize);
-    let root = hosts.and_then(|hosts| root_of(drive, hosts));
+    let root = hosts.and_then(|hosts| root_of(drive, site, hosts));
     match (root, title) {
         (Some(root), Some(title)) if root.path.name() != Some(title.as_str()) => Some(format!(
-            "'{}' (its title is {title})",
+            "{} (its title is {title})",
             crate::output::sanitize(root.path.as_str())
         )),
-        (Some(root), _) => Some(format!("'{}'", crate::output::sanitize(root.path.as_str()))),
-        // Graph gave no address that can be read: the title is all there is.
+        (Some(root), _) => Some(crate::output::sanitize(root.path.as_str())),
+        // Graph gave no address in this site: the title is all there is.
         (None, Some(title)) => Some(format!("a library with the title {title}")),
         (None, None) => None,
     }

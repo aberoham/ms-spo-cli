@@ -13140,6 +13140,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.FullControl.All"
       ],
@@ -13147,6 +13148,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.FullControl.All"
       ],
@@ -13154,6 +13156,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.FullControl.All"
       ],
@@ -13161,6 +13164,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.FullControl.All"
       ],

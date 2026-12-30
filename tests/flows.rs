@@ -1121,8 +1121,8 @@ async fn a_site_is_not_a_folder_and_its_libraries_are_listed() {
     // By the path to type; by the title alone where Graph gave no address.
     assert!(
         run.stderr().contains(
-            "'/sites/finance/Shared Documents' (its title is Documents), a library with the \
-             title Twin, a library with the title Twin"
+            "/sites/finance/Shared Documents (its title is Documents); a library with the \
+             title Twin; a library with the title Twin"
         ),
         "{}",
         run.stderr()

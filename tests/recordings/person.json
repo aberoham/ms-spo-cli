@@ -11817,6 +11817,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],
@@ -11824,6 +11825,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.ReadWrite.All",
        "Files.ReadWrite.All",
@@ -11833,6 +11835,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],
@@ -11840,6 +11843,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],
@@ -13530,6 +13534,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],
@@ -13537,6 +13542,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.ReadWrite.All",
        "Files.ReadWrite.All",
@@ -13546,6 +13552,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],
@@ -13553,6 +13560,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "AllSites.FullControl"
       ],

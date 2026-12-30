@@ -825,6 +825,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -832,6 +833,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -839,6 +841,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -846,6 +849,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -3029,6 +3033,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -3036,6 +3041,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -3043,6 +3049,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -3050,6 +3057,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -5569,6 +5577,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -5576,6 +5585,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -5583,6 +5593,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -5590,6 +5601,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -8127,6 +8139,7 @@
     "permissions": {
      "admin": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -8134,6 +8147,7 @@
      },
      "graph": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -8141,6 +8155,7 @@
      },
      "my": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],
@@ -8148,6 +8163,7 @@
      },
      "tenant": {
       "alsoNamed": [],
+      "namedByTheToken": true,
       "names": [
        "Sites.Selected"
       ],

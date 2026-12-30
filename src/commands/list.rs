@@ -144,11 +144,14 @@ impl ListTarget {
 }
 
 impl ListTarget {
-    /// The list for a title that no list has. A title with a `/` in it may
-    /// be the path of a list, such as `Lists/Tasks`, below the site or from
-    /// the root of the host: SharePoint is then asked what list is at that
-    /// path, and that list is read by its id. Otherwise, and if nothing is
-    /// there either, the first refusal is the answer, with what names a list.
+    /// The list for a title or id that SharePoint shows no list for. A title
+    /// with a `/` in it may be the path of a list, such as `Lists/Tasks`,
+    /// below the site or from the root of the host: SharePoint is then asked
+    /// what list is at that path, and that list is read by its id. If the
+    /// answer is about a list with another id, it is refused: what follows
+    /// may write to the list. If SharePoint shows nothing at the path, the
+    /// first refusal is the answer, with what names a list. Any other failure
+    /// of the second question is reported as itself.
     async fn by_path(
         &self,
         env: &mut Env,
@@ -159,32 +162,44 @@ impl ListTarget {
         const NAMED: &str = "A list is named by its title or its id, as 'spo list list <site>' \
                              shows them";
         let ListRef::Title(title) = &self.list else {
-            return Err(first.context(format!("no list of the site has that id. {NAMED}")));
+            return Err(first.context(format!("the site shows no list with that id. {NAMED}")));
         };
         if !title.contains('/') {
-            return Err(first.context(format!("no list of the site has that title. {NAMED}")));
+            return Err(first.context(format!("the site shows no list with that title. {NAMED}")));
         }
+        let nothing = |first: SpoError| {
+            first.context(format!(
+                "the site shows no list with that title, and SharePoint shows no list at that \
+                 path. {NAMED}"
+            ))
+        };
         let path = match title.strip_prefix('/') {
             Some(_) => ServerRelativePath::from_decoded(title),
             None => place.path.join(title),
         };
-        let found = match path {
-            Ok(path) if path.below(&place.path).is_some() => {
-                let transport = &session.transport;
-                rest::identity(transport, place, Securable::List, &path, &mut env.stderr).await
-            }
-            _ => Err(SpoError::message("not a path below the site")),
+        let path = match path {
+            Ok(path) if path.below(&place.path).is_some() => path,
+            // Not a path below the site, so there is nothing to ask.
+            _ => return Err(nothing(first)),
         };
-        match found {
-            Ok((id, _)) => {
-                let list = ListRef::Id(id);
-                rest::list(&session.transport, place, &list, &mut env.stderr).await
-            }
-            Err(_) => Err(first.context(format!(
-                "no list of the site has that title, and SharePoint showed no list at that \
-                 path. {NAMED}"
-            ))),
+        let transport = &session.transport;
+        let id =
+            match rest::identity(transport, place, Securable::List, &path, &mut env.stderr).await {
+                Ok((id, _)) => ListRef::Id(id),
+                Err(error) if error.is_absent() => return Err(nothing(first)),
+                Err(error) => return Err(error.context(
+                    "the site shows no list with that title, and asking for a list at that path \
+                     failed",
+                )),
+            };
+        let list = rest::list(transport, place, &id, &mut env.stderr).await?;
+        if list.reference()? != id {
+            return Err(SpoError::message(
+                "SharePoint answered about another list than the one at that path; run the \
+                 command again with --trace to record it",
+            ));
         }
+        Ok(list)
     }
 }
 
