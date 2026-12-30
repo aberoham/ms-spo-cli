@@ -11,7 +11,7 @@ use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
 use super::group_write::{
-    is_guest, known, named, own_ending, refuse, says_otherwise, stand_in, Who,
+    guest_line, known, named, own_ending, refuse, says_otherwise, stand_in, Who,
 };
 use super::other_ways::{self, Loser};
 use super::{cell, Session};
@@ -653,13 +653,10 @@ impl Ready {
                             .to_owned(),
                     ),
                 }
-                if is_guest(member.login.as_deref().unwrap_or_default()) {
-                    effects.push(
-                        "This is a guest: an account from outside the organisation, as its login \
-                         name with #ext# says"
-                            .to_owned(),
-                    );
-                }
+                effects.extend(guest_line(
+                    member.login.as_deref().unwrap_or_default(),
+                    way.as_deref(),
+                ));
                 effects.push("To undo it, use 'spo access revoke'".to_owned());
                 warn_of(&mut warnings, &member);
                 Draft {
