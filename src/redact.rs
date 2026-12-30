@@ -551,11 +551,11 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
                 let secret_key = holds_secret(raw_key, &key);
                 // A kept value that holds another URL is not an OData
                 // option but text run together with one.
-                if KEPT_QUERY_KEYS.contains(&key.as_str())
-                    && !secret_key
-                    && !holds_secret(raw_item, &item)
-                    && !item.contains("://")
-                {
+                // `$count` is kept only as a switch: any other value of it is
+                // somebody's text.
+                let kept = KEPT_QUERY_KEYS.contains(&key.as_str())
+                    || (key == "$count" && matches!(item.as_str(), "true" | "false"));
+                if kept && !secret_key && !holds_secret(raw_item, &item) && !item.contains("://") {
                     (key, item)
                 } else if is_plain_key(&key) && !secret_key {
                     (key, REDACTED_QUERY_VALUE.to_owned())
@@ -1064,6 +1064,42 @@ mod tests {
         redactor.register("canary-access-0002");
         writeln!(writer, "canary-access-0002").unwrap();
         assert_eq!(sink.text(), "[redacted]\n");
+    }
+
+    /// `$count=true` asks for a count and holds nothing. Any other value
+    /// under that key is not the switch.
+    #[test]
+    fn url_keeps_the_switch_for_a_count_and_nothing_else_under_its_name() {
+        let parse = |text: &str| ::url::Url::parse(text).unwrap();
+        let base = "https://graph.microsoft.com/v1.0/groups/a/members";
+        let redactor = Redactor::new();
+        for (value, kept) in [
+            ("true", "true"),
+            ("false", "false"),
+            ("True", "REDACTED"),
+            ("canary-count-0001", "REDACTED"),
+            ("https://two.example/x", "REDACTED"),
+            ("", "REDACTED"),
+        ] {
+            assert_eq!(
+                super::url(
+                    &parse(&format!("{base}?$top=999&$count={value}")),
+                    &redactor
+                ),
+                format!("{base}?%24top=999&%24count={kept}"),
+                "{value}"
+            );
+        }
+        // Without the `$`, it is somebody else's parameter.
+        assert_eq!(
+            super::url(&parse(&format!("{base}?count=true")), &redactor),
+            format!("{base}?count=REDACTED")
+        );
+        redactor.register("true");
+        assert_eq!(
+            super::url(&parse(&format!("{base}?$count=true")), &redactor),
+            format!("{base}?%24count=REDACTED")
+        );
     }
 
     #[test]

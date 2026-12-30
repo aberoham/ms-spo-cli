@@ -219,6 +219,19 @@ pub enum ReadRoute {
         item: String,
     },
     TenantSettings,
+    /// A group of the directory, by its id. The id comes from a SharePoint
+    /// login name, so it is a GUID before it is part of an address.
+    DirectoryGroup {
+        id: Uuid,
+    },
+    /// Who is in it directly: people, and other groups.
+    DirectoryMembers {
+        group: Uuid,
+    },
+    /// Its owners. SharePoint can give access to them alone.
+    DirectoryOwners {
+        group: Uuid,
+    },
 
     // The administration, on the `-admin` host.
     /// The settings of the tenant.
@@ -321,7 +334,10 @@ impl ReadRoute {
             | Self::ItemPermissions { .. }
             | Self::ItemPermission { .. }
             | Self::Content { .. }
-            | Self::TenantSettings => Resource::Graph,
+            | Self::TenantSettings
+            | Self::DirectoryGroup { .. }
+            | Self::DirectoryMembers { .. }
+            | Self::DirectoryOwners { .. } => Resource::Graph,
             Self::AllSettings | Self::StorageQuotas => Resource::Admin,
             Self::WebOf(place)
             | Self::WebOfInSite(place)
@@ -405,6 +421,9 @@ impl ReadRoute {
             } => item(drive, i, &format!("permissions/{}", id(permission)?))?,
             Self::Content { drive, item: i } => item(drive, i, "content")?,
             Self::TenantSettings => "v1.0/admin/sharepoint/settings".to_owned(),
+            Self::DirectoryGroup { id } => format!("v1.0/groups/{id}"),
+            Self::DirectoryMembers { group } => format!("v1.0/groups/{group}/members"),
+            Self::DirectoryOwners { group } => format!("v1.0/groups/{group}/owners"),
             Self::AllSettings => "_api/SPO.Tenant".to_owned(),
             Self::StorageQuotas => "_api/StorageQuotas()".to_owned(),
             Self::WebOfInSite(place) => api(
@@ -483,6 +502,18 @@ impl ReadRoute {
             text.push_str(&options.join("&"));
         }
         exact(&text)
+    }
+
+    /// Whether an address asks the directory about a group. Microsoft
+    /// documents `$select`, `$top` and `$count` on the members and owners of
+    /// one only together with the header `ConsistencyLevel: eventual` (Docs),
+    /// so the transport sends it with these, on every page: a link to the
+    /// next one may name the group in the key form, `groups('id')`, which
+    /// `same_collection` follows.
+    pub fn asks_the_directory(url: &Url) -> bool {
+        let path = url.path().to_ascii_lowercase();
+        url.host_str() == Some(hosts::GRAPH_HOST)
+            && (path.starts_with("/v1.0/groups/") || path.starts_with("/v1.0/groups("))
     }
 
     /// Whether `next`, a paging link, is a page of the collection at `own`:

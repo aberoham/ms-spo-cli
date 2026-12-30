@@ -1,9 +1,11 @@
 //! Sites, libraries, files and tenant settings through Microsoft Graph.
 
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::error::{ErrorKind, Result, SpoError};
 use crate::http::{Listing, Log, Transport};
+use crate::model::directory::{Claim, Entry, Named, Part};
 use crate::model::hit::{Hit, Page};
 use crate::model::wire::{says_something, Drive, Item, Site, Version};
 use crate::path::Place;
@@ -253,6 +255,40 @@ pub async fn tenant_settings(transport: &Transport, log: Log<'_>) -> Result<Valu
     } else {
         Err(SpoError::message("Graph's answer held no settings"))
     }
+}
+
+/// A group of the directory: its name there, and whether it hides who is in
+/// it.
+pub async fn directory_group(transport: &Transport, id: Uuid, log: Log<'_>) -> Result<Named> {
+    let route = ReadRoute::DirectoryGroup { id };
+    transport
+        .get(&route, &[("$select", Named::SELECT)], log)
+        .await
+        .map(|value| Named::read(&value))
+}
+
+/// The largest page that Graph gives of a group's members (Docs).
+const DIRECTORY_PAGE: &str = "999";
+
+/// Who is in a group of the directory directly, or who owns it: at most
+/// `most` of them. `$count` goes with the header that the transport adds
+/// (Docs), and lets the transport compare what came with what Graph counted.
+pub async fn directory_people(
+    transport: &Transport,
+    claim: Claim,
+    most: usize,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = match claim.part {
+        Part::Members => ReadRoute::DirectoryMembers { group: claim.id },
+        Part::Owners => ReadRoute::DirectoryOwners { group: claim.id },
+    };
+    let query = [
+        ("$select", Entry::SELECT),
+        ("$top", DIRECTORY_PAGE),
+        ("$count", "true"),
+    ];
+    transport.list(&route, &query, Some(most), log).await
 }
 
 /// Microsoft calls 200 a reasonable page (Docs).

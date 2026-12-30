@@ -150,6 +150,27 @@ still need the right on the site itself, which its owners have.
 script leaves that out unless it is asked for with `ACCESS=admin TENANT_SETTINGS=write`. Once it is granted, run
 `spo auth refresh`. Every sign-in of the people it was granted for then holds it.
 
+### Optional: looking inside groups of the directory
+
+SharePoint names a security group or a Microsoft 365 group that has access, and does not say who is in it.
+`access people` lists them, `access outside` counts the guests among them, and a plan of `link revoke` or
+`access revoke` says whether somebody keeps access through one, if the token for Graph holds two more delegated
+permissions, both read-only:
+
+- `GroupMember.ReadBasic.All`, or `GroupMember.Read.All` if the app has that already: who is in a group.
+- `User.Read.All`: who of them is a guest, and whose account is enabled.
+
+No access level asks for them, and the script does not add them: most people cannot consent to them, and
+`spo` works without. An administrator adds them in the Entra admin center under **API permissions > Microsoft
+Graph > Delegated** and grants consent; then run `spo auth refresh`. `spo doctor` has a line "look inside
+directory groups" that says `have` or `missing`, with the permission named. Without them each command says "not
+known" for such a group and names the permission; nothing fails. `spo` never asks for `Member.Read.Hidden`, so
+a group that hides its members stays incomplete. With `GroupMember.ReadBasic.All` alone, Microsoft does not
+document that the group itself can be read: if it cannot, `spo` does not learn whether it hides anybody, lists
+whom it was sent and calls the group `maybe incomplete`. This has worked for an app with the application
+permissions `GroupMember.Read.All` and `User.Read.All`, and has not been tried as a person yet
+([sources](api-notes.md#who-is-in-a-group-of-the-directory)).
+
 To move to a higher level:
 
 1. The app registration needs the permissions of that level, with consent. An administrator can add
@@ -213,14 +234,15 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `group member remove` | `write` | – | `AllSites.FullControl` | – | yes |
 | `link list` | `read` | `Files.Read.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
 | `link create` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read`, for the address of an open document | – | yes |
-| `link revoke` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library` | `AllSites.Read` | – | yes |
+| `link revoke` | `write` | `Files.ReadWrite.All`; `Sites.Read.All`, for `--library`; `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.Read` | – | yes |
 | `link revoke-listed` | `write` | `Files.ReadWrite.All` | `AllSites.Read` | – | yes |
 | `access show` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access mine` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
-| `access outside` | `read` | – | `AllSites.FullControl` | – | yes |
+| `access outside` | `read` | `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
+| `access people` | `read` | `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
 | `access grant` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
-| `access revoke` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
+| `access revoke` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link; `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
 | `access break-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access restore-inheritance` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `admin settings get` | `admin-read` | `SharePointTenantSettings.Read.All` | – | SharePoint Administrator or Global Reader | – |

@@ -257,7 +257,31 @@ is open to people outside the organisation: guests, links that open for anyone, 
 Whether guests count as everyone is a setting of the tenant, ShowEveryoneClaim, which this command does not read; it shows such a role and says so.
 .Fl Fl include\-organization
 also shows what is open to the whole organisation.
-Groups of the directory that have access are named, because a guest can be in one.
+A guest can be in a group of the directory that has access.
+When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each, and shows the guests; otherwise it names the groups and says which permission would tell.
+.It Cm access people Ar site
+List the people who get into
+.Ar site
+through a security group or a Microsoft 365 group of the directory: name, address, guest or member, whether the account is enabled, through which group, and what the group was given.
+It reads the groups that have a role on the site itself, are in a SharePoint group with one, or administer the site, the groups inside them up to five levels, and the owners of a Microsoft 365 group where access was given to them alone.
+This asks Microsoft Graph, which answers a sign-in that holds GroupMember.ReadBasic.All, and says who is a guest and whose account is enabled to one that holds User.Read.All as well; neither is asked for at sign\-in.
+Without them each group is shown as not known, with the reason, and the exit code is 0.
+A group that hides its members, or has more than 5000, is incomplete, exit code 4.
+A group that does not say whether it hides anybody, or whose people came as ids without a name, is maybe incomplete: the result is not called complete, and the exit code stays 0.
+A group that Microsoft Graph does not find is shown as not found or hidden, never as empty or deleted.
+With
+.Fl Fl json ,
+each person has
+.Li displayName , id , mail , userPrincipalName , type , membership
+.Pq direct or nested; an owner has none ,
+.Li userType , accountEnabled
+and
+.Li externalUserState
+as Microsoft Graph names them, and beside them
+.Li kind , group , part , nestedIn , roles
+and
+.Li ways .
+An enabled account does not show that the person still works for the organisation.
 .It Cm access broken Ar site Oo Fl Fl list Ar list Oc Oo Fl Fl include\-hidden Oc
 List objects on
 .Ar site
@@ -437,7 +461,7 @@ Revoke a sharing link, by the id that
 .Cm link list
 .Fl Fl json
 shows, through Microsoft Graph; a revoked link cannot be restored.
-The plan says who keeps access in another way, as far as that can be seen.
+The plan says who keeps access in another way, as far as that can be seen; it looks inside groups of the directory when the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph.
 .It Cm link revoke\-listed Ar file
 Revoke the sharing links that a JSON file names, such as the output of
 .Cm access outside

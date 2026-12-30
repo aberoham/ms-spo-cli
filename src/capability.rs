@@ -40,6 +40,8 @@ pub struct TargetNeed {
     pub resource: Resource,
     /// The permissions of which one is enough, least first.
     pub sufficient: &'static [&'static str],
+    /// The command works without it, and then says what it could not tell.
+    pub optional: bool,
 }
 
 /// Graph permissions that let a signed-in person read sites and files.
@@ -69,6 +71,42 @@ pub const GRAPH_SETTINGS: &[&str] = &[
     "SharePointTenantSettings.ReadWrite.All",
 ];
 pub const GRAPH_SETTINGS_WRITE: &[&str] = &["SharePointTenantSettings.ReadWrite.All"];
+/// Who is in a group of the directory (Docs, for its members). Nothing asks
+/// for one of these at sign-in: an administrator consents to it for the app,
+/// and a command uses it when the token for Graph holds it.
+pub const GRAPH_DIRECTORY: &[&str] = &[
+    "GroupMember.ReadBasic.All",
+    "GroupMember.Read.All",
+    "Group.ReadBasic.All",
+    "Group.Read.All",
+    "Directory.Read.All",
+    "GroupMember.ReadWrite.All",
+    "Group.ReadWrite.All",
+    // Not in Microsoft's list for this address. It holds all that
+    // `Directory.Read.All` does (Derived), so a token with it is asked.
+    "Directory.ReadWrite.All",
+];
+/// Whether somebody in such a group is a guest, and whether the account is
+/// enabled (Docs: without a permission for users, only an id comes back).
+pub const GRAPH_USERS: &[&str] = &[
+    "User.Read.All",
+    "Directory.Read.All",
+    "User.ReadWrite.All",
+    "Directory.ReadWrite.All",
+];
+/// The owners of a group: Microsoft does not list `GroupMember.ReadBasic.All`
+/// for them (Docs).
+pub const GRAPH_DIRECTORY_OWNERS: &[&str] = &[
+    "GroupMember.Read.All",
+    "Group.Read.All",
+    "Directory.Read.All",
+    "GroupMember.ReadWrite.All",
+    "Group.ReadWrite.All",
+    "Directory.ReadWrite.All",
+];
+/// What a command says it looks up, when it looks inside such groups.
+pub const IN_A_DIRECTORY_GROUP: &str = "the people inside a group of the directory";
+
 /// Which apps may use a site. An app can have this permission for every site,
 /// or full control of one (Docs, Observed). A person needs a role in the tenant
 /// and has to belong to the site (Docs): a Global Administrator did it on a
@@ -162,6 +200,12 @@ impl Need {
         self.command == "search"
     }
 
+    /// Whether it asks Microsoft Graph who is in a group of the directory
+    /// that has access, when the token holds a permission for that.
+    pub fn looks_into_directory_groups(&self) -> bool {
+        commands::directory::LOOK_INSIDE.contains(&self.command)
+    }
+
     /// What some targets need besides. `--library` looks up the site first,
     /// for which no permission for files is enough (Docs). For a sharing link
     /// Microsoft documents write permissions; these are the ones that the
@@ -174,6 +218,7 @@ impl Need {
                 target: "--library",
                 resource: Resource::Graph,
                 sufficient: GRAPH_SITES,
+                optional: false,
             });
         }
         if any {
@@ -181,6 +226,7 @@ impl Need {
                 target: "a sharing link",
                 resource: Resource::Graph,
                 sufficient: GRAPH_FILES,
+                optional: false,
             });
         }
         if commands::file::TAKES_AN_OPEN_DOCUMENT.contains(&self.command)
@@ -190,6 +236,15 @@ impl Need {
                 target: "the address of an open document",
                 resource: Resource::Tenant,
                 sufficient: SHAREPOINT_READ,
+                optional: false,
+            });
+        }
+        if self.looks_into_directory_groups() {
+            needs.push(TargetNeed {
+                target: IN_A_DIRECTORY_GROUP,
+                resource: Resource::Graph,
+                sufficient: GRAPH_DIRECTORY,
+                optional: true,
             });
         }
         needs
@@ -234,8 +289,10 @@ impl Need {
         let mut only = |resource: Resource, title: &str| {
             for need in some.iter().filter(|need| need.resource == resource) {
                 lines.push(format!(
-                    "  {title:<15}{}, for {}",
-                    need.sufficient[0], need.target
+                    "  {title:<15}{}, {}for {}",
+                    need.sufficient[0],
+                    if need.optional { "optional, " } else { "" },
+                    need.target
                 ));
             }
         };
@@ -304,9 +361,25 @@ pub fn scope_holds(scope: &str, sufficient: &[&str], app: bool) -> Option<bool> 
         GRAPH_SETTINGS_WRITE,
         GRAPH_FULL_CONTROL,
         SHAREPOINT_ADMIN,
+        GRAPH_DIRECTORY,
+        GRAPH_DIRECTORY_OWNERS,
+        GRAPH_USERS,
     ]
     .contains(&sufficient);
     held_by(scope, sufficient, by_site, app)
+}
+
+/// The first of `sufficient` that the scope of a token names, as written
+/// there.
+pub fn held_name(scope: &str, sufficient: &[&'static str]) -> Option<&'static str> {
+    let held: Vec<&str> = scope
+        .split_whitespace()
+        .map(|part| part.rsplit('/').next().unwrap_or_default())
+        .collect();
+    sufficient
+        .iter()
+        .copied()
+        .find(|wanted| held.iter().any(|name| name.eq_ignore_ascii_case(wanted)))
 }
 
 /// For a person, a permission of SharePoint is one with SharePoint's own
@@ -402,7 +475,13 @@ pub fn named_in(scope: &str, resource: Resource, app: bool) -> Named {
             .flat_map(|list| list.iter())
             .any(|known| known.eq_ignore_ascii_case(name))
     };
-    let graph: &[&[&str]] = &[GRAPH_SITES, GRAPH_FILES, GRAPH_SETTINGS];
+    let graph: &[&[&str]] = &[
+        GRAPH_SITES,
+        GRAPH_FILES,
+        GRAPH_SETTINGS,
+        GRAPH_DIRECTORY,
+        GRAPH_USERS,
+    ];
     let sharepoint: &[&[&str]] = if app {
         &[SHAREPOINT_READ]
     } else {
@@ -473,9 +552,10 @@ pub fn explain(error: &mut SpoError, need: &Need, credential: &Credential) {
     }
     let some = need.for_some_targets();
     // A refused sharing link has a message of its own and never gets here.
-    let for_a_target = some
-        .iter()
-        .find(|some| (some.resource == Resource::Graph) == (resource == Resource::Graph));
+    // A lookup that is optional is never the request that failed a command.
+    let for_a_target = some.iter().find(|some| {
+        !some.optional && (some.resource == Resource::Graph) == (resource == Resource::Graph)
+    });
     // Which target it was, and which request was refused, is not known here.
     let sufficient = match for_a_target {
         Some(some) if sufficient.is_empty() => some.sufficient,

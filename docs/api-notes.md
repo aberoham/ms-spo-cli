@@ -26,6 +26,8 @@ labels are those of [the specification](SPEC.md).
 | Delete a file or folder | Graph `DELETE /drives/{id}/items/{id}` with `If-Match` | Observed: 204, and it is in the recycle bin at once. 412 if it has changed: Docs |
 | One entry of a recycle bin, and its restore | REST `GET` on `…/site/RecycleBin('{id}')` or `…/web/RecycleBin('{id}')`, and `POST` on the same with `/restore()` | Observed for the web's: 200. The `POST` needs `Content-Length: 0`, or it gets 411. The site collection's: only its refusal |
 | Sharing links and direct permissions of an item | Graph `GET /drives/{id}/items/{id}/permissions` | Observed, but only by somebody who may not manage permissions |
+| A group of the directory: its name, and whether it hides its members | Graph `GET /groups/{id}?$select=id,displayName,visibility` | Observed as an app, for a security group: 200. Not yet as a person. [Below](#who-is-in-a-group-of-the-directory) |
+| Who is in such a group directly, and who owns it | Graph `GET /groups/{id}/members` and `/owners`, with `$select`, `$top=999`, `$count=true` and the header `ConsistencyLevel: eventual` | `/members`: Observed as an app, for a security group: 200 with these options. `/owners`: Docs, not seen |
 | One permission | Graph `GET /drives/{id}/items/{id}/permissions/{id}` | Docs. 404 once it is revoked (Observed) |
 | Make a link | Graph `POST /drives/{id}/items/{id}/createLink` with `type`, `scope`, `retainInheritedPermissions` and `expirationDateTime` | Docs, and Observed for `organization`: 201, or 200 with an equal link that exists, which has the same id |
 | Make a link for named people | The same request, with `scope` `users` and `recipients`, a list of `email` | Docs name `recipients` for the beta only. `cli-microsoft365` sends it to v1.0 (Community). Heeded there, for one person on one file (Observed, Q25). The documented way takes a second write, `POST /shares/{id}/permission/grant` |
@@ -629,6 +631,94 @@ What `spo` makes of it:
   again just before the write and stop if any of it differs. `group member add` reports `different` if the member with
   that login name then has another number than the plan named, and `unverified` if the write got no clear answer.
 
+## Who is in a group of the directory
+
+SharePoint names a security group or a Microsoft 365 group that has access and never says who is in it.
+`access people`, `access outside` and the lines about who keeps access in a plan of `link revoke` or
+`access revoke` ask Microsoft Graph. The mock hosts of `tests/directory.rs` answer as the documentation says;
+no recording holds one of these requests.
+
+**Observed on 30 December 2026, by `spo` as an app; not yet as a person.** The app held the application
+permissions `GroupMember.Read.All` and `User.Read.All`, on the test tenant:
+
+- `spo doctor` said "look inside directory groups: have; the Graph token holds GroupMember.Read.All, and
+  User.Read.All": the roles of an app's token name them.
+- `GET /groups/{id}?$select=id,displayName,visibility` answered 200, and
+  `GET /groups/{id}/members?$select=id,displayName,mail,userPrincipalName,userType,accountEnabled,externalUserState&$top=999&$count=true`
+  with `ConsistencyLevel: eventual` answered 200. So these options are accepted on that list, for a security
+  group.
+- A security group held one user and one security group, which held a user and a guest. `access people` listed
+  three people, with `membership` `direct` and `nested` and `nestedIn` naming the inner group. `userType` came
+  as `Member` and `Guest`, and `accountEnabled` came (`userFields: sent`). The guest had `externalUserState`
+  `PendingAcceptance` and a sign-in name with `#EXT#` in capitals.
+- `access outside` listed that guest through the SharePoint group that the outer group was in, with
+  `directoryGroup` "outer > inner". The login name was `c:0t.c|tenant|<id>`, inside a SharePoint group: the
+  id in it is the group's id in the directory.
+- SharePoint did not know a security group that had been made a minute earlier: `ensureuser` answered 400,
+  "The specified user … could not be found", for a few minutes.
+
+- On the build that compares counts, the same day and again as an app: `$count=true` with the header brought a
+  count for the members of a security group. The group read as `read`, with 3 people and 1 guest, and
+  `access people` and `access outside` were `complete: null` only for SharePoint's own lists.
+
+Not seen: a Microsoft 365 group, the owners behind `_o`, a group that hides its members, a deleted group, a
+sign-in without the permission, and anything as a person, `GroupMember.ReadBasic.All` included.
+
+Which group a login name stands for:
+
+- `c:0t.c|tenant|<id>` is a security group, and `c:0o.c|federateddirectoryclaimprovider|<id>` a Microsoft 365
+  group; with `_o` after the id it stands for the owners of that group alone (Community, from the clients'
+  source; the three forms are in recorded answers of the test tenant, Observed). That the id is the group's
+  id in the directory is Observed for a security group, and Community for the others.
+- Roles of the directory have a login of the first form too: the test tenant lists "Global Administrator" and
+  "SharePoint Administrator" so among the people of a site (Observed). Their id is not that of a group.
+  Assumption: Graph answers 404 for it under `/groups`. A 404 is also what a group gets that is hidden from
+  the account. So a 404 reads "group not found in the directory, or hidden from this account (a deleted
+  group, or a directory role, answers like this)", with the state `not found or hidden`, and never "empty"
+  or "deleted". Who holds a
+  role is not read: that takes another address and permission.
+- SharePoint calls the two halves of a Microsoft 365 group "… Members" and "… Owners" (Community). `spo`
+  takes that for the same name as the group's, and shows the directory's name beside SharePoint's for any
+  other difference: SharePoint keeps the name that a group had when it was given access (Assumption).
+- Only an id that is a GUID written in full becomes part of an address (`model::directory::Claim`). A
+  SharePoint group or a person is never taken for one, whatever its login name says.
+
+What Microsoft documents, and what `spo` makes of it:
+
+| Matter | Label | What the code does |
+|---|---|---|
+| `GET /groups/{id}/members` lists the direct members; the least delegated permission is `GroupMember.ReadBasic.All`, and `Group.ReadBasic.All`, `GroupMember.Read.All`, `Group.Read.All`, `Directory.Read.All`, `GroupMember.ReadWrite.All` and `Group.ReadWrite.All` are enough too. `Directory.ReadWrite.All` is not in that list; `spo` takes it for enough as well (Derived: it holds what `Directory.Read.All` does). The same names hold for an app | Docs | Asks when the token for Graph names one of them, or names none that tells (`.default`, or no scope). Does not ask when the token names its permissions and none is one of these |
+| `GET /groups/{id}/owners`: the least is `GroupMember.Read.All`. `GroupMember.ReadBasic.All` and `Group.ReadBasic.All` are **not** listed | Docs | Asks all the same, for a login that ends in `_o`. Assumption either way: a 403 reads "the owners of a group take GroupMember.Read.All", and stops the next question about owners only if the token does not name that permission |
+| `GET /groups/{id}`: `GroupMember.ReadBasic.All` is not listed; `Group.ReadBasic.All` and `GroupMember.Read.All` are | Docs. Observed as an app with `GroupMember.Read.All`: 200 | Asks each group for itself: what one answers says nothing of the next. After a 403, or with a `visibility` that is none of `null`, `Public`, `Private` and `HiddenMembership`, the name and whether the group hides its members are unknown. The people that came are then listed, the group's state is `maybe incomplete`, never `read`, and the result is not called complete. That is no failure: the exit code stays 0. `--verbose` names the group |
+| Without a permission to read a kind of member, only `@odata.type` and `id` come back, and the rest is `null`. For a user that permission is `User.Read.All` (`User.ReadBasic.All` has neither `userType` nor `accountEnabled`) | Docs. Observed as an app with `User.Read.All`: `userType`, `accountEnabled` and `externalUserState` come on the members of a group. As a person: Assumption | Each person is read by itself: `kind` is `guest` or `member` from `userType`; without it `guest` only if the sign-in name holds `#EXT#` in either case, and else `unknown`. `accountEnabled` missing is `unknown`. `userFields` of the group in `--json` is `sent` or `not sent`, and `--verbose` has a line for each group. Somebody of whom only the id came makes the group `maybe incomplete`, with the reason that names `User.Read.All`: a list of ids is not a whole answer |
+| A member can be a group. `transitiveMembers` gives them flat | Docs. Observed as an app: a security group inside a security group comes as a member with `@odata.type` `#microsoft.graph.group` | Reads `/members` of each group inside, breadth first, five levels down (`MOST_DEPTH`), each group once in a command, so a circle ends and a group inside two others is asked about once. It does not use `transitiveMembers`: that loses which group leads to somebody, and a group inside that is hidden or cannot be read would not show. Deeper groups make the group incomplete |
+| The members of a group with hidden membership take `Member.Read.Hidden` as well. `visibility` is `HiddenMembership` then | Docs. Not seen | Never asks for that permission. What Graph answers without it is not documented (Assumption: nothing, or 403). A group that says `HiddenMembership` is `incomplete` whatever came, exit code 4, and its counts are `null`, not 0, when nobody was named. A 403 with a token that holds the permission for members reads "may hide who is in it", and other groups are still asked |
+| `$select`, `$top` and `$count` on these lists are supported "only with advanced query parameters": `$count=true` and the header `ConsistencyLevel: eventual` | Docs. Observed as an app: 200 with all of them on `/members` of a security group, and the answer carries a count | Sends both on every page (`ReadRoute::asks_the_directory`). The answer comes from an index that "might not be up-to-date with recent changes" (Docs), so somebody added a moment ago can be missing. `@odata.count` is compared with what came, like every count. A list of members that came without a count, or in which the same id came twice within one group, is not known to be whole: the group is `maybe incomplete`, never `read`, with the reason, the result is `complete: null` (`NO_TOTAL_GRAPH`), `access outside` keeps the group among those not looked into, and a plan says "not known". The same person in two groups, one inside the other, is one person and no doubt. `--verbose` shows `$count=true` in the address: the redactor keeps `true` and `false` under that key and nothing else |
+| A page holds 100 by default and 999 at most; `@odata.nextLink` leads on | Docs | Asks for 999, follows links of the same list on the same host only, and stops at 5000 people in one group (`MOST_PEOPLE`), which makes it incomplete. One command asks about 200 groups at most (`MOST_GROUPS`) |
+| Service principals are not listed among members in v1.0; devices and contacts are | Docs | Counts what is neither a person nor a group as `otherMembers`, and lists nobody for it. An entry without its kind makes the group incomplete |
+| An account that is enabled can sign in. It does not say that the person still works for the organisation | Derived | The column is `ACCOUNT`, `enabled`, `disabled` or `unknown`, and the note says so |
+| Somebody in a group and somebody whom SharePoint lists are the same account when the login name of SharePoint ends in the sign-in name: `i:0#.f\|membership\|<name>` | Derived (Observed for the login names of one tenant). It does not hold for an account that was renamed and whose login name in SharePoint is the old one (Assumption that this happens) | The lines about who keeps access take an equal id in the directory first, which Graph gives for the people of a link (`link revoke`); when the id is known it decides either way, and a name that is equal with another id is another person; the name counts only when no id was given. "Not in this group" is said only of somebody whose id in the directory is known, of a group that was read whole. `access revoke` has no such id, because SharePoint's list of who was given what is read without it: there a group with people in it, none of whom has the name, makes the line "not known", and only an empty group that hides nobody leaves "no other way in". `access outside` counts a guest once by the name, so an account whose two names differ is counted twice |
+
+In `--json`, `access people` names a person as the sibling `ms-entra-cli` does: `displayName`, `id`, `mail`,
+`userPrincipalName`, `type`, `membership` (`direct` or `nested`; an owner has none), and Graph's own `userType`,
+`accountEnabled` and `externalUserState`. Beside them are what only `spo` knows: `kind`, the SharePoint `group`
+and its `part`, `nestedIn`, `roles` and `ways`. `externalUserState` is asked for with the rest and only passed
+on (Docs: a guest's, `PendingAcceptance` or `Accepted`).
+
+A refused token (`TokenRefused`) or a challenge for more proof (`ClaimsChallenge`), told by the kind of the
+error and not by its status, is about the sign-in and not about one group: no further group is asked about,
+as after 429 or a 5xx, and the command exits 4 with what it had read. That holds on a later page of a group's
+members too, and for 429, a 5xx or no answer there: `Listing::stopped_by` keeps the kind and the status of the
+refusal that stopped a list.
+
+The token: Microsoft's sign-in service puts every delegated permission that was consented to for an API into
+a token for it, whatever the request named (Observed for the permissions that `spo` asks for, here and in
+`ms-purview-cli`). So `spo` does not ask for these two at sign-in, and somebody who cannot consent to them
+signs in as before. Assumption: after an administrator has consented to `GroupMember.ReadBasic.All` and
+`User.Read.All` for the app, the next token for Graph names them. `spo doctor` shows it: the line "look inside
+directory groups" names which of the permissions the token holds (`GroupMember.ReadBasic.All` and
+`GroupMember.Read.All` are both enough), and `permissions.graph.names` in `--json`.
+
 ## Which permission is enough
 
 Microsoft publishes no list of permissions for each address of SharePoint's REST interface. Most of the answer
@@ -652,6 +742,7 @@ sources before you plan a live test.
 | Groups and their members, read | `AllSites.Read` | cli-microsoft365 (Community). The groups: Observed |
 | Members of a group, changed | `AllSites.FullControl` | cli-microsoft365 (Community). The Python client says manage |
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
+| Who is in a group of the directory, through Graph | `GroupMember.ReadBasic.All`, and `User.Read.All` for who is a guest and whose account is enabled. The owners: `GroupMember.Read.All` | Docs. Observed for an app with the application permissions `GroupMember.Read.All` and `User.Read.All`, members only; not yet as a person. [Above](#who-is-in-a-group-of-the-directory) |
 | The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
 | Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore. To empty it: `AllSites.Write` is an Assumption | The Python client (Community). `spo` also looks through Graph at the place that the item had |
 | A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
@@ -667,6 +758,7 @@ sources before you plan a live test.
 | A list is named by its path, such as `Lists/Tasks` | Asks by title first. On 404, for a name with `/` in it that is a path below the site, it asks `web/GetList('<path>')` for the id, as the `access` commands do, and reads the list by id. An answer about a list with another id is refused, and so is one whose `RootFolder/ServerRelativeUrl` is not that path, letter case apart, or is not sent. That SharePoint takes the path of a list's root folder there is Observed for `access`; a 404 for any other path is an Assumption. Only a 404 there leaves the first 404; any other failure is reported as itself | `--verbose` |
 | The sign-in service repeats Graph's permission names in a person's token for SharePoint, and SharePoint's in one for Graph (Observed) | For a person, only `AllSites.*` counts as a permission of SharePoint. An app's have Graph's names (Docs), so there they count | `permissions` in `doctor --json` has `names`, `ofTheOtherApi`, `alsoNamed` and `namedByTheToken` |
 | A filter on a column that the list does not have gets SharePoint's general code, which other mistakes get too | Does not name the cause. For a refusal with 400 or 500 and no code that it knows, `item list` with `--filter` or `--field` says where the column names are | The code is in the message |
+| Whether a sign-in may ask who is in a group of the directory, and what comes back: the owners with the least permission, the group itself, `userType` and `accountEnabled`, a hidden membership, a role's id (all Docs or Assumption) | Asks unless the token names its permissions and none is enough. A refusal, a 404, a missing field and an empty answer each have their own words, and none fails the command | `directoryLookup` and `directoryGroups` (or `groups`) in `--json`: `memberPermission`, `state`, `reasons`, `userFields`. `--verbose` says when nothing was asked and what was sent. `spo doctor`, "look inside directory groups" |
 | "No access" may be 401, 403 or 404 | Classifies by code, and words 404 as "missing or hidden" | `status` in `--json` |
 | A download may be served by any of the tenant's hosts | Accepts those and refuses others by name | `servedFrom`, or a `ForeignOrigin` error |
 | Permission masks arrive as text or numbers | Reads both, and shows the raw halves | `high` and `low` in `spo access mine --json` |

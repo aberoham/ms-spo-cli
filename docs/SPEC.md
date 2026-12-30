@@ -250,7 +250,8 @@ from the list is not proof of no access.
 | `access show <target>` (who can reach this, and how) | read | R | 2 |
 | `access mine <target>` (my effective permissions) | read | R | 1 |
 | `access broken <site>` (where inheritance is broken) | read | R | 2 |
-| `access outside <site>` (what is open to guests, or to anyone with a link) | read | R | 2 |
+| `access outside <site>` (what is open to guests, or to anyone with a link) | read | R, G | 2 |
+| `access people <site>` (who gets in through a group of the directory) | read | R, G | 2 |
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
 | `link list <target>` | read | G, R | 2 |
@@ -802,6 +803,9 @@ At level `read` or `write` the `-admin` host and the tenant settings are **not t
 - Every command declares its needs as data (`Need`) beside its definition. `doctor`, `--help`, the
   403 message and `docs/auth.md` are all generated from that one declaration.
 - Graph and SharePoint permissions are listed apart (py#973).
+- A line "look inside directory groups" says whether the token for Graph holds a permission to read who
+  is in a group of the directory. It is read from the token and asks nothing. The permission is optional:
+  no access level asks for it, and a command that would use it says "not known" without it.
 
 ### 6.4 Explaining a refusal
 
@@ -959,12 +963,32 @@ as `$filter`.
 - `access show` gives, per principal: the rights, **each way by which they arrive** and where the
   assignment is defined. The ways are `direct`, `group` (a SharePoint group, whose members are read),
   `link` and `site admin`. A security group or a Microsoft 365 group of the directory is one entry with
-  the way `direct`; the people in it are not read, because `spo` has no permission in the directory, and
-  a note says so. Graph does
+  the way `direct`; `access show` does not read the people in it, and a note says so. Graph does
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
 - `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list
-  the people in it, for the same reason.
+  the people in it.
+- **Who is in a group of the directory** is read through Graph by `access people`, by `access outside` (for
+  the guests) and for the lines about who keeps access in a plan of `link revoke` and `access revoke`. It
+  takes `GroupMember.ReadBasic.All` in the token for Graph, and `User.Read.All` to say who is a guest and
+  whose account is enabled. No access level asks for either, because somebody without a role cannot consent
+  to them: a sign-in that lacks them works as before, and each of these commands then says "not known",
+  names the permission and fails nothing. The id of the group comes from SharePoint's login name and must
+  be a GUID. Groups inside a group are followed five levels down, and the owners are read where the login
+  ends in `_o`. A group inside two others is asked about once. Never shown as a smaller whole: a group
+  that hides its members and one with more than 5000 (`incomplete`, exit code 4); one that does not say
+  whether it hides anybody, one whose people came as ids without a name, and one whose list of members
+  came without a count or with somebody in it twice (`maybe incomplete`: not
+  called complete, exit code 0); and one that Graph answers 404 for (`not found or hidden`: rule 7 of
+  `AGENTS.md`, so it is not called deleted; a role of the directory gets that too). A number of people
+  is `null`, never 0, where nobody was named and somebody may be hidden. An enabled account is called
+  `enabled`, never active.
+  In a plan, "no other way in" is said about a group only of somebody whose id in the directory is known,
+  which a link gives and SharePoint's list of permissions does not; without it, a group with people in it
+  that does not show their name leaves the line "not known".
+  It has worked as an app on the test tenant for a security group with one inside; as a person, and for
+  a Microsoft 365 group, its owners, a hidden and a deleted group, it is Docs or Assumption
+  ([api-notes](api-notes.md#who-is-in-a-group-of-the-directory)).
 - There are no typed readers for CSOM (section 14). Answers are read as JSON, field by field. One
   function reads the dates of the `-admin` host, whose months count from zero (m365#7674).
 - Never trust a count over the rows (m365#7674: `TotalUserCount` was 0 while users were returned).
@@ -1332,8 +1356,7 @@ mask that was seen for full control (section 9.2).
 | REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:279`) | Drop |
 | The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:999`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
 | A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
-| `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
-| `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. Looking up whose address it is (3.5) reads one person, and not who is in a group of the directory |
+| `access show` names "Microsoft 365 group" as a way in, and `site admins` expands the owners of the Microsoft 365 group | 8, research, platform report | `Via` is direct, group, link or site admin (`src/model/access.rs`). In `access show` a group of the directory is one entry, way `direct`; in `site admins` the owners' claim is one entry. Neither command reads the people. `access people <site>` does, for the groups with a role on the site, in a SharePoint group there, or among its administrators (`src/commands/people.rs`), when the token for Graph holds `GroupMember.ReadBasic.All` | Build later, once `access people` has been tried on a tenant: the same lookup in `access show` for any target, and in `site admins`. Drop the way: the group is how they come in, and `access people` names it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |

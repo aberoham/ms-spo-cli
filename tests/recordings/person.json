@@ -2188,7 +2188,7 @@
    "error": {
     "code": "PersonNotFound",
     "correlationId": "00000000-0000-4000-8000-00000000001b",
-    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 22:40:35 GMT)",
+    "message": "contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; correlation id: 00000000-0000-4000-8000-00000000001b; date: Wed, 30 Dec 2026 12:06:36 GMT)",
     "status": 200
    }
   }
@@ -11348,7 +11348,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 76,
+   "count": 78,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -11389,14 +11389,20 @@
       "status": "have"
      },
      {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
+      "status": "missing"
+     },
+     {
       "check": "through Graph",
-      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Tue, 29 Dec 2026 22:40:38 GMT)",
+      "evidence": "graph.microsoft.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000003b; date: Wed, 30 Dec 2026 12:06:39 GMT)",
       "section": "Site",
       "status": "missing"
      },
      {
       "check": "through SharePoint",
-      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Tue, 29 Dec 2026 22:40:38 GMT)",
+      "evidence": "contoso.sharepoint.com answered HTTP 403: access denied for alex.wilber@contoso.example (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:39 GMT)",
       "section": "Site",
       "status": "missing"
      },
@@ -11594,7 +11600,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "this site is closed to the account; single files in it may be shared",
+      "evidence": "this site is closed to the account; single files in it may be shared; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -11624,7 +11630,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "this site is closed to the account; single files in it may be shared",
+      "evidence": "this site is closed to the account; single files in it may be shared; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "access people",
+      "evidence": "this site is closed to the account; single files in it may be shared; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -11636,7 +11648,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "this site is closed to the account; single files in it may be shared; --library may not work: Graph does not show this site",
+      "evidence": "this site is closed to the account; single files in it may be shared; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them; --library may not work: Graph does not show this site",
       "section": "Commands",
       "status": "unknown"
      },
@@ -13058,7 +13070,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -13097,6 +13109,12 @@
       "evidence": "Microsoft Graph showed them",
       "section": "Tenant",
       "status": "have"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
+      "status": "missing"
      },
      {
       "check": "through Graph",
@@ -13346,7 +13364,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -13376,7 +13394,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -13388,7 +13412,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },

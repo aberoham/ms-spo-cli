@@ -602,3 +602,213 @@ async fn what_comes_cut_short_inside_an_answer_is_not_whole() {
         .await;
     harness.run(&args).await.expect(0);
 }
+
+const TEAM: &str = "00000000-0000-4000-8000-000000000003";
+
+/// The site, with a Microsoft 365 group that may read it, for a sign-in that
+/// may ask the directory.
+async fn site_of_a_team() -> Harness {
+    let harness = Harness::signed_in(Access::Read).await;
+    harness.store_sign_in(Access::Read, &directory_scope(Access::Read));
+    let team = format!("c:0o.c|federateddirectoryclaimprovider|{TEAM}");
+    let on_the_site = [given(8, "Finance team Members", &team, 4, READ)];
+    site(&harness, &on_the_site, true).await;
+    let row = |id: u32| json!({"Id": id, "RoleAssignments": [given_to_everyone()]});
+    let rows = [row(2), row(3), row(4)];
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    harness
+}
+
+/// A guest in a group of the directory is counted, with the group that lets
+/// them in.
+#[tokio::test]
+async fn a_guest_in_a_group_of_the_directory_is_found() {
+    let harness = site_of_a_team().await;
+    let named = json!({"id": TEAM, "displayName": "Finance team", "visibility": "Private"});
+    harness.json(GRAPH, &directory_group(TEAM), named).await;
+    let pat = "pat_fabrikam.example#EXT#@contoso.onmicrosoft.com";
+    let people = [
+        directory_user(1, "Kim", "kim@contoso.example", false),
+        directory_user(2, "Pat", pat, true),
+    ];
+    let target = directory_people(TEAM, "members");
+    harness
+        .json(GRAPH, &target, directory_listing(&people))
+        .await;
+
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let access = &answer["results"]["access"];
+    let pat_in = access
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["audience"] == "guest")
+        .unwrap_or_else(|| panic!("{answer:#}"));
+    assert_eq!(pat_in["directoryGroup"], "Finance team Members");
+    assert_eq!(pat_in["userPrincipalName"], pat);
+    assert_eq!(pat_in["via"], "direct");
+    assert_eq!(pat_in["path"], "/sites/finance");
+    // The member of the organisation is nobody from outside.
+    assert_eq!(
+        found(&answer)
+            .iter()
+            .filter(|one| one.starts_with("guest"))
+            .count(),
+        1
+    );
+    let results = &answer["results"];
+    assert_eq!(results["guests"][0]["places"], 1);
+    assert_eq!(results["groupsNotLookedInto"], json!([]));
+    assert_eq!(results["directoryGroups"][0]["state"], "read");
+    assert_eq!(results["directoryGroups"][0]["guests"], 1);
+    assert_eq!(results["directoryGroups"][0]["userFields"], "sent");
+    assert_eq!(results["directoryLookup"]["memberPermission"], "held");
+    // The lists of the site come without a total here; the group has one.
+    assert_no_total(&answer, "SharePoint");
+
+    let run = harness.run(&["access", "outside", "/sites/finance", "--verbose"]);
+    let run = run.await.expect(0);
+    let shown = run.stdout();
+    assert!(shown.contains("direct, in Finance team Members"), "{shown}");
+    assert!(
+        shown.contains("Finance team Members: 2 people, 1 of them guests"),
+        "{shown}"
+    );
+    assert!(!shown.contains("Groups not looked into"), "{shown}");
+    let said = "Microsoft Graph sent userType and accountEnabled for the people in it";
+    assert!(run.stderr().contains(said), "{}", run.stderr());
+}
+
+/// Without `userType`, somebody whose name is not a guest's may still be
+/// one: the group is not looked into to the end, and nothing is a failure.
+#[tokio::test]
+async fn a_group_whose_people_are_not_said_to_be_guests_or_not_stays_unknown() {
+    let harness = site_of_a_team().await;
+    let refused = graph_error(403, "Authorization_RequestDenied");
+    harness.on(GRAPH, &directory_group(TEAM), refused).await;
+    // Only the kind and the id, as for a sign-in that may not read users.
+    let bare = |id: u32| {
+        json!({"@odata.type": "#microsoft.graph.user", "displayName": null,
+        "id": format!("00000000-0000-4000-8000-0000000009{id:02}"), "userPrincipalName": null,
+        "mail": null, "userType": null, "accountEnabled": null})
+    };
+    let target = directory_people(TEAM, "members");
+    harness
+        .json(GRAPH, &target, directory_listing(&[bare(1), bare(2)]))
+        .await;
+
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let results = &answer["results"];
+    assert_eq!(results["guests"], json!([]));
+    assert_eq!(
+        results["groupsNotLookedInto"][0]["title"],
+        "Finance team Members"
+    );
+    let group = &results["directoryGroups"][0];
+    // Neither whether it hides anybody nor who the two are was said.
+    assert_eq!(group["state"], "maybe incomplete");
+    let reasons = group["reasons"].to_string();
+    assert!(
+        reasons.contains("gave only an id for 2 of the people in it")
+            && reasons.contains("User.Read.All"),
+        "{reasons}"
+    );
+    assert_eq!(group["guestOrMemberNotSaid"], 2);
+    assert_eq!(group["userFields"], "not sent");
+    assert_eq!(answer["outcome"]["complete"], Value::Null);
+    let note = answer["outcome"]["note"].as_str().unwrap();
+    assert!(note.contains("for the reason given with each"), "{note}");
+
+    let run = harness.run(&["access", "outside", "/sites/finance"]).await;
+    let shown = run.expect(0).stdout();
+    let said = "2 of whom Microsoft Graph did not say whether they are guests";
+    assert!(shown.contains(said), "{shown}");
+}
+
+/// A SharePoint group that holds a group of the directory lets its guests in
+/// wherever it was given a role, not only at the first such place.
+#[tokio::test]
+async fn a_guest_in_a_group_inside_a_sharepoint_group_is_found_at_every_place() {
+    let harness = Harness::signed_in(Access::Read).await;
+    harness.store_sign_in(Access::Read, &directory_scope(Access::Read));
+    site(&harness, &[], true).await;
+    let visitors = || given(5, "Finance Visitors", "Finance Visitors", 8, READ);
+    let row = |id: u32| json!({"Id": id, "RoleAssignments": [visitors()]});
+    let rows = [row(2), row(3), row(4)];
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let team = json!({"Id": 8, "Title": "Finance team Members", "PrincipalType": 4,
+        "LoginName": format!("c:0o.c|federateddirectoryclaimprovider|{TEAM}")});
+    let target = format!("{API}/sitegroups(5)/users?$select={}", Member::SELECT);
+    harness.json(TENANT, &target, values(&[team])).await;
+    let named = json!({"id": TEAM, "displayName": "Finance team", "visibility": "Private"});
+    harness.json(GRAPH, &directory_group(TEAM), named).await;
+    let pat = "pat_fabrikam.example#EXT#@contoso.onmicrosoft.com";
+    let target = directory_people(TEAM, "members");
+    let people = [directory_user(2, "Pat", pat, true)];
+    harness
+        .json(GRAPH, &target, directory_listing(&people))
+        .await;
+
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let places: Vec<&str> = access
+        .iter()
+        .filter(|one| one["audience"] == "guest")
+        .map(|one| {
+            assert_eq!(one["group"], "Finance Visitors");
+            assert_eq!(one["directoryGroup"], "Finance team Members");
+            one["path"].as_str().unwrap()
+        })
+        .collect();
+    let docs = "/sites/finance/Docs";
+    let wanted = [2, 3, 4].map(|id| format!("{docs}/{id}.txt"));
+    assert_eq!(places, wanted, "{answer:#}");
+    assert_eq!(answer["results"]["guests"][0]["places"], 3);
+    assert_eq!(answer["results"]["groupsNotLookedInto"], json!([]));
+    // The group was read once, and the directory asked once.
+    assert_eq!(harness.asked(GRAPH).await.len(), 2);
+}
+
+/// A group whose members Microsoft Graph did not count, or counted with one
+/// of them sent twice, is not looked into to the end: its guests are shown,
+/// and the report is not called complete for it.
+#[tokio::test]
+async fn a_group_without_a_count_that_holds_is_not_read_whole() {
+    let pat = "pat_fabrikam.example#EXT#@contoso.onmicrosoft.com";
+    let guest = || directory_user(2, "Pat", pat, true);
+    for (people, said) in [
+        (values(&[guest()]), "gave no count to compare"),
+        (
+            json!({"@odata.count": 2, "value": [guest(), guest()]}),
+            "sent 1 of its members twice",
+        ),
+    ] {
+        let harness = site_of_a_team().await;
+        let named = json!({"id": TEAM, "displayName": "Finance team", "visibility": "Private"});
+        harness.json(GRAPH, &directory_group(TEAM), named).await;
+        let target = directory_people(TEAM, "members");
+        harness.json(GRAPH, &target, people).await;
+        let args = ["access", "outside", "/sites/finance", "--json"];
+        let answer = harness.run(&args).await.expect(0).json();
+        let results = &answer["results"];
+        let group = &results["directoryGroups"][0];
+        assert_eq!(group["state"], "maybe incomplete", "{answer:#}");
+        assert_eq!(group["guests"], 1);
+        let reasons = group["reasons"].to_string();
+        assert!(reasons.contains(said), "{reasons}");
+        assert_eq!(results["guests"][0]["places"], 1);
+        assert_eq!(
+            results["groupsNotLookedInto"][0]["title"],
+            "Finance team Members"
+        );
+        assert_eq!(answer["outcome"]["complete"], Value::Null);
+        assert_eq!(answer["outcome"]["reasons"], json!([]));
+    }
+}

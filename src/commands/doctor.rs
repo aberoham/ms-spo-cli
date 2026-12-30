@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 use super::site::{is_answer, place, Seen};
 use super::{deliver, yes_no, Completeness, Human, Session};
 use crate::capability::{
-    self, login_with, named_in, scope_holds, Need, Status, GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE,
-    SHAREPOINT_ADMIN,
+    self, login_with, named_in, scope_holds, Need, Status, GRAPH_DIRECTORY, GRAPH_DIRECTORY_OWNERS,
+    GRAPH_SETTINGS, GRAPH_SETTINGS_WRITE, GRAPH_USERS, SHAREPOINT_ADMIN,
 };
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -189,6 +189,7 @@ pub async fn run(
         role,
     };
     checks.push(settings);
+    checks.push(directory(&credential));
 
     let mut site_status = None;
     let mut site_facts = Value::Null;
@@ -354,6 +355,55 @@ async fn host(env: &mut Env, session: &Session, resource: Resource) -> (Status, 
             (status, error.to_string(), asked)
         }
     }
+}
+
+/// Whether the token for Graph lets a command look inside a group of the
+/// directory. Nothing is asked: there is no group to ask about, and the
+/// commands that look say for each group what Graph answered.
+fn directory(credential: &Credential) -> Check {
+    let scope = credential.scope(Resource::Graph).unwrap_or_default();
+    let app = credential.is_app();
+    let users = match capability::held_name(scope, GRAPH_USERS) {
+        Some(name) => format!("and {name}"),
+        None => format!(
+            "but not {}, so who is a guest and whose account is disabled may stay unknown",
+            GRAPH_USERS[0]
+        ),
+    };
+    let owners = match scope_holds(scope, GRAPH_DIRECTORY_OWNERS, app) {
+        Some(true) => "",
+        _ => "; the owners of a Microsoft 365 group may need GroupMember.Read.All",
+    };
+    let (status, evidence) = match scope_holds(scope, GRAPH_DIRECTORY, app) {
+        Some(true) => (
+            Status::Have,
+            format!(
+                "the Graph token holds {}, {users}{owners}",
+                capability::held_name(scope, GRAPH_DIRECTORY).unwrap_or("a permission for it")
+            ),
+        ),
+        Some(false) => (
+            Status::Missing,
+            format!(
+                "the Graph token holds neither {} nor {}; an administrator can consent to one, \
+                 and to {}, for the app. Until then such a group stays 'not known'",
+                GRAPH_DIRECTORY[0], GRAPH_DIRECTORY[1], GRAPH_USERS[0]
+            ),
+        ),
+        None => (
+            Status::Unknown,
+            format!(
+                "the Graph token does not show whether it holds {} or {}",
+                GRAPH_DIRECTORY[0], GRAPH_DIRECTORY[1]
+            ),
+        ),
+    };
+    Check::new(
+        "Directory",
+        "look inside directory groups",
+        status,
+        evidence,
+    )
 }
 
 /// What Graph's answer about the tenant's settings showed.
@@ -653,7 +703,14 @@ fn command(
             .any(|(known, answer)| *known == host && *answer != Status::Have)
         {
             if !always {
-                let names: Vec<_> = targets.iter().map(|target| target.target).collect();
+                let names: Vec<_> = targets
+                    .iter()
+                    .filter(|target| !target.optional)
+                    .map(|target| target.target)
+                    .collect();
+                if names.is_empty() {
+                    continue;
+                }
                 add(
                     &names.join(" or "),
                     &format!("it depends on the {} host", host.as_str()),
@@ -663,7 +720,23 @@ fn command(
         }
         let scope = credential.scope(host).unwrap_or_default();
         let mut site_is_named = false;
+        let only_optional = targets.iter().all(|target| target.optional);
         for target in targets {
+            if target.optional {
+                // The command works without it.
+                if scope_holds(scope, target.sufficient, credential.is_app()) == Some(false) {
+                    add(
+                        target.target,
+                        &format!(
+                            "the {} token does not hold {}, and the command then says 'not \
+                             known' for them",
+                            host.as_str(),
+                            target.sufficient[0]
+                        ),
+                    );
+                }
+                continue;
+            }
             if need.is_held(scope, target.sufficient, credential.is_app()) == Some(false) {
                 site_is_named |= target.target != "a sharing link";
                 let least = capability::named_for(target.sufficient[0], credential.is_app());
@@ -674,7 +747,7 @@ fn command(
             }
         }
         // One reason is enough, and the missing permission explains the rest.
-        if always || site_is_named {
+        if always || site_is_named || only_optional {
             continue;
         }
         let (target, name, answer) = match resource {

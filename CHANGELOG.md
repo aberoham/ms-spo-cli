@@ -66,6 +66,34 @@
   is about. It is still in `message`. The field is absent when no id came, as `retryAfterSeconds` is absent without a
   wait, and for an error that is not about an answer of theirs. A refusal of the older client protocol (HTTP 200 with
   `ErrorInfo`), which had no id before, has the one from `TraceCorrelationId`, in the message as well.
+- `spo access people <site>` lists the people who get into a site through a security group or a Microsoft 365 group
+  of the directory: name, address, guest or member, account enabled or disabled, through which group, and what the
+  group was given. It follows groups inside groups five levels down, and reads the owners where SharePoint gave access
+  to them alone. It asks Microsoft Graph, which takes two read-only permissions that an administrator consents to for
+  the app: `GroupMember.ReadBasic.All`, and `User.Read.All` for guest and enabled. Neither is asked for at sign-in,
+  so nothing changes for a sign-in without them: every group then shows as "not known" with the permission named,
+  and the exit code is 0.
+- With those permissions, `access outside` shows and counts the guests inside such groups, and the plans of
+  `link revoke` and `access revoke` look inside before they say whether somebody keeps access. Without them the
+  note and the plan name the permission that would tell.
+- A group that Microsoft Graph answers "not found" for reads "group not found in the directory, or hidden from this
+  account", not empty and not deleted. A group that hides its members, has more than 5000, or has groups more than
+  five levels deep is `incomplete`, exit code 4. One that does not say whether it hides anybody, or whose people came
+  as ids without a name, or whose list came without a count from Microsoft Graph or with somebody in it twice, is
+  `maybe incomplete`: the result is not called complete, and the exit code stays 0. Where
+  nobody was named and somebody may be hidden, the number of people is `null`, not 0.
+- A plan says "no other way in" about such a group only of somebody whose id in the directory it knows, which a link
+  gives. `access revoke` does not know it: a group with people in it, none of whom signs in by the name that
+  SharePoint has, leaves the line "not known" there.
+- `access people --json` names a person as `ms-entra-cli` does: `displayName`, `id`, `mail`, `userPrincipalName`,
+  `type`, `membership`, `userType`, `accountEnabled`, `externalUserState`. `--wrap-untrusted` wraps the names that
+  come from the directory.
+- `spo doctor` has a line "look inside directory groups": `have`, `missing` or `unknown`, from the token, with the
+  permission that it holds.
+- `--verbose` shows `$count=true` in an address and no longer `REDACTED` for it.
+- It has worked as an app on a test tenant, for a security group with another inside. As a person, and for a
+  Microsoft 365 group, its owners, a hidden and a deleted group, it has not been tried: `docs/api-notes.md` says what
+  is documented and what is assumed.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

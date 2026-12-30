@@ -938,6 +938,7 @@ Needs:
   access level   write
   Graph          Files.ReadWrite.All
   Graph          Sites.Read.All, for --library
+  Graph          GroupMember.ReadBasic.All, optional, for the people inside a group of the directory
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "link revoke"' checks these for your sign-in.
@@ -1059,7 +1060,7 @@ Show what of a site is open to people outside the organisation, and how: the sit
 
 With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
 
-SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. The command names those that have access. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
+SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each such group that has access, the groups inside it included, and shows the guests among them; 'spo access people' lists everybody. Without that permission, and for a group that Graph does not show whole, the command names the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 
@@ -1075,9 +1076,35 @@ Examples:
 
 Needs:
   access level   read
+  Graph          GroupMember.ReadBasic.All, optional, for the people inside a group of the directory
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access outside"' checks these for your sign-in.
+```
+
+## `spo access people`
+
+Show the people who get into a site through a security group or a Microsoft 365 group of the directory: their name and address, whether they are a guest or a member of the organisation, whether their account is enabled, through which group, and what that group was given. The groups are those that have a role on the site itself, those that are in a SharePoint group with such a role, and those that administer the site. Groups inside a group are followed, and the owners of a Microsoft 365 group are read where SharePoint gave access to them alone.
+
+SharePoint does not say who is in such a group; Microsoft Graph does, and only to a sign-in that holds GroupMember.ReadBasic.All. That it says who is a guest and whose account is enabled takes User.Read.All as well. An administrator consents to both for the app, and 'spo doctor' shows whether the token holds them. Without them the command still lists the groups, says 'not known' for each with the reason, and exits 0. A group that Microsoft Graph answers 'not found' for shows as not found or hidden: it was deleted in the directory, is a role of the directory, or is hidden from the account. One that hides its members, or has more than 5000, or has groups more than 5 levels deep, is incomplete, and the command exits 4. One that does not say whether it hides anybody, or whose people came as ids without a name, is 'maybe incomplete': the result is then not called complete, and the exit code stays 0.
+
+An enabled account says only that somebody can sign in with it, and not that the person still works for the organisation. What has permissions of its own below the site is not looked at: 'spo access outside' reads that, and looks inside the groups it meets for guests.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+
+```text
+Examples:
+  spo access people /sites/finance
+  spo access people /sites/finance --json
+
+Needs:
+  access level   read
+  Graph          GroupMember.ReadBasic.All, optional, for the people inside a group of the directory
+  SharePoint     AllSites.FullControl
+  and permission on the site or file itself
+'spo doctor --for "access people"' checks these for your sign-in.
 ```
 
 ## `spo access grant`
@@ -1149,6 +1176,7 @@ Needs:
   access level   write
   Graph          Sites.Read.All, for --library
   Graph          Files.Read.All, for a sharing link
+  Graph          GroupMember.ReadBasic.All, optional, for the people inside a group of the directory
   SharePoint     AllSites.FullControl
   and permission on the site or file itself
 'spo doctor --for "access revoke"' checks these for your sign-in.

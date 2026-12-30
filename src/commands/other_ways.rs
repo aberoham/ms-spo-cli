@@ -2,10 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::directory::{Looked, Lookup};
 use super::outside::whole;
 use super::{cell, Session};
 use crate::env::Env;
 use crate::model::access::{audience, stands_for_a_link, Assignment, Audience, EveryoneClaim};
+use crate::model::directory::Claim;
 use crate::model::group::Member;
 use crate::model::link::Person;
 use crate::path::Place;
@@ -17,6 +19,9 @@ pub struct Loser {
     pub login: Option<String>,
     /// Their id on the site.
     pub id: Option<u32>,
+    /// Their id in the directory, when something gave it. SharePoint's list
+    /// of who was given what does not.
+    pub directory_id: Option<String>,
     /// A group: what its members have elsewhere is not looked up.
     pub is_many: bool,
 }
@@ -27,6 +32,7 @@ impl Loser {
             name: person.shown().unwrap_or_else(|| "somebody unnamed".into()),
             login: person.login.clone(),
             id: person.ids[1].as_ref().and_then(|id| id.parse().ok()),
+            directory_id: person.ids[0].clone().filter(|id| !id.trim().is_empty()),
             is_many: person.is_many,
         }
     }
@@ -52,6 +58,16 @@ impl Loser {
 struct Blind {
     groups: BTreeSet<String>,
     unread: BTreeSet<String>,
+    /// The sign-in may not ask Microsoft Graph who is in a group.
+    no_permission: bool,
+}
+
+/// How a group of the directory has access.
+enum Through {
+    Direct(String),
+    /// In a SharePoint group that was given these roles.
+    InGroup(String, String),
+    Admin,
 }
 
 /// One line for each of `losers`: what else lets them in at `given`, which is
@@ -104,23 +120,23 @@ pub async fn lines(
             && !stands_for_a_link(member)
     };
     let mut open_links = false;
-    for (member, _) in &given {
+    // The groups that SharePoint does not look into, each with how it has access.
+    let mut closed: Vec<(&Member, Through)> = Vec::new();
+    for (member, roles) in &given {
         open_links |= stands_for_a_link(member)
             || matches!(
                 audience(member),
                 Some(Audience::Anyone | Audience::Organization | Audience::UnknownLink)
             );
         if unseen(member) {
-            blind.groups.insert(cell(&member.title));
+            closed.push((member, Through::Direct(roles.clone())));
         }
         if let (Some(8), None, Some(id)) = (member.principal_type, audience(member), member.id) {
             match groups.get(&id) {
-                Some(people) => blind.groups.extend(
-                    people
-                        .iter()
-                        .filter(|one| unseen(one))
-                        .map(|one| cell(&one.title)),
-                ),
+                Some(people) => closed.extend(people.iter().filter(|one| unseen(one)).map(|one| {
+                    let through = Through::InGroup(roles.clone(), cell(&member.title));
+                    (one, through)
+                })),
                 None => {
                     blind.unread.insert(format!(
                         "who is in \"{}\" could not be read",
@@ -130,12 +146,50 @@ pub async fn lines(
             }
         }
     }
-    blind.groups.extend(
+    closed.extend(
         admins
             .iter()
             .filter(|one| unseen(one))
-            .map(|one| cell(&one.title)),
+            .map(|one| (one, Through::Admin)),
     );
+    // Microsoft Graph says who is in one, to a sign-in that may ask.
+    let mut lookup = Lookup::new(session).await;
+    let mut open: Vec<(Looked, String, &Through)> = Vec::new();
+    for (group, through) in &closed {
+        let Some(claim) = Claim::of(group) else {
+            blind.groups.insert(cell(&group.title));
+            continue;
+        };
+        let looked = lookup.look(env, session, claim).await;
+        let label = looked.label(&group.title);
+        match &looked.unknown {
+            Some(why) if why.is_no_permission() => {
+                blind.no_permission = true;
+                blind.groups.insert(cell(&group.title));
+            }
+            Some(why) => {
+                blind.unread.insert(format!(
+                    "who is in \"{label}\" is not known: {}",
+                    why.sentence()
+                ));
+            }
+            None => {
+                if !looked.is_whole() {
+                    let why: Vec<&str> = looked
+                        .partial
+                        .iter()
+                        .chain(&looked.doubts)
+                        .map(String::as_str)
+                        .collect();
+                    blind.unread.insert(format!(
+                        "not everybody in \"{label}\" is known: {}",
+                        why.join("; ")
+                    ));
+                }
+                open.push((looked, label, through));
+            }
+        }
+    }
     // Whether guests count is a setting of the tenant (Docs), which is not
     // read here, and a guest account can be that of a member of the
     // organisation.
@@ -183,9 +237,52 @@ pub async fn lines(
                         && !loser.is_many)
             };
             let mut ways: Vec<String> = Vec::new();
-            let is_admin = admins.iter().any(includes);
+            let mut is_admin = admins.iter().any(includes);
             if is_admin {
                 ways.push("as an administrator of the site".into());
+            }
+            let login = loser.login.as_deref().filter(|_| !loser.is_many);
+            let id = loser.directory_id.as_deref().filter(|_| !loser.is_many);
+            // Why somebody in a group may be this person although nothing
+            // shows it.
+            let mut doubts: Vec<String> = Vec::new();
+            for (looked, label, through) in &open {
+                // The id decides where it is known, either way: a name can
+                // have passed to somebody else. Graph gives everybody in a
+                // group an id, so the name decides only without one here.
+                let is_in = looked.people.iter().any(|one| match id {
+                    Some(id) => one.who.is_id(id),
+                    None => login.is_some_and(|login| one.who.is_login(login)),
+                });
+                if !is_in {
+                    // Only the id in the directory tells two accounts apart
+                    // for certain: the name that SharePoint has for somebody
+                    // may be one that they no longer sign in with.
+                    if id.is_none() && !looked.people.is_empty() && !loser.is_many {
+                        doubts.push(format!(
+                            "nobody in \"{label}\" signs in by the name that SharePoint has for \
+                             them, which may be an old one, and nothing gave their id in the \
+                             directory to compare"
+                        ));
+                    }
+                    continue;
+                }
+                ways.push(match through {
+                    Through::Admin => {
+                        is_admin = true;
+                        format!(
+                            "as an administrator of the site, through the directory group \
+                             \"{label}\""
+                        )
+                    }
+                    Through::Direct(roles) => {
+                        format!("{roles}, through the directory group \"{label}\"")
+                    }
+                    Through::InGroup(roles, group) => format!(
+                        "{roles}, through the group \"{group}\", in the directory group \
+                         \"{label}\""
+                    ),
+                });
             }
             for (member, roles) in &given {
                 if loser.is(member) {
@@ -206,9 +303,32 @@ pub async fn lines(
             }
             // SharePoint promises no order, and an approval is for these words.
             ways.sort_unstable();
-            verdict(loser, &ways, is_admin, &blind, open_links, everyone, older)
+            ways.dedup();
+            doubts.sort_unstable();
+            doubts.dedup();
+            verdict(
+                loser,
+                &ways,
+                is_admin,
+                &blind,
+                &doubts,
+                Wide {
+                    open_links,
+                    everyone,
+                    older,
+                },
+            )
         })
         .collect()
+}
+
+/// What lets more than named people in at the place, which a line cannot
+/// rule out for one person.
+#[derive(Clone, Copy)]
+struct Wide {
+    open_links: bool,
+    everyone: bool,
+    older: bool,
 }
 
 fn verdict(
@@ -216,21 +336,31 @@ fn verdict(
     ways: &[String],
     is_admin: bool,
     blind: &Blind,
-    open_links: bool,
-    everyone: bool,
-    older: bool,
+    doubts: &[String],
+    wide: Wide,
 ) -> String {
+    let Wide {
+        open_links,
+        everyone,
+        older,
+    } = wide;
     let name = &loser.name;
     let mut why: Vec<String> = Vec::new();
     if loser.login.is_none() {
         why.push("Microsoft Graph did not say which account that is on the site".into());
     }
     why.extend(blind.unread.iter().cloned());
+    why.extend(doubts.iter().cloned());
     if !blind.groups.is_empty() {
         let names: Vec<&str> = blind.groups.iter().map(String::as_str).collect();
         why.push(format!(
-            "SharePoint does not show who is in {}",
-            names.join(", ")
+            "SharePoint does not show who is in {}{}",
+            names.join(", "),
+            if blind.no_permission {
+                ", and this sign-in does not hold GroupMember.ReadBasic.All to ask Microsoft Graph"
+            } else {
+                ""
+            }
         ));
     }
     if open_links {
