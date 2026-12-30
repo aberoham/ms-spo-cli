@@ -244,7 +244,7 @@ This table comes from the same declarations as `doctor` and `--help`. A test kee
 | `access show` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access mine` | `read` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.Read` | – | yes |
 | `access broken` | `read` | – | `AllSites.Read` | – | yes |
-| `access outside` | `read` | `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
+| `access outside` | `read` | `Files.Read.All`, optional, for links whose kind does not tell who can use them, with --include-organization; `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
 | `access people` | `read` | `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |
 | `access grant` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link | `AllSites.FullControl` | – | yes |
 | `access revoke` | `write` | `Sites.Read.All`, for `--library`; `Files.Read.All`, for a sharing link; `GroupMember.ReadBasic.All`, optional, for the people inside a group of the directory | `AllSites.FullControl` | – | yes |

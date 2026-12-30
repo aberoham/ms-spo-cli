@@ -125,4 +125,5 @@ The toolchain is pinned in `rust-toolchain.toml`. Add user-visible changes to `C
 
 The maintainer decides when to release. Set the version in `Cargo.toml` and `CHANGELOG.md`, merge,
 and push the tag `v<version>`. [docs/macos-signing.md](docs/macos-signing.md) has the rest. Versions
-stay pre-releases (`0.1.0-rc.N`) until PR 1.9, the live checks, is done.
+are plain numbers, `0.N.P`, since 0.2.0, without `-rc`: raise `N` for something new or changed, `P` for fixes alone.
+1.0.0 waits for PR 1.9, the live checks, and for the maintainer's word.

@@ -56,6 +56,8 @@ class Run:
         if self.account == SETTINGS["selected"]:
             # What the token holds is not in a recording, and `doctor` prints it.
             self.steps[-1]["scope"] = "Sites.Selected"
+        elif self.graph_scope:
+            self.steps[-1]["graphScope"] = self.graph_scope
         if args[:2] == ("auth", "status") and done.returncode == 0:
             # It prints what the stored token holds.
             held = {token["resource"]: token["scope"] for token in out["results"]["tokens"]}
@@ -82,6 +84,8 @@ class Run:
             return "no plan"
 
     failed = False
+    # What the token for Graph holds, where a scenario depends on it.
+    graph_scope = None
     account = SETTINGS["account"]
 
 

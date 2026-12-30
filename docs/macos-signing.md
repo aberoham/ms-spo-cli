@@ -3,7 +3,7 @@
 Pushing a tag `v<version>` that matches `Cargo.toml` starts `.github/workflows/release.yml`. It runs
 the tests and the public-data lint, builds five archives, signs and notarizes the two for macOS,
 attests where all of them came from, and publishes them. A version with a hyphen, such as
-`0.1.0-rc.1`, becomes a pre-release.
+`0.1.0-rc.1`, becomes a pre-release; since 0.2.0 versions have none.
 
 **Signing.** macOS programs are signed with the maintainer's Developer ID, under the identifier
 `com.aberoham.spo` and with the hardened runtime, and are notarized by Apple. Keep the identifier: a

@@ -4,7 +4,7 @@ Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and
 commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
-Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
+Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Versions stay below 1.0 (`0.N.P`, since 0.2.0 without `-rc`) until the live checks of PR 1.9 are done:
 `docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
 
 This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
@@ -250,7 +250,7 @@ from the list is not proof of no access.
 | `access show <target>` (who can reach this, and how) | read | R | 2 |
 | `access mine <target>` (my effective permissions) | read | R | 1 |
 | `access broken <site>` (where inheritance is broken) | read | R | 2 |
-| `access outside <site>` (what is open to guests, or to anyone with a link) | read | R, G | 2 |
+| `access outside <site>` (what is open to guests, or to anyone with a link; `--include-organization` for everybody inside as well) | read | R, G | 2 |
 | `access people <site>` (who gets in through a group of the directory) | read | R, G | 2 |
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
@@ -1002,6 +1002,11 @@ as `$filter`. Two are kept only in a form that holds nobody's text: `$count` as 
   `spo access people <site>` when such a group is among what is shown. Graph does
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
+- `access outside --include-organization` cannot tell from the name of a link's group whether a link of the kind `Flexible` is
+  for the whole organisation (Observed). It asks Graph for the permissions of each item that has one, by the item's address:
+  one request for an item, and none for an item whose links are all known from another one. What Graph does not tell about is
+  in `linksNotChecked` and is a reason for exit 4. Without the option nothing is asked, `linksNotChecked` is `null`, and
+  Graph stays optional for the command.
 - `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list
   the people in it; its note points to `spo access people <site>` for a group of the directory.
 - **Who is in a group of the directory** is read through Graph by `access people`, by `access outside` (for
@@ -1190,7 +1195,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **1.9 Live checks.** Section 11.1. Results go into `docs/api-notes.md`, and labels here are
   updated.
 
-**Release v0.1.0** (read-only, apart from the writes of phases 5 and 6 that are built).
+**Release v0.1.0** (read-only, apart from the writes of phases 5 and 6 that are built). It came out only as release
+candidates, up to `0.1.0-rc.24`, which in the end had phase 7 as well; 0.2.0 followed them.
 
 ### Phase 2: lists and access reports (read-only)
 

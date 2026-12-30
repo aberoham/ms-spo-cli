@@ -2,13 +2,13 @@
 
 **SharePoint Online and OneDrive from the terminal — for users, site owners, administrators, scripts and AI coding agents.**
 
-[![Release](https://img.shields.io/github/v/release/aberoham/ms-spo-cli?include_prereleases&label=release)](https://github.com/aberoham/ms-spo-cli/releases)
+[![Release](https://img.shields.io/github/v/release/aberoham/ms-spo-cli?label=release)](https://github.com/aberoham/ms-spo-cli/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/aberoham/ms-spo-cli/ci.yml?branch=main&label=CI)](https://github.com/aberoham/ms-spo-cli/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/aberoham/ms-spo-cli)](LICENSE)
 
 `spo` diagnoses what an account can really do, searches and reads sites, files, lists and permissions, and changes files, rows, sharing links, permissions and sites through planned, approved writes with read-back checks. It ships as one native Rust binary with no runtime dependencies and no telemetry.
 
-> **Pre-release status.** All 76 commands of [the specification](docs/SPEC.md) are built and have worked on live tenants — Phase 7 administration commands and `admin version-report start` on a test tenant for an app, a SharePoint Administrator and a Global Administrator, and newer version-limit, version-trim and site sharing-default commands there for an app. Releases stay `0.1.0-rc.N` pre-releases while [open questions](docs/SPEC.md#122-questions-only-a-live-tenant-can-answer) and [recording steps](docs/api-notes.md#recording-a-live-session) are checked across more accounts. Unconfirmed service behaviour is marked as an Assumption in [the specification](docs/SPEC.md) and [API notes](docs/api-notes.md), and [section 14](docs/SPEC.md#14-promised-and-not-built) lists what was promised and is not built.
+> **Status: before 1.0.** All 76 commands of [the specification](docs/SPEC.md) are built and have worked on live tenants — Phase 7 administration commands and `admin version-report start` on a test tenant for an app, a SharePoint Administrator and a Global Administrator, and newer version-limit, version-trim and site sharing-default commands there for an app. Versions stay below 1.0, and a release can still change a command or its output, while [open questions](docs/SPEC.md#122-questions-only-a-live-tenant-can-answer) and [recording steps](docs/api-notes.md#recording-a-live-session) are checked across more accounts. Unconfirmed service behaviour is marked as an Assumption in [the specification](docs/SPEC.md) and [API notes](docs/api-notes.md), and [section 14](docs/SPEC.md#14-promised-and-not-built) lists what was promised and is not built.
 
 ## Why `spo`?
 

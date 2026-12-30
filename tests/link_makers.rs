@@ -126,7 +126,10 @@ async fn a_person_and_the_system_account_are_told_apart_and_nothing_is_called_an
             "rowId": 21,
         })
     );
-    assert_eq!(links[1]["audience"], "the people it names");
+    assert_eq!(
+        links[1]["audience"],
+        "the people it names, or more: its kind does not tell"
+    );
     assert_eq!(
         links[1]["madeBy"],
         json!({"name": "System Account", "loginName": SYSTEM, "email": null,

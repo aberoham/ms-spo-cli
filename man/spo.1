@@ -20,7 +20,7 @@ is a command-line client for SharePoint Online and OneDrive through Microsoft 36
 It answers four questions in order: what the signed-in identity can do, what is in the tenant, who can reach it, and how to change it one planned and approved write at a time.
 .Pp
 .Nm
-is a pre\-release.
+is below version 1.0: a release can still change a command or its output.
 Run
 .Nm
 .Fl Fl help
@@ -351,6 +351,7 @@ is open to people outside the organisation: guests, links that open for anyone, 
 Whether guests count as everyone is a setting of the tenant, ShowEveryoneClaim, which this command does not read; it shows such a role and says so.
 .Fl Fl include\-organization
 also shows what is open to the whole organisation.
+The kind Flexible in the name of a link does not tell who can use it, so the command then asks Microsoft Graph about each item with such a link; it names those that Graph does not answer for, and exits 4.
 A guest can be in a group of the directory that has access.
 When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each, and shows the guests; otherwise it names the groups and says which permission would tell.
 .It Cm access people Ar site
@@ -424,6 +425,7 @@ Nobody has compared them with the audit log of Microsoft Purview.
 A revoked link has no row, and
 .Li System Account
 means that SharePoint named no person.
+The kind Flexible does not tell who can use a link: most are for the people they name, and some for the whole organisation or for anyone.
 A name that is not in the form of a link's group is shown as it came, and the command exits 4.
 Nothing counts the rows, so the result is never called complete; over the list view threshold the list is read in windows of ID.
 .Fl Fl with\-paths

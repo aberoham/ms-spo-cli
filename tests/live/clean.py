@@ -31,6 +31,8 @@ LINK = re.compile(r"(/:\w:/\w/(?:[^/\"\s?]+/)*)([A-Za-z0-9_-]{30,})")
 CONTENT_TYPE = re.compile(r"(0x01(?:[0-9A-F]{2})*?00)([0-9A-F]{32})(?![0-9A-F])")
 # Graph gives people, groups and sharing links ids that are encoded names.
 TOKEN = re.compile(r"([A-Za-z0-9+/_-]{12,})(={0,2})")
+# The address of a shared item. The `21` of an encoded `!` would pass for the start of the token.
+SHARE = re.compile(r"(?<![A-Za-z0-9])(u%21)([A-Za-z0-9_-]{12,})")
 OPERATION = re.compile(r"(/operations/)(?!\$)[^\"'\s]+")
 # Anything long and encoded that the rules above do not know may hide a secret or a name.
 ENCODED = re.compile(r"[A-Za-z0-9+/_=%-]{80,}")
@@ -139,6 +141,7 @@ class Cleaner:
                 code = code.replace("+", "-").replace("/", "_")
             return code if padding else code.rstrip("=")
 
+        text = SHARE.sub(lambda f: f[1] + again(f[2], ""), text)
         text = TOKEN.sub(lambda f: again(f[1], f[2]), text)
         text = CHANGE.sub(lambda f: f"{f[1]}639000000000000000{f[1]}1", text)
         text = re.sub(r"(?<=Job\n)639\d{15}(?=\n)", "639000000000000000", text)
@@ -200,8 +203,10 @@ def write(recorded, out, scenarios=()):
                 sys.exit(f"{raw.name}: a real id is left; nothing was written for it")
         # The administration's list of sites has the same address in every tenant, and is sent with `%5F` for `_`.
         known = r"00000000-0000-4000-8000-0000000000..|%2FLists%2FDO%5FNOT%5FDELETE%5FSPLIST%5FTENANTADMIN%5FAGGREGATED%5FSITECOLLECTIONS"
+        # Several rows or groups by number, and nothing but numbers.
+        known += r"|filter=Id%20eq%20\d+(?:%20or%20Id%20eq%20\d+)*(?![A-Za-z0-9+/_=%-])"
         for found in ENCODED.findall(re.sub(known, " ", text)):
-            if any(len(part) >= 80 and not decoded(part) for part in found.split("/")):
+            if any(len(part) >= 80 and not decoded(part.removeprefix("u%21")) for part in found.split("/")):
                 sys.exit(f"{raw.name}: a long encoded text that no rule knows ({found[:12]}…, {len(found)} characters); nothing was written for it")
         (out / f"{raw.name}.json").write_text(text)
         print(f"{raw.name}: {len(steps)} steps, {sum(len(s['exchanges']) for s in steps)} exchanges, {len(text) // 1024} KiB")
