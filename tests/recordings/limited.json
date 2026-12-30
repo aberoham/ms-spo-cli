@@ -58,7 +58,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-00000000000b",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000000b; date: Wed, 30 Dec 2026 12:44:19 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000000b; date: Wed, 30 Dec 2026 13:33:13 GMT)",
     "status": 403
    }
   }
@@ -344,7 +344,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:19 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:14 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -2230,7 +2230,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:20 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 403
    }
   }
@@ -2338,7 +2338,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000b1",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b1; date: Wed, 30 Dec 2026 12:44:20 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b1; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 403
    }
   }
@@ -2454,7 +2454,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, Microsoft.SharePoint.SPException; the server said: The file /sites/spo-live/Shared Documents/limited does not exist.; date: Wed, 30 Dec 2026 12:44:20 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, Microsoft.SharePoint.SPException; the server said: The file /sites/spo-live/Shared Documents/limited does not exist.; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 404
    }
   }
@@ -2657,7 +2657,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 12:44:21 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:16 GMT)",
     "status": 403
    }
   }
@@ -2727,7 +2727,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000b5",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b5; date: Wed, 30 Dec 2026 12:44:21 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b5; date: Wed, 30 Dec 2026 13:33:16 GMT)",
     "status": 403
    }
   }
@@ -3013,7 +3013,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:21 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:16 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -4902,7 +4902,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:22 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:17 GMT)",
     "status": 403
    }
   }
@@ -5286,7 +5286,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:22 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:17 GMT)",
     "status": 403
    }
   }
@@ -5637,7 +5637,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 12:44:22 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -5707,7 +5707,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000be",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000be; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000be; date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -5993,7 +5993,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:18 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -7882,7 +7882,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -8266,7 +8266,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8617,7 +8617,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 12:44:23 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8687,7 +8687,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000c7",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000c7; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000c7; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8973,7 +8973,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:44:23 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:19 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -11223,7 +11223,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the directory that have access to the site itself, when the sign-in may ask Microsoft Graph. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -14324,7 +14324,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000d0",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d0; date: Wed, 30 Dec 2026 12:44:24 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d0; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -14367,7 +14367,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000d1",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d1; date: Wed, 30 Dec 2026 12:44:24 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d1; date: Wed, 30 Dec 2026 13:33:20 GMT)",
     "status": 403
    }
   }
@@ -14411,7 +14411,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-0000000000d2",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d2; date: Wed, 30 Dec 2026 12:44:24 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d2; date: Wed, 30 Dec 2026 13:33:20 GMT)",
     "status": 403
    }
   }
