@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.23 - 2026-12-30
+
 - **A group whose name Microsoft Graph keeps back is no longer called `read`.** To a sign-in that holds
   `GroupMember.ReadBasic.All` and no permission for the group itself, Graph answered 200 with the name and
   `visibility` both `null`, for a Microsoft 365 group that has a name. `spo` took that `null` for "hides nobody", as
