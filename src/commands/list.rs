@@ -148,7 +148,8 @@ impl ListTarget {
     /// with a `/` in it may be the path of a list, such as `Lists/Tasks`,
     /// below the site or from the root of the host: SharePoint is then asked
     /// what list is at that path, and that list is read by its id. If the
-    /// answer is about a list with another id, it is refused: what follows
+    /// answer is about a list with another id, or one whose root folder is not
+    /// at that path, it is refused: what follows
     /// may write to the list. If SharePoint shows nothing at the path, the
     /// first refusal is the answer, with what names a list. Any other failure
     /// of the second question is reported as itself.
@@ -179,8 +180,13 @@ impl ListTarget {
         };
         let path = match path {
             Ok(path) if path.below(&place.path).is_some() => path,
-            // Not a path below the site, so there is nothing to ask.
-            _ => return Err(nothing(first)),
+            // There is nothing to ask.
+            _ => {
+                return Err(first.context(format!(
+                    "the site shows no list with that title. It was not looked for as a path, \
+                     because it is not a path below this site. {NAMED}"
+                )))
+            }
         };
         let transport = &session.transport;
         let id =
@@ -193,10 +199,18 @@ impl ListTarget {
                 )),
             };
         let list = rest::list(transport, place, &id, &mut env.stderr).await?;
-        if list.reference()? != id {
+        // What follows may write to the list, so it has to be the one with
+        // that id, and its own word for where it is has to be the path that
+        // was typed. A root that was not sent is not known to be that path.
+        let root = list
+            .path
+            .as_deref()
+            .and_then(|root| ServerRelativePath::from_decoded(root).ok());
+        let there = root.is_some_and(|root| root.below(&path).is_some_and(|rest| rest.is_empty()));
+        if list.reference()? != id || !there {
             return Err(SpoError::message(
-                "SharePoint answered about another list than the one at that path; run the \
-                 command again with --trace to record it",
+                "SharePoint answered about another list than the one at that path, or did not \
+                 say where the list is; run the command again with --trace to record it",
             ));
         }
         Ok(list)

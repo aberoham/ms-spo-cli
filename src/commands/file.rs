@@ -756,13 +756,19 @@ fn titled(session: &Session, place: &Place, web: &Place, drives: &[Drive]) -> Op
     } else {
         root.join(&rest.join("/")).ok()?
     };
-    Some(format!(
-        "{} is also the title of the library at {}. If you meant that one, its path is {}. For \
-         the path as it was typed",
-        crate::output::sanitize(typed),
-        crate::output::sanitize(root.as_str()),
-        crate::output::sanitize(meant.as_str()),
-    ))
+    let typed = crate::output::sanitize(typed);
+    // The rest of the path is the person's own, and is not shown again.
+    Some(match showable(root.as_str()) {
+        Some(root) if showable(meant.as_str()).is_some() => format!(
+            "{typed} is also the title of the library at {root}. If you meant that one, its path \
+             is {}. For the path as it was typed",
+            meant.as_str()
+        ),
+        _ => format!(
+            "{typed} is also the title of a library whose path is another one, and holds \
+             characters that cannot be shown. For the path as it was typed"
+        ),
+    })
 }
 
 /// The first refusal, unless the second says more: that the whole site is
@@ -842,16 +848,32 @@ fn shown_library(
 ) -> Option<String> {
     let title = drive.name.as_deref().map(crate::output::sanitize);
     let root = hosts.and_then(|hosts| root_of(drive, site, hosts));
-    match (root, title) {
-        (Some(root), Some(title)) if root.path.name() != Some(title.as_str()) => Some(format!(
-            "{} (its title is {title})",
-            crate::output::sanitize(root.path.as_str())
-        )),
-        (Some(root), _) => Some(crate::output::sanitize(root.path.as_str())),
+    let Some(root) = root else {
         // Graph gave no address in this site: the title is all there is.
-        (None, Some(title)) => Some(format!("a library with the title {title}")),
-        (None, None) => None,
-    }
+        return title.map(|title| format!("a library with the title {title}"));
+    };
+    let Some(path) = showable(root.path.as_str()) else {
+        return Some(match title {
+            Some(title) => format!(
+                "a library with the title {title}, whose path holds characters that cannot be \
+                 shown"
+            ),
+            None => "a library whose path holds characters that cannot be shown".to_owned(),
+        });
+    };
+    Some(match title {
+        Some(title) if root.path.name() != Some(title.as_str()) => {
+            format!("{path} (its title is {title})")
+        }
+        _ => path.to_owned(),
+    })
+}
+
+/// A path as it can be printed for somebody to use: itself, when making it
+/// safe to print changes nothing. A no-break space would become a space, and
+/// a hidden character would go, and the text would name another path.
+fn showable(path: &str) -> Option<&str> {
+    (crate::output::sanitize(path) == path).then_some(path)
 }
 
 /// The id of the library with exactly this name.

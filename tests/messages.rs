@@ -355,7 +355,8 @@ fn by_id() -> String {
 }
 
 fn about_the_list() -> Value {
-    json!({"Id": LIST, "Title": "Invoices", "BaseType": 0, "ItemCount": 0})
+    json!({"Id": LIST, "Title": "Invoices", "BaseType": 0, "ItemCount": 0,
+           "RootFolder": {"ServerRelativeUrl": "/sites/finance/Lists/Invoices"}})
 }
 
 fn rows(options: &str) -> String {
@@ -482,7 +483,18 @@ async fn a_list_named_by_its_path_is_found_or_the_message_says_how_to_name_it() 
     let title = outside.replace('/', "%2F");
     harness.on(TENANT, &by_title(&title), none()).await;
     let run = harness.run(&["list", "get", SITE, outside, "--json"]).await;
-    assert_eq!(run.expect(1).json()["error"]["status"], 404);
+    let run = run.expect(1);
+    assert_eq!(run.json()["error"]["status"], 404);
+    let text = message(&run);
+    assert!(
+        text.starts_with(
+            "the site shows no list with that title. It was not looked for as a path, because \
+             it is not a path below this site. A list is named by its title or its id, as 'spo \
+             list list <site>' shows them: contoso.sharepoint.com answered HTTP 404"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("at that path"), "{text}");
 }
 
 /// The question about the path can fail in its own way. That is then the
@@ -529,36 +541,108 @@ async fn a_refusal_of_the_question_about_a_list_path_is_reported_as_itself() {
     }
 }
 
-/// The path leads to one list, and SharePoint then describes another: the
-/// command stops before anything is planned, since a change would go to the
-/// list that was described.
+/// The path leads to one list, and SharePoint then describes another, by its
+/// id or by where it is, or does not say where it is: the command stops
+/// before anything is planned, since a change would go to the list that was
+/// described. Letter case is no difference.
 #[tokio::test]
 async fn a_list_found_by_path_must_be_the_list_that_is_then_described() {
-    let harness = Harness::signed_in(Access::Write).await;
-    let none = sharepoint_error(404, "-1, System.ArgumentException");
+    let root = |path: &str| json!({"ServerRelativeUrl": path});
+    let mut other_id = about_the_list();
+    other_id["Id"] = "00000000-0000-4000-8000-000000000072".into();
+    let mut elsewhere = about_the_list();
+    elsewhere["RootFolder"] = root("/sites/finance/Lists/Payroll");
+    let mut deeper = about_the_list();
+    deeper["RootFolder"] = root("/sites/finance/Lists/Invoices/2026");
+    let mut unsaid = about_the_list();
+    unsaid.as_object_mut().unwrap().remove("RootFolder");
+    let mut same = about_the_list();
+    same["RootFolder"] = root("/Sites/Finance/lists/INVOICES");
+    for (described, accepted) in [
+        (other_id, false),
+        (elsewhere, false),
+        (deeper, false),
+        (unsaid, false),
+        (same, true),
+    ] {
+        let harness = Harness::signed_in(Access::Write).await;
+        let none = sharepoint_error(404, "-1, System.ArgumentException");
+        harness
+            .on(TENANT, &by_title("Lists%2FInvoices"), none)
+            .await;
+        let at = format!(
+            "{SITE}/_api/web/GetList('%2Fsites%2Ffinance%2FLists%2FInvoices')\
+             ?$select=Id,HasUniqueRoleAssignments"
+        );
+        let found = json!({"Id": LIST, "HasUniqueRoleAssignments": false});
+        harness.json(TENANT, &at, found).await;
+        harness.json(TENANT, &by_id(), described).await;
+        if accepted {
+            let args = ["list", "get", SITE, "Lists/Invoices", "--json"];
+            harness.run(&args).await.expect(0);
+            continue;
+        }
+        let args = ["item", "delete", SITE, "Lists/Invoices", "7", "--yes"];
+        let run = harness.run(&[&args[..], &["--json"]].concat()).await;
+        let run = run.expect(1);
+        assert!(
+            message(&run).starts_with("SharePoint answered about another list than the one at"),
+            "{}",
+            message(&run)
+        );
+        // Three reads, and nothing after them.
+        assert_eq!(harness.asked(TENANT).await.len(), 3);
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
+/// A path that cannot be printed as it is would be printed as another path:
+/// a no-break space as a space, a hidden character not at all. Such a
+/// library is named by its title alone.
+#[tokio::test]
+async fn a_library_path_that_cannot_be_shown_is_not_shown_as_a_path() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let address = format!("https://{TENANT}{SITE}");
     harness
-        .on(TENANT, &by_title("Lists%2FInvoices"), none)
+        .json(
+            GRAPH,
+            &format!("/v1.0/sites/{TENANT}:{SITE}"),
+            json!({"id": "S1", "webUrl": address}),
+        )
         .await;
-    let at = format!(
-        "{SITE}/_api/web/GetList('%2Fsites%2Ffinance%2FLists%2FInvoices')\
-         ?$select=Id,HasUniqueRoleAssignments"
-    );
-    let found = json!({"Id": LIST, "HasUniqueRoleAssignments": false});
-    harness.json(TENANT, &at, found).await;
-    let mut other = about_the_list();
-    other["Id"] = "00000000-0000-4000-8000-000000000072".into();
-    harness.json(TENANT, &by_id(), other).await;
-    let args = ["item", "delete", SITE, "Lists/Invoices", "7", "--yes"];
-    let run = harness.run(&[&args[..], &["--json"]].concat()).await;
-    let run = run.expect(1);
+    let libraries = json!({"value": [
+        {"id": "D1", "name": "Documents", "webUrl": format!("{address}/Shared%C2%A0Documents")},
+        {"id": "D2", "name": "Plans", "webUrl": format!("{address}/Pl%E2%80%8Bans")},
+    ]});
+    harness.json(GRAPH, DRIVES, libraries).await;
+    let args = ["file", "list", "--site", SITE, "--json"];
+    let text = message(&harness.run(&args).await.expect(1));
     assert!(
-        message(&run).starts_with("SharePoint answered about another list than the one at that"),
-        "{}",
-        message(&run)
+        text.ends_with(
+            "Its libraries, by path: a library with the title Documents, whose path holds \
+             characters that cannot be shown; a library with the title Plans, whose path holds \
+             characters that cannot be shown"
+        ),
+        "{text}"
     );
-    // Three reads, and nothing after them.
-    assert_eq!(harness.asked(TENANT).await.len(), 3);
-    assert_eq!(harness.written(TENANT).await, 0);
+    assert!(!text.contains("/sites/finance/"), "{text}");
+
+    let typed = "/sites/finance/Documents/a.txt";
+    harness.on(GRAPH, &shares(typed), refused_address()).await;
+    mount_web_of(&harness, typed).await;
+    for probe in probes(typed) {
+        harness.on(TENANT, &probe, missing()).await;
+    }
+    let run = harness.run(&["file", "get", typed, "--json"]).await;
+    let text = message(&run.expect(1));
+    assert!(
+        text.starts_with(
+            "Documents is also the title of a library whose path is another one, and holds \
+             characters that cannot be shown. For the path as it was typed: "
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("Shared"), "{text}");
 }
 
 const CURRENT_USER: &str = "/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin";
