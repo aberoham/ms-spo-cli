@@ -237,7 +237,8 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   number of sites; `--yes` needs the digest, which covers for every site what it covers for one. Every site is read again
   before the first request, and each that a request went to after the last. It stops at the first that is not clearly
   accepted, and the report names those that nothing was sent for. The report is also the way back: given to the command
-  with the other value, it changes the sites that the run changed, or may have changed, and no others. The links that
+  with the other value, it changes the sites that the run changed, or may have changed, and no others: a site that refused is not among them, and
+  a site that has the address of another now stops it, because the report has the id of each. The links that
   people had may not work again.
 - `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is
   among the deleted sites. The digest covers when something in the site was last changed. If somebody works in it

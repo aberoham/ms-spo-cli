@@ -54,9 +54,17 @@ list --json', or what this command printed with --json"
     company_wide_links: CompanyLinks,
 }
 
+/// A site as the file names it. The id is there if the file has it: an
+/// address can pass to another site.
+struct Named {
+    name: String,
+    typed: Typed,
+    id: Option<Uuid>,
+}
+
 /// The sites that a file names, each once.
 pub struct Listed {
-    sites: Vec<(String, Typed)>,
+    sites: Vec<Named>,
     /// Sites that an earlier run did not change, by its own report.
     unsent: usize,
     /// The list says itself that it is a part.
@@ -81,16 +89,24 @@ impl Listed {
         } else {
             let lines = text.lines().map(str::trim);
             let lines = lines.filter(|line| !line.is_empty() && !line.starts_with('#'));
-            (lines.map(str::to_owned).collect(), 0, false)
+            (
+                lines.map(|line| (line.to_owned(), None)).collect(),
+                0,
+                false,
+            )
         };
         let mut seen = HashSet::new();
         let mut sites = Vec::new();
-        for name in named {
-            if seen.insert(name.trim_end_matches('/').to_lowercase()) {
-                let site = Typed::parse("SITE", &name)
-                    .and_then(|typed| typed.site("SITE"))
-                    .map_err(|error| SpoError::message(format!("{name}: {error}")))?;
-                sites.push((name, site));
+        for (number, (name, id)) in named.into_iter().enumerate() {
+            // Not the text itself: it can be a sharing link, or hold a
+            // password.
+            let typed = Typed::parse("SITE", &name)
+                .and_then(|typed| typed.site("SITE"))
+                .map_err(|error| {
+                    SpoError::message(format!("site {} in the file: {error}", number + 1))
+                })?;
+            if seen.insert((name.trim_end_matches('/').to_lowercase(), id)) {
+                sites.push(Named { name, typed, id });
             }
         }
         if sites.is_empty() {
@@ -123,7 +139,7 @@ impl Listed {
         let mut left_out: Vec<(String, &'static str)> = Vec::new();
         let mut problems: Vec<String> = Vec::new();
         let mut ids = HashSet::new();
-        for (name, typed) in &self.sites {
+        for Named { name, typed, id } in &self.sites {
             let one = match One::find(env, session, typed).await {
                 Ok(one) => one,
                 Err(error) if error.is_no_site() => {
@@ -140,10 +156,21 @@ impl Listed {
                 }
                 Err(error) => return Err(error.context(format!("nothing was sent. {name}"))),
             };
+            if id.is_some_and(|id| id != one.id) {
+                problems.push(format!(
+                    "{name}: another site has the address now than when the file was written"
+                ));
+                continue;
+            }
             if !ids.insert(one.id) {
                 continue;
             }
             match one.has() {
+                _ if !one.active => problems.push(format!(
+                    "{}: the site is not active: SharePoint may still be busy with an earlier \
+                     change",
+                    one.address
+                )),
                 None => problems.push(format!(
                     "{}: SharePoint did not say what the site has now for {COMPANY_LINKS}",
                     one.address
@@ -154,11 +181,6 @@ impl Listed {
                 Some(0) if !forbid => left_out.push((
                     one.address,
                     "it has 0 (Unknown), which does not say that it forbids them",
-                )),
-                Some(_) if !one.active => problems.push(format!(
-                    "{}: the site is not active: SharePoint may still be busy with an earlier \
-                     change",
-                    one.address
                 )),
                 Some(_) => found.push(one),
             }
@@ -279,6 +301,7 @@ impl Listed {
         for (number, one) in found.iter().enumerate() {
             let mut shown = json!({
                 "webUrl": one.address,
+                "id": one.id.to_string(),
                 "before": one.has(),
                 "after": null,
                 "sent": false,
@@ -292,11 +315,18 @@ impl Listed {
                     &accepted
                 };
                 let after = look(env, session, &one.typed).await;
-                let (judged, after) = one.judge(answer, after, wanted);
+                let (mut judged, after) = one.judge(answer, after, wanted);
                 shown["after"] = after;
-                // Without a clear answer, nobody knows whether it was changed.
-                let clear = matches!(answer, WriteAnswer::Accepted(_));
-                shown["sent"] = clear.then_some(true).into();
+                shown["sent"] = match answer {
+                    WriteAnswer::Accepted(_) => true.into(),
+                    // Whatever the site has now, this run did not do it.
+                    WriteAnswer::Unclear(why) if sent.refused => {
+                        judged = Check::Unverified(format!("it was not changed: {why}"));
+                        false.into()
+                    }
+                    // Nobody knows whether it was changed.
+                    WriteAnswer::Unclear(_) => Value::Null,
+                };
                 shown["check"] = judged.as_str().into();
                 check = Some(judged);
             }
@@ -324,42 +354,78 @@ impl Listed {
     }
 }
 
-/// The sites that JSON names, how many of them an earlier run did not
+/// The names and ids of sites in JSON, how many sites an earlier run did not
 /// change, and whether the list is only a part.
-fn from_json(text: &str) -> Result<(Vec<String>, usize, bool)> {
-    let value: Value = serde_json::from_str(text)
+type FromJson = (Vec<(String, Option<Uuid>)>, usize, bool);
+
+fn from_json(text: &str) -> Result<FromJson> {
+    let whole: Value = serde_json::from_str(text)
         .map_err(|error| SpoError::message(format!("the file is not JSON: {error}")))?;
-    // This command's own report has what it did in `result`.
-    let own = value.pointer("/results/result/sites");
-    let entries = own.or_else(|| value.get("results")).unwrap_or(&value);
-    let Some(entries) = entries.as_array() else {
-        return Err(SpoError::message(
-            "the file has no list of sites. Give it an address on each line, the output of 'spo \
-             admin site list --json', or what this command printed with --json when it changed \
-             something",
-        ));
+    let unknown = || {
+        SpoError::message(
+            "the file has no list of sites that this command knows. Give it an address on each \
+             line, the output of 'spo admin site list --json', or what this command printed with \
+             --json when it changed something",
+        )
     };
+    // With `--results-only` there is nothing around it.
+    let value = whole.get("results").unwrap_or(&whole);
+    let own = value.is_object();
+    let entries = if own {
+        // A report of this command, and of no other.
+        if value["plan"]["command"] != NEED.command {
+            return Err(unknown());
+        }
+        &value["result"]["sites"]
+    } else {
+        value
+    };
+    let entries = entries.as_array().ok_or_else(unknown)?;
     let mut named = Vec::new();
     let mut unsent = 0;
     for (number, entry) in entries.iter().enumerate() {
-        if entry["sent"] == false {
-            unsent += 1;
-            continue;
+        let bad = |what: &str| {
+            Err(SpoError::message(format!(
+                "entry {} of the file {what}",
+                number + 1
+            )))
+        };
+        if entry.get("deletedAt").is_some() {
+            return bad("is a deleted site");
         }
         let name = entry.as_str().or_else(|| entry["webUrl"].as_str());
-        match name.map(str::trim).filter(|name| !name.is_empty()) {
-            Some(name) => named.push(name.to_owned()),
-            None => {
-                return Err(SpoError::message(format!(
-                    "entry {} of the file has no webUrl, so it does not say which site",
-                    number + 1
-                )))
+        let Some(name) = name
+            .map(|name| bare(name).trim())
+            .filter(|name| !name.is_empty())
+        else {
+            return bad("has no webUrl, so it does not say which site");
+        };
+        let id = entry["id"].as_str().and_then(|id| id.parse().ok());
+        if own {
+            match entry.get("sent") {
+                Some(Value::Bool(false)) => {
+                    unsent += 1;
+                    continue;
+                }
+                Some(Value::Bool(true) | Value::Null) if id.is_some() => {}
+                _ => return bad("does not say whether the run changed the site, or has no id"),
             }
         }
+        named.push((name.to_owned(), id));
     }
     // A run that stopped early has named all of its sites.
-    let partial = own.is_none() && value.pointer("/outcome/complete") == Some(&false.into());
+    let partial = !own && whole.pointer("/outcome/complete") == Some(&false.into());
     Ok((named, unsent, partial))
+}
+
+/// A text without the marks of `--wrap-untrusted`, which the settings of a
+/// computer can ask for. What is in them has to be the address of a site.
+fn bare(text: &str) -> &str {
+    let inner = || {
+        let (id, rest) = text.strip_prefix("[UNTRUSTED:")?.split_once(']')?;
+        rest.strip_suffix(&format!("[/UNTRUSTED:{id}]"))
+    };
+    inner().unwrap_or(text)
 }
 
 /// What the plan warns of, each thing once with the sites that it is about.
@@ -462,25 +528,62 @@ mod tests {
     fn a_file_names_each_site_once() {
         let lines =
             "\u{feff}# Finance\r\n/sites/finance\r\n\r\n  /sites/Finance/ \r\n/sites/team\r\n";
-        let site = |name: &str| json!({ "webUrl": format!("https://contoso.sharepoint.com/sites/{name}") });
-        let list = json!({"results": [site("a"), site("A"), site("b")],
+        let id = |last: u8| format!("00000000-0000-4000-8000-0000000000{last}");
+        let site = |name: &str, last: u8| json!({"webUrl": format!("https://contoso.sharepoint.com/sites/{name}"), "id": id(last)});
+        let sent = |name: &str, last: u8, sent: Value| {
+            let mut site = site(name, last);
+            site["sent"] = sent;
+            site
+        };
+        let list = json!({"results": [site("a", 21), site("A", 21), site("b", 22)],
                           "outcome": {"complete": false}});
-        let mut unsent = site("c");
-        unsent["sent"] = false.into();
-        let mut unclear = site("b");
-        unclear["sent"] = Value::Null;
-        let own = json!({"results": {"result": {"sites": [site("a"), unclear, unsent]}},
-                         "outcome": {"complete": false}});
-        for (text, left, partial) in [
-            (lines.to_owned(), 0, false),
-            (list.to_string(), 0, true),
-            (own.to_string(), 1, false),
-            (json!(["/sites/a", "/sites/b"]).to_string(), 0, false),
+        let all = [
+            sent("a", 21, true.into()),
+            sent("b", 22, Value::Null),
+            sent("c", 23, false.into()),
+        ];
+        let report = |command: &str, all: &[Value]| json!({"plan": {"command": command}, "result": {"sites": all}});
+        let own = report(NEED.command, &all);
+        let mut wrapped = own.clone();
+        crate::output::wrap_untrusted(&mut wrapped, "00ff");
+        assert_ne!(own, wrapped);
+        for (text, left, partial, ids) in [
+            (lines.to_owned(), 0, false, false),
+            (list.to_string(), 0, true, true),
+            (
+                json!({"results": own, "outcome": {"complete": false}}).to_string(),
+                1,
+                false,
+                true,
+            ),
+            // With `--results-only`, and with `--wrap-untrusted`.
+            (own.to_string(), 1, false, true),
+            (json!({ "results": wrapped }).to_string(), 1, false, true),
+            (json!(["/sites/a", "/sites/b"]).to_string(), 0, false, false),
         ] {
             let listed = read(&text).unwrap();
             let is = (listed.sites.len(), listed.unsent, listed.partial);
             assert_eq!(is, (2, left, partial), "{text}");
+            assert!(listed.sites.iter().all(|one| one.id.is_some() == ids));
         }
+        // Another command's report, and entries that do not say enough.
+        for bad in [
+            report("admin site set", &all),
+            json!({"result": {"sites": all}}),
+            report(NEED.command, &[site("a", 21)]),
+            report(NEED.command, &[sent("a", 21, "yes".into())]),
+            report(NEED.command, &[json!({"webUrl": "/sites/a", "sent": true})]),
+            report(NEED.command, &[sent("a", 21, false.into())]),
+            json!([{"webUrl": "/sites/a", "deletedAt": "2026-01-02T00:00:00"}]),
+        ] {
+            assert!(read(&bad.to_string()).is_err(), "{bad}");
+        }
+        // What cannot be a site is not repeated.
+        let secret = "https://contoso.sharepoint.com/:x:/s/a/made-up-share-token";
+        let error = read(&format!("/sites/a\n{secret}")).err().unwrap();
+        let error = error.to_string();
+        assert!(error.contains("site 2 in the file"), "{error}");
+        assert!(!error.contains("token"), "{error}");
         let many: Vec<String> = (0..=MOST).map(|n| format!("/sites/{n}")).collect();
         for bad in [
             "",
@@ -489,8 +592,6 @@ mod tests {
             "[]",
             "[1]",
             "[{\"title\": \"a\"}]",
-            "[{\"webUrl\": \"/sites/a\", \"sent\": false}]",
-            "{\"results\": {\"plan\": {}, \"result\": null}}",
             "[\"/sites/a\"",
             &many.join("\n"),
         ] {

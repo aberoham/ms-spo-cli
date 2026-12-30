@@ -24,12 +24,14 @@ fn target(name: &str) -> String {
     format!("/_api/SPO.Tenant/sites('00000000-0000-4000-8000-0000000000{number}')")
 }
 
+fn id(name: &str) -> String {
+    target(name).split('\'').nth(1).unwrap().to_owned()
+}
+
 /// A site with this value, or without one, and what else it has.
 fn with(name: &str, links: impl Into<Value>, more: &Value) -> ResponseTemplate {
-    let target = target(name);
-    let id = target.split('\'').nth(1).unwrap();
     let mut site = json!({
-        "SiteId": id, "Url": address(name), "Title": name, "Template": "STS#3", "Status": "Active",
+        "SiteId": id(name), "Url": address(name), "Title": name, "Template": "STS#3", "Status": "Active",
         "LockState": "Unlock", "SharingCapability": 1, "DefaultSharingLinkType": 0,
         "DisableCompanyWideSharingLinks": links.into(),
     });
@@ -139,7 +141,7 @@ async fn sites_are_changed_under_one_plan_and_changed_back_from_its_report() {
     assert_eq!(report["results"]["check"], "verified");
     let result = &report["results"]["result"];
     let one = |name: &str, before: i64| {
-        json!({"webUrl": address(name), "before": before, "after": 1, "sent": true,
+        json!({"webUrl": address(name), "id": id(name), "before": before, "after": 1, "sent": true,
                "check": "verified"})
     };
     assert_eq!(result["sites"], json!([one("a", 2), one("b", 0)]));
@@ -179,7 +181,8 @@ async fn it_stops_at_the_first_site_that_is_not_accepted() {
     let sites = &report["results"]["result"]["sites"];
     let is = |at: usize| json!([sites[at]["sent"], sites[at]["check"], sites[at]["after"]]);
     assert_eq!(is(0), json!([true, "verified", 1]));
-    assert_eq!(is(1), json!([null, "unverified", 2]));
+    // Refused, so it was not this run, whatever the site has later.
+    assert_eq!(is(1), json!([false, "unverified", 2]));
     assert_eq!(is(2), json!([false, null, null]));
     assert_eq!(is(3), json!([false, null, null]));
     let reasons = report["outcome"]["reasons"].to_string();
@@ -195,8 +198,47 @@ async fn it_stops_at_the_first_site_that_is_not_accepted() {
     let back = plan(&harness, &file(&harness, &run.stdout()), &ENABLE).await;
     assert_eq!(back["typeToApprove"], "enable 1");
     let checked = back["preflight"].to_string();
-    assert!(checked.contains(&format!("{} is left out", address("b"))));
-    assert!(checked.contains("2 sites in the file are left out"));
+    assert!(checked.contains("3 sites in the file are left out"));
+}
+
+/// When the second request got no answer, nobody knows, so the way back has
+/// the site; and it has no site that took the address of another.
+#[tokio::test]
+async fn the_way_back_knows_the_sites_and_not_only_their_addresses() {
+    let harness = Harness::signed_in(Access::Admin).await;
+    let list = file(&harness, "/sites/a\n/sites/b\n");
+    let had = |name| vec![site(name, 2), site(name, 2), site(name, 2)];
+    let now = |name| vec![site(name, 1), site(name, 1)];
+    let other = json!({"SiteId": "00000000-0000-4000-8000-000000000099"});
+    let a = [had("a"), now("a"), vec![with("a", 1, &other)]].concat();
+    has(&harness, "a", a).await;
+    has(&harness, "b", [had("b"), now("b")].concat()).await;
+    let there = plan(&harness, &list, &DISABLE).await;
+    takes(&harness, "a", 1, done()).await;
+    takes(&harness, "b", 1, ResponseTemplate::new(503)).await;
+    let digest = there["digest"].as_str().unwrap();
+    let run = apply(&harness, &list, &DISABLE, digest).await.expect(4);
+    let sites = run.json()["results"]["result"]["sites"].clone();
+    assert_eq!(
+        (&sites[0]["sent"], &sites[1]["sent"]),
+        (&true.into(), &Value::Null)
+    );
+    let report = file(&harness, &run.stdout());
+    let back = plan(&harness, &report, &ENABLE).await;
+    assert_eq!(back["paths"], json!([target("a"), target("b")]));
+    // Now another site has the address of the first.
+    let args = [
+        "admin",
+        "site",
+        "set-listed",
+        &report,
+        "--dry-run",
+        "--json",
+    ];
+    let run = harness.run(&[&args[..], &ENABLE].concat()).await.expect(1);
+    let said = run.json()["error"]["message"].to_string();
+    assert!(said.contains("1 of the 2 sites"), "{said}");
+    assert!(said.contains("another site has the address now"), "{said}");
 }
 
 #[tokio::test]
@@ -260,6 +302,8 @@ async fn nothing_is_sent_when_a_site_cannot_be_changed_or_none_needs_it() {
     has(&harness, "d", vec![busy()]).await;
     has(&harness, "e", vec![site("e", 0)]).await;
     has(&harness, "f", vec![site("f", 1)]).await;
+    let gone = with("g", 1, &json!({"Status": "Recycled"}));
+    has(&harness, "g", vec![gone]).await;
     let elsewhere = TENANT.replace("contoso", "fabrikam");
     let all = format!("/sites/a\n/sites/b\n/sites/c\n/sites/d\nhttps://{elsewhere}/sites/x\n");
     let args = |file: &str, options: [&str; 2]| {
@@ -294,6 +338,9 @@ async fn nothing_is_sent_when_a_site_cannot_be_changed_or_none_needs_it() {
         assert!(said.contains(part), "{part}\n{said}");
     }
     assert!(!said.contains(&address("a")), "{said}");
+    // Also one that has the value already.
+    let error = message("/sites/a\n/sites/g\n", DISABLE).await;
+    assert!(error["message"].to_string().contains("not active"));
     // A site that has 0 is not known to forbid them.
     let error = message("/sites/e\n/sites/a\n", ENABLE).await;
     assert_eq!(error["code"], "AlreadyExists");

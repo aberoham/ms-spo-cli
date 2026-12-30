@@ -871,6 +871,7 @@ fn only_an_approved_plan_can_be_sent() {
             "commands/relocate.rs",
             "commands/restore.rs",
             "commands/row_write.rs",
+            "commands/site_set_listed.rs",
             "commands/upload.rs",
             "commands/version_limit.rs",
             "commands/version_report.rs",

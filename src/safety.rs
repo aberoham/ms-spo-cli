@@ -550,6 +550,9 @@ pub enum Progress {
 pub struct Sent {
     plan: WritePlan,
     pub answer: WriteAnswer,
+    /// Of several requests, the one that `answer` is about changed nothing:
+    /// it was refused, or never went out. Those before it were accepted.
+    pub refused: bool,
     /// Where to ask how far a copy is.
     pub monitor: Option<Monitor>,
 }
@@ -598,6 +601,7 @@ pub async fn begin_after(
     // have been made.
     env.sent_write = true;
     let mut write = *write;
+    let mut refused = false;
     loop {
         // A refusal does not give the plan back.
         let asked = write.0.clone();
@@ -611,6 +615,7 @@ pub async fn begin_after(
             // The requests before it were carried out.
             Err(error) => {
                 let reason = error.to_string();
+                refused = true;
                 (asked, WriteAnswer::Unclear(reason), None)
             }
         };
@@ -630,6 +635,7 @@ pub async fn begin_after(
         return Ok(Progress::Sent(Box::new(Sent {
             plan,
             answer,
+            refused,
             monitor,
         })));
     }
@@ -701,6 +707,7 @@ async fn send_file(
     Ok(Progress::Sent(Box::new(Sent {
         plan,
         answer,
+        refused: false,
         monitor: None,
     })))
 }

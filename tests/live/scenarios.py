@@ -932,7 +932,7 @@ def site_links(spo):
     spo(*change, "{tmp}/sites.txt", *off, "--dry-run", files=listed)
     done = spo(*change, "{tmp}/sites.txt", *off, "--yes", "--expect-digest", "{digest}", files=listed)
     spo(*change, "{tmp}/sites.txt", *off, "--yes", files=listed, expect=1)
-    report = {"done.json": json.dumps({"results": {"result": done["results"]["result"]}})}
+    report = {"done.json": json.dumps({"plan": {"command": " ".join(change)}, "result": done["results"]["result"]})}
     spo(*change, "{tmp}/done.json", *on, "--dry-run", files=report)
     spo(*change, "{tmp}/done.json", *on, "--yes", "--expect-digest", "{digest}", files=report)
     spo("admin", "site", "get", here[0])

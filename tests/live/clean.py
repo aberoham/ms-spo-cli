@@ -144,6 +144,8 @@ class Cleaner:
         text = SHARE.sub(lambda f: f[1] + again(f[2], ""), text)
         text = TOKEN.sub(lambda f: again(f[1], f[2]), text)
         text = CHANGE.sub(lambda f: f"{f[1]}639000000000000000{f[1]}1", text)
+        # A site that Microsoft makes and deletes by itself.
+        text = re.sub(r"entra-temp-m365-[0-9a-f]{8}\b", "entra-temp-m365-00000000", text)
         text = re.sub(r"(?<=Job\n)639\d{15}(?=\n)", "639000000000000000", text)
         text = LINK.sub(lambda f: f"{f[1]}made-up-sharing-link-{self.number('link', f[2]):02}", text)
         text = OPERATION.sub(lambda f: f"{f[1]}made-up-operation-{self.number('operation', f[0]):02}?tempauth=canary-tempauth-recorded", text)
