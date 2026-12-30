@@ -1046,11 +1046,13 @@ async fn columns_say_where_they_come_from() {
     assert_eq!(found(0, "looksIn"), "Clients");
     assert_eq!(found(1, "looksIn"), Value::Null);
     assert_eq!(found(2, "looksInId"), id("71"));
-    assert_eq!(found(3, "builtIn"), Value::Null);
+    // There, and `null`: a key that is missing would index as `null` too.
+    let said = |key: &str| run["results"][3].get(key) == Some(&Value::Null);
+    assert!(said("builtIn"));
     // Whether a column has an index, and `null` when the answer does not say.
     assert_eq!(found(0, "indexed"), true);
     assert_eq!(found(1, "indexed"), false);
-    assert_eq!(found(3, "indexed"), Value::Null);
+    assert!(said("indexed"));
     let plain = ["list", "fields", SITE, "Bills", "--own", "--plain"];
     let run = harness
         .run(&[&plain[..], &["--select", "NAME,INDEXED"]].concat())

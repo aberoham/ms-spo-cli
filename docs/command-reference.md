@@ -979,7 +979,7 @@ A security group or Microsoft 365 group is shown as one entry; the people in it 
 
 SharePoint may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
 
-Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
 
 | Option | |
 |---|---|
@@ -1068,7 +1068,7 @@ SharePoint does not show who is in a security group or a Microsoft 365 group, su
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 
-Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
 
 | Option | |
 |---|---|
@@ -1102,11 +1102,13 @@ With --json, each group has a 'state':
                        or some came as ids without a name               exit 0
   incomplete           some are known to be missing or were not read    exit 4
   not known            no permission, or Microsoft Graph refused        exit 0
+                       not a group of the directory that spo knows,
+                       such as a distribution list: not asked           exit 0
                        the read failed, or spo had stopped asking       exit 4
   not found or hidden  Microsoft Graph answered 'not found'             exit 0
 'reasons' says why. Any state but 'read' keeps outcome.complete from being true: it is null with exit code 0, and false with exit code 4.
 
-Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) decides which permissions for Microsoft Graph a person's sign-in asks for, and which commands spo agrees to run. It is not the account's rights on the site, and a higher level gives no more of them.
 
 | Option | |
 |---|---|

@@ -49,7 +49,7 @@ A plan has a digest, and --expect-digest takes it. To approve exactly the plan t
   spo folder create '/sites/finance/Shared Documents/2027' --dry-run --json
       (changes nothing; the digest is at results.plan.digest, and the plan as text has a line 'digest')
   spo folder create '/sites/finance/Shared Documents/2027' --yes --expect-digest <digest>
-      (sends the change if the plan is still that one; if not, it changes nothing and exits 3)
+      (sends the change if the plan made now has that digest; a plan that differs is not sent, exit 3)
 
 A library has a title and a path, which can differ: the library with the title Documents is at the path \
 'Shared Documents'.

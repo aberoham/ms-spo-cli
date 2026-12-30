@@ -360,8 +360,8 @@ would show on which side the line is.
   the list of users for a column that holds people (Observed).
 - `Indexed` says whether a column has an index (Docs: `SP.Field.Indexed`). Observed on 30 December 2026, as an app: the
   field comes with `$select`, as `true` or `false`, and was `false` for every column that `list fields` showed of a new list. `list fields` asks for it in `$select` and shows
-  it as INDEXED, `indexed` in JSON, and `null` when the answer leaves it out. Not yet Observed: a column
-  with an index, and what it is for `ID`, which `list fields` does not show.
+  it as INDEXED, `indexed` in JSON, and `null` when the answer leaves it out. It was `false` for `ID` too,
+  which `list fields` shows and only `--own` leaves out (Observed). Not yet Observed: a column with an index.
 - `LastItemModifiedDate` of a list can be days old while the newest change of a row is years old (Observed, on one large site).
   What changes it is not known. `LastItemUserModifiedDate` was the same to a second or two on a new site (Observed).
 - `ItemCount` can be more than the rows that SharePoint sends to an administrator of the site (Observed, for one library of site

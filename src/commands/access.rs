@@ -65,7 +65,8 @@ pub const ABOUT: &str = "\
 Show who may do what, give and take away roles, and break or restore inheritance.
 
 Which command answers \"who can get in?\":
-  Everybody whom SharePoint lists on a target    spo access show TARGET
+  Whom SharePoint lists on a target              spo access show TARGET
+    and those with Limited Access as well        spo access show TARGET --include-limited
   The people inside groups of the directory      spo access people SITE
   People from outside the organisation           spo access outside SITE
   My own rights                                  spo access mine TARGET
@@ -87,8 +88,9 @@ SharePoint refuses an account that is not, an ordinary member included, with \
 AllSites.FullControl for SharePoint (an app that signs in as itself: \
 Sites.FullControl.All, or full control of the selected site). The access \
 level of the sign-in ('spo auth login --access'; read, the default, is \
-enough) says only which commands spo agrees to run: it is not the account's \
-rights on the site, and a higher level adds none.";
+enough) decides which permissions for Microsoft Graph a person's sign-in \
+asks for, and which commands spo agrees to run. It is not the account's \
+rights on the site, and a higher level gives no more of them.";
 
 /// The states of a group of the directory, as `Looked::state` in
 /// `directory.rs` gives them.
@@ -99,6 +101,8 @@ With --json, each group has a 'state':
                        or some came as ids without a name               exit 0
   incomplete           some are known to be missing or were not read    exit 4
   not known            no permission, or Microsoft Graph refused        exit 0
+                       not a group of the directory that spo knows,
+                       such as a distribution list: not asked           exit 0
                        the read failed, or spo had stopped asking       exit 4
   not found or hidden  Microsoft Graph answered 'not found'             exit 0
 'reasons' says why. Any state but 'read' keeps outcome.complete from being \

@@ -268,14 +268,15 @@ Unless SharePoint treats the sign-in as an administrator of the site, the comman
 .El
 .Ss Who has access
 Which command answers which question:
-.Bl -column "The same, as an administrator of the tenant" "command" -compact
-.It Everybody whom SharePoint lists on a target Ta Cm access show
+.Bl -column "The people inside groups of the directory" "access show XXincludeXlimited" -compact
+.It Whom SharePoint lists on a target Ta Cm access show
+.It With Limited Access as well Ta Cm access show Fl Fl include\-limited
 .It The people inside groups of the directory Ta Cm access people
 .It People from outside the organisation Ta Cm access outside
 .It My own rights Ta Cm access mine
 .It Who is in one SharePoint group Ta Cm group members
 .It The administrators of the site Ta Cm site admins
-.It The same, as an administrator of the tenant Ta Cm admin site admins
+.It The same, as a tenant administrator Ta Cm admin site admins
 .El
 .Pp
 .Cm access show , access outside
@@ -292,9 +293,10 @@ for SharePoint, or for an application
 or full control of the selected site.
 The access level of the sign-in
 .Pq Cm read , No the default, is enough
-says only which commands
+decides which permissions for Microsoft Graph a person's sign\-in asks for, and which commands
 .Nm
-agrees to run: it is not the account's rights on the site, and a higher level adds none.
+agrees to run.
+It is not the account's rights on the site, and a higher level gives no more of them.
 .Pp
 .Bl -tag -width Ds -compact
 .It Cm access show Ar target Oo Fl Fl include\-limited Oc
@@ -968,7 +970,7 @@ of
 .It Li read Ta 0 Ta Everybody in the group was read, by name.
 .It Li maybe incomplete Ta 0 Ta Nothing shows that those read are everybody, or some came as ids without a name; complete is null.
 .It Li incomplete Ta 4 Ta Some are known to be missing or were not read; complete is false.
-.It Li not known Ta 0 or 4 Ta Nothing was read. 0 and complete null without the permission, or when Microsoft Graph refused; 4 and complete false when the read failed or was no longer tried.
+.It Li not known Ta 0 or 4 Ta Nothing was read. 0 and complete null without the permission, when Microsoft Graph refused, or when the login name is not that of a group of the directory that spo knows, as for a distribution list, and Microsoft Graph is not asked; 4 and complete false when the read failed or was no longer tried.
 .It Li not found or hidden Ta 0 Ta Microsoft Graph answered that there is no such group; complete is null.
 .El
 .Pp
@@ -1123,7 +1125,7 @@ spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-dry\-run
 Approve exactly the plan that was read.
 The dry run changes nothing and prints the plan, whose digest is at
 .Li results.plan.digest ;
-the second command sends the change if the plan is still that one, and otherwise changes nothing and exits 3:
+the second command makes the plan again and sends the change if it has that digest; a plan that differs is not sent, and the exit code is 3:
 .Bd -literal -offset indent
 spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-dry\-run \-\-json
 spo folder create \(aq/sites/finance/Shared Documents/2027\(aq \-\-yes \e
