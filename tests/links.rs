@@ -553,6 +553,18 @@ async fn a_link_is_revoked_once_and_only_a_404_says_that_it_is_gone() {
             .on_change("DELETE", GRAPH, &one("L1"), None, answer)
             .await;
         harness.on(GRAPH, &one("L1"), after).await;
+        // Who else has access there: nobody.
+        let file = OWN.split_once('?').unwrap().0;
+        let select = ms_spo_cli::model::access::Assignment::SELECT.replace('/', "%2F");
+        let given = format!(
+            "{file}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings"
+        );
+        harness.json(TENANT, &given, json!({"value": []})).await;
+        let admins = "/sites/finance/_api/web/siteusers?$select=Id,Title,Email,LoginName,\
+                      PrincipalType,IsSiteAdmin&$filter=IsSiteAdmin%20eq%20true";
+        let alex = json!({"Id": 1, "Title": "Alex Wilber", "Email": ALEX, "PrincipalType": 1,
+                          "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": true});
+        harness.json(TENANT, admins, json!({"value": [alex]})).await;
         let value = harness.run(REVOKE).await.expect(exit).json();
         assert_eq!(value["results"]["check"], check);
         let effects = value["results"]["plan"]["effects"].to_string();

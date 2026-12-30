@@ -511,7 +511,8 @@ async fn doctor_keeps_missing_consent_apart_from_a_failure_to_ask() {
     let (status, evidence) = check(&value, "Hosts", "admin");
     assert_eq!(status, "missing");
     assert!(
-        evidence.contains("AADSTS65001") && evidence.contains(ADMIN) || evidence.contains("admin")
+        evidence.contains("AADSTS65001") && evidence.contains("the admin host"),
+        "{evidence}"
     );
     assert_eq!(check(&value, "Tenant", "read settings").0, "unknown");
     assert_eq!(value["outcome"]["reasons"].as_array().unwrap().len(), 1);
@@ -633,6 +634,7 @@ async fn a_sign_in_without_the_other_hosts_is_kept_and_says_so() {
     let warnings = run.json()["results"]["warnings"].clone();
     assert_eq!(warnings.as_array().unwrap().len(), 1, "{warnings}");
     assert!(warnings[0].as_str().unwrap().contains(MY));
+    harness.leave_unmounted(IDENTITY, "POST", &token_path("token"));
     let run = harness.run(&["auth", "refresh"]).await;
     assert_eq!(run.code(), 1, "Graph's own refresh is not mounted");
 }
@@ -2517,7 +2519,7 @@ async fn a_search_reads_every_page_and_counts() {
         ] {
             let body = search_body(query, from, 200, newest_first);
             let answer = json_response(200, answer);
-            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+            harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
         }
         let args = ["search", query, "--json", "--wrap-untrusted"];
         let answer = harness.run(&args).await.expect(code).json();
@@ -2538,7 +2540,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     let mut answer = hits(&["a.txt", "b.txt"], 9, true);
     let body = search_body("budget", 0, 2, false);
     harness
-        .on_write(GRAPH, SEARCH, &body, json_response(200, answer.clone()))
+        .on_read_post(GRAPH, SEARCH, &body, json_response(200, answer.clone()))
         .await;
     let args = ["search", "budget", "--limit", "2", "--json"];
     let limited = harness.run(&args).await.expect(0).json();
@@ -2548,7 +2550,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     answer["value"][0]["queryAlterationResponse"] = json!({"queryAlterationType": "modification"});
     let body = search_body("budgett", 0, 2, false);
     harness
-        .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
+        .on_read_post(GRAPH, SEARCH, &body, json_response(200, answer))
         .await;
     let args = ["search", "budgett", "--limit", "2"];
     let changed = harness.run(&args).await.expect(4);
@@ -2564,7 +2566,7 @@ async fn a_search_stops_at_its_limit_and_says_when_the_query_was_changed() {
     let body = search_body("short", 0, 2, false);
     let answer = hits(&["a.txt", "b.txt"], 9, false);
     harness
-        .on_write(GRAPH, SEARCH, &body, json_response(200, answer))
+        .on_read_post(GRAPH, SEARCH, &body, json_response(200, answer))
         .await;
     let args = ["search", "short", "--limit", "2", "--json"];
     let short = harness.run(&args).await.expect(4).json();
@@ -2590,7 +2592,7 @@ async fn a_search_of_one_page_is_by_best_match() {
         let body = search_body("budget", 0, 200, false);
         let answer = json_response(200, hits(&["a.txt"], 1, false));
         harness
-            .on_write(GRAPH, "/v1.0/search/query", &body, answer)
+            .on_read_post(GRAPH, "/v1.0/search/query", &body, answer)
             .await;
         let args = [&["search", "budget"], limit].concat();
         harness.run(&args).await.expect(0);
@@ -2614,7 +2616,7 @@ async fn a_limit_counts_different_results_of_both_orders() {
         for (from, newest_first, answer) in pages {
             let body = search_body("budget", from, 200, newest_first);
             let answer = json_response(200, answer);
-            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+            harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
         }
         let args = ["search", "budget", "--limit", "201", "--json"];
         let answer = harness.run(&args).await.expect(0).json();
@@ -2648,7 +2650,7 @@ async fn more_results_are_not_forgotten_without_a_total() {
         for (newest_first, answer) in [(false, first.clone()), (true, second)] {
             let body = search_body("budget", 0, 200, newest_first);
             let answer = json_response(200, answer);
-            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+            harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
         }
         let run = harness.run(&["search", "budget", "--json"]).await;
         let answer = run.expect(4).json();
@@ -2666,7 +2668,7 @@ async fn more_results_are_not_forgotten_without_a_total() {
     for (newest_first, answer) in [(false, twice), (true, all)] {
         let body = search_body("budget", 0, 200, newest_first);
         let answer = json_response(200, answer);
-        harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
     }
     let run = harness.run(&["search", "budget", "--json"]).await;
     assert_eq!(run.expect(0).json()["count"], 3);
@@ -2684,7 +2686,7 @@ async fn an_order_that_finds_nothing_does_not_hide_results() {
     ] {
         let body = search_body("budget", 0, 200, newest_first);
         let answer = json_response(200, answer);
-        harness.on_write(GRAPH, SEARCH, &body, answer).await;
+        harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
     }
     let run = harness.run(&["search", "budget", "--json"]).await;
     let answer = run.expect(4).json();
@@ -2711,7 +2713,7 @@ async fn a_search_that_gets_nowhere_stops() {
         for (from, newest_first, answer) in pages {
             let body = search_body("budget", from, 200, newest_first);
             let answer = json_response(200, answer);
-            harness.on_write(GRAPH, SEARCH, &body, answer).await;
+            harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
         }
         let run = harness.run(&["search", "budget"]).await.expect(4);
         assert!(run.stderr().contains(reason), "{}", run.stderr());
@@ -2726,7 +2728,7 @@ async fn a_search_is_repeated_when_the_server_is_busy() {
     let harness = Harness::signed_in(Access::Read).await;
     let body = search_body("budget", 0, 200, false);
     harness
-        .on_write(
+        .on_read_post(
             GRAPH,
             "/v1.0/search/query",
             &body,
@@ -2763,7 +2765,7 @@ async fn mount_admin_site(harness: &Harness, answered: &str) {
     });
     let body = json!({"url": format!("https://{TENANT}{SITE}"), "includeDetail": true});
     harness
-        .on_write(
+        .on_read_post(
             ADMIN,
             &admin_target("GetSitePropertiesByUrl"),
             &body,
@@ -2806,7 +2808,7 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
         ];
         admins.extend(extra);
         harness
-            .on_write(
+            .on_read_post(
                 ADMIN,
                 &admin_target("GetSiteAdministrators"),
                 &json!({"siteId": SITE_ID}),
@@ -2837,13 +2839,13 @@ async fn an_administrator_is_never_shown_another_site() {
     let body = json!({"url": format!("https://{TENANT}{SITE}"), "includeDetail": true});
     let harness = Harness::signed_in(Access::AdminRead).await;
     let odd = json_response(200, json!({"Title": "Finance"}));
-    harness.on_write(ADMIN, &target, &body, odd).await;
+    harness.on_read_post(ADMIN, &target, &body, odd).await;
     let run = harness.run(&["admin", "site", "get", SITE]).await.expect(1);
     assert!(run.stderr().contains("may have changed it"));
 
     let harness = Harness::signed_in(Access::AdminRead).await;
     let refused = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
-    harness.on_write(ADMIN, &target, &body, refused).await;
+    harness.on_read_post(ADMIN, &target, &body, refused).await;
     let run = harness.run(&["admin", "site", "get", SITE]).await.expect(1);
     assert!(run
         .stderr()
@@ -3045,7 +3047,7 @@ async fn the_use_of_the_sites() {
         .on_sites(&all_sites(false, "0"), sites_page(all, Value::Null))
         .await;
     harness
-        .on_write(
+        .on_read_post(
             ADMIN,
             list,
             &first,
@@ -3053,7 +3055,7 @@ async fn the_use_of_the_sites() {
         )
         .await;
     harness
-        .on_write(
+        .on_read_post(
             ADMIN,
             list,
             &second,
@@ -3062,7 +3064,7 @@ async fn the_use_of_the_sites() {
         .await;
     let count = "/_api/SPO.Tenant/GetSPListItemCount";
     harness
-        .on_write(
+        .on_read_post(
             ADMIN,
             count,
             &json!({}),
@@ -3153,9 +3155,9 @@ async fn the_use_of_the_sites() {
         let harness = Harness::signed_in(Access::AdminRead).await;
         let all = sites_page(json!([site(1, old)]), Value::Null);
         harness.on_sites(&all_sites(false, "0"), all).await;
-        harness.on_write(ADMIN, list, &first, answer).await;
+        harness.on_read_post(ADMIN, list, &first, answer).await;
         harness
-            .on_write(ADMIN, count, &json!({}), count_answer)
+            .on_read_post(ADMIN, count, &json!({}), count_answer)
             .await;
         let args = ["admin", "site", "list", "--usage", "--json"];
         let got = harness.run(&args).await.expect(4).json();
@@ -3171,8 +3173,8 @@ async fn the_use_of_the_sites() {
     let all = sites_page(json!([site(1, old)]), Value::Null);
     harness.on_sites(&all_sites(false, "0"), all).await;
     let again = || json_response(200, json!({"Row": [row(1, "", "")], "NextHref": next}));
-    harness.on_write(ADMIN, list, &first, again()).await;
-    harness.on_write(ADMIN, list, &second, again()).await;
+    harness.on_read_post(ADMIN, list, &first, again()).await;
+    harness.on_read_post(ADMIN, list, &second, again()).await;
     let args = ["admin", "site", "list", "--usage"];
     let run = harness.run(&args).await.expect(4);
     assert!(run.stderr().contains("repeated a page"));

@@ -158,9 +158,24 @@ pub struct Harness {
     pub my: MockServer,
     pub admin: MockServer,
     pub foreign: MockServer,
-    /// The writes a test expects: a host, and an exact path and query.
+    /// The requests other than `GET` that a test expects: a host, and an
+    /// exact path and query. A write is also answered once only for each
+    /// time it was mounted, so the second of two lands in `unmounted`.
     pub writes: Mutex<Vec<(String, String)>>,
+    /// The requests that no mock matched, which got the answer of
+    /// `refuse_the_unexpected`: a name for the host, the method, and the
+    /// path and query. A run takes them out as it checks them.
+    pub unmounted: Unmounted,
+    /// The requests that a test expects to find nothing mounted for: a
+    /// host, a method, and a path and query.
+    pub left_unmounted: Mutex<Vec<(String, String, String)>>,
 }
+
+pub type Unmounted = Arc<Mutex<Vec<(&'static str, String, String)>>>;
+
+/// The name `Harness::unmounted` gives the identity platform, which has no
+/// host name of its own here.
+pub const IDENTITY: &str = "identity";
 
 impl Harness {
     pub async fn new() -> Self {
@@ -179,11 +194,14 @@ impl Harness {
             admin: MockServer::start().await,
             foreign: MockServer::start().await,
             writes: Mutex::default(),
+            unmounted: Arc::default(),
+            left_unmounted: Mutex::default(),
         };
         // wiremock answers 404 to what it does not know, which the tool
         // would take for SharePoint's own answer.
-        for server in harness.servers() {
-            refuse_the_unexpected(server).await;
+        let names = [IDENTITY, GRAPH, TENANT, MY, ADMIN, FOREIGN];
+        for (server, name) in harness.servers().into_iter().zip(names) {
+            refuse_the_unexpected(server, name, harness.unmounted.clone()).await;
         }
         harness
     }
@@ -314,9 +332,44 @@ impl Harness {
             .await;
     }
 
-    /// Answers a `POST` with exactly this body, and lets a run send it. Any
-    /// other `POST` fails the test.
+    /// Lets a run send `verb` to `https://<host><target>` although nothing
+    /// is mounted there, which answers 418. For a test that shows what the
+    /// tool does when a request fails in a way it does not know. `host` is
+    /// `IDENTITY` for the sign-in. Any other request that no mock matched
+    /// fails the run, whatever the tool printed.
+    pub fn leave_unmounted(&self, host: &str, verb: &str, target: &str) {
+        let entry = (host.to_owned(), verb.to_owned(), target.to_owned());
+        self.left_unmounted.lock().unwrap().push(entry);
+    }
+
+    /// Answers a `POST` with exactly this body, and lets a run send it once.
+    /// Any other `POST` fails the test, and so does the same one with
+    /// another body, or sent again. A test that expects it twice mounts it
+    /// twice.
     pub async fn on_write(
+        &self,
+        host: &str,
+        target: &str,
+        body: &Value,
+        response: ResponseTemplate,
+    ) {
+        self.writes
+            .lock()
+            .unwrap()
+            .push((host.to_owned(), target.to_owned()));
+        Mock::given(method("POST"))
+            .and(Exactly(target.to_owned()))
+            .and(header("content-type", "application/json"))
+            .and(body_json(body))
+            .respond_with(response)
+            .up_to_n_times(1)
+            .mount(self.server(host))
+            .await;
+    }
+
+    /// Answers a read that is a `POST` (`routes::ReadPost`) with exactly this
+    /// body, as often as it is asked. Never for a write.
+    pub async fn on_read_post(
         &self,
         host: &str,
         target: &str,
@@ -355,7 +408,7 @@ impl Harness {
     }
 
     /// Answers a `PATCH` with exactly this body, which has to pin this
-    /// version, and lets a run send it.
+    /// version, and lets a run send it once.
     pub async fn on_patch(
         &self,
         host: &str,
@@ -379,12 +432,13 @@ impl Harness {
                 sent.is_some_and(|sent| *sent == *e_tag)
             })
             .respond_with(response)
+            .up_to_n_times(1)
             .mount(self.server(host))
             .await;
     }
 
-    /// Answers a change that has no body, and lets a run send it. A `DELETE`
-    /// has to pin this version.
+    /// Answers a change that has no body, and lets a run send it once. A
+    /// `DELETE` has to pin this version.
     pub async fn on_change(
         &self,
         verb: &str,
@@ -413,7 +467,10 @@ impl Harness {
                     .is_some_and(|sent| *sent == *e_tag)
             });
         }
-        mock.respond_with(response).mount(self.server(host)).await;
+        mock.respond_with(response)
+            .up_to_n_times(1)
+            .mount(self.server(host))
+            .await;
     }
 
     /// Lets a run send bytes to `SESSION`, and cancel it.
@@ -525,9 +582,9 @@ impl Harness {
     }
 
     /// `run`, with the `Env` changed first. Every run is checked: no host
-    /// got a write that no test expected, a request that carries another host's token,
-    /// or that no test expected; and no secret was printed or left in a
-    /// file.
+    /// got a write that no test expected or more often than it expected, a
+    /// request that carries another host's token, or one that nothing was
+    /// mounted for; and no secret was printed or left in a file.
     pub async fn run_with(
         &self,
         args: &[&str],
@@ -549,6 +606,34 @@ impl Harness {
     }
 
     async fn check_requests(&self, run: &Run) {
+        // First of all, so that the failure names the request and not what
+        // followed from its answer.
+        let unmounted = std::mem::take(&mut *self.unmounted.lock().unwrap());
+        let mut excused = false;
+        for (host, verb, target) in unmounted {
+            let entry = (host.to_owned(), verb.clone(), target.clone());
+            let left = self.left_unmounted.lock().unwrap().contains(&entry);
+            assert!(
+                left,
+                "nothing is mounted for {verb} {host}{target}\n{}{}",
+                run.stdout(),
+                run.stderr(),
+            );
+            excused = true;
+        }
+        let agent = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"));
+        for request in self.identity.received_requests().await.unwrap() {
+            let target = sent(&request);
+            assert_eq!(request.headers["user-agent"], agent, "{target}");
+            // A token for a host is not for the one that gives them out.
+            let bearer = request.headers.get("authorization");
+            assert_eq!(bearer, None, "a token went to the sign-in for {target}");
+            assert!(
+                matches!(request.method.as_str(), "GET" | "POST"),
+                "{} to the sign-in for {target}",
+                request.method
+            );
+        }
         for (host, name) in [
             (GRAPH, "graph"),
             (TENANT, "tenant"),
@@ -568,10 +653,7 @@ impl Harness {
                     _ => false,
                 };
                 assert!(expected, "{} {host}{target}", request.method);
-                assert_eq!(
-                    request.headers["user-agent"],
-                    concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"))
-                );
+                assert_eq!(request.headers["user-agent"], agent);
                 assert!(
                     !request.headers.contains_key("prefer"),
                     "no request may ask Graph to redeem a link"
@@ -601,9 +683,11 @@ impl Harness {
                 }
             }
         }
+        // The answer to a read that a test left unmounted may be shown.
         assert!(
-            !run.stderr().contains("unexpectedRequest")
-                && !run.stdout().contains("unexpectedRequest"),
+            excused
+                || !run.stderr().contains("unexpectedRequest")
+                    && !run.stdout().contains("unexpectedRequest"),
             "a request no test expected:\n{}{}\ngraph: {:#?}\ntenant: {:#?}\nmy: {:#?}",
             run.stdout(),
             run.stderr(),
@@ -611,6 +695,10 @@ impl Harness {
             self.asked(TENANT).await,
             self.asked(MY).await,
         );
+        // A `MockServer` that is dropped waits for its lock without the
+        // runtime. If this task has used up what tokio lets one poll do, as
+        // the reads above can, that wait never ends. Yielding starts anew.
+        tokio::task::yield_now().await;
     }
 
     /// The stored credential for an account, parsed.
@@ -662,12 +750,17 @@ impl Harness {
     }
 }
 
-async fn refuse_the_unexpected(server: &MockServer) {
+/// Answers 418 to what no other mock matches, and keeps what it was.
+async fn refuse_the_unexpected(server: &MockServer, name: &'static str, unmounted: Unmounted) {
     Mock::given(any())
-        .respond_with(json_response(
-            418,
-            json!({"error": {"code": "unexpectedRequest", "message": "no mock for this"}}),
-        ))
+        .respond_with(move |request: &Request| {
+            let entry = (name, request.method.to_string(), sent(request));
+            unmounted.lock().unwrap().push(entry);
+            json_response(
+                418,
+                json!({"error": {"code": "unexpectedRequest", "message": "no mock for this"}}),
+            )
+        })
         .with_priority(255)
         .mount(server)
         .await;

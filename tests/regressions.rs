@@ -2370,6 +2370,8 @@ async fn r20_a_write_is_read_back_and_a_silent_no_op_exits_4() {
     }
 }
 
+/// R-21, for `folder create` and with the waits. `tests/write_answers.rs`
+/// has the same answers for the other commands that write.
 #[tokio::test]
 async fn r21_a_write_is_sent_once_whatever_the_answer() {
     let page = ResponseTemplate::new(200).set_body_raw("<html>Sign in</html>", "text/html");
