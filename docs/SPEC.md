@@ -625,8 +625,8 @@ for almost four years (m365#7552).
   `access revoke`, `admin site admin remove` and `admin app-grant remove` ask for the one member, principal, person or
   permission, and only a 404 there with the code that was seen for that question, or an answer that has it without what was taken
   away, says that it is gone. A list with a total that is the number of different entries in it says it too. Otherwise
-  the result is `unverified`, exit 4, with `removal` in the JSON (`docs/safety.md`). The codes are Observed for an app
-  and an Assumption for a person (`docs/api-notes.md`), so the status and code that came are shown. After a request
+  the result is `unverified`, exit 4, with `removal` in the JSON (`docs/safety.md`). The codes are Observed for an app, and for a person except for `access revoke` and
+`admin site admin remove --gone`, where they are an Assumption (`docs/api-notes.md`), so the status and code that came are shown. After a request
   without a clear answer the question is asked as well, and the result is `unverified` whatever it shows.
 - `admin app-grant add` cannot ask Graph for the roles of one app (Docs: no filter is documented). With a list without a
   total its plan warns that a role may have been left out, and that the app would then have two.
@@ -1367,7 +1367,8 @@ characters in every CSOM request; `file download --recursive`, which was never p
 no longer says "guests included" of a tenant whose setting it has not read (section 8); R-16 with the
 mask that was seen for full control (section 9.2); and a removal that is verified by asking for the one thing that was
 removed, and not by its absence from a list without a total (section 4.8). Ten recorded steps have that question, asked as
-an app. Five that run as a person do not yet and are to be recorded again: `AWAITED` in `tests/recordings.rs` lists them.
+an app, and five asked as a person. `AWAITED` in `tests/recordings.rs` is for a step that asks a question which no
+recording has yet; it is empty.
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

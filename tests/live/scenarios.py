@@ -118,9 +118,8 @@ def groups(spo):
     spo("group", "member", "add", SITE, group, NOBODY, "--yes", expect=1)
     spo("group", "member", "add", SITE, "No such group", KIM, "--yes", expect=1)
     spo("group", "members", SITE, group)
-    # The member is asked for alone afterwards. For an app that was a 404, and the check `verified`. As a person
-    # nobody has seen the answer, and anything but that 404 is `unverified`, exit code 4.
-    spo("group", "member", "remove", SITE, group, KIM, "--yes", expect=(0, 4))
+    # The member is asked for alone afterwards. That was a 404 for an app and for a person, and the check `verified`.
+    spo("group", "member", "remove", SITE, group, KIM, "--yes")
     spo("group", "member", "remove", SITE, group, KIM, "--yes", expect=1)
     spo("group", "members", SITE, group)
 
@@ -863,9 +862,9 @@ def tenant(spo, person=False, owner=SETTINGS["owner"], other=KIM):
     spo("admin", "site", "admin", "add", here, other, "--yes")
     spo("admin", "site", "admin", "add", here, other, "--yes", expect=1)
     spo("admin", "site", "admin", "add", here, NOBODY, "--yes", expect=1)
-    # A removal is checked by asking for the one thing. An app was answered each time, and the check was `verified`.
-    # What a person is answered has not been seen: 0 if the question tells, and 4, `unverified`, if it does not.
-    removed = (0, 4) if person else 0
+    # A removal is checked by asking for the one thing. An app and a person were answered each time, and the check
+    # was `verified`.
+    removed = 0
     spo("admin", "site", "admin", "remove", here, other, "--yes", expect=removed)
     spo("admin", "site", "admin", "remove", here, other, "--yes", expect=1)
     if person:

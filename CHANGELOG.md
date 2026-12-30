@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Recorded as a person:** the five removals that waited for a signed build. A tenant administrator gets the same answers as an app
+  when the member, the administrator or the permission that was removed is asked for, and a site that the administrator may not
+  open refuses the question, which ends `unverified`.
+
 ## v0.1.0-rc.23 - 2026-12-30
 
 - **A group whose name Microsoft Graph keeps back is no longer called `read`.** To a sign-in that holds
