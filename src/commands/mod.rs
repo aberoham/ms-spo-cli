@@ -31,6 +31,7 @@ pub mod restore;
 pub mod row_write;
 pub mod search;
 pub mod site;
+pub mod site_set_listed;
 pub mod upload;
 pub mod version_limit;
 pub mod version_report;

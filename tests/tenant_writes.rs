@@ -1197,8 +1197,8 @@ async fn links_for_the_organisation_are_disabled_or_enabled_in_a_site() {
     let warnings = lines(&plan, "warnings");
     assert!(warnings.contains("can no longer make links for everybody in the organisation"));
     assert!(warnings.contains("at most 50"));
-    assert!(warnings
-        .contains("Whether links for the organisation that exist go on working is not known"));
+    assert!(warnings.contains("were seen to stop working within a minute"));
+    assert!(warnings.contains("Whether they work again once this is undone is not known"));
     let run = run.json();
     assert_eq!(run["results"]["check"], "verified");
     assert_eq!(*after(&run, name), 1);

@@ -19,7 +19,7 @@ Run `spo doctor` to see what the signed-in account can do. See [auth.md](auth.md
 
 Every command that changes something makes a plan first. `--dry-run` shows the plan and stops. Without it, `spo` shows the plan and you answer `y`. `--yes` skips the question, and the change is sent without showing you the plan first.
 
-Five `admin` commands ask for stronger confirmation: `admin site set`, `admin site delete`, `admin settings set`, `admin version-trim start`, and `admin version-limit set` (outside `admin`, `recycle-bin empty`, `link revoke-listed`, and permission or group changes affecting "everyone" claims or groups that may hold them also require it). A person must type the site address (or the setting names for `admin settings set`, or `revoke <N>` for `link revoke-listed`). Passing `--yes` alone fails with `DigestRequired` and exit code `3`. A script must pass `--yes --expect-digest <digest>`, using the digest shown in the plan.
+Six `admin` commands ask for stronger confirmation: `admin site set`, `admin site set-listed`, `admin site delete`, `admin settings set`, `admin version-trim start`, and `admin version-limit set` (outside `admin`, `recycle-bin empty`, `link revoke-listed`, and permission or group changes affecting "everyone" claims or groups that may hold them also require it). A person must type the site address (or the setting names for `admin settings set`, `disable <N>` or `enable <N>` for `admin site set-listed`, or `revoke <N>` for `link revoke-listed`). Passing `--yes` alone fails with `DigestRequired` and exit code `3`. A script must pass `--yes --expect-digest <digest>`, using the digest shown in the plan.
 
 Check the exit code after each write:
 
@@ -97,7 +97,7 @@ spo admin site set /sites/finance --company-wide-links disabled
 - `--default-link-type`: the kind of link that the sharing window has selected. `people` is for the people that the link names, `organization` for everybody in the organisation who has the link, `anyone` for anyone who has it, without signing in. `none` follows the tenant.
 - `--default-link-permission`: `view` or `edit`; `none` follows the tenant.
 - `--default-link-existing-access on`: the link offered first is for people who have access already, and gives nobody access. SharePoint puts it before the default link type.
-- `--company-wide-links disabled`: nobody can make a link for everybody in the organisation in this site. People may then have to name those they share with, at most 50 for a link. Microsoft does not say whether such links that exist go on working. `enabled` stops the site forbidding them; it does not promise that people can then make them.
+- `--company-wide-links disabled`: nobody can make a link for everybody in the organisation in this site. People may then have to name those they share with, at most 50 for a link. Links of this kind that exist were seen to stop working within a minute for people who have no other access, although SharePoint still lists them. Whether they work again after `enabled` is not known. `enabled` stops the site forbidding them; it does not promise that people can then make them.
 
 The first three are defaults: people can still choose another kind of link that the site allows. The plan shows each setting with the value that the site has now and the new one, as SharePoint's number with Microsoft's name for it in brackets, and it warns about what the change means for people on the site.
 
@@ -110,6 +110,27 @@ A site can show `0 (Unknown)` for `disableCompanyWideSharingLinks`. Microsoft sa
 The plan judges the settings together, as the request would leave them. It warns when the default would be a link for the organisation in a site that forbids such links, and when a link to existing access comes before a new default. If somebody changes one of these settings, or the site's `sharing`, after you read the plan, `spo` sends nothing and asks you to look again.
 
 As an app, on a tenant made for tests, SharePoint took these settings two and four at a time and showed the new values at once. What the sharing window then offers has not been looked at.
+
+### On a list of sites
+
+`admin site set-listed` disables links for everybody in the organisation on up to 200 sites under one plan, or enables them. Write the address or path of a site on each line of a file. The output of `spo admin site list --json`, or a part of it, works too:
+
+```sh
+spo admin site set-listed sites.txt --company-wide-links disabled --dry-run
+spo admin site set-listed sites.txt --company-wide-links disabled --yes --expect-digest <digest> --json > done.json
+```
+
+The plan names every site with the value that it has. Sites that are so already are left out. If the file names a site that does not exist or is not active, nothing is sent, and the message names every such site. It takes four requests for each site, so 200 sites take some minutes.
+
+It stops at the first site that SharePoint does not clearly accept, with exit code `4`. The report says which sites were changed. Run the same command again for the rest: it leaves out the sites that are done.
+
+**Keep `done.json`.** It is the way back, and has only the sites that the run changed:
+
+```sh
+spo admin site set-listed done.json --company-wide-links enabled --dry-run
+```
+
+After a run that stopped, keep the file of each run. A site that had `0 (Unknown)` gets `2 (NotDisabled)` on the way back. Links that people had may not work again.
 
 ## Create a site
 

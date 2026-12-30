@@ -273,16 +273,21 @@ impl Listed {
                 graph::permission(transport, drive, item, &one.link_id, &mut env.stderr).await;
             checks.push(Some(gone(answer, &after, &one.link_id)));
         }
+        let checks: Vec<_> = found.iter().map(One::name).zip(checks).collect();
         let done = checks
             .iter()
-            .filter(|check| **check == Some(Check::Verified))
+            .filter(|(_, check)| *check == Some(Check::Verified))
             .count();
-        let check = together(&found, &checks, done);
+        let check = together(
+            &checks,
+            "links are revoked",
+            ("it is still open", "they are still open"),
+        );
         let result = found
             .iter()
             .zip(&checks)
             .enumerate()
-            .map(|(number, (one, check))| {
+            .map(|(number, (one, (_, check)))| {
                 // Without a clear answer, nobody knows whether it went out.
                 let unclear = number == last && matches!(sent.answer, WriteAnswer::Unclear(_));
                 let mut shown = json!({
@@ -438,42 +443,37 @@ fn by_person<'a>(links: impl Iterator<Item = (Option<&'a str>, &'a [Person])>) -
     })
 }
 
-/// One word for all of them. Every link that is not known to be gone is named.
-fn together(found: &[One], checks: &[Option<Check>], done: usize) -> Check {
-    if done == found.len() {
-        return Check::Verified;
-    }
+/// One word for all of them, each with its name, and without a check where
+/// nothing was sent. Everything that is not known to be done is named. `left`
+/// says how the rest is, for one and for several.
+pub(super) fn together(all: &[(String, Option<Check>)], what: &str, left: (&str, &str)) -> Check {
+    let mut done = 0;
     let mut different = false;
     let mut told = Vec::new();
     let mut unsent = Vec::new();
-    for (one, check) in found.iter().zip(checks) {
+    for (name, check) in all {
         match check {
             Some(Check::Different(why)) => {
                 different = true;
-                told.push(format!("{}: {why}", one.name()));
+                told.push(format!("{name}: {why}"));
             }
-            Some(Check::Unverified(why)) => told.push(format!("{}: {why}", one.name())),
-            Some(Check::Verified | Check::Rewritten) => {}
-            None => unsent.push(one.name()),
+            Some(Check::Unverified(why)) => told.push(format!("{name}: {why}")),
+            Some(Check::Verified | Check::Rewritten) => done += 1,
+            None => unsent.push(name.as_str()),
         }
+    }
+    if done == all.len() {
+        return Check::Verified;
     }
     if !unsent.is_empty() {
         told.push(format!(
-            "nothing was sent for {}, so {} still open: {}",
+            "nothing was sent for {}, so {}: {}",
             unsent.len(),
-            if unsent.len() == 1 {
-                "it is"
-            } else {
-                "they are"
-            },
+            if unsent.len() == 1 { left.0 } else { left.1 },
             unsent.join(", ")
         ));
     }
-    let why = format!(
-        "{done} of {} links are revoked. {}",
-        found.len(),
-        told.join("; ")
-    );
+    let why = format!("{done} of {} {what}. {}", all.len(), told.join("; "));
     if different {
         Check::Different(why)
     } else {

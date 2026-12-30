@@ -14173,7 +14173,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 86,
+   "count": 87,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -14605,6 +14605,12 @@
      },
      {
       "check": "admin site set",
+      "evidence": "the app holds the permission",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "admin site set-listed",
       "evidence": "the app holds the permission",
       "section": "Commands",
       "status": "have"

@@ -43,8 +43,9 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
   kind and its login name as written. The groups are under the digest by their ids, whatever order they came in.
 - **The digest says which approval was asked.** A plan that affects everyone has another digest than the same
   request without that, so a digest from a plan that `--yes` alone approves never passes for one that needs more.
-- **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
-  revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
+- **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty`, `link
+  revoke-listed` and `admin site set-listed` send more than one request for one plan, each about other entries, another link
+  or another site. They stop at the first
   that is not clearly accepted.
 - **It reads the result back**, unless SharePoint plainly refused. A new row whose id SharePoint did not
   give cannot be read back: `spo` says so and exits 4. Look with `item list` before you repeat it. Anything but `verified`, or
@@ -214,8 +215,9 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   settings together: a default link for the organisation in a site that forbids such links is named, whichever of
   the two the request sets, and so is a link to existing access that comes before a new default. `enabled` only
   stops the site forbidding such links, and the plan does not promise that people can then make them. What
-  SharePoint did not send is called not known. It says what is not known: Microsoft does not say whether links for the
-  organisation that exist go on working once they are disabled, nor what a site offers first when its default is a
+  SharePoint did not send is called not known. Links for the organisation that exist were seen to stop
+  working within a minute once they are disabled, for people without other access, and the plan says so. It says what is
+  not known: whether those links work again when they are enabled, and what a site offers first when its default is a
   kind of link that it does not allow. `none` follows the tenant. SharePoint has a newer setting beside the default
   type and beside the default permission, which `spo` does not change; the plan shows what the site has there, and
   which of the two SharePoint follows is not known.
@@ -228,6 +230,15 @@ A signed-in Global Administrator did the same, and so did somebody with only the
 - A site that has 0 (Unknown) for `disableCompanyWideSharingLinks` cannot get that back: Microsoft says that the
   value cannot be set, and whether it means the same as `enabled` is not known. The plan warns that the change
   cannot be undone with `spo`, and offers no command for it.
+- `admin site set-listed` sets `--company-wide-links` for up to 200 sites that a file names, under one plan. The plan has
+  each site with its value, and each warning once with the sites that it is about. A site that is so already is left out,
+  and so is one that has 0 (Unknown) when the value is `enabled`, because 0 does not say that it forbids such links. A
+  site that cannot be changed stops the whole list before anything is sent. A person types `disable` or `enable` and the
+  number of sites; `--yes` needs the digest, which covers for every site what it covers for one. Every site is read again
+  before the first request, and each that a request went to after the last. It stops at the first that is not clearly
+  accepted, and the report names those that nothing was sent for. The report is also the way back: given to the command
+  with the other value, it changes the sites that the run changed, or may have changed, and no others. The links that
+  people had may not work again.
 - `admin site delete` deletes the site with everything in it. SharePoint keeps it for 93 days, and `spo` looks whether it is
   among the deleted sites. The digest covers when something in the site was last changed. If somebody works in it
   after you read the plan, the command stops.

@@ -2236,7 +2236,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 86,
+   "count": 87,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2668,6 +2668,12 @@
      },
      {
       "check": "admin site set",
+      "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "admin site set-listed",
       "evidence": "needs the role SharePoint Administrator; that you can read the tenant does not show whether you have it",
       "section": "Commands",
       "status": "unknown"

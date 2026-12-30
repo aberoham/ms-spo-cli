@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **`admin site set-listed <file> --company-wide-links disabled` forbids links for everybody in the organisation on up to 200
+  sites under one plan**, or allows them again with `enabled`. The file has an address on each line, or is the output of
+  `admin site list --json`. What the command prints with `--json` is the way back: given to it with the other value, it
+  changes the sites that the run changed, and no others. You type `disable` or `enable` and the number of sites, or give the
+  digest of the plan.
+- The plan of `admin site set --company-wide-links disabled` says that links for the organisation that exist were seen to
+  stop working within a minute, and that it is not known whether they work again afterwards. It said that nothing was known.
+
 ## v0.2.0 - 2026-12-30
 
 - **Versions are plain numbers from here on:** 0.2.0 follows 0.1.0-rc.24, and there was no 0.1.0. It is not a promise that

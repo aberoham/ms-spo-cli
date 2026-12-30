@@ -188,8 +188,8 @@ impl WritePlan {
         Ok(self)
     }
 
-    /// The same change to several things: one request without a body to each of
-    /// these routes, after the first and under one approval. It stops at the
+    /// The same change to several things: one request to each of these routes,
+    /// with the body of the first if it has one, after it and under one approval. It stops at the
     /// first that is not clearly accepted. `details` is what the plan was made
     /// from, where the routes do not show it: the digest covers it.
     pub fn and_to(
@@ -204,7 +204,7 @@ impl WritePlan {
             let same = url.host_str() == Some(self.host.as_str())
                 && route.method() == self.route.method()
                 && url.query().is_none()
-                && self.bodies.iter().all(Vec::is_empty);
+                && self.bodies.iter().all(|body| *body == self.bodies[0]);
             let path = url.path().to_owned();
             if !same || !seen.insert(path.clone()) {
                 return Err(SpoError::message(
@@ -212,7 +212,7 @@ impl WritePlan {
                      kind",
                 ));
             }
-            self.bodies.push(Vec::new());
+            self.bodies.push(self.bodies[0].clone());
             self.more.push((route, path));
         }
         let details = serde_json::to_vec(details)?;
@@ -232,7 +232,8 @@ impl WritePlan {
         };
         match self.bodies.as_slice() {
             [body] => shown(body),
-            _ if !self.more.is_empty() => Value::Null,
+            // The same for each.
+            [body, ..] if !self.more.is_empty() => shown(body),
             all => all.iter().map(|body| shown(body)).collect(),
         }
     }

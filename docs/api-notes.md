@@ -268,7 +268,13 @@ changed by `spo` on a tenant made for tests, as an app, on 30 December 2026 (Obs
   the organisation are disabled in it.
 - Docs ([Limit sharing in Microsoft 365](https://learn.microsoft.com/en-us/microsoft-365/solutions/microsoft-365-limit-sharing)): with links for the organisation disabled, "people sharing files
   in the site may need to use Specific people links, which can be shared with a maximum of 50 people". Microsoft
-  does not say what happens to such links that exist, and the plan says that it is not known.
+  does not say what happens to such links that exist.
+- Observed at work: with the setting at 1, links for the organisation that exist stop working within a minute for people
+  who have no other access. Observed as an app on the tenant made for tests: `createLink` with the scope `organization`
+  then answers 403 with `sharingDisabled`, for a link that exists as well; Graph goes on listing the links that exist,
+  with their addresses, so a report can show links that do not work; and after the way back to 2 they have the same ids and
+  `createLink` answers again. **Not known:** whether an old link then opens again for somebody who has no other access,
+  and whether somebody who used one before keeps access. The plan says the first.
 
 ## Search
 

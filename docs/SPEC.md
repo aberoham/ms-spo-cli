@@ -1,7 +1,7 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
 Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and the
-commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
+commands added since (`recycle-bin empty`, `link revoke-listed`, `admin site set-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
 Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Versions stay below 1.0 (`0.N.P`, since 0.2.0 without `-rc`) until the live checks of PR 1.9 are done:
@@ -74,10 +74,10 @@ reports capabilities one by one (section 6).
 - **SharePoint Embedded**, Graph Data Connect, Syntex, Viva and term store management.
 - **A generated command for every API.** The Python client's own design notes measured 7,969
   generated commands, with 169 of 1,520 nouns addressable in its eight largest products.
-- **Bulk writes** in v1. One command changes one thing that the person named. Four commands change
+- **Bulk writes** in v1. One command changes one thing that the person named. Five commands change
   many things under one plan, each asked for by the maintainer, and each needs the digest of the plan or
-  a typed answer: `link revoke-listed` (200 links at most), `recycle-bin empty`, `admin version-trim start`
-  and `admin version-limit set`. No command takes a list of files, folders or rows.
+  a typed answer: `link revoke-listed` (200 links at most), `recycle-bin empty`, `admin version-trim start`,
+  `admin version-limit set` and `admin site set-listed` (200 sites at most, and one setting). No command takes a list of files, folders or rows.
 - **National clouds and multi-geo tenants** in v1. The host table (section 5.2) leaves room.
 - **Sync.** `rclone` already does that well.
 - **Telemetry.** None, ever (m365#130 sent users' filter text).
@@ -290,6 +290,7 @@ visible in the command itself. No other command ever falls back to an `admin` ro
 | `admin site admin add`, `admin site admin remove` | A | reverse command | 7 |
 | `admin site admin remove --gone` (the account was deleted or disabled) | A to look, R to change | never, while SharePoint does not find the account | 7 |
 | `admin site set` (sharing, quota, lock, and four settings for sharing links: the default type and permission of a link, a link to existing access first, and whether links for the organisation can be made) | A | plan records the earlier values; a site that had 0 for links for the organisation cannot get 0 back | 7 |
+| `admin site set-listed <file>`: whether the sites that a file names forbid links for everybody in the organisation, 200 at most | A | never for the links that people had. The report of a run, given back with the other value, changes back the sites that it changed. Digest needed, or `disable` or `enable` and the number of sites typed at the prompt, such as `disable 12` | 7 |
 | `admin site create`, `admin site delete`, `admin deleted-site restore` | R, A | 93 days in deleted sites (Docs) | 7 |
 | `admin settings set` | G | plan records the earlier values | 7 |
 | `admin version-report start`, `status`, `show` (old versions of a site) | A; `show` reads a local file | start only makes a file | 7 |
@@ -397,7 +398,7 @@ tests/
   cli.rs flows.rs             whole commands: sign-in, options, reads
   regressions.rs              the rules of section 9.2
   encodings.rs                R-07, R-25 and R-26: what goes onto the wire for awkward text
-  write_answers.rs            R-21 for 33 commands that write
+  write_answers.rs            R-21 for 34 commands that write
   large_lists.rs folder_downloads.rs messages.rs
                               `item list` on long lists; `file download --recursive`; what is said
                               when something is not as the person thought
@@ -928,7 +929,7 @@ upload or a copy is `rewritten-by-service` and exits 0. A request that was plain
 | Reversible | upload new, create folder, rename | `y` or `--yes` |
 | Replaces or removes | `--replace`, delete, revoke link | `y` or `--yes`, with the loss stated |
 | Changes who has access | grant, link create, inheritance, add admin | the plan lists **who gains or loses access**; `y` or `--yes` |
-| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed`; a role given to or taken from a login that stands for everybody, or a SharePoint group that holds such a login or whose members could not be read (`access grant`, `access revoke`, `access restore-inheritance`), and such a login put into or taken out of a SharePoint group (`group member add`, `remove`) | type the site URL or setting name, for `link revoke-listed` the phrase `revoke N`, with the number of links, and for a login that stands for everybody the address of the target, or of the site for a group; `--yes` works only with `--expect-digest` |
+| Affects everyone on a site or tenant, or many things at once | site delete; site sharing, lock and storage; tenant settings; `link revoke-listed`; `admin site set-listed`; a role given to or taken from a login that stands for everybody, or a SharePoint group that holds such a login or whose members could not be read (`access grant`, `access revoke`, `access restore-inheritance`), and such a login put into or taken out of a SharePoint group (`group member add`, `remove`) | type the site URL or setting name, for `link revoke-listed` the phrase `revoke N`, with the number of links, for `admin site set-listed` `disable N` or `enable N`, with the number of sites, and for a login that stands for everybody the address of the target, or of the site for a group; `--yes` works only with `--expect-digest` |
 
 A link's scope is always sent explicitly. If it is left out, the tenant's default applies (Docs),
 which may be "anyone".
@@ -1100,7 +1101,7 @@ number for how many tests begin so.
 | R-18 | Downloaded JSON is bytes, byte for byte | m365#7591; py#598 | 1.7 | `regressions.rs`: `r18_…` |
 | R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 | `regressions.rs`: `r19_…`. The command runs in the test's own process and writes into a pipe of the operating system that is read slowly. The built program's own stdout is not tried |
 | R-20 | Every write is read back; a silent no-op exits 4 | py#183, #868; m365#4055 | 5.1 | `regressions.rs`: `r20_…`, for `folder create`. Each write has tests of its read-back in its own file |
-| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create`, with the waits; `write_answers.rs`: `every_write_is_sent_once_and_says_what_its_answer_was`, for 33 other commands that write. `file upload` has `uploads.rs` |
+| R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create`, with the waits; `write_answers.rs`: `every_write_is_sent_once_and_says_what_its_answer_was`, for 34 other commands that write. `file upload` has `uploads.rs` |
 | R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…` (3): a failure of each fragment of an upload to a free name; a fault at each step of a replacement; a local file that changes while it is sent. The mock cannot show the file, so "intact" is read from which requests were sent |
 | R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 | `relocations.rs`: `r23_…` (4) |
 | R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 | `regressions.rs`: `r24_…` |
@@ -1406,7 +1407,8 @@ control. An administrator and, on one site, a member were answered too; whether 
 noted, and whether a visitor may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
 Also built, and never promised: `admin site set` sets four of a site's settings for sharing links, with
 `--default-link-type`, `--default-link-permission`, `--default-link-existing-access` and `--company-wide-links`
-(Observed for an app, Q30 in `docs/api-notes.md`).
+(Observed for an app, Q30 in `docs/api-notes.md`). `admin site set-listed` sets the last of them for a list of sites, asked
+for by the maintainer (`src/commands/site_set_listed.rs`).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

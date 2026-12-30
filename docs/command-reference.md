@@ -1505,6 +1505,36 @@ Needs:
 'spo doctor --for "admin site set"' checks these for your sign-in. Whether less would do is not known.
 ```
 
+## `spo admin site set-listed`
+
+Change one setting of up to 200 sites under one plan: whether they forbid sharing links for everybody in the organisation. It does for a list what 'spo admin site set --company-wide-links' does for one site.
+
+The file has the address or path of a site on each line; a line that begins with # is left out. It can also be the output of 'spo admin site list --json'.
+
+The plan names every site with the value that it has, and what this means for links that exist. Sites that are so already are left out. If the file names a site that cannot be changed, nothing is sent. Every site is read again before the first request and after the last. There is one request for each site, and it stops at the first that SharePoint does not clearly accept: the report says which sites were changed.
+
+To undo it, run it with --json and keep what it prints. Give it that file with the other value, and it changes back the sites that the first run changed, and no others. Links that people had may not work again. A site that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
+
+You type 'disable' or 'enable' and the number of sites to approve it, such as 'disable 12', and --yes works only together with --expect-digest and the digest of the plan.
+
+| Option | |
+|---|---|
+| `<FILE>` | File with the sites: an address or path on each line, the output of 'spo admin site list --json', or what this command printed with --json |
+| `--company-wide-links <ENABLED|DISABLED>` | Whether the sites forbid links for everybody in the organisation |
+
+```text
+Examples:
+  spo admin site set-listed sites.txt --company-wide-links disabled --dry-run
+  spo admin site set-listed sites.txt --company-wide-links disabled --yes --expect-digest <DIGEST> --json > done.json
+  spo admin site set-listed done.json --company-wide-links enabled --dry-run
+
+Needs:
+  access level   admin
+  SharePoint     AllSites.FullControl
+  role           SharePoint Administrator
+'spo doctor --for "admin site set-listed"' checks these for your sign-in. Whether less would do is not known.
+```
+
 ## `spo admin site create`
 
 Make a communication site, or a team site without a Microsoft 365 group. The command waits for about two minutes until the site is there, or longer if SharePoint asks for a wait.

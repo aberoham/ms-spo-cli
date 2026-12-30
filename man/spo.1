@@ -653,6 +653,20 @@ says whether the site forbids links for everybody in the organisation.
 The plan shows each of these as the number that SharePoint has, with the name that Microsoft has for it.
 A value that SharePoint still reports as before, or does not report, gives exit code 4.
 It is approved by typing the address of the site.
+.It Cm admin site set\-listed Ar file Fl Fl company\-wide\-links Cm enabled | disabled
+Do the same for up to 200 sites that a file names, under one plan:
+an address or path on each line, or the output of
+.Cm admin site list
+with
+.Fl Fl json .
+What it prints with
+.Fl Fl json
+is the file for the way back.
+It is approved by typing
+.Cm disable
+or
+.Cm enable
+and the number of sites.
 .It Cm admin site create Ar site Fl Fl title Ar title Oo Fl Fl template Ar kind Oc Oo Fl Fl owner Ar person Oc Oo Fl Fl language Ar LCID Oc
 Make a communication site, or a team site without a Microsoft 365 group.
 An address that a site or a deleted site has is an error.

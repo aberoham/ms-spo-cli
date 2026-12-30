@@ -1146,6 +1146,37 @@ mod admin {
         Case::new(harness, &args, "PATCH", &target).looks(seen)
     }
 
+    /// The same for a list of one site.
+    pub async fn sites_listed(answer: Written, appeared: bool) -> Case {
+        let has = |links: i64| {
+            ok(json!({
+                "SiteId": ID, "Url": address(), "Title": "Finance", "Status": "Active",
+                "SharingCapability": 1, "DisableCompanyWideSharingLinks": links,
+            }))
+        };
+        let harness = Harness::signed_in(Access::Admin).await;
+        let after = has(if appeared { 1 } else { 2 });
+        let seen = answer.log.clone();
+        sites(&harness, (has(2), after), &seen).await;
+        let path = harness.file("sites.txt");
+        std::fs::write(&path, SITE).unwrap();
+        let file = path.to_str().unwrap();
+        let args = [
+            "admin",
+            "site",
+            "set-listed",
+            file,
+            "--company-wide-links",
+            "disabled",
+        ];
+        let known = digest(&harness, &args).await;
+        let target = format!("/_api/SPO.Tenant/sites('{ID}')");
+        let body = json!({"DisableCompanyWideSharingLinks": 1});
+        on_other_write(&harness, "PATCH", ADMIN, &target, Sent::Json(body), answer).await;
+        let args = [&args[..], &["--expect-digest", known.as_str()]].concat();
+        Case::new(harness, &args, "PATCH", &target).looks(seen)
+    }
+
     /// The same for the settings for sharing links, all four in one request.
     pub async fn site_links(answer: Written, appeared: bool) -> Case {
         let args = [
@@ -1685,6 +1716,7 @@ const COMMANDS: &[(&str, &str, Setup)] = &[
         ADMIN,
         setup!(admin::site_links),
     ),
+    ("admin site set-listed", ADMIN, setup!(admin::sites_listed)),
     ("admin site create", TENANT, setup!(admin::site_create)),
     ("admin site delete", ADMIN, setup!(admin::site_delete)),
     (
