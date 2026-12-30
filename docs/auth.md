@@ -166,9 +166,13 @@ Graph > Delegated** and grants consent; then run `spo auth refresh`. `spo doctor
 directory groups" that says `have` or `missing`, with the permission named. Without them each command says "not
 known" for such a group and names the permission; nothing fails. `spo` never asks for `Member.Read.Hidden`, so
 a group that hides its members stays incomplete. With `GroupMember.ReadBasic.All` alone, Microsoft does not
-document that the group itself can be read: if it cannot, `spo` does not learn whether it hides anybody, lists
-whom it was sent and calls the group `maybe incomplete`. This has worked for an app with the application
-permissions `GroupMember.Read.All` and `User.Read.All`, and has not been tried as a person yet
+document that the group itself can be read. On one tenant Microsoft Graph then answered without the group's name
+or whether it hides its members: `spo` lists whom it was sent, calls the group `maybe incomplete` and says that
+Microsoft documents `GroupMember.Read.All` or `Group.Read.All` for reading the group itself. The owners of a
+Microsoft 365 group are asked for whatever the token names: Microsoft documents `GroupMember.Read.All` for them,
+and on that tenant they were read with `GroupMember.ReadBasic.All`. This has worked for an app with the
+application permissions `GroupMember.Read.All` and `User.Read.All`, and for a person with the delegated
+`GroupMember.ReadBasic.All` and `User.Read.All` on one tenant
 ([sources](api-notes.md#who-is-in-a-group-of-the-directory)).
 
 To move to a higher level:

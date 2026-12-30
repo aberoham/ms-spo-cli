@@ -1783,12 +1783,34 @@ async fn groups_and_their_members() {
         assert!(note.contains("not shown"), "{note}");
         // Whether a large group comes whole is not known.
         assert_no_total(&answer, "SharePoint");
+        // Beside a table that is said only when asked for: it is so on
+        // every ordinary answer. The note of the command is always said.
+        let said = "note: SharePoint sent its list to the end";
         let run = harness.run(&[&args[..], &["--plain"]].concat()).await;
         let run = run.expect(0);
         assert!(run.stdout().starts_with("Sam Rivera\tuser\t"));
-        assert!(run
-            .stderr()
-            .contains("note: SharePoint sent its list to the end"));
+        assert!(
+            !run.stderr().contains("sent its list to the end"),
+            "{}",
+            run.stderr()
+        );
+        assert!(
+            run.stderr().contains("note: the people inside"),
+            "{}",
+            run.stderr()
+        );
+        let wordy = [&args[..], &["--plain", "--verbose"]].concat();
+        let run = harness.run(&wordy).await.expect(0);
+        assert!(run.stderr().contains(said), "{}", run.stderr());
+        assert!(
+            run.stderr().contains("note: the people inside"),
+            "{}",
+            run.stderr()
+        );
+        // Bare results have no `outcome` to say it in.
+        let bare = [&args[..], &["--json", "--results-only"]].concat();
+        let run = harness.run(&bare).await.expect(0);
+        assert!(run.stderr().contains(said), "{}", run.stderr());
     }
 
     // Another group is not the one asked for, and a refusal is an error.
@@ -1990,6 +2012,63 @@ async fn site_admins_are_only_those_sharepoint_calls_so() {
     }
 }
 
+/// A list can count more rows than it sends to an administrator of the site
+/// (Observed, cause not known). Such a sign-in is not told that rows may be
+/// hidden from it: only what was counted and what came.
+#[tokio::test]
+async fn an_administrator_is_told_what_was_counted_and_no_cause() {
+    let all = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+               LastItemModifiedDate,RootFolder%2FServerRelativeUrl";
+    let id = |n: u32| format!("00000000-0000-4000-8000-0000000000{n}");
+    let list = |n: u32, title: &str, items: u64, hidden: bool, own: Value| {
+        json!({"Id": id(n), "Title": title, "BaseType": 1, "ItemCount": items,
+               "Hidden": hidden, "HasUniqueRoleAssignments": own,
+               "RootFolder": {"ServerRelativeUrl": format!("{SITE}/{title}")}})
+    };
+    let rows = |n: u32| {
+        format!(
+            "{SITE}/_api/web/lists(guid'{}')/items?$top=500\
+             &$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments",
+            id(n)
+        )
+    };
+    let row = |n: u32, kind: u32, own: bool| {
+        json!({"Id": n, "FileRef": format!("{SITE}/Papers/{n}"), "FileSystemObjectType": kind,
+               "HasUniqueRoleAssignments": own})
+    };
+    let harness = Harness::signed_in(Access::Read).await;
+    let web = format!("{SITE}/_api/web?$select=HasUniqueRoleAssignments");
+    let own = json!({"HasUniqueRoleAssignments": true});
+    harness.json(TENANT, &web, own).await;
+    let pages = || list(71, "Site Pages", 3, false, json!(false));
+    let address = format!(
+        "{SITE}/_api/web/lists?{all},HasUniqueRoleAssignments&$expand=RootFolder\
+         &$filter=Hidden%20eq%20false"
+    );
+    harness
+        .json(TENANT, &address, json!({"value": [pages()]}))
+        .await;
+    let me = format!("{SITE}/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+    let admin = json!({"IsSiteAdmin": true});
+    harness.json(TENANT, &me, admin).await;
+    // A file and a folder came: folders are rows too.
+    let came = json!({"value": [row(1, 0, false), row(2, 1, false)]});
+    harness.json(TENANT, &rows(71), came).await;
+    let again = format!(
+        "{SITE}/_api/web/lists(guid'{}')?{all}&$expand=RootFolder",
+        id(71)
+    );
+    harness.json(TENANT, &again, pages()).await;
+
+    let run = harness.run(&["access", "broken", SITE, "--json"]).await;
+    let outcome = run.expect(4).json()["outcome"].to_string();
+    let said = "1 of 1 lists count more rows than SharePoint sent: Site Pages (counts 3, 2 came). \
+                Why is not known: SharePoint treats this sign-in as an administrator of the site";
+    assert!(outcome.contains(said), "{outcome}");
+    assert!(!outcome.contains("may not see"), "{outcome}");
+    assert!(!outcome.contains("left out whole lists"), "{outcome}");
+}
+
 #[tokio::test]
 async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
     let all = "$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
@@ -2076,7 +2155,15 @@ async fn broken_inheritance_is_found_and_unseen_rows_are_named() {
         wanted.map(|(kind, path)| format!("{kind} {SITE}{path}"))
     );
     let outcome = answer["outcome"].to_string();
-    assert!(outcome.contains("1 of 4 lists") && outcome.contains("may not see them: Secret"));
+    // What was counted and what came, and no cause that nobody knows.
+    let said = "1 of 4 lists count more rows than SharePoint sent: Secret (counts 2, 1 came). Why \
+                is not known";
+    assert!(outcome.contains(said), "{outcome}");
+    assert!(
+        outcome.contains("rows that the account may not see"),
+        "{outcome}"
+    );
+    assert!(!outcome.contains("probably"), "{outcome}");
     assert!(outcome.contains("left out whole lists"));
     assert!(outcome.contains("Refused") && outcome.contains("hidden lists and subsites"));
 
@@ -2715,7 +2802,12 @@ async fn who_can_reach_a_file_is_not_called_complete() {
         if without == "all" {
             let run = harness.run(&["access", "show", &file]).await.expect(0);
             let said = run.stderr();
+            assert!(!said.contains("sent its list to the end"), "{said}");
+            assert!(said.contains("note: the people inside"), "{said}");
+            let wordy = ["access", "show", &file, "--verbose"];
+            let said = harness.run(&wordy).await.expect(0).stderr();
             assert!(said.contains("note: SharePoint sent its list to the end"));
+            assert!(said.contains("note: the people inside"), "{said}");
         }
     }
 }

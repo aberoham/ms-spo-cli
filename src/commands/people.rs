@@ -35,7 +35,9 @@ which group, and what that group was given. The groups are those that have a \
 role on the site itself, those that are in a SharePoint group with such a \
 role, and those that administer the site. Groups inside a group are followed, \
 and the owners of a Microsoft 365 group are read where SharePoint gave access \
-to them alone.
+to them alone. Wherever the members of a group are asked for, the owners of \
+one are asked for too, each group for itself: Microsoft documents \
+GroupMember.Read.All for owners, and they have been read without it.
 
 SharePoint does not say who is in such a group; Microsoft Graph does, and \
 only to a sign-in that holds GroupMember.ReadBasic.All. That it says who is a \

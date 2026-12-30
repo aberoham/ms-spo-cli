@@ -1,7 +1,7 @@
 //! Groups of the directory (Entra), and who Microsoft Graph says is in one.
 //! `docs/api-notes.md`, "Who is in a group of the directory", labels each
-//! claim: a security group has been read as an app, and the rest is from
-//! Microsoft's documentation.
+//! claim: a security group has been read as an app, a Microsoft 365 group and
+//! its owners as a person, and the rest is from Microsoft's documentation.
 
 use serde_json::Value;
 use uuid::Uuid;
@@ -215,6 +215,9 @@ impl Entry {
 /// What Graph says of the group itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Named {
+    /// `None` when Graph sent none: it answers 200 with `null` for a group
+    /// that has a name, to a sign-in that may list the members and may not
+    /// read the group (Observed).
     pub name: Option<String>,
     /// Whether only its members may see who is in it. `None` when Graph did
     /// not say.
@@ -225,13 +228,17 @@ impl Named {
     pub const SELECT: &'static str = "id,displayName,visibility";
 
     pub fn read(value: &Value) -> Self {
+        let name = text(value, &["displayName"]);
         Self {
-            name: text(value, &["displayName"]),
             // `null` for a security group (Docs, and Observed), which cannot
-            // hide them. Anything that is none of the documented values
-            // says nothing.
+            // hide them. But `null` is also what Graph sends for a property
+            // that it keeps from the sign-in, the name with it (Observed, for
+            // a Microsoft 365 group that has a name): so it says "not hidden"
+            // only in an answer that names the group. Anything that is none
+            // of the documented values says nothing.
             hidden: match value.get("visibility") {
-                Some(Value::Null) => Some(false),
+                Some(Value::Null) if name.is_some() => Some(false),
+                Some(Value::Null) => None,
                 Some(Value::String(text)) => match text.to_lowercase().as_str() {
                     "hiddenmembership" => Some(true),
                     "public" | "private" => Some(false),
@@ -239,7 +246,14 @@ impl Named {
                 },
                 _ => None,
             },
+            name,
         }
+    }
+
+    /// Whether Graph answered and kept both the name and whether the group
+    /// hides its members to itself.
+    pub fn is_withheld(&self) -> bool {
+        self.name.is_none() && self.hidden.is_none()
     }
 }
 
@@ -342,7 +356,34 @@ mod tests {
         let read = |value| Named::read(&value).hidden;
         assert_eq!(read(json!({"visibility": "HiddenMembership"})), Some(true));
         assert_eq!(read(json!({"visibility": "Private"})), Some(false));
-        assert_eq!(read(json!({"visibility": null})), Some(false));
         assert_eq!(read(json!({"displayName": "x"})), None);
+    }
+
+    /// A security group has no `visibility`. Neither has an answer that
+    /// keeps the properties of the group from the sign-in.
+    #[test]
+    fn no_visibility_says_not_hidden_only_beside_a_name() {
+        let named = Named::read(&json!({"displayName": "Sales", "visibility": null}));
+        assert_eq!(named.hidden, Some(false));
+        assert!(!named.is_withheld());
+        for kept in [
+            json!({"id": ID, "displayName": null, "visibility": null}),
+            json!({"id": ID, "visibility": null}),
+            json!({"id": ID, "displayName": "", "visibility": null}),
+            json!({"id": ID, "displayName": 7, "visibility": null}),
+            json!({"id": ID}),
+        ] {
+            let named = Named::read(&kept);
+            assert_eq!(
+                (named.name.as_deref(), named.hidden),
+                (None, None),
+                "{kept}"
+            );
+            assert!(named.is_withheld(), "{kept}");
+        }
+        // What it says in so many words holds without a name.
+        let hidden = Named::read(&json!({"displayName": null, "visibility": "HiddenMembership"}));
+        assert_eq!(hidden.hidden, Some(true));
+        assert!(!hidden.is_withheld());
     }
 }

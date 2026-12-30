@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- **A group whose name Microsoft Graph keeps back is no longer called `read`.** To a sign-in that holds
+  `GroupMember.ReadBasic.All` and no permission for the group itself, Graph answered 200 with the name and
+  `visibility` both `null`, for a Microsoft 365 group that has a name. `spo` took that `null` for "hides nobody", as
+  it is for a security group. It now does so only when the same answer names the group. Otherwise the group is
+  `maybe incomplete`, `access outside` keeps it among the groups not looked into, and a plan of `link revoke` or
+  `access revoke` says "not known". The reason says that Microsoft Graph did not send the group's name or whether it
+  hides its members, and that Microsoft documents `GroupMember.Read.All` or `Group.Read.All` for reading the group.
+- A group in `--json` has `directoryNameSent`: `false` when Graph sent no name, `true` beside `directoryName`, and
+  `null` when the group itself was not asked or did not answer. `directoryName` alone was `null` both for a name that
+  was not sent and for a group that could not be asked.
+- What a group answered for itself is kept when the list of its members or owners is then refused: `directoryName`
+  and `directoryNameSent` are there, and a refusal for a group that said it hides nobody is no longer put down to
+  hidden members.
+- The owners of a Microsoft 365 group were read by a sign-in without `GroupMember.Read.All`, which Microsoft documents
+  as the least for them. So `spo doctor` no longer says that they "may need" it: it says that the token does not name
+  it, that owners are asked for all the same and that they have been read without it. `directoryLookup.ownerPermission`
+  is `not named by the token, owners are asked for all the same` for such a token, where it said `not held`. Only a
+  refusal names the permission. Wherever the members of a group are asked for, the owners of one are asked for too,
+  each group for itself: a refusal of the owners of one group no longer keeps `spo` from asking for those of the next.
+- A group of the directory that was read and has nobody in it shows as "read, nobody in it" above the table of
+  `access people` and `access outside`, where it said "0 people, 0 of them guests". `--json` is unchanged: `state` is
+  `read` and `people` is 0.
+- `access broken` and `access outside` no longer say that rows are missing "probably because this account may not see
+  them". They say which lists count more rows than SharePoint sent, with both numbers, and that the cause is not
+  known. Rows that the account may not see are named as one thing that does this, and not for a sign-in that
+  SharePoint treats as an administrator of the site: a list has been seen to count more than it sends to one.
+- The note that a list "sent its list to the end and gives no total to compare" is printed beside a table only with
+  `--verbose`. It came with nearly every answer of `group members`, `access show`, `link list`, `file versions` and
+  the other commands that read such a list, and read like a warning. `--json` is unchanged: `outcome.complete` is
+  `null` and `outcome.note` has the sentence. `--json --results-only` still prints it on stderr, and every other note
+  and every reason is printed as before.
+- The note of `access show` and of `site admins` points to `spo access people <site>` when a security group or
+  Microsoft 365 group of the directory is among what they show.
+
 ## v0.1.0-rc.22 - 2026-12-30
 
 - A list is called complete only when something shows that it is. `group members`, `site admins`, `access show`,

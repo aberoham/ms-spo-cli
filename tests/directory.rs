@@ -396,7 +396,11 @@ async fn a_group_that_graph_refuses_does_not_close_the_others() {
     let groups = &answer["results"]["groups"];
     assert_eq!(groups[0]["state"], "not known");
     let reason = groups[0]["reasons"][0].as_str().unwrap();
-    assert!(reason.contains("Member.Read.Hidden"), "{reason}");
+    // The group said that it hides nobody, so that is not given as the cause.
+    let said = "although the token holds a permission for it";
+    assert!(reason.contains(said), "{reason}");
+    assert!(!reason.contains("Member.Read.Hidden"), "{reason}");
+    assert_eq!(groups[0]["directoryNameSent"], true);
     assert_eq!(groups[1]["state"], "read");
     assert_eq!(listed(&answer).len(), 1);
     assert_eq!(answer["outcome"]["complete"], Value::Null);
@@ -650,6 +654,332 @@ async fn a_group_that_does_not_say_whether_it_hides_anybody_is_not_read_whole() 
     let answer = harness.run(&ARGS).await.expect(0).json();
     assert_eq!(answer["results"]["groups"][0]["state"], "read");
     assert_eq!(answer["results"]["groups"][0]["people"], 0);
+    // A person is told that it was read, so that 0 is not taken for a failure.
+    let shown = harness.run(&ARGS[..3]).await.expect(0).stdout();
+    assert!(shown.contains("Sales: read, nobody in it"), "{shown}");
+    assert!(!shown.contains("0 people"), "{shown}");
+}
+
+/// Graph answers 200 for a group that it does not let the sign-in read, with
+/// `null` for its name and for `visibility` (Observed, for a Microsoft 365
+/// group that has a name). That `null` is not the one of a security group:
+/// nothing says that the group hides nobody.
+#[tokio::test]
+async fn a_group_whose_name_graph_keeps_back_is_not_read_whole() {
+    let kept_back = || json!({"id": id(1), "displayName": null, "visibility": null});
+    for people in [many(1, 2), vec![]] {
+        let on_the_site = [
+            given(8, "Finance team Members", &team(1), 4, "Read"),
+            given(9, "Staff", &security(2), 4, "Read"),
+        ];
+        let harness = site(&directory_scope(Access::Read), &on_the_site, &[]).await;
+        harness
+            .json(GRAPH, &directory_group(&id(1)), kept_back())
+            .await;
+        members(&harness, 1, &people).await;
+        // A security group: a name, and no `visibility`.
+        let staff = named(2, "Staff", Value::Null);
+        harness.json(GRAPH, &directory_group(&id(2)), staff).await;
+        members(&harness, 2, &many(5, 1)).await;
+
+        let answer = harness.run(&ARGS).await.expect(0).json();
+        let groups = &answer["results"]["groups"];
+        let kept = &groups[0];
+        assert_eq!(kept["title"], "Finance team Members", "{answer:#}");
+        assert_eq!(kept["state"], "maybe incomplete", "{answer:#}");
+        // No name is not "the same name as in SharePoint".
+        assert_eq!(kept["directoryName"], Value::Null);
+        assert_eq!(kept["directoryNameSent"], false);
+        let reasons = kept["reasons"].as_array().unwrap();
+        assert_eq!(reasons.len(), 1, "{reasons:?}");
+        let reason = reasons[0].as_str().unwrap();
+        let said = "Microsoft Graph did not send this sign-in the group's name or whether it \
+                    hides its members";
+        assert!(reason.contains(said), "{reason}");
+        let would_show = "Microsoft documents GroupMember.Read.All or Group.Read.All for reading \
+                          the group itself";
+        assert!(reason.contains(would_show), "{reason}");
+        if people.is_empty() {
+            // Nobody named is not nobody.
+            assert_eq!(kept["people"], Value::Null);
+            assert!(
+                reason.contains("does not show that it has none"),
+                "{reason}"
+            );
+        } else {
+            assert_eq!(kept["people"], 2);
+            assert!(
+                reason.contains("those that came may not be all"),
+                "{reason}"
+            );
+        }
+        // The same `null` beside a name says that nobody is hidden.
+        assert_eq!(groups[1]["state"], "read");
+        assert_eq!(groups[1]["directoryName"], "Staff");
+        assert_eq!(groups[1]["directoryNameSent"], true);
+        assert_eq!(groups[1]["reasons"], json!([]));
+        // Not a failure, and not a whole answer.
+        assert_eq!(answer["outcome"]["complete"], Value::Null);
+        assert_eq!(answer["outcome"]["reasons"], json!([]));
+        let note = answer["outcome"]["note"].as_str().unwrap();
+        assert!(note.contains("not known to be everybody"), "{note}");
+
+        let run = harness.run(&[&ARGS[..3], &["--verbose"]].concat()).await;
+        let run = run.expect(0);
+        let shown = run.stdout();
+        assert!(shown.contains("maybe not everybody"), "{shown}");
+        assert!(
+            shown.contains("did not send this sign-in the group's name"),
+            "{shown}"
+        );
+        assert_eq!(
+            shown.contains("Finance team Members: no people named"),
+            people.is_empty(),
+            "{shown}"
+        );
+        let said = "without its name or whether it hides its members";
+        assert!(run.stderr().contains(said), "{}", run.stderr());
+    }
+}
+
+/// A group of which nothing was read sent no name, and none was kept back.
+#[tokio::test]
+async fn whether_a_name_came_is_said_only_of_a_group_that_answered() {
+    let harness = site_of_sales().await;
+    let gone = || graph_error(404, "Request_ResourceNotFound");
+    harness.on(GRAPH, &directory_group(&id(1)), gone()).await;
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let group = &answer["results"]["groups"][0];
+    assert_eq!(group["state"], "not found or hidden");
+    assert_eq!(group["directoryNameSent"], Value::Null, "{group:#}");
+    // Graph refused the group itself and listed who is in it.
+    let harness = site_of_sales().await;
+    let refused = graph_error(403, "Authorization_RequestDenied");
+    harness.on(GRAPH, &directory_group(&id(1)), refused).await;
+    members(&harness, 1, &many(1, 2)).await;
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let group = &answer["results"]["groups"][0];
+    assert_eq!(group["state"], "maybe incomplete");
+    assert_eq!(group["directoryNameSent"], false, "{group:#}");
+}
+
+/// The owners of a Microsoft 365 group were read by a sign-in whose token
+/// named GroupMember.ReadBasic.All and not GroupMember.Read.All (Observed).
+/// So they are asked for whatever the token names, nothing calls that a lack,
+/// and a refusal is about the one group.
+#[tokio::test]
+async fn owners_are_asked_for_without_the_permission_that_microsoft_documents() {
+    let owners = |number: u32, principal: u32, title: &str| {
+        given(
+            principal,
+            title,
+            &format!("{}_o", team(number)),
+            4,
+            "Full Control",
+        )
+    };
+    let on_the_site = [
+        owners(1, 8, "Finance team Owners"),
+        owners(2, 9, "Sales team Owners"),
+        owners(3, 10, "Staff team Owners"),
+    ];
+    let harness = site(&directory_scope(Access::Read), &on_the_site, &[]).await;
+    for (number, name) in [(1, "Finance team"), (2, "Sales team"), (3, "Staff team")] {
+        let itself = named(number, name, "Private".into());
+        harness
+            .json(GRAPH, &directory_group(&id(number)), itself)
+            .await;
+    }
+    let alex = [directory_user(4, "Alex Wilber", ALEX, false)];
+    let target = directory_people(&id(1), "owners");
+    harness.json(GRAPH, &target, directory_listing(&alex)).await;
+    // One group refuses, and the next is asked all the same.
+    let refused = graph_error(403, "Authorization_RequestDenied");
+    harness
+        .on(GRAPH, &directory_people(&id(2), "owners"), refused)
+        .await;
+    let target = directory_people(&id(3), "owners");
+    harness.json(GRAPH, &target, directory_listing(&alex)).await;
+
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let lookup = &answer["results"]["directoryLookup"];
+    assert_eq!(lookup["memberPermission"], "held");
+    assert_eq!(
+        lookup["ownerPermission"],
+        "not named by the token, owners are asked for all the same"
+    );
+    assert_eq!(lookup["groupsAsked"], 3);
+    let groups = &answer["results"]["groups"];
+    let state = |title: &str| {
+        let group = groups
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|group| group["title"] == title)
+            .unwrap_or_else(|| panic!("{title}: {groups:#}"));
+        (group["state"].clone(), group["reasons"].to_string())
+    };
+    for read in ["Finance team Owners", "Staff team Owners"] {
+        let (state, reasons) = state(read);
+        assert_eq!(state, "read", "{read}");
+        // No permission is named where nothing was refused.
+        assert_eq!(reasons, "[]", "{read}");
+    }
+    let (refused, reasons) = state("Sales team Owners");
+    assert_eq!(refused, "not known");
+    let said = "Microsoft Graph refused to say (Authorization_RequestDenied): Microsoft \
+                documents GroupMember.Read.All for the owners of a group, and the token does not \
+                name it";
+    assert!(reasons.contains(said), "{reasons}");
+    assert_eq!(harness.asked(GRAPH).await.len(), 6);
+    // What the group answered for itself stays, though its owners did not
+    // come: the name, and that a name was sent.
+    let sales = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["title"] == "Sales team Owners")
+        .unwrap();
+    assert_eq!(sales["directoryName"], "Sales team");
+    assert_eq!(sales["directoryNameSent"], true, "{sales:#}");
+    assert_eq!(sales["people"], Value::Null);
+}
+
+/// The same for members: the group said that it hides nobody, so a refusal
+/// to a token with the permission is not put down to hidden members.
+#[tokio::test]
+async fn a_refusal_of_the_people_keeps_what_the_group_said_of_itself() {
+    for (visibility, said, not_said) in [
+        (
+            Value::Null,
+            "does not say that it hides who is in it",
+            "may hide",
+        ),
+        // A value that says nothing leaves that open.
+        ("Odd".into(), "may hide who is in it", "does not say"),
+    ] {
+        let harness = site_of_sales().await;
+        let itself = named(1, "Sales EMEA", visibility);
+        harness.json(GRAPH, &directory_group(&id(1)), itself).await;
+        let refused = graph_error(403, "Authorization_RequestDenied");
+        let target = directory_people(&id(1), "members");
+        harness.on(GRAPH, &target, refused).await;
+        let answer = harness.run(&ARGS).await.expect(0).json();
+        let group = &answer["results"]["groups"][0];
+        assert_eq!(group["state"], "not known");
+        assert_eq!(group["directoryName"], "Sales EMEA");
+        assert_eq!(group["directoryNameSent"], true);
+        let reasons = group["reasons"].to_string();
+        assert!(reasons.contains(said), "{reasons}");
+        assert!(!reasons.contains(not_said), "{reasons}");
+        let shown = harness.run(&ARGS[..3]).await.expect(0).stdout();
+        let line = "Sales (in the directory: Sales EMEA): not known";
+        assert!(shown.contains(line), "{shown}");
+    }
+}
+
+/// One rule: where the members of a group are asked for, the owners of one
+/// are asked for too, each group for itself. A token that names no
+/// permission is tried, and a refusal of owners is about that group.
+#[tokio::test]
+async fn a_token_without_scopes_asks_for_the_owners_of_every_group() {
+    let owners = |number: u32, principal: u32, title: &str| {
+        let login = format!("{}_o", team(number));
+        given(principal, title, &login, 4, "Full Control")
+    };
+    let on_the_site = [
+        owners(1, 8, "Finance team Owners"),
+        owners(2, 9, "Sales team Owners"),
+    ];
+    let harness = site("", &on_the_site, &[]).await;
+    for (number, name) in [(1, "Finance team"), (2, "Sales team")] {
+        let itself = named(number, name, "Private".into());
+        harness
+            .json(GRAPH, &directory_group(&id(number)), itself)
+            .await;
+    }
+    let refused = graph_error(403, "Authorization_RequestDenied");
+    harness
+        .on(GRAPH, &directory_people(&id(1), "owners"), refused)
+        .await;
+    let alex = [directory_user(4, "Alex Wilber", ALEX, false)];
+    let target = directory_people(&id(2), "owners");
+    harness.json(GRAPH, &target, directory_listing(&alex)).await;
+
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let lookup = &answer["results"]["directoryLookup"];
+    assert_eq!(lookup["ownerPermission"], "not named by the token");
+    assert_eq!(lookup["groupsAsked"], 2);
+    let groups = &answer["results"]["groups"];
+    assert_eq!(groups[0]["state"], "not known", "{groups:#}");
+    assert_eq!(groups[1]["state"], "read", "{groups:#}");
+    assert_eq!(groups[1]["people"], 1);
+    assert_eq!(harness.asked(GRAPH).await.len(), 4);
+}
+
+/// The one stop: a token that names no permission and is refused the members
+/// of a group holds nothing for the directory, as far as anyone can tell, and
+/// is asked nothing more, about owners either. The reason given for the
+/// owners is the refusal that was seen, and names no permission for owners:
+/// they were not asked for.
+#[tokio::test]
+async fn after_a_refusal_of_members_a_token_without_scopes_is_not_asked_for_owners() {
+    let on_the_site = [
+        given(8, "Sales team Members", &team(1), 4, "Read"),
+        given(9, "Zeta team Owners", &format!("{}_o", team(2)), 4, "Read"),
+    ];
+    let harness = site("", &on_the_site, &[]).await;
+    let refused = || graph_error(403, "Authorization_RequestDenied");
+    harness.on(GRAPH, &directory_group(&id(1)), refused()).await;
+    let target = directory_people(&id(1), "members");
+    harness.on(GRAPH, &target, refused()).await;
+
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let groups = answer["results"]["groups"].as_array().unwrap();
+    let owners = groups
+        .iter()
+        .find(|group| group["part"] == "owners")
+        .unwrap();
+    assert_eq!(owners["state"], "not known");
+    let reason = owners["reasons"].to_string();
+    assert!(
+        reason.contains("probably lacks GroupMember.ReadBasic.All"),
+        "{reason}"
+    );
+    assert!(!reason.contains("GroupMember.Read.All"), "{reason}");
+    assert_eq!(answer["results"]["directoryLookup"]["groupsAsked"], 1);
+    // Nothing was asked about the second group.
+    assert_eq!(harness.asked(GRAPH).await.len(), 2);
+}
+
+/// A token that names its permissions, and none for the directory, is asked
+/// nothing: neither for members nor for owners.
+#[tokio::test]
+async fn a_token_without_the_permission_for_members_is_not_asked_for_owners_either() {
+    let on_the_site = [
+        given(8, "Sales", &security(1), 4, "Read"),
+        given(
+            9,
+            "Finance team Owners",
+            &format!("{}_o", team(2)),
+            4,
+            "Read",
+        ),
+    ];
+    let harness = site(&graph_scope(Access::Read), &on_the_site, &[]).await;
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    for group in answer["results"]["groups"].as_array().unwrap() {
+        assert_eq!(group["state"], "not known", "{group:#}");
+        let reason = group["reasons"].to_string();
+        assert!(
+            reason.contains("does not hold GroupMember.ReadBasic.All"),
+            "{reason}"
+        );
+    }
+    let lookup = &answer["results"]["directoryLookup"];
+    assert_eq!(lookup["memberPermission"], "not held");
+    assert_eq!(lookup["ownerPermission"], "not held");
+    assert!(harness.asked(GRAPH).await.is_empty());
 }
 
 async fn holds(harness: &Harness, number: u32, inside: &[Value]) {
@@ -1097,6 +1427,54 @@ async fn what_graph_does_not_say_of_somebody_is_unknown() {
     assert!(run.stderr().contains("%24count=true"), "{}", run.stderr());
 }
 
+/// `access show` and `site admins` name a group of the directory and not who
+/// is in it: they say which command does, and only when there is such a
+/// group. Neither asks Graph.
+#[tokio::test]
+async fn what_shows_a_group_of_the_directory_points_to_the_command_that_looks_inside() {
+    const POINTS: &str = "'spo access people <site>' lists who is in";
+    let owners = given(5, "Finance Owners", "Finance Owners", 8, "Full Control");
+    let sales = given(8, "Sales", &security(1), 4, "Read");
+    let team = json!({"Id": 9, "Title": "Finance team Owners", "PrincipalType": 4,
+                      "LoginName": format!("{}_o", team(3)), "IsSiteAdmin": true});
+    // A group that is not of the directory: everyone.
+    let everyone = json!({"Id": 7, "Title": "Everyone", "PrincipalType": 4,
+                          "LoginName": "c:0(.s|true", "IsSiteAdmin": true});
+    for (on_the_site, admin, in_directory) in [
+        (vec![owners.clone(), sales], team, true),
+        (vec![owners], everyone, false),
+    ] {
+        let harness = site(&directory_scope(Access::Read), &on_the_site, &[admin]).await;
+        let target = format!(
+            "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+             sites%2Ffinance%27"
+        );
+        let web = json!({"value": format!("https://{TENANT}/sites/finance")});
+        harness.json(TENANT, &target, web).await;
+        let mask = json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}});
+        let target = format!("{API}/EffectiveBasePermissions");
+        harness.json(TENANT, &target, mask).await;
+        let target = format!("{API}/sitegroups(5)/users?$select={}", Member::SELECT);
+        harness.json(TENANT, &target, counted(&[])).await;
+        let target = format!("{API}?$select=HasUniqueRoleAssignments");
+        let own = json!({"HasUniqueRoleAssignments": true});
+        harness.json(TENANT, &target, own).await;
+
+        for command in [["access", "show"], ["site", "admins"]] {
+            let args = [&command[..], &["/sites/finance", "--json"]].concat();
+            let answer = harness.run(&args).await.expect(0).json();
+            let note = answer["outcome"]["note"].as_str().unwrap();
+            assert!(note.contains("are not shown"), "{command:?}: {note}");
+            assert_eq!(note.contains(POINTS), in_directory, "{command:?}: {note}");
+            let run = harness.run(&args[..3]).await.expect(0);
+            let said = run.stderr();
+            assert!(said.contains("note: the people inside"), "{said}");
+            assert_eq!(said.contains(POINTS), in_directory, "{command:?}: {said}");
+        }
+        assert!(harness.asked(GRAPH).await.is_empty());
+    }
+}
+
 /// `doctor` says whether the token lets a command look inside, with the
 /// permission named, and asks Graph nothing for it.
 #[tokio::test]
@@ -1107,8 +1485,9 @@ async fn doctor_shows_whether_groups_of_the_directory_can_be_looked_into() {
         (
             directory_scope(Access::Write),
             "have",
-            "the Graph token holds GroupMember.ReadBasic.All, and User.Read.All; the owners of a \
-             Microsoft 365 group may need GroupMember.Read.All",
+            "the Graph token holds GroupMember.ReadBasic.All, and User.Read.All; it does not name \
+             GroupMember.Read.All, which Microsoft documents for the owners of a Microsoft 365 \
+             group: spo asks for them all the same, and they have been read without it",
             None,
         ),
         (

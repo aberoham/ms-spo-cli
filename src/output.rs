@@ -26,6 +26,9 @@ pub struct OutputOptions {
     pub results_only: bool,
     /// `--wrap-untrusted`: wrap free text from the tenant in JSON.
     pub wrap_untrusted: bool,
+    /// `--verbose`: a table then also says that a list came without a total
+    /// to compare (`Completeness::lines`).
+    pub verbose: bool,
 }
 
 impl OutputOptions {
@@ -523,6 +526,7 @@ mod tests {
 
     fn options(format: OutputFormat, select: &str, results_only: bool) -> OutputOptions {
         OutputOptions {
+            verbose: false,
             format,
             select: select.into(),
             results_only,

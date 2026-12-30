@@ -5,9 +5,9 @@
 //! not: so a group that cannot be read is an ordinary answer here, "not
 //! known" with the permission that would tell, and never an error of the
 //! command. It has worked as an app, for a security group with another
-//! inside; as a person, and for a Microsoft 365 group, its owners, a hidden
-//! and a deleted group, nothing has been seen yet (`docs/api-notes.md`, "Who
-//! is in a group of the directory").
+//! inside, and as a person, for a Microsoft 365 group and its owners; of a
+//! hidden and a deleted group nothing has been seen yet (`docs/api-notes.md`,
+//! "Who is in a group of the directory").
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -38,12 +38,20 @@ pub const MOST_DEPTH: usize = 5;
 /// How many groups one command asks about, those inside others included.
 pub const MOST_GROUPS: usize = 200;
 
+/// Two of the permissions that Microsoft lists for reading a group itself
+/// (Docs, "Get group"). The least for its members is not among them.
+pub const FOR_THE_GROUP: &str = "GroupMember.Read.All or Group.Read.All";
+
 /// What the note of a command says when the sign-in cannot look inside.
 pub const NO_PERMISSION: &str =
     "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, \
 which lets spo look inside a group of the directory. An administrator can consent to it, and to \
 User.Read.All, for the app that spo signs in through; 'spo doctor' shows whether the token holds \
 them";
+
+/// `directoryLookup.ownerPermission` for a token that names a permission for
+/// members and none that Microsoft documents for owners.
+pub const OWNERS_ASKED_ANYWAY: &str = "not named by the token, owners are asked for all the same";
 
 /// Somebody in a group, and the groups inside it that lead to them,
 /// outermost first.
@@ -66,6 +74,8 @@ pub enum Why {
         /// Whether the token names a permission that Microsoft documents as
         /// enough.
         held: bool,
+        /// What the group said of itself before, when it answered.
+        hides: Option<bool>,
     },
     /// Graph answered 404, which a group that is hidden from the account
     /// gets as one that is not there.
@@ -83,13 +93,28 @@ impl Why {
                 "this sign-in does not hold {} for Microsoft Graph",
                 GRAPH_DIRECTORY[0]
             ),
-            Self::Refused { code, part, held } => {
+            Self::Refused {
+                code,
+                part,
+                held,
+                hides,
+            } => {
                 let hint = match (part, held) {
-                    (Part::Owners, false) => {
-                        format!("the owners of a group take {}", GRAPH_DIRECTORY_OWNERS[0])
-                    }
+                    // Only what Microsoft documents: owners have been read
+                    // without it.
+                    (Part::Owners, false) => format!(
+                        "Microsoft documents {} for the owners of a group, and the token does \
+                         not name it",
+                        GRAPH_DIRECTORY_OWNERS[0]
+                    ),
                     (Part::Members, false) => {
                         format!("the sign-in probably lacks {}", GRAPH_DIRECTORY[0])
+                    }
+                    // The group said that it hides nobody.
+                    (Part::Members, true) if *hides == Some(false) => {
+                        "although the token holds a permission for it, and the group does not \
+                         say that it hides who is in it"
+                            .to_owned()
                     }
                     (Part::Members, true) => "the token holds a permission for it, so the group \
                                               may hide who is in it, which takes \
@@ -126,6 +151,10 @@ pub struct Looked {
     pub claim: Claim,
     /// The name that the directory has for it, when Graph said.
     pub name: Option<String>,
+    /// Whether Graph sent a name. `None` when the group itself was not
+    /// asked or did not answer. It stays when the list of its members or
+    /// owners was refused afterwards.
+    pub name_sent: Option<bool>,
     pub people: Vec<Inside>,
     /// Members that are neither people nor groups: devices, apps, contacts.
     pub others: usize,
@@ -146,6 +175,7 @@ impl Looked {
         Self {
             claim,
             name: None,
+            name_sent: None,
             people: Vec::new(),
             others: 0,
             partial: Vec::new(),
@@ -223,6 +253,13 @@ impl Looked {
         } else {
             "people"
         };
+        // "0 people" alone leaves a reader to wonder whether the read failed.
+        if self.is_whole() && self.people.is_empty() {
+            return match self.claim.part {
+                Part::Owners => format!("{label}: read, it has no owners"),
+                Part::Members => format!("{label}: read, nobody in it"),
+            };
+        }
         let mut line = match self.is_counted() {
             true => format!(
                 "{label}: {} {what}, {guests} of them guests",
@@ -260,6 +297,8 @@ impl Looked {
             "id": self.claim.id.to_string(),
             "part": self.claim.part.as_str(),
             "directoryName": self.name,
+            // `directoryName` is null also for a name that Graph kept back.
+            "directoryNameSent": self.name_sent,
             "state": self.state(),
             "reasons": reasons,
             "people": counted.then_some(self.people.len()),
@@ -296,10 +335,10 @@ pub struct Lookup {
     names: BTreeMap<Uuid, Option<Named>>,
     /// How many groups were asked about.
     asked: usize,
-    /// Graph's code when it refused a token that does not name the
-    /// permission: the next group would only be refused too.
+    /// Graph's code when it refused the members of a group to a token that
+    /// does not name the permission: the next group would only be refused
+    /// too. A refusal of owners is kept nowhere: it is about that group.
     refused: Option<String>,
-    owners_refused: Option<String>,
     /// A failure that has nothing to do with one group.
     failed: Option<String>,
     said: bool,
@@ -319,7 +358,6 @@ impl Lookup {
             names: BTreeMap::new(),
             asked: 0,
             refused: None,
-            owners_refused: None,
             failed: None,
             said: false,
         }
@@ -338,17 +376,26 @@ impl Lookup {
             Some(false) => "not held",
             None => "not named by the token",
         };
+        // A token with the permission for members alone lacks nothing that is
+        // known: owners are asked for, and have been read so (Observed).
+        let owners = match (self.held, self.owners_held) {
+            (Some(true), Some(false)) => OWNERS_ASKED_ANYWAY,
+            (_, owners) => held(owners),
+        };
         json!({
             "groupsAsked": self.asked,
             "memberPermission": held(self.held),
-            "ownerPermission": held(self.owners_held),
+            "ownerPermission": owners,
             "userPermission": held(self.users_held),
             "needs": GRAPH_DIRECTORY[0],
         })
     }
 
-    /// Why a group is not asked about, if it is not.
-    fn gate(&self, part: Part) -> Option<Why> {
+    /// Why a group is not asked about, if it is not. One rule for both
+    /// parts: where the members of a group would be asked for, the owners of
+    /// one are asked for too, each group for itself. So this does not look at
+    /// the part, and no permission for owners decides anything here.
+    fn gate(&self) -> Option<Why> {
         if self.held == Some(false) {
             return Some(Why::NoPermission);
         }
@@ -357,15 +404,18 @@ impl Lookup {
                 "not asked, after the failure before: {reason}"
             )));
         }
-        let refused = match part {
-            Part::Members => &self.refused,
-            Part::Owners => &self.owners_refused,
-        };
-        if let Some(code) = refused {
+        // Only a refusal of members stops the questions, and only for a token
+        // that does not name the permission for them (a token without scopes,
+        // or `.default`): that sign-in most likely holds nothing for the
+        // directory, and up to 200 more requests would each be refused. The
+        // reason is the one of the refusal that was seen, about members, for
+        // owners too: nothing was asked about them.
+        if let Some(code) = &self.refused {
             return Some(Why::Refused {
                 code: code.clone(),
-                part,
+                part: Part::Members,
                 held: false,
+                hides: None,
             });
         }
         (self.asked >= MOST_GROUPS).then(|| {
@@ -375,7 +425,7 @@ impl Lookup {
         })
     }
 
-    fn judge(&mut self, error: &SpoError, part: Part) -> Why {
+    fn judge(&mut self, error: &SpoError, part: Part, hides: Option<bool>) -> Why {
         let Some(refusal) = error.api() else {
             // No token, or no connection.
             self.failed = Some(error.to_string());
@@ -399,17 +449,17 @@ impl Lookup {
                 // documentation alone.
                 Part::Owners => self.owners_held,
             } == Some(true);
-            if !held {
-                let code = Some(refusal.code.clone());
-                match part {
-                    Part::Members => self.refused = code,
-                    Part::Owners => self.owners_refused = code,
-                }
+            // Owners were read by a token that does not name the permission
+            // documented for them (Observed): a refusal of owners is about
+            // this group, whatever the token names, and stops nothing.
+            if part == Part::Members && !held {
+                self.refused = Some(refusal.code.clone());
             }
             return Why::Refused {
                 code: refusal.code.clone(),
                 part,
                 held,
+                hides,
             };
         }
         if refusal.status == 429 || refusal.status >= 500 {
@@ -432,7 +482,18 @@ impl Lookup {
             return Ok(known.clone());
         }
         let named = match graph::directory_group(&session.transport, id, &mut env.stderr).await {
-            Ok(named) => Some(named),
+            Ok(named) => {
+                if named.is_withheld() {
+                    session.transport.note(
+                        &mut env.stderr,
+                        &format!(
+                            "Microsoft Graph answered for the directory group {id} without its \
+                             name or whether it hides its members, so both stay unknown"
+                        ),
+                    );
+                }
+                Some(named)
+            }
             Err(error) => match error.api() {
                 Some(refusal)
                     if refusal.status == 404 && refusal.kind == ErrorKind::NotFoundOrHidden =>
@@ -476,7 +537,7 @@ impl Lookup {
             return known.clone();
         }
         // What was not asked may be asked for another group.
-        if let Some(why) = self.gate(claim.part) {
+        if let Some(why) = self.gate() {
             return Err(why);
         }
         self.asked += 1;
@@ -515,7 +576,10 @@ impl Lookup {
                     no_total: false,
                 });
             }
-            Err(error) => return Err(self.judge(&error, claim.part)),
+            Err(error) => {
+                let hides = named.as_ref().and_then(|named| named.hidden);
+                return Err(self.judge(&error, claim.part, hides));
+            }
         };
         let (mut partial, mut doubts) = (Vec::new(), Vec::new());
         // What ends the lookup on the first page ends it on a later one: a
@@ -559,6 +623,7 @@ impl Lookup {
                  compare, so whether one is missing is not known"
             ));
         }
+        let withheld = named.as_ref().is_some_and(Named::is_withheld);
         match named.as_ref().and_then(|named| named.hidden) {
             Some(true) => partial.push(
                 "it hides who is in it, which takes the permission Member.Read.Hidden, and spo \
@@ -566,6 +631,17 @@ impl Lookup {
                     .to_owned(),
             ),
             Some(false) => {}
+            // Graph answered for the group and kept its properties back: no
+            // name, and nothing on whether it hides anybody.
+            None if withheld => doubts.push(format!(
+                "Microsoft Graph did not send this sign-in the group's name or whether it hides \
+                 its {part}, so {}: Microsoft documents {FOR_THE_GROUP} for reading the group \
+                 itself",
+                match entries.is_empty() {
+                    true => format!("that it named no {part} does not show that it has none"),
+                    false => "those that came may not be all".to_owned(),
+                }
+            )),
             // Those that came may be the ones that Graph did not leave out.
             None if entries.is_empty() => doubts.push(format!(
                 "Microsoft Graph named no {part}, and did not say whether the group hides them"
@@ -610,6 +686,12 @@ impl Lookup {
             let one = match self.one(env, session, group).await {
                 Ok(one) => one,
                 Err(why) if top => {
+                    // What the group answered for itself stays, though the
+                    // list of its people did not come.
+                    if let Some(Some(named)) = self.names.get(&group.id) {
+                        looked.name_sent = Some(named.name.is_some());
+                        looked.name = named.name.clone();
+                    }
                     looked.unknown = Some(why);
                     break;
                 }
@@ -623,6 +705,7 @@ impl Lookup {
                 }
             };
             if top {
+                looked.name_sent = Some(one.name.is_some());
                 looked.name = one.name;
             }
             let of = |reason: String| match top {

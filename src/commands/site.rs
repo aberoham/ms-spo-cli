@@ -9,6 +9,7 @@ use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
 use crate::hosts::Resource;
+use crate::model::directory::Claim;
 use crate::model::group::Member;
 use crate::model::wire::{text, Site};
 use crate::output::OutputOptions;
@@ -422,6 +423,7 @@ async fn admins(
         })
         .collect();
     let nested = admins.iter().any(|user| user.kind() != "user");
+    let in_directory = admins.iter().any(|user| Claim::of(user).is_some());
     deliver(
         env,
         options,
@@ -429,8 +431,17 @@ async fn admins(
         admins.len(),
         &Completeness {
             reasons,
-            note: nested
-                .then_some("the people inside an administrator that is a group are not shown"),
+            note: match (nested, in_directory) {
+                (_, true) => Some(
+                    "the people inside an administrator that is a group are not shown. 'spo \
+                     access people <site>' lists who is in a group of the directory, when the \
+                     sign-in may ask Microsoft Graph",
+                ),
+                (true, false) => {
+                    Some("the people inside an administrator that is a group are not shown")
+                }
+                (false, false) => None,
+            },
             unknown: no_total.then_some(NO_TOTAL),
             ..Completeness::default()
         },

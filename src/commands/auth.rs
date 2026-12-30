@@ -1221,13 +1221,13 @@ async fn auth_refresh(env: &mut Env, output: &OutputOptions, globals: &Globals) 
         if !output.results_only {
             result["outcome"] = completeness.to_json();
         } else {
-            super::warn(env, &completeness)?;
+            super::warn(env, output, &completeness)?;
         }
         return Ok(Outcome::finished(completeness.exit_code(), Some(result)));
     }
     let rows = token_rows(env, &credential);
     write_rows(&mut env.stdout, output, TOKEN_COLUMNS, &rows)?;
-    super::warn(env, &completeness)?;
+    super::warn(env, output, &completeness)?;
     Ok(Outcome::finished(completeness.exit_code(), None))
 }
 

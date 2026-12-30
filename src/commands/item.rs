@@ -475,7 +475,30 @@ pub async fn shortfall(
                 .to_owned(),
         );
     };
-    if before <= sent {
+    match counted_more(env, session, place, list, sent).await? {
+        Some(now) => Some(format!(
+            "the list says it holds {now} rows and SharePoint sent {sent}; the others may be \
+             hidden from this account, or be something that SharePoint counts and does not list"
+        )),
+        None => Some(format!(
+            "the list said it held {before} rows and SharePoint sent {sent}; its count could not \
+             be read again, so the others may be hidden from this account or deleted since"
+        )),
+    }
+}
+
+/// Whether a list counts more rows than the `sent` ones, also when its count
+/// is read again: `Some(Some(count))` with the new count, `Some(None)` when
+/// it could not be read again, and `None` when nothing is short, or the list
+/// gave no count at all.
+pub async fn counted_more(
+    env: &mut Env,
+    session: &Session,
+    place: &Place,
+    list: &List,
+    sent: u64,
+) -> Option<Option<u64>> {
+    if list.items? <= sent {
         return None;
     }
     // By its id: the title may have passed to another list.
@@ -485,14 +508,7 @@ pub async fn shortfall(
     };
     match again.ok().and_then(|list| list.items) {
         Some(now) if now <= sent => None,
-        Some(now) => Some(format!(
-            "the list says it holds {now} rows and SharePoint sent {sent}; the others may be \
-             hidden from this account, or be something that SharePoint counts and does not list"
-        )),
-        None => Some(format!(
-            "the list said it held {before} rows and SharePoint sent {sent}; its count could not \
-             be read again, so the others may be hidden from this account or deleted since"
-        )),
+        now => Some(now),
     }
 }
 

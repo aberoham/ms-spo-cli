@@ -148,8 +148,17 @@ impl Completeness {
         value
     }
 
-    /// The same for a person, one line each.
-    pub fn lines(&self) -> Vec<String> {
+    /// Whether all that is unknown is that a list came without a total, which
+    /// is so on every ordinary answer of the commands that read such a list.
+    fn only_lacks_a_total(&self) -> bool {
+        matches!(self.unknown, Some(unknown) if unknown == NO_TOTAL || unknown == NO_TOTAL_GRAPH)
+    }
+
+    /// The same for a person, one line each. That a list came without a total
+    /// is said only when `no_total` asks for it: beside a table it reads like
+    /// a warning, and `--json` has it in `outcome` whatever is printed here.
+    /// Every other note, and every reason, is always said.
+    pub fn lines(&self, no_total: bool) -> Vec<String> {
         let mut lines: Vec<String> = self
             .reasons
             .iter()
@@ -158,7 +167,12 @@ impl Completeness {
         if self.limited {
             lines.push("note: --limit left out the rest".to_owned());
         }
-        lines.extend(self.said().iter().map(|note| format!("note: {note}")));
+        let quiet = self.only_lacks_a_total() && !no_total;
+        let said = self.said();
+        let said = said
+            .iter()
+            .filter(|note| !(quiet && self.unknown == Some(**note)));
+        lines.extend(said.map(|note| format!("note: {note}")));
         lines
     }
 }
@@ -193,7 +207,7 @@ pub fn deliver(
             &env.redactor,
         )?;
         if options.results_only {
-            warn(env, completeness)?;
+            warn(env, options, completeness)?;
         }
         return Ok(Outcome::finished(exit_code, Some(document)));
     }
@@ -229,14 +243,18 @@ pub fn deliver(
             write_rows(&mut env.stdout, options, headers, &rows)?;
         }
     }
-    warn(env, completeness)?;
+    warn(env, options, completeness)?;
     Ok(Outcome::finished(exit_code, None))
 }
 
-/// Says on stderr what a printed table or a bare result cannot.
-pub fn warn(env: &mut Env, completeness: &Completeness) -> Result<()> {
+/// Says on stderr what a printed table or a bare result cannot. That a list
+/// came without a total to compare is said beside a table only with
+/// `--verbose`. Bare results of `--json --results-only` have no `outcome` to
+/// carry it, so there it is always said.
+pub fn warn(env: &mut Env, options: &OutputOptions, completeness: &Completeness) -> Result<()> {
     use std::io::Write;
-    for line in completeness.lines() {
+    let no_total = options.verbose || options.format == OutputFormat::Json;
+    for line in completeness.lines(no_total) {
         // A reason can quote a name, and a name can hold an address.
         let line = crate::redact::urls_in_text(&line, &env.redactor);
         writeln!(env.stderr, "{}", sanitize(&line))?;
