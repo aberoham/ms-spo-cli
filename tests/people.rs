@@ -10,7 +10,8 @@ use ms_spo_cli::model::group::{Group, Member};
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::ResponseTemplate;
+use wiremock::matchers::method;
+use wiremock::{Mock, ResponseTemplate};
 
 const BASE: &str = "/sites/finance/_api/web";
 /// Sam signs in with one address and gets mail at another.
@@ -82,19 +83,54 @@ fn question(text: &str) -> Value {
     }})
 }
 
-/// One entry of the search for a user, as SharePoint sends it: JSON inside a
-/// text.
+/// One entry of the search for a user, as SharePoint sent it for a member
+/// (Observed, as an app): JSON inside a text, `EntityType` `User`, and no
+/// `PrincipalType` in `EntityData`. Somebody without a licence has no email.
+/// Not resolved, it has only the parts that are given here.
 fn entry(login: &str, name: &str, email: &str, resolved: bool, others: &[Value]) -> Value {
-    json!({"Key": login, "DisplayText": name, "IsResolved": resolved, "EntityType": "User",
-           "EntityData": {"Email": email, "PrincipalType": "User"},
-           "MultipleMatches": others, "ProviderName": "Tenant"})
+    if !resolved {
+        return json!({"Key": login, "DisplayText": name, "IsResolved": false,
+                      "EntityType": "", "EntityData": {}, "MultipleMatches": others});
+    }
+    let email = if email.is_empty() {
+        Value::Null
+    } else {
+        email.into()
+    };
+    json!({"Key": login, "DisplayText": name, "IsResolved": true,
+           "Description": login.rsplit('|').next().unwrap(), "EntityType": "User",
+           "EntityData": {"IsAltSecIdPresent": false,
+                          "UserKey": "i:0h.f|membership|100320000000000a@live.example",
+                          "Title": null, "Email": email, "MobilePhone": null,
+                          "ObjectId": "00000000-0000-4000-8000-000000000021",
+                          "UserIdentityType": 0, "IsExternal": false, "Department": null},
+           "MultipleMatches": others, "ProviderName": "Tenant",
+           "ProviderDisplayName": "Tenant"})
+}
+
+/// What the search answered for an address that it knew nobody by, a guest's
+/// own address among them (Observed, as an app): not resolved, the typed text
+/// as `Key`, and the same entry once more as the only one of
+/// `MultipleMatches`.
+fn nobody(text: &str) -> Value {
+    let mut entry = json!({"Key": text, "DisplayText": "", "IsResolved": false,
+        "Description": "We couldn't find an exact match.", "EntityType": "",
+        "EntityData": {"AccountName": text, "Email": text, "IsBlocked": true,
+                       "PrincipalType": "UNVALIDATED_EMAIL_ADDRESS",
+                       "BlockingSharingPolicy": 200},
+        "MultipleMatches": [], "ProviderName": "", "ProviderDisplayName": ""});
+    entry["MultipleMatches"] = json!([entry.clone()]);
+    entry
 }
 
 /// The same for what the search says is something else, in its two places.
+/// How it names a group has not been seen: these names are made up.
 fn entry_of(login: &str, name: &str, email: &str, kind: &str, in_data: &str) -> Value {
     let mut entry = entry(login, name, email, true, &[]);
     entry["EntityType"] = kind.into();
-    entry["EntityData"]["PrincipalType"] = in_data.into();
+    if !in_data.is_empty() {
+        entry["EntityData"]["PrincipalType"] = in_data.into();
+    }
     entry
 }
 
@@ -200,71 +236,117 @@ fn message(error: &Value) -> String {
     error["error"]["message"].as_str().unwrap().to_owned()
 }
 
-/// The site knows them by their email, and the search for people is asked
-/// whether the address is somebody else's to sign in with.
+/// One answer for the first request to the search, and `on_write` for the
+/// rest: for answers that differ from one time to the next.
+async fn search_first(harness: &Harness, answer: ResponseTemplate) {
+    Mock::given(method("POST"))
+        .and(Exactly(SEARCH.to_owned()))
+        .respond_with(answer)
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(harness.server(TENANT))
+        .await;
+}
+
+fn denied() -> ResponseTemplate {
+    sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException")
+}
+
+/// The site knows them by their email, under a login name that does not hold
+/// the address. That is taken only if the search for people gives the same
+/// login name.
 #[tokio::test]
 async fn a_member_is_found_by_an_email_that_is_not_what_they_sign_in_with() {
-    // The email is asked for as typed, and compared without regard to case.
+    // The site compares the letters of an email exactly (Observed), so it is
+    // asked as typed and in small letters.
     let typed = "Sam.Rivera@contoso.example";
-    for (searched, says) in [
+    let harness = ready().await;
+    harness.on(TENANT, &by_login(SAM_MAIL), list(&[])).await;
+    harness.on(TENANT, &by_email(typed), list(&[])).await;
+    harness
+        .on(TENANT, &by_email(SAM_MAIL), list(&[sam()]))
+        .await;
+    let same = entry(SAM, "Sam Rivera", SAM_MAIL, true, &[]);
+    search(&harness, typed, in_text(&same)).await;
+    allow(&harness, SAM, sam()).await;
+    let loud = [&add(typed)[..], &["--verbose"]].concat();
+    let run = harness.run(&loud).await.expect(0);
+    let value = run.json();
+    assert_eq!(value["results"]["check"], "verified");
+    assert_eq!(
+        value["results"]["plan"]["body"],
+        json!({ "LoginName": SAM })
+    );
+    let (effects, earlier) = plan_of(&value);
+    assert!(effects.contains("Sam Rivera"), "{effects}");
+    assert!(
+        effects.contains("membership|sam@contoso.example"),
+        "{effects}"
+    );
+    assert!(!effects.contains("guest"), "{effects}");
+    assert!(earlier.contains("by their email address"), "{earlier}");
+    assert!(
+        earlier.contains("search for people gave the same login name"),
+        "{earlier}"
+    );
+    assert!(!earlier.contains("not said"), "{earlier}");
+    assert!(
+        run.stderr()
+            .contains("[verbose] the site was asked for the email as typed and in small letters"),
+        "{}",
+        run.stderr()
+    );
+    // Asked for the plan and again before the write, which is sent once.
+    assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+}
+
+/// As it was seen: the site has the guest's own address as their email, the
+/// search for people knows nobody by it, and the login name holds it.
+#[tokio::test]
+async fn a_guest_whom_the_site_knows_is_found_by_their_own_address() {
+    for (typed, searched) in [
+        (PAT_MAIL, nobody(PAT_MAIL)),
         (
-            entry(SAM, "Sam Rivera", SAM_MAIL, true, &[]),
-            "search for people gave the same login name",
+            "Pat.Guest@Fabrikam.example",
+            nobody("Pat.Guest@Fabrikam.example"),
         ),
-        (
-            json!({"IsResolved": false}),
-            "search for people knew nobody by that address",
-        ),
+        // Whether the search finds another guest is not known.
+        (PAT_MAIL, entry(PAT, "Pat Guest", "", true, &[])),
     ] {
         let harness = ready().await;
-        harness.on(TENANT, &by_login(SAM_MAIL), list(&[])).await;
-        harness.on(TENANT, &by_email(typed), list(&[sam()])).await;
+        harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+        if typed != PAT_MAIL {
+            harness.on(TENANT, &by_email(typed), list(&[])).await;
+        }
+        harness
+            .on(TENANT, &by_email(PAT_MAIL), list(&[pat()]))
+            .await;
         search(&harness, typed, in_text(&searched)).await;
-        allow(&harness, SAM, sam()).await;
+        allow(&harness, PAT, pat()).await;
         let value = harness.run(&add(typed)).await.expect(0).json();
         assert_eq!(value["results"]["check"], "verified");
         assert_eq!(
             value["results"]["plan"]["body"],
-            json!({ "LoginName": SAM })
+            json!({ "LoginName": PAT })
         );
         let (effects, earlier) = plan_of(&value);
-        assert!(effects.contains("Sam Rivera"), "{effects}");
-        assert!(
-            effects.contains("membership|sam@contoso.example"),
-            "{effects}"
-        );
-        assert!(!effects.contains("guest"), "{effects}");
-        assert!(earlier.contains("by their email address"), "{earlier}");
+        assert!(effects.contains("Pat Guest"), "{effects}");
+        assert!(effects.contains("#ext#@contoso.example"), "{effects}");
+        assert!(effects.contains("This is a guest"), "{effects}");
+        let says = if searched["IsResolved"] == true {
+            "gave the same login name"
+        } else {
+            "knew nobody by that address, and the login name holds the address as a guest's does"
+        };
         assert!(earlier.contains(says), "{earlier}");
-        assert!(!earlier.contains("not said"), "{earlier}");
-        // Asked for the plan and again before the write, which is sent once.
+        assert_eq!(value["results"]["result"]["member"]["loginName"], PAT);
         assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
     }
 }
 
-#[tokio::test]
-async fn a_guest_whom_the_site_knows_is_found_by_their_own_address() {
-    let harness = ready().await;
-    site(&harness, PAT_MAIL, &[pat()]).await;
-    let same = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    search(&harness, PAT_MAIL, in_text(&same)).await;
-    allow(&harness, PAT, pat()).await;
-    let value = harness.run(&add(PAT_MAIL)).await.expect(0).json();
-    assert_eq!(value["results"]["check"], "verified");
-    assert_eq!(
-        value["results"]["plan"]["body"],
-        json!({ "LoginName": PAT })
-    );
-    let (effects, _) = plan_of(&value);
-    assert!(effects.contains("Pat Guest"), "{effects}");
-    assert!(effects.contains("#ext#@contoso.example"), "{effects}");
-    assert!(effects.contains("This is a guest"), "{effects}");
-    assert_eq!(value["results"]["result"]["member"]["loginName"], PAT);
-    assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
-}
-
-/// The email that a site keeps can be old, or somebody else's. If the search
-/// names another, or cannot say, nobody is picked. No write is mounted.
+/// The email that a site keeps can be old, or somebody else's. Unless the
+/// search gives the same login name, or the login name itself holds the
+/// address, nobody is picked. No write is mounted.
 #[tokio::test]
 async fn the_email_on_a_site_is_not_taken_against_the_search() {
     let other = "i:0#.f|membership|pat.guest@fabrikam.example";
@@ -272,9 +354,18 @@ async fn the_email_on_a_site_is_not_taken_against_the_search() {
         entry(PAT, "Pat Guest", PAT_MAIL, true, &[]),
         entry(other, "Pat G.", PAT_MAIL, true, &[]),
     ];
-    let denied = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
-    for (answer, says) in [
+    // Somebody whose login name does not hold the address.
+    let plain = person(
+        17,
+        "P. Guest",
+        "i:0#.f|membership|pg@contoso.example",
+        PAT_MAIL,
+    );
+    let odd = json_response(200, json!({"value": "<html>"}))
+        .insert_header("sprequestguid", "00000000-0000-4000-8000-000000000032");
+    for (known, answer, says) in [
         (
+            pat(),
             in_text(&entry(other, "Pat G.", PAT_MAIL, true, &[])),
             vec![
                 "do not agree whose address that is",
@@ -282,32 +373,50 @@ async fn the_email_on_a_site_is_not_taken_against_the_search() {
                 "The search answers with \"Pat G.\" (i:0#.f|membership|pat.guest@fabrikam.example)",
             ],
         ),
+        // Only the email says so, and the search knows nobody.
+        (
+            plain.clone(),
+            in_text(&nobody(PAT_MAIL)),
+            vec![
+                "the email of \"P. Guest\" (i:0#.f|membership|pg@contoso.example)",
+                "nothing else says that it is theirs",
+                "Give that login name if that is who you mean",
+            ],
+        ),
         // The search says that the same login name is a group's.
         (
+            pat(),
             in_text(&entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "")),
             vec!["search for people says that", "is not a user but: SecGroup"],
         ),
         (
+            pat(),
             in_text(&entry("", "", "", false, &two)),
             vec!["knows several by it", "\"Pat G.\" (i:0#.f|"],
         ),
-        // It could not be asked: that is not agreement.
+        // It could not be asked: that is not agreement, even for a login
+        // name that holds the address.
         (
+            pat(),
             denied(),
             vec![
-                "could not be asked whether somebody else signs in with it (HTTP 403)",
+                "could not be asked whether it is theirs (HTTP 403)",
                 "\"Pat Guest\" (i:0#.f|membership|pat.guest_fabrikam.example#ext#",
                 "that is i:0#.f|membership|pat.guest@fabrikam.example",
             ],
         ),
         (
-            json_response(200, json!({"value": "<html>"})),
-            vec!["could not be asked", "a form that this tool does not know"],
+            pat(),
+            odd,
+            vec![
+                "a form that this tool does not know",
+                "correlation id: 00000000-0000-4000-8000-000000000032",
+            ],
         ),
     ] {
         let harness = ready().await;
         harness.on(TENANT, &members(), list(&[])).await;
-        site(&harness, PAT_MAIL, &[pat()]).await;
+        site(&harness, PAT_MAIL, &[known]).await;
         search(&harness, PAT_MAIL, answer).await;
         let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
         let message = message(&error);
@@ -318,24 +427,36 @@ async fn the_email_on_a_site_is_not_taken_against_the_search() {
     }
 }
 
+/// A member who has never been to the site, as the search answered for one:
+/// by the address that they sign in with, in any letter case, and without an
+/// email.
 #[tokio::test]
-async fn a_guest_whom_the_site_does_not_know_is_found_by_the_search() {
+async fn somebody_whom_the_site_does_not_know_is_found_by_the_search() {
+    let alex = "i:0#.f|membership|alex@contoso.example";
+    let typed = "Alex@Contoso.example";
     let harness = ready().await;
-    site(&harness, PAT_MAIL, &[]).await;
-    let found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    search(&harness, PAT_MAIL, in_text(&found)).await;
-    allow(&harness, PAT, pat()).await;
-    let loud = [&add(PAT_MAIL)[..], &["--verbose"]].concat();
+    harness
+        .on(TENANT, &by_login("alex@contoso.example"), list(&[]))
+        .await;
+    harness.on(TENANT, &by_email(typed), list(&[])).await;
+    harness
+        .on(TENANT, &by_email("alex@contoso.example"), list(&[]))
+        .await;
+    let found = entry(alex, "Alex Wilber", "", true, &[]);
+    search(&harness, typed, in_text(&found)).await;
+    let added = person(31, "Alex Wilber", alex, "");
+    allow(&harness, alex, added).await;
+    let loud = [&add(typed)[..], &["--verbose"]].concat();
     let run = harness.run(&loud).await.expect(0);
     let value = run.json();
     assert_eq!(value["results"]["check"], "verified");
     assert_eq!(
         value["results"]["plan"]["body"],
-        json!({ "LoginName": PAT })
+        json!({ "LoginName": alex })
     );
     let (effects, earlier) = plan_of(&value);
-    assert!(effects.contains("Pat Guest"), "{effects}");
-    assert!(effects.contains("This is a guest"), "{effects}");
+    assert!(effects.contains("Alex Wilber"), "{effects}");
+    assert!(!effects.contains("guest"), "{effects}");
     assert!(
         earlier.contains("found by SharePoint's search for people"),
         "{earlier}"
@@ -344,6 +465,7 @@ async fn a_guest_whom_the_site_does_not_know_is_found_by_the_search() {
         earlier.contains("the site did not know the address"),
         "{earlier}"
     );
+    // `EntityType` said "User"; that `EntityData` has no type is as seen.
     assert!(!earlier.contains("not said"), "{earlier}");
     assert!(
         run.stderr()
@@ -365,7 +487,21 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
         entry(PAT, "Pat Guest", PAT_MAIL, true, &[]),
         entry(other, "Pat G.", PAT_MAIL, true, &[]),
     ];
+    // Not resolved themselves, and each names somebody.
+    let named = [
+        json!({"Key": PAT, "DisplayText": "Pat Guest", "IsResolved": false}),
+        json!({"Key": other, "DisplayText": "Pat G.", "IsResolved": false}),
+    ];
     let alias = "i:0#.f|membership|pg@contoso.example";
+    let mut word = nobody(PAT_MAIL);
+    word["EntityData"] = json!({});
+    word["MultipleMatches"][0]["EntityData"] = json!({});
+    let nobody_says = vec![
+        "nobody on the site signs in with the address pat.guest@fabrikam.example",
+        "nobody there has it as their email",
+        "search for people knows nobody by it",
+        "does not prove",
+    ];
     for (answer, says) in [
         // Several: both are named, with their login names.
         (
@@ -376,7 +512,11 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
                 "\"Pat G.\" (i:0#.f|membership|pat.guest_fabrikam.example#ext#@adatum.example)",
             ],
         ),
-        // "Resolved", and other matches beside it: that is several too.
+        (
+            entry(PAT_MAIL, "", "", false, &named),
+            vec!["knows several by that address", "\"Pat G.\" (i:0#.f|"],
+        ),
+        // "Resolved", and another match beside it: that is several too.
         (
             entry(PAT, "Pat Guest", PAT_MAIL, true, &two[1..]),
             vec![
@@ -385,26 +525,21 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
                 "\"Pat G.\" (i:0#.f|",
             ],
         ),
-        // Nobody, said in three ways. No more is claimed than is known.
-        (
-            entry(PAT_MAIL, PAT_MAIL, "", false, &[]),
-            vec![
-                "nobody on the site signs in with the address pat.guest@fabrikam.example",
-                "nobody there has it as their email",
-                "search for people knows nobody by it",
-                "does not prove",
-            ],
-        ),
+        // Nobody, as it was seen: the typed text comes back once more among
+        // the matches, and that is not a match.
+        (nobody(PAT_MAIL), nobody_says.clone()),
+        (word, nobody_says.clone()),
+        (entry(PAT_MAIL, PAT_MAIL, "", false, &[]), nobody_says),
         (
             json!({"Key": PAT_MAIL, "IsResolved": false}),
             vec!["search for people knows nobody by it"],
         ),
         // The address came back as it was: that is not a login name.
         (
-            entry(PAT_MAIL, PAT_MAIL, PAT_MAIL, true, &[]),
+            json!({"Key": PAT_MAIL, "IsResolved": true, "EntityType": "User"}),
             vec!["search for people knows nobody by it"],
         ),
-        // A group, as the search has one.
+        // A group, as the search may have one.
         (
             staff_found(PAT_MAIL),
             vec![
@@ -413,7 +548,7 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
             ],
         ),
         // The login name looks like a person's, and the search says that it
-        // is a group, in one of its two places or in the other.
+        // is something else, in one of its two places or in the other.
         (
             entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "User"),
             vec!["is not a user but: SecGroup", "\"Pat Guest\" (i:0#.f|"],
@@ -463,8 +598,83 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
     assert_eq!(posts(&harness).await, [SEARCH]);
 }
 
+/// An answer in a form that is not known is not "nobody", and no reason to
+/// send a login name that was made from the address: somebody may be named in
+/// it. A part in another form than expected is not a part that is missing.
+#[tokio::test]
+async fn an_answer_in_an_unknown_form_sends_nothing() {
+    let odd = |body: Value| json_response(200, body);
+    let found = || entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
+    let with = |name: &str, part: Value| {
+        let mut entry = found();
+        entry[name] = part;
+        in_text(&entry)
+    };
+    let mut no_flag = found();
+    no_flag.as_object_mut().unwrap().remove("IsResolved");
+    for answer in [
+        odd(json!({"value": "<html>"})),
+        odd(json!({"value": "[]"})),
+        odd(json!({"value": null})),
+        odd(json!({"value": 5})),
+        odd(json!({"people": []})),
+        in_text(&no_flag),
+        with("IsResolved", "yes".into()),
+        with("IsResolved", Value::Null),
+        with("MultipleMatches", "none".into()),
+        with("MultipleMatches", json!({})),
+        with("MultipleMatches", json!(["x"])),
+        with("MultipleMatches", json!([{"Key": 5}])),
+        with("Key", 5.into()),
+        with("EntityData", "User".into()),
+    ] {
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        site(&harness, PAT_MAIL, &[]).await;
+        let id = "00000000-0000-4000-8000-000000000032";
+        search(
+            &harness,
+            PAT_MAIL,
+            answer.insert_header("sprequestguid", id),
+        )
+        .await;
+        let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+        let message = message(&error);
+        for part in [
+            "nothing was sent",
+            "a form that this tool does not know",
+            "correlation id: 00000000-0000-4000-8000-000000000032",
+        ] {
+            assert!(message.contains(part), "{part}: {message}");
+        }
+        assert_eq!(posts(&harness).await, [SEARCH]);
+    }
+    // The same for the people of the site: a type that is not a number.
+    let mut odd_kind = pat();
+    odd_kind["PrincipalType"] = "User".into();
+    let mut signs_in = odd_kind.clone();
+    signs_in["LoginName"] = format!("i:0#.f|membership|{PAT_MAIL}").into();
+    for (by_name, by_mail) in [(vec![signs_in], vec![]), (vec![], vec![odd_kind])] {
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        harness
+            .on(TENANT, &by_login(PAT_MAIL), list(&by_name))
+            .await;
+        harness
+            .on(TENANT, &by_email(PAT_MAIL), list(&by_mail))
+            .await;
+        let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+        let message = message(&error);
+        assert!(
+            message.contains("the people of the site has a form that this tool does not know"),
+            "{message}"
+        );
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
 /// What the site says somebody is counts, and not only how the login name
-/// begins. Nothing is asked of the search, and nothing is sent.
+/// begins. Nothing is sent.
 #[tokio::test]
 async fn what_the_site_says_is_not_a_user_is_not_added_as_one() {
     let twin = person(
@@ -515,8 +725,7 @@ async fn what_the_site_says_is_not_a_user_is_not_added_as_one() {
             .on(TENANT, &by_email(PAT_MAIL), list(&by_mail))
             .await;
         if searched {
-            let same = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-            search(&harness, PAT_MAIL, in_text(&same)).await;
+            search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
         }
         let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
         let message = message(&error);
@@ -525,47 +734,37 @@ async fn what_the_site_says_is_not_a_user_is_not_added_as_one() {
     }
 }
 
-/// The names of the fields that say what somebody is are not proven. Where
-/// one is missing, the person is taken, and the plan says "not said".
+/// Where nothing says what kind of principal somebody is, the person is
+/// taken, and the plan says "not said".
 #[tokio::test]
 async fn a_kind_that_is_not_said_is_shown_as_not_said() {
     let mut bare = pat();
     bare.as_object_mut().unwrap().remove("PrincipalType");
     let mut found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    found.as_object_mut().unwrap().remove("EntityType");
-    found["EntityData"] = json!({ "Email": PAT_MAIL });
-    for (with_email, searched) in [
-        (vec![bare], entry(PAT, "Pat Guest", PAT_MAIL, true, &[])),
-        (vec![], found),
+    found["EntityType"] = "".into();
+    let dry = [&add(PAT_MAIL)[..], &["--dry-run"]].concat();
+    for (with_email, searched, unsaid) in [
+        (vec![bare], nobody(PAT_MAIL), true),
+        (vec![], found, true),
+        // As it was seen for a member: `User`, and no type in `EntityData`.
+        (vec![], entry(PAT, "Pat Guest", "", true, &[]), false),
+        (vec![pat()], nobody(PAT_MAIL), false),
     ] {
         let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
         site(&harness, PAT_MAIL, &with_email).await;
         search(&harness, PAT_MAIL, in_text(&searched)).await;
-        allow(&harness, PAT, pat()).await;
-        let dry = [&add(PAT_MAIL)[..], &["--dry-run"]].concat();
         let value = harness.run(&dry).await.expect(0).json();
         let (_, earlier) = plan_of(&value);
-        assert!(
-            earlier.contains("what kind of principal this is was not said"),
-            "{earlier}"
-        );
+        let says = earlier.contains("what kind of principal this is was not said");
+        assert_eq!(says, unsaid, "{earlier}");
         assert_eq!(posts(&harness).await, [SEARCH]);
     }
-    // A guest may be said to be a guest.
-    let harness = ready().await;
-    site(&harness, PAT_MAIL, &[]).await;
-    let guest = entry_of(PAT, "Pat Guest", PAT_MAIL, "User", "GUEST_USER");
-    search(&harness, PAT_MAIL, in_text(&guest)).await;
-    harness.on(TENANT, &members(), list(&[])).await;
-    let dry = [&add(PAT_MAIL)[..], &["--dry-run"]].concat();
-    let value = harness.run(&dry).await.expect(0).json();
-    assert!(!plan_of(&value).1.contains("not said"));
 }
 
-/// Whether SharePoint filters the people of a site by email is an
-/// assumption. If it refuses the question, the search is asked, and the plan,
-/// `--verbose` and an error say that the site could not be asked: that is not
-/// "the site does not know them". What it answers is compared again here.
+/// If the site refuses to be asked by email, the search is asked, and the
+/// plan, `--verbose` and an error say that the site could not be asked: that
+/// is not "the site does not know them". What it answers is compared again.
 #[tokio::test]
 async fn a_site_that_cannot_be_searched_by_email_leaves_it_to_the_search() {
     let loose = person(
@@ -616,7 +815,7 @@ async fn a_site_that_cannot_be_searched_by_email_leaves_it_to_the_search() {
     harness.on(TENANT, &members(), list(&[])).await;
     harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
     harness.on(TENANT, &by_email(PAT_MAIL), refusal()).await;
-    search(&harness, PAT_MAIL, in_text(&json!({"IsResolved": false}))).await;
+    search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
     let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
     let text = message(&error);
     assert!(
@@ -628,55 +827,26 @@ async fn a_site_that_cannot_be_searched_by_email_leaves_it_to_the_search() {
     let harness = ready().await;
     harness.on(TENANT, &members(), list(&[])).await;
     harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
-    let denied = sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
-    harness.on(TENANT, &by_email(PAT_MAIL), denied).await;
+    harness.on(TENANT, &by_email(PAT_MAIL), denied()).await;
     let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
     assert!(message(&error).contains("nothing was sent"));
     assert_eq!(harness.written(TENANT).await, 0);
 }
 
-/// If the search for people cannot be asked, and the site knows nobody by
-/// the address, the command does what it did before anybody was looked up:
-/// it sends the login name of whoever signs in with the address, says so,
+/// If SharePoint refuses the question to the search for people, and nothing
+/// at all was found, the command does what it did before anybody was looked
+/// up: it sends the login name of whoever signs in with the address, says so,
 /// and SharePoint answers.
 #[tokio::test]
 async fn without_the_search_the_login_name_is_made_from_the_address() {
     let derived = "i:0#.f|membership|pat.guest@fabrikam.example";
     let member = person(21, "Pat Member", derived, PAT_MAIL);
-    let denied =
+    let refused =
         |status| sharepoint_error(status, "-2147024891, System.UnauthorizedAccessException");
-    let odd = |body: Value| json_response(200, body);
-    let mut no_flag = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    no_flag["IsResolved"] = "yes".into();
-    for (answer, why) in [
-        (denied(403), "could not be asked (HTTP 403)"),
-        (denied(400), "could not be asked (HTTP 400)"),
-        // Forms that this tool does not know are not taken for "nobody".
-        (
-            odd(json!({"value": "<html>"})),
-            "a form that this tool does not know",
-        ),
-        (
-            odd(json!({"value": "[]"})),
-            "a form that this tool does not know",
-        ),
-        (
-            odd(json!({"value": null})),
-            "a form that this tool does not know",
-        ),
-        (
-            odd(json!({"people": []})),
-            "a form that this tool does not know",
-        ),
-        (in_text(&no_flag), "a form that this tool does not know"),
-        (
-            in_text(&json!({"Key": PAT})),
-            "a form that this tool does not know",
-        ),
-    ] {
+    for status in [400, 403] {
         let harness = ready().await;
         site(&harness, PAT_MAIL, &[]).await;
-        search(&harness, PAT_MAIL, answer).await;
+        search(&harness, PAT_MAIL, refused(status)).await;
         allow(&harness, derived, member.clone()).await;
         let loud = [&add(PAT_MAIL)[..], &["--verbose"]].concat();
         let run = harness.run(&loud).await.expect(0);
@@ -690,12 +860,14 @@ async fn without_the_search_the_login_name_is_made_from_the_address() {
         assert!(effects.contains(&format!("Adds {derived} to")), "{effects}");
         for part in [
             "nobody was found, and nobody was ruled out",
-            why,
+            &format!("could not be asked (HTTP {status})"),
             "the site did not know the address",
             "The login name is made from the address",
         ] {
             assert!(earlier.contains(part), "{part}: {earlier}");
         }
+        // No id of an answer is in what an approval covers.
+        assert!(!earlier.contains("00000000-0000-4000-8000-000000000032"));
         assert!(run
             .stderr()
             .contains("[verbose] nobody was found, and nobody was ruled out"));
@@ -705,10 +877,10 @@ async fn without_the_search_the_login_name_is_made_from_the_address() {
     let harness = ready().await;
     harness.on(TENANT, &members(), list(&[])).await;
     site(&harness, PAT_MAIL, &[]).await;
-    search(&harness, PAT_MAIL, denied(403)).await;
-    let nobody = sharepoint_error(404, "-2130575276, Microsoft.SharePoint.SPException");
+    search(&harness, PAT_MAIL, refused(403)).await;
+    let unknown = sharepoint_error(404, "-2130575276, Microsoft.SharePoint.SPException");
     let body = json!({ "LoginName": derived });
-    harness.on_write(TENANT, &write(), &body, nobody).await;
+    harness.on_write(TENANT, &write(), &body, unknown).await;
     let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
     assert_eq!(error["error"]["code"], "PersonNotFound");
     assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
@@ -716,8 +888,8 @@ async fn without_the_search_the_login_name_is_made_from_the_address() {
     let harness = ready().await;
     harness.on(TENANT, &members(), list(&[])).await;
     harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
-    harness.on(TENANT, &by_email(PAT_MAIL), denied(400)).await;
-    search(&harness, PAT_MAIL, denied(403)).await;
+    harness.on(TENANT, &by_email(PAT_MAIL), refused(400)).await;
+    search(&harness, PAT_MAIL, refused(403)).await;
     let dry = [&add(PAT_MAIL)[..], &["--dry-run"]].concat();
     let value = harness.run(&dry).await.expect(0).json();
     let (_, earlier) = plan_of(&value);
@@ -766,18 +938,16 @@ async fn an_approval_is_for_the_person_who_was_found() {
         assert_eq!(posts(&harness).await, [SEARCH]);
         (harness, plan)
     };
-    let same = || entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    let (_, first) = plan_for(pat(), same()).await;
+    let (_, first) = plan_for(pat(), nobody(PAT_MAIL)).await;
     assert_eq!(first["body"]["LoginName"], PAT);
     let other = "i:0#.f|membership|pat.guest_fabrikam.example#ext#@adatum.example";
-    let elsewhere = entry(other, "Pat Guest", PAT_MAIL, true, &[]);
     let mut digests = vec![first["digest"].clone()];
     for (known, searched) in [
         // Another login name, another number, another name, another way.
-        (person(13, "Pat Guest", other, PAT_MAIL), elsewhere),
-        (person(99, "Pat Guest", PAT, PAT_MAIL), same()),
-        (person(13, "Somebody", PAT, PAT_MAIL), same()),
-        (pat(), json!({"IsResolved": false})),
+        (person(13, "Pat Guest", other, PAT_MAIL), nobody(PAT_MAIL)),
+        (person(99, "Pat Guest", PAT, PAT_MAIL), nobody(PAT_MAIL)),
+        (person(13, "Somebody", PAT, PAT_MAIL), nobody(PAT_MAIL)),
+        (pat(), entry(PAT, "Pat Guest", "", true, &[])),
     ] {
         let (harness, plan) = plan_for(known, searched).await;
         digests.push(plan["digest"].clone());
@@ -794,6 +964,58 @@ async fn an_approval_is_for_the_person_who_was_found() {
     assert_eq!(digests.len(), all);
 }
 
+/// SharePoint gives every answer an id of its own. Two answers that say the
+/// same are the same for an approval: the digest of a plan is good for the
+/// next run, and the look before the write does not stop it.
+#[tokio::test]
+async fn the_id_of_an_answer_is_no_part_of_what_is_approved() {
+    let derived = "i:0#.f|membership|pat.guest@fabrikam.example";
+    let ids = [
+        "00000000-0000-4000-8000-0000000000a1",
+        "00000000-0000-4000-8000-0000000000a2",
+        "00000000-0000-4000-8000-0000000000a3",
+    ];
+    let found = entry(PAT, "Pat Guest", "", true, &[]);
+    let refusal = json!({"odata.error": {"code": "-2147024891, System.UnauthorizedAccessException",
+        "message": {"lang": "en-US", "value": "Access denied."}}});
+    for (answer, known, login, added) in [
+        (in_text(&found), vec![], PAT, pat()),
+        (in_text(&nobody(PAT_MAIL)), vec![pat()], PAT, pat()),
+        (
+            json_response(403, refusal),
+            vec![],
+            derived,
+            person(21, "Pat Member", derived, PAT_MAIL),
+        ),
+    ] {
+        let numbered = |id: &str| {
+            answer
+                .clone()
+                .insert_header("sprequestguid", id)
+                .insert_header("request-id", id)
+        };
+        // The plan, with the first id.
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        site(&harness, PAT_MAIL, &known).await;
+        search(&harness, PAT_MAIL, numbered(ids[0])).await;
+        let dry = [&add(PAT_MAIL)[..], &["--dry-run"]].concat();
+        let plan = harness.run(&dry).await.expect(0).json()["results"]["plan"].clone();
+        assert!(!plan.to_string().contains("0000000000a1"), "{plan}");
+        // Another run: the answers have the second id, and then the third.
+        let harness = ready().await;
+        site(&harness, PAT_MAIL, &known).await;
+        search_first(&harness, numbered(ids[1])).await;
+        search(&harness, PAT_MAIL, numbered(ids[2])).await;
+        allow(&harness, login, added).await;
+        let digest = plan["digest"].as_str().unwrap();
+        let approved = [&add(PAT_MAIL)[..], &["--expect-digest", digest]].concat();
+        let value = harness.run(&approved).await.expect(0).json();
+        assert_eq!(value["results"]["check"], "verified");
+        assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+    }
+}
+
 /// The address is looked up again just before the write. If it stands for
 /// somebody else by then, nothing is sent. No write is mounted.
 #[tokio::test]
@@ -807,10 +1029,7 @@ async fn the_person_is_looked_up_again_before_the_write() {
             "do not agree whose address that is",
         ),
         (list(&[]), "has changed since the plan was made"),
-        (
-            sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
-            "could not be looked up again",
-        ),
+        (denied(), "could not be looked up again"),
     ] {
         let harness = ready().await;
         harness.on(TENANT, &members(), list(&[])).await;
@@ -839,10 +1058,10 @@ async fn somebody_else_under_that_login_name_is_not_verified() {
     ] {
         let harness = ready().await;
         site(&harness, PAT_MAIL, &[pat()]).await;
-        let same = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-        search(&harness, PAT_MAIL, in_text(&same)).await;
+        search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
         harness.first(TENANT, &members(), 2, list(&[])).await;
-        let renumbered = person(99, "Pat Guest", PAT, PAT_MAIL);
+        // Without an email: with it, the look before the write would stop.
+        let renumbered = person(99, "Pat Guest", PAT, "");
         harness.on(TENANT, &members(), list(&[renumbered])).await;
         let body = json!({ "LoginName": PAT });
         harness.on_write(TENANT, &write(), &body, answer).await;
@@ -855,16 +1074,46 @@ async fn somebody_else_under_that_login_name_is_not_verified() {
     }
 }
 
-/// Somebody who is in the group already, under the login name that was found.
+/// A member of the group who has the address as their email, under another
+/// login name, stops the command before anybody is looked up, whatever would
+/// be found: put back as it was before addresses were looked up. Somebody who
+/// is in the group under the login name that was found is not added again.
 #[tokio::test]
 async fn whoever_is_in_the_group_already_is_not_added_again() {
     let harness = ready().await;
     harness.on(TENANT, &members(), list(&[pat()])).await;
+    let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+    let text = message(&error);
+    assert!(
+        text.contains(
+            "that address is the email of a member with another login name, \"Pat Guest\""
+        ),
+        "{text}"
+    );
+    let asked = harness.asked(TENANT).await;
+    assert!(!asked.iter().any(|target| target.contains("siteusers")));
+    assert_eq!(harness.written(TENANT).await, 0);
+    // In the group without an email there, and found on the site.
+    let harness = ready().await;
+    let in_group = person(13, "Pat Guest", PAT, "");
+    harness.on(TENANT, &members(), list(&[in_group])).await;
     site(&harness, PAT_MAIL, &[pat()]).await;
-    let same = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
-    search(&harness, PAT_MAIL, in_text(&same)).await;
+    search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
     let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
     assert_eq!(error["error"]["code"], "AlreadyExists");
     assert!(message(&error).contains("\"Pat Guest\" (i:0#.f|"));
     assert_eq!(posts(&harness).await, [SEARCH]);
+    // It is so when the login name is made from the address as well.
+    let harness = ready().await;
+    harness.first(TENANT, &members(), 1, list(&[])).await;
+    harness.on(TENANT, &members(), list(&[pat()])).await;
+    site(&harness, PAT_MAIL, &[]).await;
+    search(&harness, PAT_MAIL, denied()).await;
+    let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+    let text = message(&error);
+    assert!(
+        text.contains("the email of a member with another login name"),
+        "{text}"
+    );
+    assert!(!posts(&harness).await.contains(&write()));
 }

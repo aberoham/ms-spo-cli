@@ -189,10 +189,10 @@ fn site_kind(member: &Member) -> Kind {
     }
 }
 
-/// What the search for people says an entry is, in `EntityType` and in
-/// `EntityData.PrincipalType`. Assumption: a person is `User` in both, and a
-/// guest can be `GUEST_USER` in the second. Anything else that is said is
-/// taken as "not a user".
+/// What the search for people says an entry is. For a member it gave
+/// `EntityType` `User`, and no `PrincipalType` in `EntityData` (Observed, as
+/// an app). Anything else that is said in either place is taken as "not a
+/// user".
 fn search_kind(value: &Value) -> Kind {
     let said = [
         value.get("EntityType"),
@@ -205,11 +205,7 @@ fn search_kind(value: &Value) -> Kind {
         match one {
             Value::Null => {}
             Value::String(text) if text.trim().is_empty() => {}
-            Value::String(text)
-                if ["user", "guest_user"].contains(&text.trim().to_lowercase().as_str()) =>
-            {
-                any = true;
-            }
+            Value::String(text) if text.trim().eq_ignore_ascii_case("user") => any = true,
             Value::String(text) => return Err(text.trim().to_owned()),
             other => return Err(other.to_string()),
         }
@@ -217,18 +213,37 @@ fn search_kind(value: &Value) -> Kind {
     Ok(any)
 }
 
+/// Whether a login name is the one that a guest with this address gets: the
+/// address with `_` for `@`, then `#ext#@` (Observed for one guest).
+fn is_guest_form(login: &str, typed: &str) -> bool {
+    let login = login.to_lowercase();
+    let name = login.rsplit('|').next().unwrap_or_default();
+    name.starts_with(&format!("{}#ext#@", typed.to_lowercase().replace('@', "_")))
+}
+
 /// Whether what was found has the address that was typed: as its email, as
-/// the name it signs in with, or as a guest's own address, which a login name
-/// holds with `_` for `@` before `#ext#` (Observed for one guest). The search
-/// can also find somebody by a second address of theirs, and that is not
-/// taken without a person saying so.
+/// the name it signs in with, or as a guest's own address in its login name.
+/// The search can also find somebody by a second address of theirs, and that
+/// is not taken without a person saying so.
 fn has_address(found: &Member, typed: &str) -> bool {
     let typed = typed.to_lowercase();
     let login = found.login.as_deref().unwrap_or_default().to_lowercase();
     let name = login.rsplit('|').next().unwrap_or_default();
-    same_text(&found.email, &typed)
-        || name == typed
-        || name.starts_with(&format!("{}#ext#@", typed.replace('@', "_")))
+    same_text(&found.email, &typed) || name == typed || is_guest_form(&login, &typed)
+}
+
+/// Whether one of the people of a site says what it is in a form that can be
+/// read: a type that is there and is not a number is not "no type".
+fn is_readable(item: &Value) -> bool {
+    item.get("PrincipalType")
+        .is_none_or(|kind| kind.is_null() || kind.is_i64())
+}
+
+fn unreadable<T>() -> Result<T> {
+    refuse(
+        "SharePoint's answer about the people of the site has a form that this tool does not \
+         know; run the command again with --trace to record it",
+    )
 }
 
 /// The one among the people of the site with this login name, if it knows them.
@@ -243,6 +258,9 @@ async fn on_site(
         return Err(SpoError::message(format!(
             "the people of the site could not all be read: {reason}"
         )));
+    }
+    if !listing.items.iter().all(is_readable) {
+        return unreadable();
     }
     let found: Vec<Member> = listing
         .items
@@ -267,7 +285,8 @@ enum Searched {
     /// More than one: nothing says which is meant.
     Several(Vec<Member>),
     Nobody,
-    /// It could not be asked, and why. That is not "nobody".
+    /// It could not be asked, and why: SharePoint refused the question. That
+    /// is not "nobody".
     Unasked(String),
 }
 
@@ -275,42 +294,55 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
     let asked = rest::find_person(&session.transport, web, &who.typed, &mut env.stderr).await;
     let answer = match asked {
         Ok(rest::PersonSearch::Entry(answer)) => answer,
+        // Not "nobody", and no reason to go on without it: somebody may be
+        // named in there.
         Ok(rest::PersonSearch::UnknownForm { correlation }) => {
-            return Ok(Searched::Unasked(format!(
-                "its answer had a form that this tool does not know{}; --trace records it",
+            return refuse(&format!(
+                "SharePoint's search for people answered in a form that this tool does not know, \
+                 so it is not known whom the address stands for{}; run the command again with \
+                 --trace to record it. If you know their login name, give that",
                 if correlation.is_empty() {
                     String::new()
                 } else {
-                    format!(", correlation id {correlation}")
+                    format!(" (correlation id: {})", sanitize(&correlation))
                 }
-            )))
+            ))
         }
-        // The question was not taken, or this account may not ask it.
+        // The question was not taken, or this account may not ask it. Only
+        // the status is kept: an id of the answer is new every time.
         Err(SpoError::Api(refusal)) if [400, 401, 403].contains(&refusal.status) => {
             return Ok(Searched::Unasked(format!("HTTP {}", refusal.status)))
         }
         Err(error) => return Err(error),
     };
     let one = entry(&answer);
+    // A login name has a claim before its bars. An entry that is not
+    // resolved and only gives the typed text back is not a match: that is how
+    // "nobody" comes, as the one entry of `MultipleMatches` (Observed).
+    let names = |value: &Value| {
+        let key = value.get("Key").and_then(Value::as_str).unwrap_or_default();
+        key.contains('|') && !key.trim().eq_ignore_ascii_case(&who.typed)
+    };
+    let resolved = |value: &Value| value.get("IsResolved") == Some(&Value::Bool(true));
     let others: Vec<Member> = answer
         .get("MultipleMatches")
         .and_then(Value::as_array)
-        .map(|all| all.iter().map(entry).collect())
-        .unwrap_or_default();
-    let resolved = answer.get("IsResolved") == Some(&Value::Bool(true));
-    // A login name has a claim before its bars. Without one, the search gave
-    // the address back and knows nobody by it.
-    let named = one
-        .login
-        .as_deref()
-        .is_some_and(|login| login.contains('|'));
-    Ok(match (resolved && named, others.is_empty()) {
-        (true, true) => Searched::One(one, search_kind(&answer)),
-        // "Resolved" beside other matches is not one answer.
-        (true, false) => Searched::Several(std::iter::once(one).chain(others).collect()),
-        (false, false) => Searched::Several(others),
-        (false, true) => Searched::Nobody,
-    })
+        .into_iter()
+        .flatten()
+        .filter(|other| resolved(other) || names(other))
+        // The entry itself is not another match.
+        .filter(|other| other.get("Key") != answer.get("Key") || !resolved(&answer))
+        .map(entry)
+        .collect();
+    Ok(
+        match (resolved(&answer) && names(&answer), others.is_empty()) {
+            (true, true) => Searched::One(one, search_kind(&answer)),
+            // "Resolved" beside other matches is not one answer.
+            (true, false) => Searched::Several(std::iter::once(one).chain(others).collect()),
+            (false, false) => Searched::Several(others),
+            (false, true) => Searched::Nobody,
+        },
+    )
 }
 
 /// Whom an address stands for. Only reads: nobody is added to the site.
@@ -342,35 +374,57 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             ),
         });
     }
-    let by_email =
-        rest::site_users_by_email(&session.transport, web, &who.typed, &mut env.stderr).await;
-    let by_email: Option<Vec<Member>> = match by_email {
-        Ok(listing) => {
-            if let Some(reason) = listing.stopped {
-                return Err(SpoError::message(format!(
-                    "the people of the site could not all be read: {reason}"
-                )));
+    // The site compares the letters of an email exactly (Observed), so the
+    // address is asked for as typed and in small letters.
+    let small = who.typed.to_lowercase();
+    let mut spellings = vec![who.typed.as_str()];
+    if small != who.typed {
+        spellings.push(&small);
+    }
+    let mut by_email: Vec<Member> = Vec::new();
+    let mut asked_email = true;
+    for spelling in &spellings {
+        let asked =
+            rest::site_users_by_email(&session.transport, web, spelling, &mut env.stderr).await;
+        match asked {
+            Ok(listing) => {
+                if let Some(reason) = listing.stopped {
+                    return Err(SpoError::message(format!(
+                        "the people of the site could not all be read: {reason}"
+                    )));
+                }
+                if !listing.items.iter().all(is_readable) {
+                    return unreadable();
+                }
+                for member in listing.items.iter().map(Member::read) {
+                    let new = !by_email
+                        .iter()
+                        .any(|known| known.id == member.id && known.login == member.login);
+                    if new && same_text(&member.email, &who.typed) {
+                        by_email.push(member);
+                    }
+                }
             }
-            Some(listing.items.iter().map(Member::read).collect())
+            // If SharePoint does not take the question, it says so with a
+            // 400. Whether the site knows the address is then not known.
+            Err(SpoError::Api(refusal)) if refusal.status == 400 => {
+                session.transport.note(
+                    &mut env.stderr,
+                    &format!("{EMAIL_UNASKED} (HTTP 400); asking SharePoint's search for people"),
+                );
+                asked_email = false;
+                break;
+            }
+            Err(error) => return Err(error),
         }
-        // Assumption: SharePoint can filter the people of a site by email.
-        // If it cannot, it says so with a 400. Whether the site knows the
-        // address is then not known.
-        Err(SpoError::Api(refusal)) if refusal.status == 400 => {
-            session.transport.note(
-                &mut env.stderr,
-                &format!("{EMAIL_UNASKED} (HTTP 400); asking SharePoint's search for people"),
-            );
-            None
-        }
-        Err(error) => return Err(error),
-    };
-    let asked_email = by_email.is_some();
-    let by_email: Vec<Member> = by_email
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|member: &Member| same_text(&member.email, &who.typed))
-        .collect();
+    }
+    if asked_email && spellings.len() > 1 {
+        session.transport.note(
+            &mut env.stderr,
+            "the site was asked for the email as typed and in small letters, because it compares \
+             the letters exactly",
+        );
+    }
     let on_the_site = match by_email.as_slice() {
         [] => None,
         [one] => Some(one),
@@ -428,13 +482,30 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                     listed(&several)
                 ))
             }
-            Searched::Nobody => "SharePoint's search for people knew nobody by that address",
+            // The search did not find a guest by their own address
+            // (Observed). The login name of a guest holds that address, and
+            // that is what says whose it is. Without it, only an email that
+            // the site keeps says so, and that is not enough.
+            Searched::Nobody
+                if is_guest_form(known.login.as_deref().unwrap_or_default(), &who.typed) =>
+            {
+                "SharePoint's search for people knew nobody by that address, and the login name \
+                 holds the address as a guest's does"
+            }
+            Searched::Nobody => {
+                return refuse(&format!(
+                    "on the site that address is the email of {}, and nothing else says that it \
+                     is theirs: SharePoint's search for people knows nobody by it, and their \
+                     login name does not hold it. Give that login name if that is who you mean",
+                    listed(std::slice::from_ref(known))
+                ))
+            }
             Searched::Unasked(why) => {
                 return refuse(&format!(
                     "on the site that address is the email of {}, and SharePoint's search for \
-                     people could not be asked whether somebody else signs in with it ({}). Give \
-                     the login name of the one that you mean. For somebody who signs in with \
-                     the address, that is {}",
+                     people could not be asked whether it is theirs ({}). Give the login name of \
+                     the one that you mean. For somebody who signs in with the address, that is \
+                     {}",
                     listed(std::slice::from_ref(known)),
                     sanitize(&why),
                     sanitize(&who.login)
@@ -816,8 +887,10 @@ impl Ready {
         // For an addition: whom it is for, as an approval has them.
         let mut found = None;
         let wanted = if self.add {
-            // Whoever signs in with what was typed needs no looking up.
-            if let Some(member) = before.iter().find(|member| self.who.is(member)) {
+            // Whoever signs in with what was typed needs no looking up. A
+            // member who has the address only as their email, under another
+            // login name, stops the command here, whatever is found later.
+            if let Some(member) = pick(&before, &self.who)? {
                 return already(member);
             }
             let person = newcomer(env, session, &place, &self.who)
@@ -975,10 +1048,9 @@ impl Ready {
                     );
                 }
             }
-            let there = if self.add {
-                members.iter().find(|member| is_same(member, &wanted))
-            } else {
-                pick(&members, &self.who)?
+            let there = match pick(&members, &self.who)? {
+                None if self.add => members.iter().find(|member| is_same(member, &wanted)),
+                there => there,
             };
             let same = there.map(|member| (member.id, member.login.clone()))
                 == (!self.add).then(|| (wanted.id, wanted.login.clone()));

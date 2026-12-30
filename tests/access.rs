@@ -330,7 +330,7 @@ async fn only_what_is_plain_is_given_or_taken_away() {
     // SharePoint's search for people knows them, and the site does not.
     let by_email = site_people("Email", "sam@contoso.example");
     harness.on(TENANT, &by_email, all(&[])).await;
-    let found = person_found(SAM, "Sam Rivera", "sam@contoso.example");
+    let found = person_found(SAM, "Sam Rivera", "");
     search(&harness, "sam@contoso.example", found).await;
     let error = harness.run(&args("grant", TO_SAM)).await.expect(1).json();
     let message = error["error"]["message"].as_str().unwrap();
@@ -1100,11 +1100,35 @@ fn site_people(field: &str, value: &str) -> String {
     )
 }
 
-/// What SharePoint's search for people answers for one person: JSON in a text.
+/// What SharePoint's search for people answered for a member (Observed, as
+/// an app): JSON in a text, `EntityType` `User`, no type in `EntityData`, and
+/// no email for somebody without a licence.
 fn person_found(login: &str, name: &str, email: &str) -> ResponseTemplate {
+    let email = if email.is_empty() {
+        Value::Null
+    } else {
+        email.into()
+    };
     let entry = json!({"Key": login, "DisplayText": name, "IsResolved": true,
-        "EntityType": "User", "EntityData": {"Email": email}, "MultipleMatches": []});
+        "Description": login.rsplit('|').next().unwrap(), "EntityType": "User",
+        "EntityData": {"IsAltSecIdPresent": false, "Title": null, "Email": email,
+                       "ObjectId": "00000000-0000-4000-8000-000000000021",
+                       "UserIdentityType": 0, "IsExternal": false},
+        "MultipleMatches": [], "ProviderName": "Tenant", "ProviderDisplayName": "Tenant"});
     json_response(200, json!({"value": entry.to_string()}))
+}
+
+/// What it answered for an address that it knew nobody by (Observed, as an
+/// app): the typed text comes back, once more among the matches.
+fn nobody_found(text: &str) -> Value {
+    let mut entry = json!({"Key": text, "DisplayText": "", "IsResolved": false,
+        "Description": "We couldn't find an exact match.", "EntityType": "",
+        "EntityData": {"AccountName": text, "Email": text, "IsBlocked": true,
+                       "PrincipalType": "UNVALIDATED_EMAIL_ADDRESS",
+                       "BlockingSharingPolicy": 200},
+        "MultipleMatches": [], "ProviderName": "", "ProviderDisplayName": ""});
+    entry["MultipleMatches"] = json!([entry.clone()]);
+    entry
 }
 
 const SEARCH: &str = "/sites/finance/_api/SP.UI.ApplicationPages\
@@ -1159,7 +1183,14 @@ async fn a_guest_whom_the_site_knows_is_given_a_role_by_their_own_address() {
         let by_email = site_people("Email", PAT_MAIL);
         let known = if by_mail { vec![pat()] } else { vec![] };
         harness.on(TENANT, &by_email, all(&known)).await;
-        search(&harness, PAT_MAIL, person_found(PAT, "Pat Guest", PAT_MAIL)).await;
+        // The search does not know a guest by their own address, as it was
+        // seen; that it could know another guest is not ruled out.
+        let answer = if by_mail {
+            json_response(200, json!({"value": nobody_found(PAT_MAIL).to_string()}))
+        } else {
+            person_found(PAT, "Pat Guest", "")
+        };
+        search(&harness, PAT_MAIL, answer).await;
         let by_found = site_people("LoginName", PAT);
         harness.on(TENANT, &by_found, all(&[pat()])).await;
         states(&harness, &file(), (true, &before), (true, &after)).await;
@@ -1176,7 +1207,8 @@ async fn a_guest_whom_the_site_knows_is_given_a_role_by_their_own_address() {
         assert!(effects.contains("This is a guest"), "{effects}");
         let earlier = plan["preflight"].to_string();
         let way = if by_mail {
-            "by their email address; SharePoint's search for people gave the same login name"
+            "by their email address; SharePoint's search for people knew nobody by that address, \
+             and the login name holds the address as a guest's does"
         } else {
             "found by SharePoint's search for people, which knew one by that address; the site \
              did not know the address"
@@ -1225,22 +1257,20 @@ async fn a_role_is_not_given_to_somebody_who_was_not_plainly_found() {
         ),
         (
             PAT_MAIL,
-            Some(text(json!({"IsResolved": false}))),
+            Some(text(nobody_found(PAT_MAIL))),
             vec!["search for people knows nobody by it"],
             vec![SEARCH],
         ),
-        // The search cannot be asked. As before anybody was looked up, the
-        // site has to know whoever signs in with the address, and it does not.
+        // An answer in a form that is not known is not "nobody".
         (
             PAT_MAIL,
             Some(json_response(200, json!({"value": 5}))),
-            vec![
-                "the site does not know i:0#.f|membership|pat.guest@fabrikam.example yet",
-                "a form that this tool does not know",
-                "nobody was found, and nobody was ruled out",
-            ],
+            vec!["a form that this tool does not know"],
             vec![SEARCH],
         ),
+        // SharePoint refuses the question. As before anybody was looked up,
+        // the site has to know whoever signs in with the address, and it
+        // does not.
         (
             PAT_MAIL,
             Some(sharepoint_error(

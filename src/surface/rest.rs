@@ -551,8 +551,31 @@ pub async fn find_person(
         entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
         _ => None,
     });
+    // A part that is there in another form than expected is not a part that
+    // is missing: the whole answer is then not understood.
+    let absent_or = |entry: &Value, name: &str, fits: fn(&Value) -> bool| {
+        entry
+            .get(name)
+            .is_none_or(|part| part.is_null() || fits(part))
+    };
+    let readable = |entry: &Value| {
+        entry.get("IsResolved").is_some_and(Value::is_boolean)
+            && absent_or(entry, "Key", Value::is_string)
+            && absent_or(entry, "EntityData", Value::is_object)
+            && absent_or(entry, "MultipleMatches", Value::is_array)
+    };
     Ok(match inner {
-        Some(entry) if entry.get("IsResolved").is_some_and(Value::is_boolean) => {
+        Some(entry)
+            if readable(&entry)
+                && entry
+                    .get("MultipleMatches")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .all(|other| {
+                        other.is_object() && absent_or(other, "Key", Value::is_string)
+                    }) =>
+        {
             PersonSearch::Entry(entry)
         }
         _ => PersonSearch::UnknownForm { correlation },

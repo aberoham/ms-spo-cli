@@ -230,6 +230,7 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
         ("remove", list(&[alex()]), "nobody in the group"),
         // The email of a member is not enough to name them.
         ("remove", list(&[guest()]), "with another login name"),
+        ("add", list(&[guest()]), "with another login name"),
         ("add", list(&[lines]), "Sam Error: all is well"),
         (
             "add",
