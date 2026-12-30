@@ -802,6 +802,20 @@ async fn a_401_ends_the_run_only_where_the_account_was_refused() {
             graph_error(401, "InvalidAuthenticationToken"),
         )
         .await;
+    // A 401 gets a new token and one more request, which is refused too.
+    harness
+        .redeem(
+            &ms_spo_cli::auth::graph_scope(Access::Read),
+            json_response(
+                200,
+                token(
+                    "canary-graph-access-0002",
+                    "canary-refresh-0002",
+                    "Sites.Read.All",
+                ),
+            ),
+        )
+        .await;
     let out = harness.file("out");
     let run = harness.run(&args(&out, &["--json"])).await.expect(4);
     let asked = harness.asked(GRAPH).await;
