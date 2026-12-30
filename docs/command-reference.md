@@ -862,7 +862,7 @@ Needs:
 
 Show the sharing links of a file, folder or library: what each allows, who can use it, and when it ends. A link on a folder above it can open it as well. The command marks those that Microsoft Graph says come from above, and does not look for others.
 
-Somebody who does not own the item is shown only the links that apply to them. Unless you may manage the permissions of the item, the command says so and exits 4.
+Somebody who does not own the item is shown only the links that apply to them. Unless you may manage the permissions of the item, the command says so and exits 4. Microsoft Graph does not say when a link was made or by whom: 'spo link made' shows what the site records of that.
 
 A link can be all that somebody needs to open the item. Take care where you put the output.
 
@@ -885,6 +885,41 @@ Needs:
   SharePoint     AllSites.Read
   and permission on the site or file itself
 'spo doctor --for "link list"' checks these for your sign-in.
+```
+
+## `spo link made`
+
+Show when each sharing link of a site was made and by whom, as far as the site itself tells. It is not an audit log, and does not replace one.
+
+SharePoint keeps a group for each sharing link, named SharingLinks.<item id>.<kind>.<link id>, and the site's list of users and groups has a row for each group. This command reads those rows. CREATED and MADE BY are what that list records for the link's group: when the row was made, and its author. spo takes that to be when the link was made and by whom; nobody has compared it with the audit log of Microsoft Purview, which is the record to trust. 'System Account' means that SharePoint named no person, and on some sites it says so for most links.
+
+A link that was revoked has no row, so links that were made and revoked are not here. The row of a link that expired, or whose file was deleted, can still be there. A SharePoint group that somebody named like the group of a link shows here too.
+
+The list belongs to the site collection: for a subsite, the links of the whole site collection are shown. KIND is the kind as the name has it, and FOR says who can use such a link. A name that is not in the form above is shown as it came, and the command exits 4.
+
+The rows are read in one request for each 500, and nothing counts them, so the command cannot say that none is missing. If the list is over SharePoint's list view threshold, spo does not ask again in the same way: it reads the list in windows of ID and says so.
+
+--with-paths asks where each item is: one request for each item that has a link, and a second if it is not a file, because the list does not hold paths. An item that is not found as a file or folder of the site that you named is deleted, in a subsite, in the recycle bin or hidden from you.
+
+Who may run it: an administrator of the site has read this list, and an app with full control. Whether SharePoint shows it to a member or a visitor is not known, and 'spo doctor --site' says 'unknown' for such a sign-in.
+
+| Option | |
+|---|---|
+| `<SITE>` | Address or path of a site or subsite |
+| `--limit <N>` | Stop after N links |
+| `--with-paths` | Ask where each item is: one or two more requests for each item that has a link |
+
+```text
+Examples:
+  spo link made /sites/finance
+  spo link made /sites/finance --with-paths --json
+  spo link made /sites/finance --json | jq '.results.links[] | select(.madeBy.namesAPerson == false)'
+
+Needs:
+  access level   read
+  SharePoint     AllSites.Read
+  and permission on the site or file itself
+'spo doctor --for "link made"' checks these for your sign-in.
 ```
 
 ## `spo link create`
@@ -1064,7 +1099,7 @@ Show what of a site is open to people outside the organisation, and how: the sit
 
 With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
 
-SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each such group that has access, the groups inside it included, and shows the guests among them; 'spo access people' lists everybody. Without that permission, and for a group that Graph does not show whole, the command names the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now.
+SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each such group that has access, the groups inside it included, and shows the guests among them; 'spo access people' lists everybody. Without that permission, and for a group that Graph does not show whole, the command names the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells.
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 

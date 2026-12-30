@@ -12161,7 +12161,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 78,
+   "count": 79,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -12401,6 +12401,12 @@
      },
      {
       "check": "link list",
+      "evidence": "this site is closed to the account; single files in it may be shared",
+      "section": "Commands",
+      "status": "unknown"
+     },
+     {
+      "check": "link made",
       "evidence": "this site is closed to the account; single files in it may be shared",
       "section": "Commands",
       "status": "unknown"
@@ -13883,7 +13889,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 85,
+   "count": 86,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -14165,6 +14171,12 @@
      },
      {
       "check": "link list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "link made",
       "evidence": "on this site",
       "section": "Commands",
       "status": "have"

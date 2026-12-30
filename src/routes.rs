@@ -265,6 +265,11 @@ pub enum ReadRoute {
         web: Place,
         id: Uuid,
     },
+    /// Where the folder with this id is (Community: two clients ask so).
+    FolderPath {
+        web: Place,
+        id: Uuid,
+    },
     /// The caller's own permissions on something in a web.
     MyPermissions {
         web: Place,
@@ -296,6 +301,12 @@ pub enum ReadRoute {
         list: ListRef,
         id: u32,
     },
+    /// The rows of the hidden list in which a site collection keeps its
+    /// users and groups, the group of each sharing link among them. The
+    /// list is named by the web and not by its title, which is in the
+    /// language of the site (Docs: `SiteUserInfoList` of a web is "the
+    /// UserInfo list of the site collection that contains the Web site").
+    SiteUserInfoRows(Place),
     /// The recycle bin of a whole site collection, with both stages.
     SiteRecycleBin(Place),
     /// The recycle bin of one web.
@@ -369,12 +380,14 @@ impl ReadRoute {
             | Self::SiteCollection(place)
             | Self::CurrentUser(place)
             | Self::Lists(place)
+            | Self::SiteUserInfoRows(place)
             | Self::SiteRecycleBin(place)
             | Self::WebRecycleBin(place)
             | Self::SiteUsers(place)
             | Self::Roles(place)
             | Self::Groups(place) => place.resource,
             Self::DocumentPath { web, .. }
+            | Self::FolderPath { web, .. }
             | Self::MyPermissions { web, .. }
             | Self::SecurityOf { web, .. }
             | Self::List { web, .. }
@@ -475,6 +488,7 @@ impl ReadRoute {
             Self::Columns { web, list } => api(web, &format!("web/{}/fields", list.segment())),
             Self::Rows { web, list } => api(web, &format!("web/{}/items", list.segment())),
             Self::Row { web, list, id } => api(web, &format!("web/{}/items({id})", list.segment())),
+            Self::SiteUserInfoRows(place) => api(place, "web/siteuserinfolist/items"),
             Self::SiteRecycleBin(place) => api(place, "site/RecycleBin"),
             Self::WebRecycleBin(place) => api(place, "web/RecycleBin"),
             Self::RecycleBinEntry { web, whole, id } => api(web, &bin_entry(*whole, *id)),
@@ -489,6 +503,7 @@ impl ReadRoute {
                 &format!("web/sitegroups({group})/users/getbyid({member})"),
             ),
             Self::DocumentPath { web, id } => api(web, &format!("web/GetFileById('{id}')")),
+            Self::FolderPath { web, id } => api(web, &format!("web/GetFolderById('{id}')")),
             Self::MyPermissions { web, on, path } => api(
                 web,
                 &format!("{}/EffectiveBasePermissions", on.object(path)),

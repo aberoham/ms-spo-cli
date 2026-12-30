@@ -192,6 +192,11 @@ fn the_routes_are_exactly_these() {
             web: web(),
             id: "00000000-0000-4000-8000-000000000051".parse().unwrap(),
         },
+        ReadRoute::FolderPath {
+            web: web(),
+            id: "00000000-0000-4000-8000-000000000052".parse().unwrap(),
+        },
+        ReadRoute::SiteUserInfoRows(web()),
         mine(Securable::Web),
         mine(Securable::File),
         mine(Securable::Folder),
@@ -286,6 +291,8 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteCollection(_)
             | ReadRoute::CurrentUser(_)
             | ReadRoute::DocumentPath { .. }
+            | ReadRoute::FolderPath { .. }
+            | ReadRoute::SiteUserInfoRows(_)
             | ReadRoute::MyPermissions { .. }
             | ReadRoute::SecurityOf { .. }
             | ReadRoute::Lists(_)
@@ -344,6 +351,8 @@ fn the_routes_are_exactly_these() {
             "contoso /sites/a/_api/site",
             "contoso /_api/web/currentuser",
             "contoso /sites/a/_api/web/GetFileById('00000000-0000-4000-8000-000000000051')",
+            "contoso /sites/a/_api/web/GetFolderById('00000000-0000-4000-8000-000000000052')",
+            "contoso /sites/a/_api/web/siteuserinfolist/items",
             "contoso /sites/a/_api/web/EffectiveBasePermissions",
             "contoso /sites/a/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fa%2Fb')\
              /ListItemAllFields/EffectiveBasePermissions",

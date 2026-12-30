@@ -183,7 +183,7 @@ pub struct Rows {
 }
 
 /// What a read in windows of ID claims when every window answered.
-const WINDOWS_WHOLE: &str = "\
+pub(super) const WINDOWS_WHOLE: &str = "\
 read in windows of ID, because the list is over the list view threshold and SharePoint refused \
 the filter whole. Every window from ID 1 to the newest row answered to its end. Rows added \
 during the read are not in it, and nothing counts the rows that match a filter";

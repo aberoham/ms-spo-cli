@@ -57,6 +57,8 @@ labels are those of [the specification](SPEC.md).
 | Recycle bin of a site collection, of a web | REST `GET {web}/_api/site/RecycleBin`, `{web}/_api/web/RecycleBin` | Observed for both. The site collection's: refused to a sign-in that is not an administrator, and sent whole to an app with full control and to an administrator (Observed). The properties are in Microsoft's CSOM reference (Docs) |
 | Administrators of a site | REST `GET …/web/siteusers?$filter=IsSiteAdmin eq true` | Observed, for an app too |
 | SharePoint groups, one group, its members | REST `GET …/web/sitegroups`, `…/sitegroups(<id>)`, `…/sitegroups/getbyname('…')`, `…/sitegroups(<id>)/users` | Observed |
+| The rows that a site's list of users and groups has for the groups of sharing links | REST `GET …/web/siteuserinfolist/items` with `$select=Id,Title,Created,Author/Title,Author/Name,Author/EMail`, `$expand=Author` and `$filter=startswith(Title,'SharingLinks.')` | Docs: `SiteUserInfoList` of a web is "the UserInfo list of the site collection that contains the Web site", an `SP.List`, at `…/_api/Web/SiteUserInfoList` (Webs REST API reference). Community: the Python client has it as a list of the web. Observed, as an app with full control on a tenant made for tests, 30 December 2026: 200 at the first request, with all of these fields. Observed before that, by a site administrator on two sites, with `item list` and the list's title: the rows, the filter and `Author/Title` |
+| Where the file or the folder with an id is | REST `GET …/web/GetFileById('<id>')` and `…/web/GetFolderById('<id>')`, each with `$select=ServerRelativeUrl` | The first: as for a document id, above. The second: Community (cli-microsoft365 asks so). That the id in the name of a link's group is this id is an Assumption |
 | Add somebody to a group | REST `POST …/sitegroups(<id>)/users` with `LoginName` | Community. Observed: 201 |
 | Remove somebody from a group | REST `POST …/sitegroups(<id>)/users/removebyid(<id>)` | Community. Observed: 200 |
 | One member of a group, to see whether they are gone | REST `GET …/sitegroups(<id>)/users/getbyid(<user id>)` | Observed, as an app, 30 December 2026, and for a member that the group no longer has also as a tenant administrator who is a person, the same day: a member that the group does not have, and a number that the site has for nobody, get 404 with `-1, Microsoft.SharePoint.Client.ResourceNotFoundException`. A group that is not there gets another code, `-2146232832` (Observed, below), so the two are told apart. Docs: the address, in the reference for users, groups and roles of SharePoint 2013, which names SharePoint Online. Not seen as a person (Assumption: the same) |
@@ -493,6 +495,57 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 
+### When a sharing link was made, and by whom
+
+`link made` reads what the list of users and groups of a site collection records for the group of each sharing link.
+
+- The hidden list "User Information List" of a site has a row for each link's group, titled like the group,
+  `SharingLinks.<id of the item>.<kind>.<id of the link>`, with `Created` and `Author`. A filter
+  `startswith(Title,'SharingLinks.')` and the field `Author/Title` read them (Observed on two sites, by an
+  administrator of the site, with `spo item list` and the title of the list).
+- That `Created` is when the link was made and `Author` who made it is Derived: nobody has compared them with
+  an audit log. `spo` says so in the note of every answer and in the help, and never calls the result a record
+  of who did what.
+- On one site `Author` named people in nearly all rows, on the other mostly "System Account" (Observed).
+  Why is not known. `spo` shows the name as it came and says that it names no person.
+- After a link was revoked, no row for it was found (Observed, for the links looked at). So the list says
+  nothing of links that were made and revoked.
+- The title of that list is in the language of the site, so `spo` asks `web/siteuserinfolist` instead
+  (Docs), which a subsite answers with the list of its site collection (Docs).
+- `spo link made` itself has read the list at `web/siteuserinfolist/items`, with the whole `$select`,
+  `$expand=Author` and the filter: 200 at the first request, `outcome.complete` `null` and exit code 0 (Observed,
+  as an app with full control on a tenant made for tests, 30 December 2026). `Author/Name` and `Author/EMail`
+  came, so `makerFields` was `name, login name and address`. For links that a person had made, the maker was
+  that person, and `namesAPerson` was `true`. The kinds seen there were `OrganizationEdit` and `Flexible`.
+- `Author/Name` is the login name of the maker and `Author/EMail` their address (Observed for an app, as
+  above; an Assumption still for a person's sign-in). If SharePoint refuses them with 400 and no code that
+  tells, `spo` asks once more with `Author/Title` alone, which is another request and was seen to work with
+  `item list`. `makerFields` in `--json` says which was answered.
+- Not tried yet: a member and a visitor of a site, a subsite, a list over the threshold, and a link to a
+  later page.
+- Community: the system's account has the login name `SHAREPOINT\system`, and an app's begins with
+  `i:0i.t|`. With a login name, `madeBy.namesAPerson` is `false` for these two, `true` for a login name with
+  `|membership|` in it, and `null` otherwise. Without one it is `false` only for the name "System Account"
+  (Observed in English; the name in other languages was not looked at), and `null` otherwise.
+- Assumption: a link to a later page names the list as the request did, `…/web/siteuserinfolist/items?…`, as
+  it does for a list asked by its id (Observed there). If it names the list in another way, `http.rs` does
+  not follow it, and the result has a reason and exit code 4.
+- Whether the filter on `Title` gets the list-view threshold error on a site with more than 5,000 users and
+  groups is not known. If it does, the list is read in windows of ID like any other, and the request that
+  was refused is not sent again. Nobody can give this list an index, so none is advised.
+- Assumption, for `--with-paths`: the id of the item in the name is the id that `GetFileById` and
+  `GetFolderById` take, and both answer 404 for an id that the web does not have. Whether they find an item
+  in a subsite, when asked at the site above it, is not known. `pathState` says what came: `found`, `not
+  found or hidden`, or `not read` with a reason.
+- Who may read the list: an administrator of the site did, and an app with full control (both Observed).
+  `doctor --site` says `have` for `link made` only when the sign-in has full control of the site, and
+  `unknown` for one that can merely read it. Whether a member or a visitor may is
+  not known; SharePoint has a right named "Browse User Information" (Docs), which the usual
+  levels hold; that it is what decides here was not checked. A 403 says what is known.
+- A row whose title begins with `SharingLinks.` and is not in the form above is shown with its title, and
+  counted in a reason. A SharePoint group that somebody named in the exact form cannot be told from the
+  group of a link here.
+
 ### Finding a person by an address
 
 `group member add` and `access grant` take an address and look up whose it is, with reads only. What is Observed below
@@ -797,6 +850,7 @@ sources before you plan a live test.
 | Permissions, changed: roles, and breaking or restoring inheritance | `AllSites.FullControl` | Derived; cli-microsoft365 (Community). The Python client says manage |
 | Who is in a group of the directory, through Graph | `GroupMember.ReadBasic.All`, and `User.Read.All` for who is a guest and whose account is enabled. The owners: `GroupMember.Read.All` | Docs. Observed for an app with the application permissions `GroupMember.Read.All` and `User.Read.All`, members only. Observed for a person with the delegated `GroupMember.ReadBasic.All` and `User.Read.All`: the members and the owners of a Microsoft 365 group were read, the owners without `GroupMember.Read.All`; the group's own name and `visibility` came as `null` (one tenant, one sign-in). [Above](#who-is-in-a-group-of-the-directory) |
 | The `-admin` host | `AllSites.FullControl` | Docs, for its interfaces in general. For the role, cli-microsoft365 names SharePoint Administrator (Community). Microsoft gives Global Reader the "Read APIs" (Docs), without naming this host. For reading, see Q1 |
+| The rows of the site's list of users and groups, for `link made` | `AllSites.Read` is an Assumption | Read by a site administrator with `item list`, which asks for no more, and by an app with full control (both Observed). The level of the administrator's sign-in was not noted, and whether a member of the site may read the list is not known |
 | Recycle bin | `AllSites.Read` to list, `AllSites.Write` to restore. To empty it: `AllSites.Write` is an Assumption | The Python client (Community). `spo` also looks through Graph at the place that the item had |
 | A site by its path, through Graph, as for `--library` | `Sites.Read.All` | Docs: no permission for files is listed. The Python client says the same (Community) |
 | The libraries of a site whose id is known, and what is in them, through Graph | `Files.Read.All` | Docs |
@@ -850,6 +904,9 @@ sources before you plan a live test.
 | Graph shows somebody who does not own an item only the permissions that apply to them (Docs), and does not say so. That `ManagePermissions` is what it means by owning is an Assumption | Reads the caller's own mask, and without that permission exits 4 | `outcome.reasons` in `spo link list --json` |
 | The `-admin` host needs a role besides `AllSites.FullControl` (Derived: without one, 403 for a site and its administrators) | Reports what it said | `spo doctor --json` |
 | A sign-in that SharePoint does not treat as an administrator of the site is refused the whole recycle bin (Observed), and may be sent a part of the web's | On a refusal it reads the bin of the web, except for `--stage 2`, which the web does not have. Without `IsSiteAdmin` it exits 4 | `outcome.reasons` in `--json` |
+| The login name and address of who made a sharing link's group (`Author/Name`, `Author/EMail`) may not be given by the site's list of users and groups | `link made` asks for them with the name. On 400 without a code that tells, it asks once more for the name alone | `makerFields` in `--json`: `name, login name and address` or `name only`. `--verbose` says that the second request was sent |
+| Whether the list of users and groups is over the list-view threshold for a filter on `Title` | `link made` reads it like `item list` reads any list: the refused request is not sent again, and the rows are read in windows of ID | `readInWindows` in `--json`, the note, and a line on stderr |
+| Where the item of a link is: a file, a folder, or neither in this web | `link made --with-paths` asks for a file with the id, and on 404 for a folder. 404 from both is `not found or hidden`; anything else is `not read`, with a reason and exit code 4 | `pathState` and `type` of each link in `--json` |
 
 ## Recording a live session
 

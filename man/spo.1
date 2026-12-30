@@ -275,6 +275,7 @@ Which command answers which question:
 .It With Limited Access as well Ta Cm access show Fl Fl include\-limited
 .It The people inside groups of the directory Ta Cm access people
 .It People from outside the organisation Ta Cm access outside
+.It Who made the sharing links, and when Ta Cm link made
 .It My own rights Ta Cm access mine
 .It Who is in one SharePoint group Ta Cm group members
 .It The administrators of the site Ta Cm site admins
@@ -389,6 +390,27 @@ List the sharing links on
 .Ar target
 through Microsoft Graph: what each allows, who can use it, when it ends, and whether Microsoft Graph says that it comes from a folder above.
 Microsoft Graph shows an account that does not own the item only the links that apply to it, so the command exits 4 unless the account may manage its permissions.
+.It Cm link made Ar site Oo Fl Fl limit Ar n Oc Oo Fl Fl with\-paths Oc
+Show when each sharing link of
+.Ar site
+was made and by whom, as far as the site tells.
+It is not an audit log.
+SharePoint keeps a group for each sharing link, and the list of users and groups of the site collection has a row for each group; the date and the maker are when that row was made and its author, which
+.Nm
+takes to be those of the link.
+Nobody has compared them with the audit log of Microsoft Purview.
+A revoked link has no row, and
+.Li System Account
+means that SharePoint named no person.
+A name that is not in the form of a link's group is shown as it came, and the command exits 4.
+Nothing counts the rows, so the result is never called complete; over the list view threshold the list is read in windows of ID.
+.Fl Fl with\-paths
+asks where each item is, with one or two more requests for each item that has a link.
+An administrator of the site has read this list, and an app with full control; whether a member may is not known, and
+.Cm doctor
+says
+.Li unknown
+for such a sign-in.
 .El
 .Ss Tenant administration
 Commands under

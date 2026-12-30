@@ -145,6 +145,32 @@ pub async fn document(transport: &Transport, web: &Place, id: Uuid, log: Log<'_>
     })
 }
 
+/// Where the folder with this id is, in the same web.
+pub async fn folder_by_id(
+    transport: &Transport,
+    web: &Place,
+    id: Uuid,
+    log: Log<'_>,
+) -> Result<Place> {
+    let answer = transport
+        .get(
+            &ReadRoute::FolderPath {
+                web: web.clone(),
+                id,
+            },
+            &[("$select", "ServerRelativeUrl")],
+            log,
+        )
+        .await?;
+    let path = text(&answer, &["ServerRelativeUrl"])
+        .and_then(|path| ServerRelativePath::from_decoded(&path).ok())
+        .ok_or_else(|| unreadable("where the folder is"))?;
+    Ok(Place {
+        resource: web.resource,
+        path,
+    })
+}
+
 /// The caller's own permissions on one thing.
 pub async fn my_permissions(
     transport: &Transport,
@@ -813,6 +839,20 @@ pub async fn rows(
     wanted: &RowQuery<'_>,
     log: Log<'_>,
 ) -> Result<Listing> {
+    let route = ReadRoute::Rows {
+        web: web.clone(),
+        list,
+    };
+    rows_at(transport, &route, wanted, log).await
+}
+
+/// The same for the rows at `route`.
+async fn rows_at(
+    transport: &Transport,
+    route: &ReadRoute,
+    wanted: &RowQuery<'_>,
+    log: Log<'_>,
+) -> Result<Listing> {
     let options = row_options(wanted.fields, wanted.library);
     let mut query: Vec<(&str, &str)> = options
         .iter()
@@ -821,10 +861,6 @@ pub async fn rows(
     if let Some(filter) = wanted.filter {
         query.push(("$filter", filter.as_str()));
     }
-    let route = ReadRoute::Rows {
-        web: web.clone(),
-        list,
-    };
     let mut tops = PAGES
         .map(|page| wanted.limit.map_or(page, |limit| limit.min(page)))
         .to_vec();
@@ -837,7 +873,7 @@ pub async fn rows(
         let mut query = query.clone();
         query.insert(0, ("$top", &top));
         match transport
-            .pages(&route, &query, wanted.limit, most, None, &mut *log)
+            .pages(route, &query, wanted.limit, most, None, &mut *log)
             .await
         {
             Err(error @ SpoError::TooLarge(..)) => {
@@ -946,8 +982,34 @@ pub async fn read_rows(
 ) -> Result<RowsRead> {
     let route = ReadRoute::Rows {
         web: web.clone(),
-        list: list.clone(),
+        list,
     };
+    read_rows_at(transport, &route, wanted, sink, log).await
+}
+
+/// The rows that the site's list of users and groups holds for sharing
+/// links, read like the rows of any list: in pages, and in windows of ID
+/// when the list view threshold refuses the filter. `wanted` names the
+/// filter. The list has no address of its own here, so nothing else of it
+/// can be asked for.
+pub async fn user_info_rows(
+    transport: &Transport,
+    web: &Place,
+    wanted: &RowQuery<'_>,
+    log: Log<'_>,
+) -> Result<RowsRead> {
+    let route = ReadRoute::SiteUserInfoRows(web.clone());
+    read_rows_at(transport, &route, wanted, None, log).await
+}
+
+/// `read_rows` for the rows at `route`.
+async fn read_rows_at(
+    transport: &Transport,
+    route: &ReadRoute,
+    wanted: &RowQuery<'_>,
+    sink: Option<PageSink<'_>>,
+    log: Log<'_>,
+) -> Result<RowsRead> {
     let options = row_options(wanted.fields, wanted.library);
     let mut held = Vec::new();
     let streamed = sink.is_some();
@@ -958,7 +1020,7 @@ pub async fn read_rows(
     let whole = match sink {
         // Held whole, a page that is too large is read again from the
         // start, and the longer reading kept.
-        None => rows(transport, web, list, wanted, &mut *log)
+        None => rows_at(transport, route, wanted, &mut *log)
             .await
             .map(|listing| RowsRead {
                 count: listing.items.len(),
@@ -969,7 +1031,7 @@ pub async fn read_rows(
             let mut stream = Stream::new(sink);
             let read = Reading {
                 transport,
-                route: &route,
+                route,
                 options: &options,
                 filter: wanted.filter.map(|filter| filter.as_str().to_owned()),
                 limit: wanted.limit,
@@ -985,7 +1047,7 @@ pub async fn read_rows(
                         Some(filter) => {
                             in_windows(
                                 transport,
-                                &route,
+                                route,
                                 &options,
                                 filter,
                                 wanted.limit,
@@ -1007,7 +1069,7 @@ pub async fn read_rows(
             let stream = Stream::new(&mut keep);
             let mut read = in_windows(
                 transport,
-                &route,
+                route,
                 &options,
                 filter,
                 wanted.limit,
@@ -1230,7 +1292,20 @@ async fn in_windows(
     refusal: SpoError,
     log: Log<'_>,
 ) -> Result<RowsRead> {
-    let advice = index_advice(filter);
+    // Nobody can give a column of SharePoint's own list of users an index.
+    let own_list = matches!(route, ReadRoute::SiteUserInfoRows(_));
+    let advice = if own_list {
+        "this is SharePoint's own list of the site's users and groups, whose columns nobody can \
+         give an index"
+            .to_owned()
+    } else {
+        index_advice(filter)
+    };
+    let to_avoid = if own_list {
+        String::new()
+    } else {
+        format!("; to avoid that, {advice}")
+    };
     // The newest row. Ordering by ID uses the index that every list has.
     let newest = transport
         .pages(
@@ -1289,7 +1364,7 @@ async fn in_windows(
     let _ = writeln!(
         log,
         "The list is over SharePoint's list view threshold, and the filter could not be answered \
-         at once. Reading it in windows of ID, up to ID {highest}; to avoid that, {advice}."
+         at once. Reading it in windows of ID, up to ID {highest}{to_avoid}."
     );
     let mut size = WINDOW;
     let mut from = 1;

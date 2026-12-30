@@ -160,6 +160,9 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     "how",
     "mail",
     "userPrincipalName",
+    // The kind of a sharing link as the name of its group has it, which
+    // whoever names a group can write.
+    "linkKind",
 ];
 
 /// Whether text under this key may be somebody's. This tool's own names begin

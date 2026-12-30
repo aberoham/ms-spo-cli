@@ -2830,7 +2830,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "a link on a folder above can open this as well; only those that Microsoft Graph sent with the item are shown. 'spo link made' shows when the links of a site were made and by whom, as far as the site tells. Microsoft Graph sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": [
@@ -14173,7 +14173,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 85,
+   "count": 86,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -14455,6 +14455,12 @@
      },
      {
       "check": "link list",
+      "evidence": "on this site",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "link made",
       "evidence": "on this site",
       "section": "Commands",
       "status": "have"
