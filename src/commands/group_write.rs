@@ -1067,9 +1067,16 @@ impl Ready {
             if let Some(member) = pick(&before, &self.who)? {
                 return already(member);
             }
+            // A refusal of ours says already that nothing was sent; this is
+            // our own text, not an answer of the service.
             let person = newcomer(env, session, &place, &self.who)
                 .await
-                .map_err(|error| error.context("nothing was sent"))?;
+                .map_err(|error| match error {
+                    SpoError::Message(text) if text.starts_with("nothing was sent") => {
+                        SpoError::Message(text)
+                    }
+                    other => other.context("nothing was sent"),
+                })?;
             if let Some(why) = says_otherwise(&person.member, &before, "in the group") {
                 return refuse(&format!(
                     "{why}, which is what was found for {}; it is not plain who that is",
