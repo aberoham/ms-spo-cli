@@ -311,6 +311,24 @@ those can it look in the old place before and after.
 `recycle-bin empty` was not planned for v1; the maintainer asked for it. It names each entry with `DeleteByIds`, never
 `DeleteAll`, which would take what arrives after the plan.
 
+`group member add` and `access grant` take a person as the address that they sign in with, as another
+address of theirs, or as a login name. A login name is sent as typed. For an address they look up whose it
+is, with reads only, in this order: whoever signs in with it among the people of the site; whoever has it as
+their email there, asked as typed and in small letters; and SharePoint's search for people
+(`clientPeoplePickerResolveUser`, a `ReadPost`). The first wins. The second is taken only if the search
+gives the same login name, or knows nobody while the login name is a guest's that holds the address. One
+rule holds throughout: every answer that is used has to be readable in full, and any sign of another
+principal sends nothing. Several, nobody, and sources that do not agree are errors that name whoever was
+found. The plan shows the login name, the name and whether it is a guest, and `preflight` says how the
+person was found; the digest covers all of it, and the address is looked up again before the write. If the
+search refuses the question (HTTP 400, 401 or 403) and the site named nobody, the login name is made from
+the address, as before. That holds too when the site could not be asked by email (HTTP 400): the address is
+then taken as a name to sign in with although it is not known whether the site knows it, and the plan says
+so in either case. `access grant` gives a role to the number that the site has for somebody, so it
+refuses whoever the site does not know and names the `group member add` to use; it never calls
+`ensureuser`. The requests, and what was seen of them, are in `docs/api-notes.md`, "Finding a person by an
+address".
+
 **Not offered in v1:** permanent delete of something that is not in the bin, purging a deleted site, and checking in or
 discarding someone else's check-out.
 
@@ -1256,12 +1274,17 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 | A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
 | "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
-| `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. ⚙ Branch `find-people` may change what can be looked up |
+| `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. Looking up whose address it is (3.5) reads one person, and not who is in a group of the directory |
 | R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151. The recording `tests/recordings/reading.json` holds that one, with `everyKnownPermission` false; `r16` does not | Build before 1.0: add the observed mask to `r16`, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |
 | An "own files only" mode that needs no administrator (`Files.ReadWrite` alone) | 12.3, Q5 | The four access levels all ask for `Sites.*.All` and `Files.*.All` (`src/auth.rs:48`) | Build later, once somebody without a role has been seen to consent (Q5) |
+
+Recorded evidence that waits: `tests/recordings/groups.json` and `guest.json` run as a person, and are from
+before an address was looked up. The steps that could not be played back were taken out, and both are
+recorded again with the next signed build. `app.json`, `limited.json` and `access.json` were recorded
+again as an app on 29 December 2026.
 
 ### 14.1 What the research did not look at, and the code does not handle
 
@@ -1277,5 +1300,5 @@ checked by a search of `src/`. They are not promises; they are where a person ca
 | Regional settings, time zones and date-only columns | A date is written only as a moment in UTC, `2026-01-31T09:00:00Z`; a plain date or another offset is refused. A date-only column therefore gets a moment, and which day it shows depends on the site's time zone, which `spo` does not read |
 | Attachments of a row | Not listed, downloaded or added. `item delete` says that the row goes "with its attachments" |
 | A renamed tenant | The old host is said to answer with a redirect; this was not looked up or tried for this section. `spo` follows no redirect: such a read fails with `UnexpectedBody`, "a redirect", and does not say that the tenant may have been renamed. The saved sign-in keeps the old host until a new `auth login --tenant-host` |
-| A mail address that is not the sign-in name | What is typed becomes the login `i:0#.f\|membership\|<what was typed>` (`src/commands/group_write.rs:118`). An address that is only somebody's mail finds nobody. `group member add` sends it, and SharePoint answers `PersonNotFound` (Observed, Q23). `access grant` looks among the people whom the site knows, sends nothing and ends with `CommandFailed`: "the site does not know that sign-in address or login name" (`src/commands/access_write.rs:432`) |
-| `ensureUser`, and the forms of a guest's login | `spo` never calls `ensureUser`. Adding somebody to a group makes them known to the site (Observed, Q23). A guest is found only by the login name with `#ext#`, not by their own address (Observed); `spo` does not build that name |
+| A mail address that is not the sign-in name | `group member add` and `access grant` look up whose it is: among the people of the site by `Email`, and in SharePoint's search for people (`src/commands/group_write.rs`, `resolve`). An address that only the site's `Email` knows is taken only for a guest whose login name holds it; otherwise the person is named and nothing is sent. The site compares the letters of `Email` exactly (Observed), so it is asked as typed and in small letters; an email kept in other letters than those is not found. Somebody who has the address only as a second address (an alias) is named by the search and not taken (Assumption that the search answers so). `group member remove` and `access revoke` look only at what is there |
+| `ensureUser`, and the forms of a guest's login | `spo` never calls `ensureUser`: `access grant` refuses somebody whom the site does not know and names the `group member add` to use, which makes them known (Observed, Q23). A guest is found by their own address if the site knows them, through `Email` and the form `{local part}_{domain}#ext#@…` of the login name (Observed for one guest); SharePoint's search did not find that guest by their address (Observed). `spo` still does not build a guest's login name: a guest whom the site does not know, and whom the search does not find, needs the login name typed. Other forms of a guest's login, such as one invited with a one-time passcode, were not tried |

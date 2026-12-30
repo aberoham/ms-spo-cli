@@ -67,10 +67,26 @@ async fn group(harness: &Harness) {
     }
 }
 
+/// Sam among the people of the site, by the name that they sign in with: an
+/// address is looked up before anybody is added.
+async fn site_knows_sam(harness: &Harness) {
+    let who = SAM
+        .replace('#', "%23")
+        .replace(':', "%3A")
+        .replace('|', "%7C")
+        .replace('@', "%40");
+    let target = format!(
+        "{BASE}/siteusers?$select={}&$filter=LoginName%20eq%20%27{who}%27",
+        Member::SELECT
+    );
+    harness.on(TENANT, &target, list(&[sam()])).await;
+}
+
 /// The group, and what it may do.
 async fn ready() -> Harness {
     let harness = Harness::signed_in(Access::Write).await;
     group(&harness).await;
+    site_knows_sam(&harness).await;
     harness.on(TENANT, &rights_target(), given("Read", 2)).await;
     harness
 }
@@ -272,6 +288,7 @@ async fn a_change_that_is_not_plainly_the_one_asked_for_is_not_sent() {
     ] {
         let harness = Harness::signed_in(Access::Write).await;
         group(&harness).await;
+        site_knows_sam(&harness).await;
         harness
             .first(TENANT, &rights_target(), 1, given("Read", 2))
             .await;
@@ -319,6 +336,7 @@ async fn an_approval_is_for_the_rights_in_the_plan() {
     ] {
         let harness = Harness::signed_in(Access::Write).await;
         group(&harness).await;
+        site_knows_sam(&harness).await;
         harness
             .on(TENANT, &rights_target(), given(role, kind))
             .await;

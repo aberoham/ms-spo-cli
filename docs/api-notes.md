@@ -430,6 +430,143 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - SharePoint keeps a group for each sharing link, named `SharingLinks.…`. On a site where people share
   files, these are nearly all of the groups (Observed).
 
+### Finding a person by an address
+
+`group member add` and `access grant` take an address and look up whose it is, with reads only. What is Observed below
+was seen on a tenant made for tests **as an app with full control; not yet as a person**, and not yet by `spo` itself:
+the requests were sent by hand. Where something is not Observed, the code takes either answer.
+
+| Step | Request | Label |
+|---|---|---|
+| 1. Whoever signs in with the address, among the people of the site | `GET {site}/_api/web/siteusers?$select=…&$filter=LoginName eq 'i:0#.f\|membership\|{address}'` | Observed: this request and its answer, for a person of the organisation (`access grant`, Q24) |
+| 2. Whoever has the address as their email, among the people of the site | `GET {site}/_api/web/siteusers?$select=…&$filter=Email eq '{address}'`, as typed and, if that differs, in small letters | Observed as an app: it answers a guest by their own address, with `PrincipalType` 1 and the login name with `#ext#`. The same address in capital letters gave an empty list: `eq` compares the letters of `Email` exactly. A member without a licence has no `Email` and is not found |
+| 3. SharePoint's own search for people | `POST {site}/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser` with `{"queryParams":{"AllowEmailAddresses":false,"AllowMultipleEntities":false,"AllUrlZones":false,"MaximumEntitySuggestions":30,"PrincipalSource":15,"PrincipalType":15,"QueryString":"{address}"}}` | Observed as an app: 200 with this body, which names no type for `queryParams`. Community: the Python client sends this call; cli-microsoft365 does not use it |
+
+What the search answered (Observed as an app):
+
+- It adds nobody: the site had the same number of people before and after.
+- `{"value":"<JSON as text>"}`, and the JSON is one entry.
+- A member, by the address that they sign in with, in any letter case: `Key` is the login name
+  (`i:0#.f|membership|…`), `DisplayText` their name, `IsResolved` true, `EntityType` `User`, `MultipleMatches` empty,
+  `ProviderName` `Tenant`. `EntityData` has **no** `PrincipalType`, and `Email` is null for somebody without a licence.
+- An address that nobody has, in the tenant's domain or outside: `IsResolved` false, `Key` the text as typed,
+  `EntityType` empty, `EntityData.PrincipalType` `UNVALIDATED_EMAIL_ADDRESS`, and `MultipleMatches` with **one** entry,
+  which is the same unresolved entry once more. That is "nobody", and not "several". A plain word gave the same with
+  an empty `EntityData`.
+- **A guest's own address got that same answer**: the search did not find the guest, who was invited without a
+  mailbox. Whether it finds another guest is not known. Step 2 is what finds a guest whom the site knows.
+- Not known: what a person's token gets, what an app with `Sites.Selected` gets from the search, how a group looks
+  in the search, whether a resolved entry ever has other matches beside it, and which permission on the site the
+  call needs.
+
+By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
+
+- With full control, `group member add` and `access grant` by address worked: 201 and `verified` for the group
+  (`app.json` step 12, `limited.json` step 43), and the role was given (`access.json` steps 9, 11 and 25; steps are
+  counted from one, as `tests/recordings.rs` names them). In these
+  runs the site knew the person by the name that they sign in with, so step 1 found them and neither the email nor
+  the search was asked.
+- A selected-sites app with read, write or manage on the site is refused as before (`limited.json` steps 10, 21 and
+  32). Step 1 answered it 200 with the person; the role assignments of the site answered 403 to the read, which the
+  plan reports as rights that could not be read; and the write, `POST {site}/_api/web/sitegroups({id})/users`, got
+  403 with `-2147024891, System.UnauthorizedAccessException`. Nothing before the write refused it.
+- For an address that nobody has, `access grant` asked all three steps (`access.json` step 13): both `siteusers`
+  filters answered an empty list, and the search answered `spo`'s own request with the "nobody" form above. Nothing
+  was sent.
+- Outside the recordings, the same day and as the same app with full control (Observed): a member whom the site did
+  not know, because they had been removed from the people of the site first, was named by the address that they sign
+  in with, typed in capital letters. Steps 1 and 2 found nobody, the search found them (`preflight`: "knew one by
+  that address; the site did not know the address"), they were added, and the check was `verified` against the new
+  row that the site then had for them: kind user, `Email` empty. So a hit of the search has been seen by `spo`.
+- Not yet seen by `spo` itself: a guest by their own address, and anything as a person. `groups.json` and
+  `guest.json` are from before the lookup and wait for a signed build.
+
+What `spo` makes of it:
+
+- Step 1 wins: PERSON has always meant the address that somebody signs in with. Somebody else on the site with that
+  address as their email is then not looked for.
+- One rule holds for every answer that is used to choose a person: all of it has to be readable, and any sign of a
+  principal other than the one chosen sends nothing.
+- One function, `says_otherwise` in `commands/group_write.rs`, decides whether a list of principals contradicts whom
+  a plan names: the planned number under another login name, the planned login name under another number, or the
+  same number and login name as another kind (`PrincipalType`). It runs on the members of the group
+  (`group member add` and `remove`), on everything that is given on the target, Limited Access included
+  (`access grant`), and on the rows of the site's two answers by email; when the plan is made, when all is read again
+  before the write, and after the write. After a write that SharePoint accepted it makes the check `different`, and
+  for `group member add` it runs on the member in the answer to the write as well, when the group could be read afterwards, and the number in that answer has to be the one the group then shows; after a
+  write without a clear answer, and after `group member remove`, the check is `unverified` (Derived: a site gives each principal
+  one number and knows each login name once; no such mismatch has been seen).
+- `MultipleMatches` is followed down: the matches of a match count like the matches of the answer, to four levels
+  and a hundred entries in all. Every entry down there is read as strictly as the answer itself, a login name
+  anywhere in there is somebody, and an answer that goes deeper or has more is an unknown form (Assumption that
+  matches can hold matches: the one nesting that was seen is the "nobody" entry once more, one level down).
+- What the search calls a user is kept as the kind of the planned person where the site gives none, so that a group
+  or a role assignment that shows the same login name as something else is seen to disagree. Login names from the
+  search are compared without regard to letter case.
+- If the site answers one spelling of the email and refuses the other with a 400, the answer is not whole: with
+  somebody found nothing is sent, and with nobody found the site counts as not asked by email.
+- The same login name once more among the matches of a resolved entry is not another match, and what it is said to
+  be there counts all the same: if any of them is not a user, nothing is sent.
+- The search is always asked after step 2. Its answer is read as one of four things, and as nothing else:
+  - **one**: `IsResolved` true, `Key` a login name (it holds `|`), and no other entry in `MultipleMatches` (Observed
+    for a member);
+  - **nobody**: only the form that was seen. `IsResolved` false, `Key` the typed text in any letter case, and every
+    entry of `MultipleMatches` likewise unresolved with that `Key` (Observed);
+  - **somebody named, and not settled on**: an unresolved answer with a login name other than the typed text as its
+    own `Key` or among `MultipleMatches`, or a resolved one with another login name beside it. They are listed and
+    nothing is sent, also when it is one (Assumption that this can happen);
+  - **an unknown form**: everything else, such as a resolved entry whose `Key` is no login name, or an unresolved one
+    whose `Key` is neither the typed text nor a login name. Nothing is sent, and the error has the correlation id.
+- A hit of step 2 is not taken alone: the email that a site keeps can be old, or somebody else's (Assumption that this
+  happens). It is taken if the search gives the same login name, or if the search knows nobody **and** the login name
+  holds the address as a guest's does: `{local part}_{domain}#ext#@…` (Observed for one guest). That is the guest who
+  was seen. Any other hit of step 2 sends nothing, and the error names the person so that their login name can be
+  given: another login name from the search, several, a search that could not be asked, or a search that knows nobody
+  for a login name that does not hold the address.
+- What says that somebody is a user: `PrincipalType` 1 among the people of a site (Observed), and `EntityType` `User`
+  in the search (Observed for a member). Another value there, or any value but `User` in `EntityData.PrincipalType`
+  of a resolved entry, stops the command, however the login name begins (Assumption about what a group has there).
+  Where neither is there, the person is taken and the plan says "what kind of principal this is was not said".
+- A resolved entry also has to have the address: as its email, as the name it signs in with, or as a guest's address
+  in the login name. One that was found in another way, such as by a second address, sends nothing and is named
+  (Assumption that the search does this).
+- A part in another form than expected is not a part that is missing. In the search: `IsResolved` has to be true or
+  false and `Key` a text, in the entry and in every entry of `MultipleMatches`; `EntityData` an object or absent;
+  `MultipleMatches` a list or absent. Among the people of a site, every row of an answer needs a number as `Id`, a
+  text as `LoginName`, a number or nothing as `PrincipalType`, and a text, null or nothing as `Email`, and has to be
+  what the filter asked for. One row that is not makes the whole answer an unknown form: it is never left out beside
+  a good one, never "nobody", and never a reason to fall back. `spo` also reads an entry that is not inside a text, or
+  is under `d.ClientPeoplePickerResolveUser` (Assumption).
+- If SharePoint refuses the question to the search with HTTP 400, 401 or 403, and steps 1 and 2 found nobody, `spo`
+  does what it did before it looked anybody up: it sends `i:0#.f|membership|{address}`, the plan shows that login
+  name and says why, and SharePoint answers (201, or 404 with `-2130575276`, Observed). Nothing else falls back: not
+  "nobody", not an answer in an unknown form, not any other failure. A 400 to step 2 is "the site could not be asked
+  by email", and step 3 follows; any other refusal of step 2 stops the command. If both happen, a 400 to step 2 and a
+  refusal of the search, the address is taken as a name to sign in with all the same, although it is then not known
+  whether the site knows the address under another login name; the plan says that neither could be asked.
+- `group member add` first looks at the members of the group, as it always did: a member who signs in with the
+  address is there already, and a member who has it only as their email, under another login name, stops the command
+  before anybody is looked up.
+- `access grant` needs the number that a site gives each of its people, so somebody whom the site does not know gets no
+  role: the error gives their login name and the `group member add` to use, with placeholders in the command line.
+  `web/ensureuser` would make them known, and is a write that no plan shows; one plan cannot hold "add, then give a
+  role to the number that came back", because every request of a plan is fixed before it is approved.
+- That number is what `access grant` sends, and the login name is what its plan shows. What is given on the target is
+  read with each member's login name (`Member/LoginName`, which was asked for already). If the number is under
+  another login name there, nothing is sent; after the write, `verified` needs the member with that number to have
+  the planned login name too, in any letter case, and otherwise the check is `different`, or `unverified` if the
+  write got no clear answer (Derived: one number is one
+  principal on a site; a mismatch has not been seen).
+- A person of the site whose `PrincipalType` SharePoint did not give is not called a group in a plan of
+  `access grant`: the plan says that it was not said, and what follows if it is a group. `access revoke` takes whom
+  it names from what is given on the target, which is not read at all without a kind.
+- `plan.preflight`, and `--verbose` in a line of its own, say which step found the person, what was not said, and what
+  could not be asked. A login name that was typed is sent as it is, and nobody is looked up for it.
+- The digest of a plan covers the login name, the number that the site has for the person, their name, their type and
+  that line. No id of an answer is in it: SharePoint gives each answer a new one. Both commands look the address up
+  again just before the write and stop if any of it differs. `group member add` reports `different` if the member with
+  that login name then has another number than the plan named, and `unverified` if the write got no clear answer.
+
 ## Which permission is enough
 
 Microsoft publishes no list of permissions for each address of SharePoint's REST interface. Most of the answer

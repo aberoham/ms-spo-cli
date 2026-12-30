@@ -1300,7 +1300,8 @@
       "the target has permissions of its own",
       "before: \"Live Owners\" (Live Owners) has Full Control",
       "before: \"Live Visitors\" (Live Visitors) has Read",
-      "before: \"Live Members\" (Live Members) has Edit"
+      "before: \"Live Members\" (Live Members) has Edit",
+      "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"1f7fa52236946f814bccae8d549605813f0e4cf29777dc342b370f055e89b833\"",

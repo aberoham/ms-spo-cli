@@ -1739,6 +1739,11 @@ impl Transport {
         }
     }
 
+    /// A line for `--verbose` about what a command concluded from its reads.
+    pub fn note(&self, log: Log<'_>, line: &str) {
+        self.log(log, &sanitize(&self.redactor.redact(line)));
+    }
+
     fn log_reply(&self, reply: &Reply, took: u128, log: Log<'_>) {
         self.quiet.answered();
         let correlation = correlation_id(&reply.headers);

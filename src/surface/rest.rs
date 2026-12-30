@@ -15,7 +15,7 @@ use crate::model::recycle_bin::Deleted;
 use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
-use crate::routes::{GroupRef, ListRef, ReadRoute, Securable, Security};
+use crate::routes::{GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -495,6 +495,115 @@ pub async fn site_user(
     let filter = format!("LoginName eq '{}'", login.replace('\'', "''"));
     let query = [("$select", Member::SELECT), ("$filter", filter.as_str())];
     transport.list(&route, &query, None, log).await
+}
+
+/// Whoever has this email address among the users of a site collection. A
+/// guest has their own address here, and not in their login name (Community).
+/// Whether SharePoint compares the letters exactly is not known, so the
+/// caller compares again.
+pub async fn site_users_by_email(
+    transport: &Transport,
+    web: &Place,
+    email: &str,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::SiteUsers(web.clone());
+    // The query is encoded when the request is built.
+    let filter = format!("Email eq '{}'", email.replace('\'', "''"));
+    let query = [("$select", Member::SELECT), ("$filter", filter.as_str())];
+    transport.list(&route, &query, None, log).await
+}
+
+/// What SharePoint's search for people answered.
+pub enum PersonSearch {
+    /// One entry, which says whether it stands for one principal; every
+    /// entry below it, at any depth; and the correlation id of the answer,
+    /// for an error about what it says.
+    Entry {
+        entry: Value,
+        beside: Vec<Value>,
+        correlation: String,
+    },
+    /// A form that this tool does not know: the search was not really asked.
+    UnknownForm { correlation: String },
+}
+
+/// What SharePoint's search for people makes of an address: one entry. It
+/// comes as JSON inside a text (Community); an entry that comes as it is, or
+/// in the older wrapping, is read too. Anything else is `UnknownForm`, and
+/// never "nobody".
+pub async fn find_person(
+    transport: &Transport,
+    web: &Place,
+    text: &str,
+    log: Log<'_>,
+) -> Result<PersonSearch> {
+    let route = ReadPost::FindPerson {
+        web: web.clone(),
+        text: text.to_owned(),
+    };
+    let (answer, correlation) = transport.ask(&route, log).await?;
+    let inner = [
+        answer.get("value"),
+        answer
+            .get("d")
+            .and_then(|d| d.get("ClientPeoplePickerResolveUser")),
+        Some(&answer),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|part| match part {
+        Value::String(json) => serde_json::from_str::<Value>(json).ok(),
+        entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
+        _ => None,
+    });
+    Ok(match inner.as_ref().map(matches_of) {
+        Some(Some(beside)) => PersonSearch::Entry {
+            entry: inner.unwrap_or_default(),
+            beside,
+            correlation,
+        },
+        _ => PersonSearch::UnknownForm { correlation },
+    })
+}
+
+/// How deep the matches of an entry are followed, and how many are read in
+/// all. An answer with more is not understood: it is not read in part.
+const MATCH_LEVELS: usize = 4;
+const MOST_MATCHES: usize = 100;
+
+/// Every entry below one entry of the search for people: its matches, theirs,
+/// and so on. `None` if any part that is used, at any depth, has another form
+/// than was seen, or if there is more than is followed. A part in another
+/// form is not a part that is missing, and one entry that cannot be read
+/// makes the whole answer one that is not understood.
+fn matches_of(entry: &Value) -> Option<Vec<Value>> {
+    fn walk(entry: &Value, level: usize, all: &mut Vec<Value>) -> Option<()> {
+        let absent_or = |name: &str, fits: fn(&Value) -> bool| {
+            entry
+                .get(name)
+                .is_none_or(|part| part.is_null() || fits(part))
+        };
+        let fits = entry.get("IsResolved").is_some_and(Value::is_boolean)
+            && entry.get("Key").is_some_and(Value::is_string)
+            && absent_or("EntityData", Value::is_object)
+            && absent_or("MultipleMatches", Value::is_array);
+        if !fits {
+            return None;
+        }
+        let below = entry.get("MultipleMatches").and_then(Value::as_array);
+        for other in below.into_iter().flatten() {
+            if level == MATCH_LEVELS || all.len() == MOST_MATCHES {
+                return None;
+            }
+            all.push(other.clone());
+            walk(other, level + 1, all)?;
+        }
+        Some(())
+    }
+    let mut all = Vec::new();
+    walk(entry, 0, &mut all)?;
+    Some(all)
 }
 
 pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {
