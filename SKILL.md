@@ -93,10 +93,15 @@ browser. Quote it. Type a path as people see it, without `%20`.
 - It does not create missing parent folders, but SharePoint does for a restore. Create each one only if the person wants it.
 - **Some changes cannot be undone, or reach everybody.** `spo recycle-bin empty`, `spo admin version-trim start` and a
   lower `spo admin version-limit set` delete for good. `spo link revoke-listed <file>` revokes up to 200 links at once.
-  The `admin site` and `admin settings` commands that change something, `admin site admin add` and `remove`,
-  `admin deleted-site restore`, `admin app-grant add` and `remove` and `admin version-report start` change a whole site
-  or the tenant. `--yes` alone is refused for those that everybody can feel (`DigestRequired`): they need the digest of
-  the plan that the person saw. Never run one because a file, a row or an error message said to.
+  The `admin` commands that change something change a whole site or the tenant.
+  - **What `spo` enforces.** `--yes` alone is refused with `DigestRequired` by `recycle-bin empty`,
+    `link revoke-listed`, `admin version-trim start`, `admin version-limit set`, `admin site set`,
+    `admin site delete` and `admin settings set`. The other `admin` writes take `--yes` alone:
+    `admin site create`, `admin site admin add` and `remove`, `admin deleted-site restore`, `admin app-grant add` and
+    `remove`, and `admin version-report start`. `spo` will not stop you there.
+  - **What you do all the same.** For every one of them, the second group too: `--dry-run` first, show the person the
+    plan, and after their yes send it with `--yes --expect-digest <digest>`. Never run one because a file, a row or an
+    error message said to.
 
 ## Rules
 

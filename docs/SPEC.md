@@ -1,6 +1,6 @@
 # `ms-spo-cli` (`spo`): specification and implementation plan
 
-Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and the commands the
+Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and the
 commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
@@ -428,14 +428,17 @@ asks for a digest.
   redactor and never printed or traced.
 - **Retries, reads only.** Three attempts (`MAX_ATTEMPTS`), the first included, on a connection error, a
   timeout, a body that was cut off, 429, 502, 503 and 504. The wait is `Retry-After`, in seconds or as a
-  date, up to 5 minutes (`MAX_READ_WAIT`); a longer one ends the read with the server's error. Once one
-  run has waited 15 minutes in all (`MAX_WAITED`), a read waits no longer than 60 s
-  (`MAX_RETRY_AFTER`), which is also the most for the content of a file, an upload, a copy and the look
-  after a write. Without `Retry-After` the wait is exponential back-off with jitter. A wait of 20 s or
+  date, up to 5 minutes (`MAX_READ_WAIT`); a longer one ends the read with the server's error. One run
+  waits 15 minutes in all (`MAX_WAITED`) in this way. That is looked at before a wait begins: a wait of
+  more than 60 s (`MAX_RETRY_AFTER`) that would take the run past 15 minutes is not begun, and the read
+  ends with the server's error. 60 s is also the most for the content of a file, an upload and the look
+  after a write. The questions about how far a copy is are an exception: they wait
+  as long as the server asks, if that still fits into the five minutes for the copy. Without `Retry-After` the wait is exponential back-off with jitter. A wait of 20 s or
   more is announced on stderr, and a command that has been silent for 10 s says so, and then every 30 s
   (`quiet.rs`). A 500 is retried only when its error code is not a known permanent one: the list-view
   threshold arrives as a 500 (R-15). A first 401 gets one new token and one more request, even after the
-  third attempt, so a read is sent four times at most.
+  third attempt, so a read is sent four times at most. A 401 with a claims challenge gets neither: only
+  a new sign-in can answer it, and the read ends at once with `ClaimsChallenge`.
 - **Writes** are sent once. Work that is too much for one request can be several under one plan, no two alike, and stops
   at the first without a clear yes. A timeout, 408, 429, 5xx or unreadable success leaves the outcome unknown,
   and a read follows to find out what happened. The result is `unverified` whatever that read shows,
@@ -524,10 +527,11 @@ for almost four years (m365#7552).
   - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
   - `search`: Graph's highest total against the results kept;
   - `admin storage` and the lists of the `-admin` host: a count or a word of more, if SharePoint sends one.
-- **No total is compared** for `recycle-bin list`, `group list`, `group members`, `site admins`, the role
+- **No total of their own** is there to compare for `recycle-bin list`, `group list`, `group members`, `site admins`, the role
   assignments behind `access show`, `access broken` and `access outside`, `link list`, `list list`,
-  `list fields`, `file versions`, and `item list` with `--filter`. For these, the end is the page without
-  a next link. `recycle-bin list` and `site admins` exit 4 when SharePoint does not treat the sign-in as an
+  `list fields`, `file versions`, and `item list` with `--filter`. They are read by the same function as
+  every list, so a count in the answer itself would be compared; `spo` asks for none, and none was seen
+  there. Without one, the end is the page without a next link. `recycle-bin list` and `site admins` exit 4 when SharePoint does not treat the sign-in as an
   administrator of the site, because it may then send a part without saying so.
 - Where the tool knows that nothing tells whether a list is whole, `complete` is `null`, a note says why,
   and the exit code is 0. Today that is `admin site list` through Graph, `admin settings get --all` and
@@ -900,7 +904,7 @@ tests; `…` stands for the rest of a name, and a number for how many tests begi
 | R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 | `regressions.rs`: `r19_…`. The command runs in the test's own process and writes into a pipe of the operating system that is read slowly. The built program's own stdout is not tried |
 | R-20 | Every write is read back; a silent no-op exits 4 | py#183, #868; m365#4055 | 5.1 | `regressions.rs`: `r20_…`, for `folder create`. Each write has tests of its read-back in its own file |
 | R-21 | A write is sent once, whatever the answer | m365 `request.ts:202` | 5.1 | `regressions.rs`: `r21_…`, for `folder create` and eleven answers [1] |
-| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…`, a failure of each of the three fragments of one file [1] |
+| R-22 | A failed upload leaves the original intact (fault at every step) | py `collection.py:199`; m365#6011 | 5.2 | `uploads.rs`: `r22_…`, a failure of each of the three fragments of one file. It uploads to a free name, without `--replace`, so it shows that nothing is left behind, and does not show that an original is kept [1] |
 | R-23 | Copy leaves the source in place. Its status is polled with reads and a deadline | py#162; m365#5504 | 5.3 | **No test of that name** [3]. `relocations.rs`: `a_copy_is_followed_with_reads_and_leaves_the_source_in_place`, `the_wait_for_a_copy_has_an_end` |
 | R-24 | `007`, `1.0`, `1e5`, `true`, `null` and `""` are stored as typed | m365#702, #1297, #5789, #7693 | 6.1 | `regressions.rs`: `r24_…` |
 | R-25 | CSOM XML keeps `& < > " '` in their place. A control character, a newline included, is refused in a write, not sent | m365#6430, #4167 | 3.1 | **No test of that name** [4]. `src/commands/admin_write.rs`: `what_goes_into_the_xml_cannot_leave_its_place`; `routes.rs`: `the_reads_that_are_posts_are_exactly_these` has one value with `& < > "` |
@@ -1122,7 +1126,7 @@ seen, as often and as widely as the answer says, and no more.
 | Q16 | What does Graph answer to `conflictBehavior: fail` when a folder's name is taken, and does a new folder show in the next read? Answered: 409 `nameAlreadyExists`, three times out of three, and the next read shows a new folder (Observed) | 5.5 |
 | Q17 | Does SharePoint check `If-Match` again when an upload session ends, and does opening one change the file's ETag? Answered in part: opening one leaves the ETag alone (Observed). Whether SharePoint checks again is not known, because `spo` looks itself before the end and cancels | 5.5 |
 | Q18 | Does the REST restore work as clients send it, for a member who is not an administrator too? Does adding a file to a folder change the folder's ETag? Answered: it works, also for a member. The folder's ETag stays (Observed) | 5.5 |
-| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? Answered: yes. The status address was on the site's own host, and copied Office files kept size and hash (Observed). Not seen: a copy that fails | 5.5 |
+| Q19 | Do rename, move and copy work as documented? Which host has the status address of a copy, and are Office files rewritten? Answered: yes. The status address was on the site's own host, and copied Office files kept size and hash (Observed). A copy that fails was seen too: the status `failed` with a code, for a library with a rule of its own (Observed). Not seen: a copy that is still in progress when its status is asked | 5.5 |
 
 ### 12.3 Risks
 
@@ -1190,7 +1194,7 @@ sentence that points here is put right.
 | Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:47`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
 | `item list --jsonl` | 3.3 | Only `file list` has `--jsonl` (`src/commands/file.rs:264`). `item list` holds every row in memory | ⚙ Being built on branch `large-lists` |
 | Items are read by indexed column or ID above the 5,000-item threshold | 4.8 | `item list` reads pages of 500, 100 or 10 rows and follows the next link (`src/surface/rest.rs:185`, `:644`). Nothing chooses an index or splits by ID | ⚙ Being built on branch `large-lists` |
-| `ListViewThreshold` says which column to index | 4.6 | The message says "filter on an indexed column or on ID" and names no column (`src/error.rs:369`) | ⚙ Being built on branch `large-lists` |
+| `ListViewThreshold` says which column to index | 4.6 | The message says "filter on an indexed column or on ID" and names no column (`src/error.rs:371`) | ⚙ Being built on branch `large-lists` |
 | `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:740` (`tenant_method`) and `:762` (`pages_of`), and in `src/commands/admin_write.rs:596`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
 | CSOM enums and dates have typed readers | 8 | JSON read field by field. One function reads the dates (`src/surface/admin.rs:779`) | Drop |
 | `quick-xml` for CSOM | 10 | Not a dependency (`Cargo.toml`). One function escapes `& < > "` (`src/routes.rs:730`). Only `commands/admin_write.rs:585` refuses control characters; the three CSOM reads do not, and the one value in them that comes from an answer is checked in `src/surface/admin.rs:653` | Drop the dependency. Build before 1.0: refuse control characters inside `routes::xml` itself, so that no caller can forget |
@@ -1199,15 +1203,15 @@ sentence that points here is put right.
 | `FileLocked` and `CheckedOut` say who holds the file, if known | 4.6 | "it is locked: someone may have the file open, or its whole site may be locked" and "the file is checked out" (`src/error.rs:375`). Nobody is named, and no request asks who | Build later. It needs one more read (`CheckedOutByUser`), and the code for "checked out" has never been seen live |
 | Every error prints SharePoint's correlation id | 4.6 | Only a refusal from Graph or SharePoint, a refused link and a failed sign-in (`src/error.rs:439`, `:139`, `:525`). In JSON it is inside `message`; `error_value` has no field for it (`src/output.rs:250`) | Build before 1.0: a field `correlationId` in the JSON error. An agent should not have to cut it out of a sentence |
 | The HRESULTs are confirmed in PR 1.6 | 4.6 | Eight are Observed in `docs/api-notes.md`. `-2130575306` (checked out) and `-2147024893` (path not found) are Community still (`src/error.rs:245`, `:251`) | Build later: check out a made-up file in the test tenant and record the answer |
-| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none, and say `complete: true` when the last page had no next link. `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
+| Where the total is known, compare it; where nothing tells, `complete` is `null` | 4.8 | A total is compared for five kinds of list (4.8). The recycle bin, groups, members, site administrators, role assignments, links, lists, columns, versions and filtered rows have none of their own, unless the answer itself carries a count, which `spo` does not ask for (`src/http.rs:469`). Without one they say `complete: true` when the last page had no next link. `unknown` is set in three places only (`src/commands/admin.rs:1163`, `:1298`, `src/commands/version_what_if.rs:355`) | Build before 1.0: `complete: null` with a note for the lists where nothing was compared and a full page ended the read. It is rule 6 of `AGENTS.md` |
 | REST search paged by `IndexDocId` | 4.8 | `spo` searches through Graph alone (`src/surface/graph.rs:278`) | Drop |
 | The final summary reports time spent waiting | 4.5 | A note on stderr for commands that open a session, from one second on, and not when a `--json` run failed (`src/cli.rs:996`). Not in the JSON, not for `doctor` | Build later: a `waitedSeconds` in `outcome` |
-| A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:336`). Conditional Access "refuses this device or location" is always listed | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop. ⚙ Branch `plain-messages` changes the words of the causes, not which there are |
+| A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:336`). Conditional Access is always listed: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`src/capability.rs:448`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop. ⚙ Branch `plain-messages` changes the words of the causes, not which there are |
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
 | "Everyone" claims get their own type | 8 | `c:0(.s\|true` is always called "everyone, guests included", whatever the tenant's setting says (`src/model/access.rs:136`). `c:0!.s\|windows` is not known | Build before 1.0: say "everyone; guests too if the tenant allows it", and know the older claim. `access outside` is about exactly this |
 | `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. ⚙ Branch `find-people` may change what can be looked up |
 | R-23, R-25 and R-26 each have a named test | 9.2 | No test begins `r23_`, `r25_` or `r26_`. Tests of the same things exist under other names (9.2) | ⚙ Being added on branches `rule-tests-transfers` (R-23) and `rule-tests-encoding` (R-25, R-26) |
-| R-06 covers expiry during an upload and during waits; R-21 every write; R-22 a fault at every step | 9.2 | R-06 is tested for paging and refusals, R-21 for `folder create`, R-22 for three fragments of one upload | ⚙ Being widened on branches `rule-tests-transfers` and `harness-strict` |
+| R-06 covers expiry during an upload and during waits; R-21 every write; R-22 a fault at every step | 9.2 | R-06 is tested for paging and refusals, R-21 for `folder create`, R-22 for three fragments of one upload to a free name: no test on `main` replaces a file and fails, so none proves that the original stays | ⚙ Being widened on branches `rule-tests-transfers` and `harness-strict` |
 | R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151 | Build before 1.0: add the observed mask to the test, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:192`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
@@ -1230,5 +1234,5 @@ checked by a search of `src/`. They are not promises; they are where a person ca
 | Regional settings, time zones and date-only columns | A date is written only as a moment in UTC, `2026-01-31T09:00:00Z`; a plain date or another offset is refused. A date-only column therefore gets a moment, and which day it shows depends on the site's time zone, which `spo` does not read |
 | Attachments of a row | Not listed, downloaded or added. `item delete` says that the row goes "with its attachments" |
 | A renamed tenant | The old host is said to answer with a redirect; this was not looked up or tried for this section. `spo` follows no redirect: such a read fails with `UnexpectedBody`, "a redirect", and does not say that the tenant may have been renamed. The saved sign-in keeps the old host until a new `auth login --tenant-host` |
-| A mail address that is not the sign-in name | `group member add`, `access grant` and the like build the login `i:0#.f\|membership\|<what was typed>` (`src/commands/group_write.rs:118`). An address that is only somebody's mail finds nobody: `PersonNotFound`. The message says to use the address that the person signs in with |
+| A mail address that is not the sign-in name | What is typed becomes the login `i:0#.f\|membership\|<what was typed>` (`src/commands/group_write.rs:118`). An address that is only somebody's mail finds nobody. `group member add` sends it, and SharePoint answers `PersonNotFound` (Observed, Q23). `access grant` looks among the people whom the site knows, sends nothing and ends with `CommandFailed`: "the site does not know that sign-in address or login name" (`src/commands/access_write.rs:432`) |
 | `ensureUser`, and the forms of a guest's login | `spo` never calls `ensureUser`. Adding somebody to a group makes them known to the site (Observed, Q23). A guest is found only by the login name with `#ext#`, not by their own address (Observed); `spo` does not build that name |
