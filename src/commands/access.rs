@@ -60,11 +60,64 @@ pub const TAKES_ANY_TARGET: &[&str] = &[
     "access restore-inheritance",
 ];
 
-#[derive(Debug, Clone, Subcommand)]
-pub enum AccessCommand {
-    #[command(
-        about = "Show who can reach a site, library, folder, file or list, and how",
-        long_about = "\
+/// The long help of `spo access`: which command answers which question.
+pub const ABOUT: &str = "\
+Show who may do what, give and take away roles, and break or restore inheritance.
+
+Which command answers \"who can get in?\":
+  Everybody whom SharePoint lists on a target    spo access show TARGET
+  The people inside groups of the directory      spo access people SITE
+  People from outside the organisation           spo access outside SITE
+  My own rights                                  spo access mine TARGET
+  Who is in one SharePoint group                 spo group members SITE GROUP
+  The administrators of the site                 spo site admins SITE
+  The same, as an administrator of the tenant    spo admin site admins SITE
+
+'access show' lists a security group or Microsoft 365 group as one entry. \
+'access people' names the people in such groups, for those that have a role \
+on the site itself, are in a SharePoint group with one, or administer the site.";
+
+/// Who may read permissions, for the help of `access show`, `access outside`
+/// and `access people`: their `Need`s say the same as data.
+const WHO_MAY_RUN: &str = "\
+Who may run it: three separate things are needed. The account itself must be \
+allowed to see permissions on the site, as an owner of the site is; \
+SharePoint refuses an account that is not, an ordinary member included, with \
+403. The app that spo signs in through must have been granted \
+AllSites.FullControl for SharePoint (an app that signs in as itself: \
+Sites.FullControl.All, or full control of the selected site). The access \
+level of the sign-in ('spo auth login --access'; read, the default, is \
+enough) says only which commands spo agrees to run: it is not the account's \
+rights on the site, and a higher level adds none.";
+
+/// The states of a group of the directory, as `Looked::state` in
+/// `directory.rs` gives them.
+const GROUP_STATES: &str = "\
+With --json, each group has a 'state':
+  read                 everybody in it was read, by name                exit 0
+  maybe incomplete     nothing shows that those read are everybody,
+                       or some came as ids without a name               exit 0
+  incomplete           some are known to be missing or were not read    exit 4
+  not known            no permission, or Microsoft Graph refused        exit 0
+                       the read failed, or spo had stopped asking       exit 4
+  not found or hidden  Microsoft Graph answered 'not found'             exit 0
+'reasons' says why. Any state but 'read' keeps outcome.complete from being \
+true: it is null with exit code 0, and false with exit code 4.";
+
+fn show_about() -> String {
+    format!("{SHOW_ABOUT}\n\n{WHO_MAY_RUN}")
+}
+
+fn outside_about() -> String {
+    format!("{}\n\n{WHO_MAY_RUN}", outside::ABOUT)
+}
+
+/// The text of `people.rs`, and what is added here.
+fn people_about() -> String {
+    format!("{}\n\n{GROUP_STATES}\n\n{WHO_MAY_RUN}", people::ABOUT)
+}
+
+const SHOW_ABOUT: &str = "\
 Show who can reach a site, library, folder, file or list: their rights, every \
 way by which those reach them (given directly, through a SharePoint group, \
 through a sharing link, or as an administrator of the site), and where the \
@@ -75,11 +128,15 @@ it are not. A sharing link is an entry of its own, which says who can use it, \
 beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, \
 is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, such as an \
-owner of the site, and only if spo was granted full control. It may \
-leave out administrators when it does not treat the sign-in as one. When a \
-part could not be read, the command says which and exits 4. A policy can still refuse \
-somebody who is shown here.",
+SharePoint may leave out administrators when it does not treat the sign-in \
+as one. When a part could not be read, the command says which and exits 4. A \
+policy can still refuse somebody who is shown here.";
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum AccessCommand {
+    #[command(
+        about = "Show who can reach a site, library, folder, file or list, and how",
+        long_about = show_about(),
         after_help = "\
 Examples:
   spo access show /sites/finance
@@ -128,7 +185,7 @@ Examples:
     Broken(AccessBroken),
     #[command(
         about = "Show what of a site is open to people outside the organisation",
-        long_about = outside::ABOUT,
+        long_about = outside_about(),
         after_help = "\
 Examples:
   spo access outside /sites/finance
@@ -137,7 +194,7 @@ Examples:
     Outside(OutsideArgs),
     #[command(
         about = "Show the people who get into a site through a group of the directory",
-        long_about = people::ABOUT,
+        long_about = people_about(),
         after_help = "\
 Examples:
   spo access people /sites/finance

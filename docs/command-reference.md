@@ -975,7 +975,9 @@ Show who can reach a site, library, folder, file or list: their rights, every wa
 
 A security group or Microsoft 365 group is shown as one entry; the people in it are not. A sharing link is an entry of its own, which says who can use it, beside the people whom SharePoint lists for it; 'spo link list' shows more. Limited Access, which sharing one item leaves on what holds it, is left out unless --include-limited is given.
 
-SharePoint shows this only to somebody who may see permissions, such as an owner of the site, and only if spo was granted full control. It may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+SharePoint may leave out administrators when it does not treat the sign-in as one. When a part could not be read, the command says which and exits 4. A policy can still refuse somebody who is shown here.
+
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
 
 | Option | |
 |---|---|
@@ -1064,6 +1066,8 @@ SharePoint does not show who is in a security group or a Microsoft 365 group, su
 
 Like 'spo access broken', it reads every row of every list that is not hidden, so a large site takes minutes. It exits 4 when a part could not be read, or when SharePoint does not treat the sign-in as an administrator of the site.
 
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
+
 | Option | |
 |---|---|
 | `<SITE>` | Address or path of a site or subsite |
@@ -1089,6 +1093,18 @@ Show the people who get into a site through a security group or a Microsoft 365 
 SharePoint does not say who is in such a group; Microsoft Graph does, and only to a sign-in that holds GroupMember.ReadBasic.All. That it says who is a guest and whose account is enabled takes User.Read.All as well. An administrator consents to both for the app, and 'spo doctor' shows whether the token holds them. Without them the command still lists the groups, says 'not known' for each with the reason, and exits 0. A group that Microsoft Graph answers 'not found' for shows as not found or hidden: it was deleted in the directory, is a role of the directory, or is hidden from the account. One that hides its members, or has more than 5000, or has groups more than 5 levels deep, is incomplete, and the command exits 4. One that does not say whether it hides anybody, or whose people came as ids without a name, is 'maybe incomplete': the result is then not called complete, and the exit code stays 0.
 
 An enabled account says only that somebody can sign in with it, and not that the person still works for the organisation. What has permissions of its own below the site is not looked at: 'spo access outside' reads that, and looks inside the groups it meets for guests.
+
+With --json, each group has a 'state':
+  read                 everybody in it was read, by name                exit 0
+  maybe incomplete     nothing shows that those read are everybody,
+                       or some came as ids without a name               exit 0
+  incomplete           some are known to be missing or were not read    exit 4
+  not known            no permission, or Microsoft Graph refused        exit 0
+                       the read failed, or spo had stopped asking       exit 4
+  not found or hidden  Microsoft Graph answered 'not found'             exit 0
+'reasons' says why. Any state but 'read' keeps outcome.complete from being true: it is null with exit code 0, and false with exit code 4.
+
+Who may run it: three separate things are needed. The account itself must be allowed to see permissions on the site, as an owner of the site is; SharePoint refuses an account that is not, an ordinary member included, with 403. The app that spo signs in through must have been granted AllSites.FullControl for SharePoint (an app that signs in as itself: Sites.FullControl.All, or full control of the selected site). The access level of the sign-in ('spo auth login --access'; read, the default, is enough) says only which commands spo agrees to run: it is not the account's rights on the site, and a higher level adds none.
 
 | Option | |
 |---|---|
@@ -1863,6 +1879,6 @@ Needs:
 | `--no-write` | Refuse every command that changes the tenant [env: SPO_NO_WRITE=true] |
 | `--dry-run` | For a command that changes the tenant: show the plan and change nothing, even with --yes |
 | `--yes` | Approve the change without being asked |
-| `--expect-digest <DIGEST>` | Send the change only if its plan has this digest; it still needs approval |
+| `--expect-digest <DIGEST>` | Send the change only if its plan has this digest, which --dry-run shows; it still needs approval |
 
 Give `--json` or `--plain`, not both. No option or variable changes which service is called.

@@ -45,6 +45,17 @@ Examples:
   spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
   spo folder create '/sites/finance/Shared Documents/2027' --dry-run
 
+A plan has a digest, and --expect-digest takes it. To approve exactly the plan that you read:
+  spo folder create '/sites/finance/Shared Documents/2027' --dry-run --json
+      (changes nothing; the digest is at results.plan.digest, and the plan as text has a line 'digest')
+  spo folder create '/sites/finance/Shared Documents/2027' --yes --expect-digest <digest>
+      (sends the change if the plan is still that one; if not, it changes nothing and exits 3)
+
+A library has a title and a path, which can differ: the library with the title Documents is at the path \
+'Shared Documents'.
+  A path:   what the file, folder, link and access commands act on: '/sites/finance/Shared Documents'
+  A title:  LIST of 'list get', 'list fields' and the item commands, --list and --library: Documents
+
 Exit codes: 0 success, 1 failure, 3 change not applied, 4 finished but incomplete or not \
 verified, 130 interrupted.",
     next_help_heading = "Global Options"
@@ -158,7 +169,8 @@ inspects TLS [env: SPO_CA_BUNDLE]"
         long,
         global = true,
         value_name = "DIGEST",
-        help = "Send the change only if its plan has this digest; it still needs approval"
+        help = "Send the change only if its plan has this digest, which --dry-run shows; it still \
+needs approval"
     )]
     expect_digest: Option<String>,
 }
@@ -223,7 +235,8 @@ enum Command {
         command: commands::link::LinkCommand,
     },
     #[command(
-        about = "Show who may do what, give and take away roles, and break or restore inheritance"
+        about = "Show who may do what, give and take away roles, and break or restore inheritance",
+        long_about = commands::access::ABOUT
     )]
     Access {
         #[command(subcommand)]
