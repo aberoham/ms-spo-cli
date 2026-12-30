@@ -268,6 +268,17 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
             json!({"asked": "unknown", "status": 403, "listHadTotal": true, "proof": "total",
                    "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
+        // Nor does it outweigh an answer that is about somebody else: the
+        // two reads do not go together then.
+        (
+            done(),
+            json_response(200, json!({"odata.count": "1", "value": [alex()]})),
+            Some(json_response(200, alex())),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
         // A total that does not agree with what came shows nothing. With a
         // member who came twice the list is not taken at all, and nothing is
         // asked; a count below what came is not the number of the members.
@@ -354,7 +365,12 @@ async fn somebody_is_removed_by_the_id_that_the_group_shows() {
         assert_eq!(value["results"]["result"]["removal"], removal);
         if check == "unverified" && removal["asked"] == "unknown" {
             let reasons = value["outcome"]["reasons"].to_string();
-            assert!(reasons.contains("without a total"), "{reasons}");
+            let total = if removal["listHadTotal"] == true {
+                "came with a total, but the question"
+            } else {
+                "without a total"
+            };
+            assert!(reasons.contains(total), "{reasons}");
         }
         assert_eq!(harness.written(TENANT).await, 1);
     }

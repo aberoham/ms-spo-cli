@@ -1242,7 +1242,12 @@ async fn site_admins(
     };
     // The answer is one array, with no count and no word of more (Observed).
     // That it always holds every administrator is an Assumption.
-    let unknown = (counted.is_none() && short.is_none()).then_some(super::NO_TOTAL);
+    // A count shows that they are all only when it is the number of
+    // different login names that came.
+    let logins: std::collections::HashSet<String> =
+        admins.iter().map(|one| one.login.to_lowercase()).collect();
+    let agrees = crate::http::total_agrees(counted, sent.len(), logins.len());
+    let unknown = (!agrees && short.is_none()).then_some(super::NO_TOTAL);
     let mut reasons: Vec<String> = short.into_iter().collect();
     if admins.len() < sent.len() {
         reasons.push(format!(

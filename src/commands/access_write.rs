@@ -372,15 +372,22 @@ impl Found {
             Ok(value) => value,
             Err(error) => return Asked::refused(&error, GoneCode::NothingGiven),
         };
-        // As for an entry of the list: an answer whose principal and member
-        // disagree, or that leaves a role open, is not about this principal.
-        let roles = whole(&value)
-            .filter(|one| one.member.id == Some(principal) && !crate::http::cut_inside(&value))
-            .map(|one| one.roles);
-        match roles {
-            Some(roles) if roles.iter().any(|one| one.id == Some(role)) => Asked::There,
-            Some(_) => Asked::Without,
-            None => Asked::unclear(
+        // An answer whose principal and member disagree is not about this
+        // principal. One that is has the role or not: a part of it is enough
+        // to show that the role is there, and only all of it, read as an
+        // entry of the list is, shows that it is not.
+        let about = |key: &Value| key.as_u64() == Some(u64::from(principal));
+        let theirs = about(&value["PrincipalId"]) && about(&value["Member"]["Id"]);
+        let has = |bindings: &Value| {
+            bindings
+                .as_array()
+                .is_some_and(|all| all.iter().any(|one| one["Id"].as_i64() == Some(role)))
+        };
+        let nothing_open = !crate::http::cut_inside(&value) && whole(&value).is_some();
+        match theirs {
+            true if has(&value["RoleDefinitionBindings"]) => Asked::There,
+            true if nothing_open => Asked::Without,
+            _ => Asked::unclear(
                 "SharePoint's answer was not plainly what that one person or group was given",
             ),
         }

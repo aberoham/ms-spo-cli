@@ -811,11 +811,15 @@ pub enum Asked {
     /// It is still there.
     There,
     /// The question did not tell: why, and the status and the code of a
-    /// refusal.
+    /// refusal. `answered` says that the service did answer, with something
+    /// that is about another thing, is a part, or contradicts itself. Then
+    /// what it would say of the thing is not known, and a list with a total
+    /// does not make up for that: the two reads disagree about what is there.
     Unknown {
         why: String,
         status: Option<u16>,
         code: Option<String>,
+        answered: bool,
     },
 }
 
@@ -837,16 +841,22 @@ pub enum GoneCode {
 
 impl GoneCode {
     /// Whether `code` is the one, compared whole and never by its words.
-    /// SharePoint's is `HRESULT, type name`, and the type name decides: the
-    /// number before it was `-1`, which many other answers have too.
+    /// SharePoint's is `HRESULT, type name`, and both parts count: the same
+    /// type name with another number is another answer, such as
+    /// `-2130575338, System.ArgumentException` for a row that is not there.
+    /// Only the space after the comma may be missing.
     fn is(self, code: &str) -> bool {
-        let kind = |name: &str| {
-            code.split_once(',')
-                .is_some_and(|(_, kind)| kind.trim() == name)
+        let both = |number: &str, name: &str| {
+            code.split_once(',').is_some_and(|(first, rest)| {
+                first == number && rest.strip_prefix(' ').unwrap_or(rest) == name
+            })
         };
         match self {
-            Self::NoSuchUser => kind("Microsoft.SharePoint.Client.ResourceNotFoundException"),
-            Self::NothingGiven => kind("System.ArgumentException"),
+            Self::NoSuchUser => both(
+                "-1",
+                "Microsoft.SharePoint.Client.ResourceNotFoundException",
+            ),
+            Self::NothingGiven => both("-1", "System.ArgumentException"),
             Self::NoSuchPermission => code == "itemNotFound",
         }
     }
@@ -876,15 +886,17 @@ impl Asked {
             why: error.to_string(),
             status,
             code: error.api().map(|refusal| refusal.code.clone()),
+            answered: false,
         }
     }
 
-    /// An answer that was not understood.
+    /// An answer that came and was not understood, or was not whole.
     pub fn unclear(why: &str) -> Self {
         Self::Unknown {
             why: why.to_owned(),
             status: None,
             code: None,
+            answered: true,
         }
     }
 }
@@ -913,12 +925,15 @@ pub struct RemovalWords<'a> {
 
 impl Removal {
     /// What shows that the thing is gone: the question about it alone, or a
-    /// list with a total. `None` if nothing does.
+    /// list with a total when that question was refused or failed. `None`
+    /// if nothing does. A question that was answered with something else
+    /// than was asked, or with a part, leaves two reads that do not agree,
+    /// and then the total proves nothing either.
     pub fn proof(&self) -> Option<&'static str> {
         match &self.asked {
             Asked::Gone { .. } | Asked::Without => Some("asked"),
             Asked::There => None,
-            Asked::Unknown { .. } => self.counted.then_some("total"),
+            Asked::Unknown { answered, .. } => (self.counted && !answered).then_some("total"),
         }
     }
 
@@ -943,6 +958,18 @@ impl Removal {
             (Asked::Unknown { why, .. }, _) if !self.counted => Check::Unverified(format!(
                 "{sent}, and {list_lacks}. That list came without a total, so it does not show \
                  that {gone}, and the question about {it} alone did not tell: {why}"
+            )),
+            (
+                Asked::Unknown {
+                    why,
+                    answered: true,
+                    ..
+                },
+                _,
+            ) => Check::Unverified(format!(
+                "{sent}, and {list_lacks}. That list came with a total, but the question about \
+                 {it} alone got an answer that does not go with it, so nothing shows that \
+                 {gone}: {why}"
             )),
             (_, true) => Check::Verified,
             (_, false) => Check::Unverified(format!(

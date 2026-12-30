@@ -282,11 +282,17 @@ removal that the list no longer shows, `spo` asks for the one thing that was rem
 | `admin site admin remove` | whoever has the login name among the people of the site | the site shows them, and says that they are no administrator |
 
 Those codes are what a tenant made for tests answered an app on 30 December 2026 (`docs/api-notes.md`). They are
-compared whole, never by the words beside them. **A 404 with any other code does not count:** it may be about
-something else, such as a file that somebody moved in that moment.
+compared whole, number and name, never by the words beside them. **A 404 with any other code does not count:** it may
+be about something else, such as a file that somebody moved in that moment. `-2130575338, System.ArgumentException`,
+which a row that is not there gets, is such a code.
 
-The result is `verified` only then, or when the list did come with a total that is the number of different entries in
-it. If the one thing is still there, the result is `different`. If the question is refused, fails or is answered in
+For `access revoke`, an answer that has the role says that it is still there, also when SharePoint sent only a part of
+the roles. Only an answer with all of them shows that the role is not among them.
+
+The result is `verified` only then, or when the question was refused or failed and the list did come with a total that
+is the number of different entries in it. **Such a total does not outweigh an answer that came and does not fit:** one
+about somebody else, one that is a part, or one that contradicts itself. The two reads then disagree about what is
+there, so the result is `unverified`. If the one thing is still there, the result is `different`. If the question is refused, fails or is answered in
 any other way, the result is `unverified` and the exit code 4: the request was accepted, and nothing shows that it
 worked. The reason says so, and names the status and the code that came. Look with `group members`, `access show`,
 `admin site admins` or `admin app-grant list`, and do not repeat the command before you have.

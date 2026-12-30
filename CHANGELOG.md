@@ -69,6 +69,7 @@
   may not open the site.
 - A count that a list carries shows that the list is whole only when it is the number of different entries that
   came. A count below what came no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+  `admin site admins` follows the same rule, where any count was enough.
 - The plan of `admin app-grant add` warns that a role of the app may have been left out of a list that Microsoft Graph
   sent without a total, and that the app would then have two. Whether the list had a total is a part of what an
   approval is for.

@@ -283,6 +283,8 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
     // The name of the roles, and after it the sign that more of them follow.
     let more = ["RoleDefinitionBindings", "odata.nextLink"].join("@");
     cut[more.as_str()] = "https://contoso.sharepoint.com/more".into();
+    let mut cut_with = sam(&[READ]);
+    cut_with[more.as_str()] = "https://contoso.sharepoint.com/more".into();
     let mut crossed = sam(&[EDIT]);
     crossed["Member"]["Id"] = 12.into();
     for (list, asked, exit, check, removal) in [
@@ -339,6 +341,25 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
             json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
                    "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
         ),
+        // The same type name with another number is another answer: this
+        // one is what a row that is not there gets, and the next one what
+        // SharePoint says of an argument that it does not take.
+        (
+            listed(),
+            sharepoint_error(404, "-2130575338, System.ArgumentException"),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-2130575338, System.ArgumentException"}),
+        ),
+        (
+            listed(),
+            sharepoint_error(404, "-2147024809, System.ArgumentException"),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-2147024809, System.ArgumentException"}),
+        ),
         // Not known to mean "nothing is given": the code is shown.
         (
             listed(),
@@ -387,10 +408,45 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
         ),
         (
             listed(),
-            json_response(200, cut),
+            json_response(200, cut.clone()),
             4,
             "unverified",
             json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // A part of an answer is enough to show that the role is there.
+        (
+            listed(),
+            json_response(200, cut_with.clone()),
+            4,
+            "different",
+            json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // And a list with a total does not outweigh an answer that has the
+        // role, that is a part, or that is about somebody else.
+        (
+            counted(),
+            json_response(200, cut_with),
+            4,
+            "different",
+            json!({"asked": "there", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
+        (
+            counted(),
+            json_response(200, cut.clone()),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
+        (
+            counted(),
+            json_response(200, crossed),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
                    "proof": null}),
         ),
         // A list with a total that agrees shows it by itself.
@@ -420,7 +476,12 @@ async fn a_role_that_was_taken_away_is_asked_for_alone() {
         assert_eq!(value["results"]["result"]["removal"], removal);
         if check == "unverified" {
             let reasons = value["outcome"]["reasons"].to_string();
-            assert!(reasons.contains("without a total"), "{reasons}");
+            let total = if removal["listHadTotal"] == true {
+                "came with a total, but the question"
+            } else {
+                "without a total"
+            };
+            assert!(reasons.contains(total), "{reasons}");
             assert_eq!(value["results"]["applied"], Value::Null);
         }
         assert_eq!(harness.written(TENANT).await, 1);
