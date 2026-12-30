@@ -799,6 +799,247 @@ impl Check {
     }
 }
 
+/// What asking for the one thing that a request took away showed
+/// (`docs/safety.md`, "What `verified` means after a removal").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asked {
+    /// The service said that it has no such thing: HTTP 404, with this code.
+    Gone { code: String },
+    /// It answered, and what was taken away is not there: somebody who is no
+    /// administrator any more, or what a principal was given without the role.
+    Without,
+    /// It is still there.
+    There,
+    /// The question did not tell: why, and the status and the code of a
+    /// refusal. `answered` says that the service did answer, with something
+    /// that is about another thing, is a part, or contradicts itself. Then
+    /// what it would say of the thing is not known, and a list with a total
+    /// does not make up for that: the two reads disagree about what is there.
+    Unknown {
+        why: String,
+        status: Option<u16>,
+        code: Option<String>,
+        answered: bool,
+    },
+}
+
+/// The code with which a service was seen to answer, with HTTP 404, that the
+/// one thing that was asked for is not there (Observed, `docs/api-notes.md`).
+/// A 404 with another code may be about something else: what held the thing
+/// was moved or deleted in the moment before, or the address is not known
+/// there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoneCode {
+    /// A member that a group does not have, and a number that a site does
+    /// not have for anybody.
+    NoSuchUser,
+    /// A principal to whom nothing is given.
+    NothingGiven,
+    /// A permission of a site that Microsoft Graph does not have.
+    NoSuchPermission,
+}
+
+impl GoneCode {
+    /// Whether `code` is the one, compared whole and never by its words.
+    /// SharePoint's is `HRESULT, type name`, and both parts count: the same
+    /// type name with another number is another answer, such as
+    /// `-2130575338, System.ArgumentException` for a row that is not there.
+    /// Only the space after the comma may be missing.
+    fn is(self, code: &str) -> bool {
+        let both = |number: &str, name: &str| {
+            code.split_once(',').is_some_and(|(first, rest)| {
+                first == number && rest.strip_prefix(' ').unwrap_or(rest) == name
+            })
+        };
+        match self {
+            Self::NoSuchUser => both(
+                "-1",
+                "Microsoft.SharePoint.Client.ResourceNotFoundException",
+            ),
+            Self::NothingGiven => both("-1", "System.ArgumentException"),
+            Self::NoSuchPermission => code == "itemNotFound",
+        }
+    }
+}
+
+impl Asked {
+    /// What a refusal of the question says. Only a 404 with the code that
+    /// was seen for this question says that the thing is gone, never its
+    /// words and never another 404. Whoever asks has just read what held the
+    /// thing, so it answered a moment earlier.
+    pub fn refused(error: &SpoError, gone: GoneCode) -> Self {
+        match error.api() {
+            Some(refusal) if refusal.status == 404 && gone.is(&refusal.code) => Self::Gone {
+                code: refusal.code.clone(),
+            },
+            refusal => Self::unknown(error, refusal.map(|refusal| refusal.status)),
+        }
+    }
+
+    /// A question that failed, where a 404 would not be about the thing.
+    pub fn failed(error: &SpoError) -> Self {
+        Self::unknown(error, error.api().map(|refusal| refusal.status))
+    }
+
+    fn unknown(error: &SpoError, status: Option<u16>) -> Self {
+        Self::Unknown {
+            why: error.to_string(),
+            status,
+            code: error.api().map(|refusal| refusal.code.clone()),
+            answered: !Self::no_answer(error),
+        }
+    }
+
+    /// Whether `error` means that the question got no answer about the
+    /// thing at all: the service refused it with a status of refusal, or
+    /// no token was to be had. It goes by the kind of the
+    /// error and never by its words. Everything else is an answer that came
+    /// and could not be used, such as a success without the body that
+    /// belongs to it, an error inside a success, one that is too large or a
+    /// redirect: the service said something, and nobody knows what about
+    /// the thing.
+    fn no_answer(error: &SpoError) -> bool {
+        match error {
+            SpoError::Context { source, .. } => Self::no_answer(source),
+            SpoError::Api(refusal) => refusal.status >= 400,
+            SpoError::TokenUnavailable { .. } => true,
+            // A connection that broke may have broken in the middle of a
+            // success: whether an answer had begun is not known, so it does
+            // not count as none.
+            _ => false,
+        }
+    }
+
+    /// An answer that came and was not understood, or was not whole.
+    pub fn unclear(why: &str) -> Self {
+        Self::Unknown {
+            why: why.to_owned(),
+            status: None,
+            code: None,
+            answered: true,
+        }
+    }
+}
+
+/// How a removal is told from what was read after it, once the list that
+/// was read no longer has the thing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Removal {
+    pub asked: Asked,
+    /// Whether that list came whole, with the service's own total.
+    pub counted: bool,
+}
+
+/// The words of one command for `Removal::check`.
+pub struct RemovalWords<'a> {
+    /// "the member".
+    pub it: &'a str,
+    /// What the list shows: "the members that SharePoint listed no longer
+    /// include them".
+    pub list_lacks: &'a str,
+    /// "they are not in the group".
+    pub gone: &'a str,
+    /// "they are still in the group".
+    pub there: &'a str,
+}
+
+impl Removal {
+    /// What shows that the thing is gone: the question about it alone, or a
+    /// list with a total when that question was refused or failed. `None`
+    /// if nothing does. A question that was answered with something else
+    /// than was asked, or with a part, leaves two reads that do not agree,
+    /// and then the total proves nothing either.
+    pub fn proof(&self) -> Option<&'static str> {
+        match &self.asked {
+            Asked::Gone { .. } | Asked::Without => Some("asked"),
+            Asked::There => None,
+            Asked::Unknown { answered, .. } => (self.counted && !answered).then_some("total"),
+        }
+    }
+
+    /// `sent` says how the request was taken, and `accepted` whether that
+    /// was clear. A list without a total proves nothing by what it lacks
+    /// (rule 8), so without a proof the removal is `unverified`.
+    pub fn check(&self, sent: &str, accepted: bool, words: &RemovalWords<'_>) -> Check {
+        let RemovalWords {
+            it,
+            list_lacks,
+            gone,
+            there,
+        } = words;
+        match (&self.asked, accepted) {
+            (Asked::There, true) => {
+                Check::Different(format!("{sent}, but asked about {it} alone, {there}"))
+            }
+            (Asked::There, false) => Check::Unverified(format!(
+                "{sent}, and asked about {it} alone, {there}. Look again before you repeat the \
+                 command"
+            )),
+            (Asked::Unknown { why, .. }, _) if !self.counted => Check::Unverified(format!(
+                "{sent}, and {list_lacks}. That list came without a total, so it does not show \
+                 that {gone}, and the question about {it} alone did not tell: {why}"
+            )),
+            (
+                Asked::Unknown {
+                    why,
+                    answered: true,
+                    ..
+                },
+                _,
+            ) => Check::Unverified(format!(
+                "{sent}, and {list_lacks}. That list came with a total, but the question about \
+                 {it} alone got an answer that does not go with it, so nothing shows that \
+                 {gone}: {why}"
+            )),
+            (_, true) => Check::Verified,
+            (_, false) => Check::Unverified(format!(
+                "{sent}. Now {gone}. This request may have done it, or someone else"
+            )),
+        }
+    }
+
+    /// A line for `--verbose`: which answer the question about `it` alone
+    /// got, and whether the list had a total.
+    pub fn told(&self, it: &str) -> String {
+        let answer = match &self.asked {
+            Asked::Gone { code } => format!("HTTP 404 (code: {code}), so it is gone"),
+            Asked::Without => "it is there, without what was taken away".to_owned(),
+            Asked::There => "it is still there".to_owned(),
+            Asked::Unknown {
+                status: Some(status),
+                code,
+                ..
+            } => format!(
+                "HTTP {status} (code: {}), which does not tell",
+                code.as_deref().unwrap_or_default()
+            ),
+            Asked::Unknown { .. } => "an answer that does not tell".to_owned(),
+        };
+        format!(
+            "asked about {it} alone: {answer}. The list that no longer has it came {} a total",
+            if self.counted { "with" } else { "without" }
+        )
+    }
+
+    /// For `--json`: what the question about the one thing showed, with the
+    /// status and code where it was refused, and what the report rests on.
+    pub fn to_json(&self) -> Value {
+        let (asked, status, code) = match &self.asked {
+            Asked::Gone { code } => ("notFound", Some(404), Some(code.clone())),
+            Asked::Without => ("without", None, None),
+            Asked::There => ("there", None, None),
+            Asked::Unknown { status, code, .. } => ("unknown", *status, code.clone()),
+        };
+        json!({
+            "asked": asked,
+            "status": status,
+            "code": code,
+            "listHadTotal": self.counted,
+            "proof": self.proof(),
+        })
+    }
+}
+
 /// Prints what became of a write. Anything but `Verified` and
 /// `Rewritten` exits 4 (R-20).
 /// `applied` is `null` in JSON when it is not known.

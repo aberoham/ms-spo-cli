@@ -288,6 +288,11 @@ async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_s
             let done = ResponseTemplate::new(204);
             self::change(&harness, "PATCH", TENANT, &change, &body, done).await;
         }
+        // Asked only when the administration no longer lists them.
+        if check == "verified" {
+            let now = json!({"Id": 18, "LoginName": SAM, "IsSiteAdmin": false});
+            harness.json(TENANT, &one_user(18), now).await;
+        }
         let run = harness.run(&remove("--gone")).await.expect(exit).json();
         if exit == 1 {
             assert!(check.is_empty() || run["error"]["code"] == check, "{run:#}");
@@ -296,6 +301,265 @@ async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_s
         }
         let sent = times(&harness, TENANT, "PATCH", &change).await;
         assert_eq!(sent, usize::from(exit != 1));
+    }
+}
+
+/// One of the people of the site, by their number there.
+fn one_user(id: u32) -> String {
+    format!(
+        "{SITE}/_api/web/siteusers/getbyid({id})?$select=Id,Title,Email,LoginName,PrincipalType,\
+         IsSiteAdmin"
+    )
+}
+
+/// Sam among the people of the site, by their login name.
+fn sam_at_the_site() -> String {
+    let who = SAM
+        .replace('#', "%23")
+        .replace(':', "%3A")
+        .replace('|', "%7C")
+        .replace('@', "%40");
+    format!(
+        "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=LoginName%20eq%20%27{who}%27"
+    )
+}
+
+/// The administration's list of administrators has no total, so somebody
+/// whom it no longer has is not known to be gone (rules 1 and 8). The site
+/// itself is asked about them: what it says of the one person decides.
+#[tokio::test]
+async fn an_administrator_who_was_taken_away_is_asked_for_at_the_site() {
+    let both = [admin(&alex()), admin(SAM)];
+    let target = function("GetSiteAdministrators");
+    let body = json!({"siteId": ID});
+    let sam = |id: u32, is: bool| json!({"Id": id, "LoginName": SAM, "IsSiteAdmin": is});
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    let missing = || {
+        sharepoint_error(
+            404,
+            "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+        )
+    };
+    let listed = || list(&both[..1]);
+    let counted = || json_response(200, json!({"@odata.count": 1, "value": [admin(&alex())]}));
+    let without = json!({"asked": "without", "status": null, "code": null, "listHadTotal": false,
+                         "proof": "asked"});
+    let there = json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
+                       "proof": null});
+    let unknown = |status: Value, code: Value, total: bool| {
+        let proof = if total { "total".into() } else { Value::Null };
+        json!({"asked": "unknown", "status": status, "code": code, "listHadTotal": total,
+               "proof": proof})
+    };
+    let denied = "-2147024891, System.UnauthorizedAccessException";
+    // Through the administration: the site is asked who has the login name.
+    for (after, asked, exit, check, removal) in [
+        (
+            listed(),
+            list(&[sam(18, false)]),
+            0,
+            "verified",
+            without.clone(),
+        ),
+        (
+            listed(),
+            list(&[sam(18, true)]),
+            4,
+            "different",
+            there.clone(),
+        ),
+        // The site shows nobody, two, or somebody of whom it does not say.
+        (
+            listed(),
+            list(&[]),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+        (
+            listed(),
+            list(&[sam(18, false), sam(19, false)]),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+        (
+            listed(),
+            list(&[json!({"Id": 18, "LoginName": SAM})]),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+        // The site does not answer whoever is no administrator of it.
+        (
+            listed(),
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
+        ),
+        // A 404 for the list of people is about the site, not about them.
+        (
+            listed(),
+            missing(),
+            4,
+            "unverified",
+            unknown(
+                404.into(),
+                "-1, Microsoft.SharePoint.Client.ResourceNotFoundException".into(),
+                false,
+            ),
+        ),
+        // A list with a total that agrees shows it by itself.
+        (
+            counted(),
+            refused(),
+            0,
+            "verified",
+            unknown(403.into(), denied.into(), true),
+        ),
+        // A success without the list that belongs to it is an answer that
+        // came and could not be read: the total does not make up for it.
+        (
+            counted(),
+            json_response(200, json!({"odata.metadata": "x"})),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
+        // A total that is reached with an administrator who came twice
+        // shows nothing: that entry may stand where another should be.
+        (
+            json_response(
+                200,
+                json!({"@odata.count": 2, "value": [admin(&alex()), admin(&alex())]}),
+            ),
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
+        ),
+        // Nor does a count below what came.
+        (
+            json_response(200, json!({"@odata.count": 0, "value": [admin(&alex())]})),
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({}))]).await;
+        let all = vec![list(&both), list(&both), after];
+        answers(&harness, "POST", ADMIN, &target, &body, all).await;
+        harness.on(TENANT, &sam_at_the_site(), asked).await;
+        let unmake: Value = set_site_admin_xml(&address(), SAM, false).into();
+        change(
+            &harness,
+            "POST",
+            ADMIN,
+            XML,
+            &unmake,
+            client_answer(&Value::Null),
+        )
+        .await;
+        let person = "sam@contoso.example";
+        let args = [
+            "admin", "site", "admin", "remove", SITE, person, "--yes", "--json",
+        ];
+        let run = harness.run(&args).await.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(run["results"]["result"]["removal"], removal, "{run:#}");
+        if check == "unverified" {
+            let reasons = run["outcome"]["reasons"].to_string();
+            let total = if removal["listHadTotal"] == true {
+                "came with a total, but the question"
+            } else {
+                "without a total"
+            };
+            assert!(reasons.contains(total), "{reasons}");
+        }
+        assert_eq!(times(&harness, ADMIN, "POST", XML).await, 1);
+    }
+
+    // With --gone: the one entry of the site that was changed is asked for.
+    let users = format!(
+        "{SITE}/_api/web/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=IsSiteAdmin%20eq%20true"
+    );
+    let entry = |id: u32, login: &str| json!({"Id": id, "LoginName": login, "IsSiteAdmin": true});
+    for (asked, exit, check, removal) in [
+        (json_response(200, sam(18, false)), 0, "verified", without),
+        (
+            missing(),
+            0,
+            "verified",
+            json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
+        ),
+        (json_response(200, sam(18, true)), 4, "different", there),
+        // A 404 with another code than the one that was seen for this
+        // question may be about something else, such as what held the thing.
+        (
+            sharepoint_error(404, "-2146232832, Microsoft.SharePoint.SPException"),
+            4,
+            "unverified",
+            unknown(
+                404.into(),
+                "-2146232832, Microsoft.SharePoint.SPException".into(),
+                false,
+            ),
+        ),
+        (
+            sharepoint_error(404, "-1, System.ArgumentException"),
+            4,
+            "unverified",
+            unknown(404.into(), "-1, System.ArgumentException".into(), false),
+        ),
+        (
+            refused(),
+            4,
+            "unverified",
+            unknown(403.into(), denied.into(), false),
+        ),
+        // About another entry, or another person.
+        (
+            json_response(200, sam(19, false)),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+        (
+            json_response(
+                200,
+                json!({"Id": 18, "LoginName": alex(), "IsSiteAdmin": false}),
+            ),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        sites(&harness, vec![site(&json!({}))]).await;
+        let all = vec![list(&both), list(&both), listed()];
+        answers(&harness, "POST", ADMIN, &target, &body, all).await;
+        let known = list(&[entry(6, &alex()), entry(18, SAM)]);
+        harness.on(TENANT, &users, known).await;
+        harness.on(TENANT, &one_user(18), asked).await;
+        let address = format!("{SITE}/_api/web/siteusers/getbyid(18)");
+        let done = ResponseTemplate::new(204);
+        let flag = json!({"IsSiteAdmin": false});
+        change(&harness, "PATCH", TENANT, &address, &flag, done).await;
+        let person = "sam@contoso.example";
+        let args = [
+            "admin", "site", "admin", "remove", SITE, person, "--gone", "--yes", "--json",
+        ];
+        let run = harness.run(&args).await.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(run["results"]["result"]["removal"], removal, "{run:#}");
+        assert_eq!(times(&harness, TENANT, "PATCH", &address).await, 1);
     }
 }
 
@@ -784,9 +1048,168 @@ async fn an_app_gets_the_role_that_was_asked_for() {
         let run = harness.run(&args).await.expect(exit).json();
         if exit != 1 {
             assert_eq!(run["results"]["check"], check, "{run:#}");
+            // The list had no total, so it did not show that the app had no
+            // role yet, and the plan says so.
+            let warnings = run["results"]["plan"]["warnings"].to_string();
+            assert!(warnings.contains("may have been left out"), "{warnings}");
+            let earlier = run["results"]["plan"]["preflight"].to_string();
+            assert!(earlier.contains("without a total"), "{earlier}");
         }
         let sent = usize::from(exit != 1);
         assert_eq!(times(&harness, GRAPH, "POST", grants).await, sent);
+    }
+}
+
+/// With a total that agrees, the list shows that the app has no role yet,
+/// and the plan does not warn of one that was left out. Such a plan is
+/// another one than a plan from a list without a total.
+#[tokio::test]
+async fn a_counted_list_shows_that_an_app_has_no_role_yet() {
+    let place = format!("/v1.0/sites/{TENANT}:{SITE}");
+    let grants = "/v1.0/sites/S1/permissions";
+    let args = [
+        "admin",
+        "app-grant",
+        "add",
+        SITE,
+        "--app",
+        GROUP,
+        "--name",
+        "Reader",
+        "--role",
+        "read",
+        "--dry-run",
+        "--json",
+    ];
+    let mut digests = Vec::new();
+    for counted in [true, false] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        harness
+            .json(GRAPH, &place, json!({"id": "S1", "webUrl": address()}))
+            .await;
+        let mut none = json!({"value": []});
+        if counted {
+            none["@odata.count"] = 0.into();
+        }
+        harness.json(GRAPH, grants, none).await;
+        let plan = harness.run(&args).await.expect(0).json()["results"]["plan"].clone();
+        let warnings = plan["warnings"].to_string();
+        assert_eq!(warnings.contains("may have been left out"), !counted);
+        digests.push(plan["digest"].clone());
+    }
+    assert_ne!(digests[0], digests[1]);
+}
+
+/// The apps of a site are listed without a total, so a role that is no
+/// longer listed is not known to be gone (rules 1 and 8). The permission that
+/// was deleted is asked for by its id, and only a 404 says that it is gone.
+#[tokio::test]
+async fn a_role_that_was_taken_from_an_app_is_asked_for_by_its_id() {
+    let place = format!("/v1.0/sites/{TENANT}:{SITE}");
+    let grants = "/v1.0/sites/S1/permissions";
+    let one = "/v1.0/sites/S1/permissions/P1";
+    let grant = |id: &str| {
+        json!({"id": id, "roles": ["read"], "grantedToIdentitiesV2":
+               [{"application": {"id": GROUP, "displayName": "Reader"}}]})
+    };
+    let args = [
+        "admin",
+        "app-grant",
+        "remove",
+        SITE,
+        "--app",
+        GROUP,
+        "--yes",
+        "--json",
+    ];
+    let none = || list(&[]);
+    let counted = json_response(200, json!({"@odata.count": 0, "value": []}));
+    let unknown = |status: Value, code: Value, total: bool| {
+        let proof = if total { "total".into() } else { Value::Null };
+        json!({"asked": "unknown", "status": status, "code": code, "listHadTotal": total,
+               "proof": proof})
+    };
+    // The apps afterwards, the answer about the one permission if it is
+    // asked for, and what the command says.
+    for (after, asked, exit, check, removal) in [
+        (
+            none(),
+            Some(graph_error(404, "itemNotFound")),
+            0,
+            "verified",
+            json!({"asked": "notFound", "status": 404, "code": "itemNotFound",
+                   "listHadTotal": false, "proof": "asked"}),
+        ),
+        // Whatever is still listed is not asked for.
+        (list(&[grant("P1")]), None, 4, "different", Value::Null),
+        // Not listed, and there when asked for.
+        (
+            none(),
+            Some(json_response(200, grant("P1"))),
+            4,
+            "different",
+            json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // A 404 with another code than the one that was seen for this
+        // question may be about something else, such as what held the thing.
+        (
+            none(),
+            Some(graph_error(404, "notFound")),
+            4,
+            "unverified",
+            unknown(404.into(), "notFound".into(), false),
+        ),
+        // Refused, as Microsoft's documentation has it for a person.
+        (
+            none(),
+            Some(graph_error(403, "accessDenied")),
+            4,
+            "unverified",
+            unknown(403.into(), "accessDenied".into(), false),
+        ),
+        (
+            none(),
+            Some(graph_error(400, "invalidRequest")),
+            4,
+            "unverified",
+            unknown(400.into(), "invalidRequest".into(), false),
+        ),
+        (
+            none(),
+            Some(json_response(200, grant("P2"))),
+            4,
+            "unverified",
+            unknown(Value::Null, Value::Null, false),
+        ),
+        // A list with a total that agrees shows it by itself.
+        (
+            counted,
+            Some(graph_error(403, "accessDenied")),
+            0,
+            "verified",
+            unknown(403.into(), "accessDenied".into(), true),
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        harness
+            .json(GRAPH, &place, json!({"id": "S1", "webUrl": address()}))
+            .await;
+        harness.first(GRAPH, grants, 2, list(&[grant("P1")])).await;
+        harness.on(GRAPH, grants, after).await;
+        if let Some(asked) = asked {
+            harness.on(GRAPH, one, asked).await;
+        }
+        let done = ResponseTemplate::new(204);
+        change(&harness, "DELETE", GRAPH, one, &Value::Null, done).await;
+        let run = harness.run(&args).await.expect(exit).json();
+        assert_eq!(run["results"]["check"], check, "{run:#}");
+        assert_eq!(run["results"]["result"]["removal"], removal, "{run:#}");
+        if check == "unverified" {
+            let reasons = run["outcome"]["reasons"].to_string();
+            assert!(reasons.contains("without a total"), "{reasons}");
+        }
+        assert_eq!(times(&harness, GRAPH, "DELETE", one).await, 1);
     }
 }
 

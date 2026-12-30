@@ -118,7 +118,9 @@ def groups(spo):
     spo("group", "member", "add", SITE, group, NOBODY, "--yes", expect=1)
     spo("group", "member", "add", SITE, "No such group", KIM, "--yes", expect=1)
     spo("group", "members", SITE, group)
-    spo("group", "member", "remove", SITE, group, KIM, "--yes")
+    # The member is asked for alone afterwards. For an app that was a 404, and the check `verified`. As a person
+    # nobody has seen the answer, and anything but that 404 is `unverified`, exit code 4.
+    spo("group", "member", "remove", SITE, group, KIM, "--yes", expect=(0, 4))
     spo("group", "member", "remove", SITE, group, KIM, "--yes", expect=1)
     spo("group", "members", SITE, group)
 
@@ -861,7 +863,10 @@ def tenant(spo, person=False, owner=SETTINGS["owner"], other=KIM):
     spo("admin", "site", "admin", "add", here, other, "--yes")
     spo("admin", "site", "admin", "add", here, other, "--yes", expect=1)
     spo("admin", "site", "admin", "add", here, NOBODY, "--yes", expect=1)
-    spo("admin", "site", "admin", "remove", here, other, "--yes")
+    # A removal is checked by asking for the one thing. An app was answered each time, and the check was `verified`.
+    # What a person is answered has not been seen: 0 if the question tells, and 4, `unverified`, if it does not.
+    removed = (0, 4) if person else 0
+    spo("admin", "site", "admin", "remove", here, other, "--yes", expect=removed)
     spo("admin", "site", "admin", "remove", here, other, "--yes", expect=1)
     if person:
         # Whoever runs this owns the site, so `--me` finds nothing to do there.
@@ -871,7 +876,8 @@ def tenant(spo, person=False, owner=SETTINGS["owner"], other=KIM):
     spo(*grant, "read", "--yes")
     spo(*grant, "write", "--yes", expect=1)
     spo("admin", "app-grant", "list", here)
-    spo("admin", "app-grant", "remove", here, "--app", apps, "--yes")
+    # Microsoft documents the read of one permission of a site for an app only.
+    spo("admin", "app-grant", "remove", here, "--app", apps, "--yes", expect=removed)
     spo("admin", "app-grant", "remove", here, "--app", apps, "--yes", expect=1)
     spo("admin", "site", "set", here, "--sharing", "guests", "--yes", expect=3)
     approved("admin", "site", "set", here, "--sharing", "guests")
@@ -970,7 +976,9 @@ def somebody_elses(spo):
     spo("site", "get", closed)
     spo("admin", "app-grant", "list", closed)
     spo("doctor", "--site", closed)
-    spo("admin", "site", "admin", "remove", closed, "--me", "--yes")
+    # The site is asked whether they are still an administrator, and it does not answer whoever may not open it:
+    # `unverified`, exit code 4. It took some seconds to open after the addition, so it may still answer here: 0.
+    spo("admin", "site", "admin", "remove", closed, "--me", "--yes", expect=(0, 4))
     time.sleep(5)
     spo("site", "get", closed, expect=1)
 

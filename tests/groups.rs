@@ -158,64 +158,244 @@ async fn somebody_is_added_once_and_the_plan_says_what_they_get() {
     }
 }
 
+/// What SharePoint answers about a member that a group does not have
+/// (Assumption: its general code, as for a group that is not there).
+fn no_member() -> ResponseTemplate {
+    sharepoint_error(
+        404,
+        "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+    )
+}
+
+fn alone(member: u32) -> String {
+    format!(
+        "{BASE}/sitegroups(5)/users/getbyid({member})?$select={}",
+        Member::SELECT
+    )
+}
+
+/// A removal is verified by asking for the one member, and only a 404 says
+/// that they are gone: the list of members has no total.
 #[tokio::test]
 async fn somebody_is_removed_by_the_id_that_the_group_shows() {
-    for (answer, after, exit, check) in [
+    let done = || ResponseTemplate::new(200);
+    let counted = json_response(200, json!({"odata.count": "1", "value": [alex()]}));
+    let refused = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+    // The answer to the request, the members afterwards, the answer about
+    // the one member if it is asked for, and what the command says.
+    for (answer, after, asked, exit, check, removal) in [
         (
             json_response(200, json!({"odata.null": true})),
             list(&[alex()]),
+            Some(no_member()),
             0,
             "verified",
+            json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
         ),
-        (ResponseTemplate::new(200), list(&[alex()]), 0, "verified"),
+        // Whoever is still listed is not asked for.
         (
-            ResponseTemplate::new(200),
+            done(),
             list(&[alex(), sam()]),
+            None,
             4,
             "different",
+            Value::Null,
+        ),
+        // Not listed, and there when asked for.
+        (
+            done(),
+            list(&[alex()]),
+            Some(json_response(200, sam())),
+            4,
+            "different",
+            json!({"asked": "there", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // Not being listed proves nothing when the question is refused, fails
+        // or is answered in a way that is not known to mean "not there".
+        (
+            done(),
+            list(&[alex()]),
+            Some(refused()),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
+        ),
+        // A 404 with another code than the one that was seen for a member
+        // who is not there: this one is what a group that is gone answers.
+        (
+            done(),
+            list(&[alex()]),
+            Some(sharepoint_error(
+                404,
+                "-2146232832, Microsoft.SharePoint.SPException",
+            )),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 404, "listHadTotal": false, "proof": null,
+                   "code": "-2146232832, Microsoft.SharePoint.SPException"}),
+        ),
+        (
+            done(),
+            list(&[alex()]),
+            Some(sharepoint_error(
+                400,
+                "-2147024809, System.ArgumentException",
+            )),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 400, "listHadTotal": false, "proof": null,
+                   "code": "-2147024809, System.ArgumentException"}),
+        ),
+        (
+            done(),
+            list(&[alex()]),
+            Some(json_response(200, alex())),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": false,
+                   "proof": null}),
+        ),
+        // A list with a total that agrees shows it by itself.
+        (
+            done(),
+            counted,
+            Some(refused()),
+            0,
+            "verified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": true, "proof": "total",
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
+        ),
+        // Nor does it outweigh an answer that is about somebody else: the
+        // two reads do not go together then.
+        (
+            done(),
+            json_response(200, json!({"odata.count": "1", "value": [alex()]})),
+            Some(json_response(200, alex())),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": null, "code": null, "listHadTotal": true,
+                   "proof": null}),
+        ),
+        // A total that does not agree with what came shows nothing. With a
+        // member who came twice the list is not taken at all, and nothing is
+        // asked; a count below what came is not the number of the members.
+        (
+            done(),
+            json_response(200, json!({"odata.count": "2", "value": [alex(), alex()]})),
+            None,
+            4,
+            "unverified",
+            Value::Null,
+        ),
+        (
+            done(),
+            json_response(
+                200,
+                json!({"odata.count": "1", "value": [alex(), person(14, "x|y", "")]}),
+            ),
+            Some(refused()),
+            4,
+            "unverified",
+            json!({"asked": "unknown", "status": 403, "listHadTotal": false, "proof": null,
+                   "code": "-2147024891, System.UnauthorizedAccessException"}),
         ),
         // The id is there under another login name, or the other way round.
         (
-            ResponseTemplate::new(200),
+            done(),
             list(&[person(11, "i:0#.f|membership|new", "")]),
+            None,
             4,
             "unverified",
+            Value::Null,
         ),
         (
-            ResponseTemplate::new(200),
+            done(),
             list(&[person(15, SAM, "")]),
+            None,
             4,
             "unverified",
+            Value::Null,
         ),
         (
-            ResponseTemplate::new(200),
+            done(),
             list(&[person(15, SAM, ""), person(11, "x|y", "")]),
+            None,
             4,
             "unverified",
+            Value::Null,
         ),
         (
-            ResponseTemplate::new(200),
+            done(),
             sharepoint_error(403, "-1, X"),
+            None,
             4,
             "unverified",
+            Value::Null,
         ),
-        (ResponseTemplate::new(503), list(&[alex()]), 4, "unverified"),
+        // Without a clear answer, somebody else may have removed them.
+        (
+            ResponseTemplate::new(503),
+            list(&[alex()]),
+            Some(no_member()),
+            4,
+            "unverified",
+            json!({"asked": "notFound", "status": 404, "listHadTotal": false, "proof": "asked",
+                   "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException"}),
+        ),
     ] {
         let harness = ready().await;
         harness
             .first(TENANT, &users(), 2, list(&[alex(), sam()]))
             .await;
         harness.on(TENANT, &users(), after).await;
+        if let Some(asked) = asked {
+            harness.on(TENANT, &alone(11), asked).await;
+        }
         let target = format!("{BASE}/sitegroups(5)/users/removebyid(11)");
         harness
             .on_change("POST", TENANT, &target, None, answer)
             .await;
         let run = harness.run(&args("remove", "sam@contoso.example")).await;
         let value = run.expect(exit).json();
-        assert_eq!(value["results"]["check"], check);
+        assert_eq!(value["results"]["check"], check, "{removal}");
         assert_eq!(value["results"]["result"]["member"]["loginName"], SAM);
+        assert_eq!(value["results"]["result"]["removal"], removal);
+        if check == "unverified" && removal["asked"] == "unknown" {
+            let reasons = value["outcome"]["reasons"].to_string();
+            let total = if removal["listHadTotal"] == true {
+                "came with a total, but the question"
+            } else {
+                "without a total"
+            };
+            assert!(reasons.contains(total), "{reasons}");
+        }
         assert_eq!(harness.written(TENANT).await, 1);
     }
+}
+
+/// `--verbose` says which answer the question about the one member got.
+#[tokio::test]
+async fn a_removal_says_which_answer_it_rests_on() {
+    let harness = ready().await;
+    harness
+        .first(TENANT, &users(), 2, list(&[alex(), sam()]))
+        .await;
+    harness.on(TENANT, &users(), list(&[alex()])).await;
+    harness.on(TENANT, &alone(11), no_member()).await;
+    let target = format!("{BASE}/sitegroups(5)/users/removebyid(11)");
+    let done = ResponseTemplate::new(200);
+    harness.on_change("POST", TENANT, &target, None, done).await;
+    let mut args = args("remove", "sam@contoso.example");
+    args.push("--verbose");
+    let run = harness.run(&args).await.expect(0);
+    let said = run.stderr();
+    let line = "asked about the member alone: HTTP 404 (code: -1, \
+                Microsoft.SharePoint.Client.ResourceNotFoundException), so it is gone. The list that no longer has \
+                it came without a total";
+    assert!(said.contains(line), "{said}");
 }
 
 /// No write is mounted: sending one would fail the test.
@@ -402,6 +582,7 @@ async fn everyone_in_a_group_needs_the_digest_of_the_plan() {
                 let target = format!("{BASE}/sitegroups(5)/users/removebyid(14)");
                 let done = json_response(200, json!({"odata.null": true}));
                 harness.on_change("POST", TENANT, &target, None, done).await;
+                harness.on(TENANT, &alone(14), no_member()).await;
             }
             let approved = [&args[..], &["--expect-digest", &digest]].concat();
             let value = harness.run(&approved).await.expect(0).json();

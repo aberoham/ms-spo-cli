@@ -619,7 +619,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "ea5fc322bb91731ab09a717c4d054a00ce9047b60523813e7a5dfd8178633ead",
+     "digest": "a7d0d374d539fd8b2d40c2dba6ea3831afc226fd7753c20df0d201eadce3bfcf",
      "effects": [
       "Gives the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -636,7 +636,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"b72621d69e92223821b09bd0f69bd42e2495784a45e90ee4e8154fac548e9573\"",
+     "version": "\"010401c643d722a77ebbc59d1bd97e76164e88cd3dfb0103333468bbe456c7dd\"",
      "warnings": []
     },
     "result": {
@@ -1287,7 +1287,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "03fe1cf9d0c5a530484f356dc6265197db1fef4a405794a3059d56eef640b12a",
+     "digest": "c6ebebffa5ccd84d56f6943bee988100f0639b45e99c3bc598f2c03ab40d6e5d",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess",
       "It counts for everything below that follows the permissions of the target",
@@ -1304,7 +1304,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"1f7fa52236946f814bccae8d549605813f0e4cf29777dc342b370f055e89b833\"",
+     "version": "\"bd87948b3656527a7f59524ffd7d3c4a4b8a642b219b50d86b74daeec1cd8d47\"",
      "warnings": []
     },
     "result": {
@@ -1716,7 +1716,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "48731204acaa583e8e9fb0abb07575faab0bd29841d32558150d36ea22338cf9",
+     "digest": "caae5855bff98daacdfca3d06a9e8b16b8d816f444e4cb0f804f3d86c74a9e8a",
      "effects": [
       "Gives the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -1734,7 +1734,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"2ee817d046b670dd8a456ca995478e2f133ae315f2b40335aafd4211ee90bb28\"",
+     "version": "\"610507559fc48ca5b96d29c3bbcd856848dda2b10f320f46e3ef73df0988bffa\"",
      "warnings": []
     },
     "result": {
@@ -1813,12 +1813,12 @@
      "json": {
       "BaseTemplate": 100,
       "BaseType": 0,
-      "Created": "2026-12-29T23:22:04Z",
+      "Created": "2026-12-30T12:43:56Z",
       "HasUniqueRoleAssignments": true,
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000b",
       "ItemCount": 1,
-      "LastItemModifiedDate": "2026-12-29T23:22:05Z",
+      "LastItemModifiedDate": "2026-12-30T12:43:56Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Lists/LiveRowAccess"
       },
@@ -2301,6 +2301,26 @@
     },
     "status": 200,
     "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, System.ArgumentException",
+       "message": {
+        "lang": "en-US",
+        "value": "Can not find the principal with id: 10."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess')/RoleAssignments/getbyprincipalid(10)?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
   "exit": 0,
@@ -2319,7 +2339,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "49263ca9cc3184fb199bbce7e0dd98b0fdf54709100bfd6778aa505813059482",
+     "digest": "41698e9cfd88c8b3fb7f9b3514996460c4e7d9f369964c89060a7ac1ca96a62f",
      "effects": [
       "Takes the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -2337,7 +2357,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"49c048ef08a7ce950f0c95e1017cd9f439ee7879aab93bebdf2c8560f1a2ee2e\"",
+     "version": "\"cf05288cde1c2c9cf74c76cac79617a029a9d3c6ffec9a6dc7f8cc9a99504ace\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -2379,6 +2399,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "notFound",
+      "code": "-1, System.ArgumentException",
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": 404
+     },
      "type": "list",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess"
     }
@@ -3241,6 +3268,26 @@
     },
     "status": 200,
     "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, System.ArgumentException",
+       "message": {
+        "lang": "en-US",
+        "value": "Can not find the principal with id: 10."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetFileByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FLists%2FLiveRowAccess%2F1_.000')/ListItemAllFields/RoleAssignments/getbyprincipalid(10)?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
   "exit": 0,
@@ -3259,7 +3306,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "6caeb3cc2f244c8a8f64a92bcc4dcff352b6f47b0352cce3bbe9d62ec1ed278b",
+     "digest": "5de7e0851b052d321668a045b6d50a0f9c285b4f8ee509528dd4b6d5ec657bf2",
      "effects": [
       "Takes the role Read on the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -3277,7 +3324,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"4049a4e560df68c352eb2b6b92aecf6c0000b2938a0f712296a423b7cd29f30f\"",
+     "version": "\"088b9c4782102371b83cdf9fec28ec1607341e362ac4172be8bc4c56632d2c4a\"",
      "warnings": []
     },
     "result": {
@@ -3317,6 +3364,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "notFound",
+      "code": "-1, System.ArgumentException",
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": 404
+     },
      "type": "row",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000"
     }
@@ -3857,7 +3911,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "3b193dec6bea52d48fa6c04f719d4e796d9c629968228135109327329929d76b",
+     "digest": "eadfb8c8e8417d8f243def163f0d2a2e2ae040437764d5b2c5802bbff62c4617",
      "effects": [
       "Makes the row https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess/1_.000 follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Lists/LiveRowAccess. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -3875,7 +3929,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"7dc2686e3e4510b6a0dba3e4d198a24f048a544cfb1f8f6034a42f2701f3cb98\"",
+     "version": "\"62e0217de67409aeb8ee4dbc6b38ce93a92544f191be4251d84611a2a86c99c8\"",
      "warnings": [
       "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]

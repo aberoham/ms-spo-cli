@@ -19,7 +19,9 @@ use crate::model::group::{Group, Member};
 use crate::output::{hidden_characters, sanitize, OutputOptions};
 use crate::path::{Place, Typed};
 use crate::routes::{GroupRef, Securable, WriteRoute};
-use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::safety::{
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+};
 use crate::surface::rest;
 use crate::token::Access;
 
@@ -1379,8 +1381,31 @@ impl Ready {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
         };
-        let after = everybody(env, session, &place, id).await;
-        let check = compare(&sent.answer, &after, &wanted, self.add);
+        let listed = rest::members(&session.transport, &place, id, &mut env.stderr).await;
+        let counted = listed.as_ref().is_ok_and(crate::http::Listing::has_total);
+        let after =
+            listed.and_then(|listing| whole(&listing).map_err(|why| SpoError::message(why.text())));
+        // Somebody who was removed and is not in the list is asked for alone:
+        // the list has no total, so it does not show that they are gone.
+        let removal = match (&after, self.add, wanted.id) {
+            (Ok(members), false, Some(member)) if is_missing(members, &wanted) => {
+                let alone =
+                    rest::member(&session.transport, &place, id, member, &mut env.stderr).await;
+                let asked = match alone {
+                    Err(error) => Asked::refused(&error, GoneCode::NoSuchUser),
+                    Ok(value) if Member::read(&value).id == Some(member) => Asked::There,
+                    Ok(_) => Asked::unclear(
+                        "SharePoint's answer was not about the member that was asked for",
+                    ),
+                };
+                let removal = Removal { asked, counted };
+                let line = removal.told("the member");
+                session.transport.note(&mut env.stderr, &line);
+                Some(removal)
+            }
+            _ => None,
+        };
+        let check = compare(&sent.answer, &after, &wanted, self.add, removal.as_ref());
         let shown = after
             .ok()
             .and_then(|members| members.into_iter().find(|member| is_same(member, &wanted)))
@@ -1399,7 +1424,10 @@ impl Ready {
                 named(&shown),
             ),
         ];
-        let result = json!({"group": Group::to_json(&group), "member": shown.to_json()});
+        let mut result = json!({"group": Group::to_json(&group), "member": shown.to_json()});
+        if let Some(removal) = &removal {
+            result["removal"] = removal.to_json();
+        }
         safety::report(env, options, sent, &check, Some(result), fields)
     }
 }
@@ -1428,8 +1456,23 @@ fn is_same(member: &Member, wanted: &Member) -> bool {
         .is_some_and(|login| same_text(&member.login, login))
 }
 
-/// What the members after the request say about it.
-fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, add: bool) -> Check {
+/// Whether the members that were listed have neither the login name nor the
+/// id of `wanted`, and nothing about them is torn.
+fn is_missing(members: &[Member], wanted: &Member) -> bool {
+    !members.iter().any(|member| is_same(member, wanted))
+        && says_otherwise(wanted, members, "in the group").is_none()
+}
+
+/// What the members after the request say about it. `removal` is what the
+/// question about the one member showed, for a removal after which the list
+/// no longer has them.
+fn compare(
+    answer: &WriteAnswer,
+    after: &Result<Vec<Member>>,
+    wanted: &Member,
+    add: bool,
+    removal: Option<&Removal>,
+) -> Check {
     let sent = match answer {
         WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
@@ -1506,6 +1549,22 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
         } else {
             Check::Unverified(text)
         };
+    }
+    if !add && !there {
+        // Not being listed is no proof (rule 8).
+        let Some(removal) = removal else {
+            return Check::Unverified(format!(
+                "{sent}, and the members that SharePoint listed no longer include them, but that \
+                 list has no total and they were not asked for alone"
+            ));
+        };
+        let words = RemovalWords {
+            it: "the member",
+            list_lacks: "the members that SharePoint listed no longer include them",
+            gone: "they are not in the group",
+            there: "they are still in the group",
+        };
+        return removal.check(&sent, accepted, &words);
     }
     let now = if there { "in" } else { "not in" };
     match (accepted, there == add) {

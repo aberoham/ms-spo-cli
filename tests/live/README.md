@@ -55,6 +55,14 @@ permissions came with it, and puts a made-up token in place of the real one. A p
 somebody has to approve it in a browser; `tests/flows.rs` has it with made-up answers. `auth list`, `auth default`, `auth logout`
 and `version` send nothing, so there is nothing to record.
 
+### Steps that wait for a new recording
+
+`AWAITED` in `tests/recordings.rs` lists steps in which `spo` now asks one more question than was recorded: after a
+removal, for the one thing that was removed. Nobody made up an answer. In playback that question gets an answer that
+no service gives, so the step ends `unverified` with exit code 4, and the test checks that it was asked once, after
+everything that was recorded. When a scenario has been recorded again, take its steps out of `AWAITED`: the test fails
+until you do.
+
 ## Look for changes at Microsoft
 
 ```bash

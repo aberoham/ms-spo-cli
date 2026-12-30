@@ -427,6 +427,25 @@ pub async fn assignments(
     transport.list(&route, &query, None, log).await
 }
 
+/// What one principal was given on something, asked for alone, as it came.
+/// A refusal is for the caller to read: after a role was taken away, a 404
+/// can be the answer that was hoped for.
+pub async fn assignment_of(
+    transport: &Transport,
+    web: &Place,
+    on: Securable,
+    path: &ServerRelativePath,
+    principal: u32,
+    log: Log<'_>,
+) -> Result<Value> {
+    let query = [
+        ("$select", Assignment::SELECT),
+        ("$expand", "Member,RoleDefinitionBindings"),
+    ];
+    let route = security(web, on, path, Security::AssignmentOf(principal));
+    transport.get(&route, &query, log).await
+}
+
 /// Some rows of a list, each with who was given which rights on it.
 pub async fn assignments_of_rows(
     transport: &Transport,
@@ -473,6 +492,23 @@ pub async fn site_admins(transport: &Transport, web: &Place, log: Log<'_>) -> Re
         ("$filter", "IsSiteAdmin eq true"),
     ];
     transport.list(&route, &query, None, log).await
+}
+
+/// One of the people of a site collection, by their number there, as it
+/// came.
+pub async fn site_user_by_id(
+    transport: &Transport,
+    web: &Place,
+    id: u32,
+    log: Log<'_>,
+) -> Result<Value> {
+    let route = ReadRoute::SiteUser {
+        web: web.clone(),
+        id,
+    };
+    transport
+        .get(&route, &[("$select", Member::SELECT)], log)
+        .await
 }
 
 /// Everybody whom a site collection knows.
@@ -663,6 +699,24 @@ pub async fn members(
     };
     transport
         .list(&route, &[("$select", Member::SELECT)], None, log)
+        .await
+}
+
+/// One member of a group, asked for alone, as it came.
+pub async fn member(
+    transport: &Transport,
+    web: &Place,
+    group: u32,
+    member: u32,
+    log: Log<'_>,
+) -> Result<Value> {
+    let route = ReadRoute::Member {
+        web: web.clone(),
+        group,
+        member,
+    };
+    transport
+        .get(&route, &[("$select", Member::SELECT)], log)
         .await
 }
 

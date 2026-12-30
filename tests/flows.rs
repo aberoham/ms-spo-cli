@@ -3241,6 +3241,45 @@ async fn an_administrator_sees_a_site_and_who_administers_it() {
     }
 }
 
+/// A count shows that the administrators are all of them only when it is
+/// the number of different login names that came.
+#[tokio::test]
+async fn the_administrators_are_complete_only_with_a_count_that_agrees() {
+    let alex = json!({"name": "Alex Wilber", "email": ALEX, "userPrincipalName": ALEX,
+                      "loginName": "i:0#.f|membership|Alex.Wilber@contoso.example"});
+    let again = json!({"name": "Alex Wilber", "email": ALEX, "userPrincipalName": ALEX,
+                       "loginName": "i:0#.f|membership|alex.wilber@contoso.example"});
+    let owners = json!({"name": "Finance Owners", "email": "", "userPrincipalName": null,
+                        "loginName": "c:0o.c|federateddirectoryclaimprovider|\
+                                      00000000-0000-4000-8000-000000000003_o"});
+    for (count, admins, complete) in [
+        (2, [alex.clone(), owners.clone()], json!(true)),
+        // A count below what came.
+        (1, [alex.clone(), owners], Value::Null),
+        // A count that is reached with somebody who came twice.
+        (2, [alex, again], Value::Null),
+    ] {
+        let harness = Harness::signed_in(Access::AdminRead).await;
+        mount_admin_site(&harness, SITE).await;
+        harness
+            .on_read_post(
+                ADMIN,
+                &admin_target("GetSiteAdministrators"),
+                &json!({"siteId": SITE_ID}),
+                json_response(200, json!({"value": admins, "@odata.count": count})),
+            )
+            .await;
+        let args = ["admin", "site", "admins", SITE, "--json"];
+        let answer = harness.run(&args).await.expect(0).json();
+        assert_eq!(answer["count"], 2);
+        assert_eq!(
+            answer["outcome"].get("complete"),
+            Some(&complete),
+            "{count}"
+        );
+    }
+}
+
 /// The administration must answer about the site that was asked for, and in
 /// a form that is known.
 #[tokio::test]

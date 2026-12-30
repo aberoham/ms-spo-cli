@@ -25,7 +25,9 @@ use crate::model::wire::text;
 use crate::output::{sanitize, OutputOptions};
 use crate::path::{Place, Typed};
 use crate::routes::WriteRoute;
-use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::safety::{
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+};
 use crate::surface::{admin, graph, rest};
 use crate::token::Access;
 
@@ -103,7 +105,13 @@ that it does not know the person. For that there is --gone, which changes the en
 that the site itself keeps. For that you have to be an administrator of the \
 site: add yourself first with 'spo admin site admin add SITE --me'. Somebody \
 whose account was deleted cannot be added again. SharePoint does not find a \
-disabled one either, so expect the same until somebody enables it.",
+disabled one either, so expect the same until somebody enables it.
+
+Afterwards the site itself is asked whether they are still an administrator: \
+the administration's list of them has no total, so it does not show that \
+somebody is gone. A site does not answer an account that may not open it. So \
+after --me, or on a site that you cannot open, the result is unverified and \
+the exit code 4, with the reason.",
         after_help = "\
 Examples:
   spo admin site admin remove /sites/finance sam@contoso.example --dry-run
@@ -600,10 +608,14 @@ fn set_site_admin(address: &str, login: &str, add: bool) -> Result<String> {
     ))
 }
 
-/// The login names of a site's administrators, in lower case. A part of them
-/// is an error.
-async fn administrators(env: &mut Env, session: &Session, id: Uuid) -> Result<BTreeSet<String>> {
-    let (sent, short, _) =
+/// The login names of a site's administrators, in lower case, and whether
+/// the administration counted them. A part of them is an error.
+async fn administrators(
+    env: &mut Env,
+    session: &Session,
+    id: Uuid,
+) -> Result<(BTreeSet<String>, bool)> {
+    let (sent, short, counted) =
         admin::site_administrators(&session.transport, id, &mut env.stderr).await?;
     let read: Vec<Administrator> = sent.iter().filter_map(Administrator::read).collect();
     if let Some(short) = short {
@@ -614,10 +626,62 @@ async fn administrators(env: &mut Env, session: &Session, id: Uuid) -> Result<BT
             "SharePoint did not send the administrators in the form this tool knows",
         ));
     }
-    Ok(read
-        .into_iter()
-        .map(|one| one.login.to_lowercase())
-        .collect())
+    // The count is judged against what was sent, before a login name that
+    // came twice becomes one: such an entry may stand where another should be.
+    let logins: BTreeSet<String> = read.iter().map(|one| one.login.to_lowercase()).collect();
+    let counted = crate::http::total_agrees(counted, sent.len(), logins.len());
+    Ok((logins, counted))
+}
+
+/// What the site itself says about somebody who was taken away from its
+/// administrators: the one entry with `user` as its number, or else whoever
+/// has the login name among the people of the site. Only the first is a
+/// question that a 404 answers: without a number, a 404 is about the site.
+async fn asked_alone(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    user: Option<u32>,
+    login: &str,
+) -> Asked {
+    let transport = &session.transport;
+    let is_them = |one: &Member| {
+        one.login
+            .as_ref()
+            .is_some_and(|name| name.to_lowercase() == login.to_lowercase())
+    };
+    let found = match user {
+        Some(user) => match rest::site_user_by_id(transport, web, user, &mut env.stderr).await {
+            Ok(value) => Some(Member::read(&value)).filter(|one| one.id == Some(user)),
+            Err(error) => return Asked::refused(&error, GoneCode::NoSuchUser),
+        },
+        None => {
+            match rest::site_user(transport, web, login, &mut env.stderr).await {
+                Ok(listing) if listing.stopped.is_some() => {
+                    return Asked::unclear(&listing.stopped.unwrap_or_default())
+                }
+                Ok(listing) => {
+                    let mut same = listing.items.iter().map(Member::read).filter(is_them);
+                    match (same.next(), same.next()) {
+                        (None, _) => return Asked::unclear(
+                            "the site does not show them among its people, and that list has no \
+                             total either",
+                        ),
+                        (one, None) => one,
+                        (_, Some(_)) => None,
+                    }
+                }
+                Err(error) => return Asked::failed(&error),
+            }
+        }
+    };
+    match found.filter(is_them).and_then(|one| one.site_admin) {
+        Some(true) => Asked::There,
+        Some(false) => Asked::Without,
+        None => Asked::unclear(
+            "the site's answer did not say plainly whether they are an administrator",
+        ),
+    }
 }
 
 /// The number of an administrator among the users that the site itself keeps.
@@ -748,7 +812,7 @@ impl Run<'_> {
         let (id, site) = look(env, session, typed).await?;
         let (shown, _) = site_json(&site);
         unlocked(&shown, "changes no administrators of a locked site")?;
-        let before = administrators(env, session, id)
+        let (before, _) = administrators(env, session, id)
             .await
             .map_err(|error| error.context("nothing was sent"))?;
         let login = who.login.to_lowercase();
@@ -856,7 +920,7 @@ impl Run<'_> {
         )?;
         let again = async |env: &mut Env| {
             let (now, _) = look(env, session, typed).await.map_err(nothing_sent)?;
-            let admins = administrators(env, session, now)
+            let (admins, _) = administrators(env, session, now)
                 .await
                 .map_err(nothing_sent)?;
             let same = match entry {
@@ -886,15 +950,40 @@ impl Run<'_> {
             Progress::Sent(sent) => sent,
         };
         let after = administrators(env, session, id).await;
+        let counted = after.as_ref().is_ok_and(|(_, counted)| *counted);
+        let after = after.map(|(all, _)| all);
         let mut wanted = before.clone();
         if add {
             wanted.insert(login.clone());
         } else {
             wanted.remove(&login);
         }
-        let check = match &after {
-            Err(error) => not_read(&sent.answer, error),
-            Ok(after) => {
+        // Somebody who was taken away and is not in the administration's list
+        // is asked for at the site itself: that list has no total, so it does
+        // not show that they are gone.
+        let removal = match &after {
+            Ok(now) if !add && *now == wanted => {
+                let asked = asked_alone(env, session, &web, entry, &who.login).await;
+                let removal = Removal { asked, counted };
+                let line = removal.told("them at the site");
+                session.transport.note(&mut env.stderr, &line);
+                Some(removal)
+            }
+            _ => None,
+        };
+        let check = match (&after, &removal) {
+            (Err(error), _) => not_read(&sent.answer, error),
+            (Ok(_), Some(removal)) => {
+                let words = RemovalWords {
+                    it: "them",
+                    list_lacks: "the administrators that SharePoint listed no longer include them",
+                    gone: "they are no administrator of the site",
+                    there: "the site still calls them an administrator",
+                };
+                let accepted = matches!(sent.answer, WriteAnswer::Accepted(_));
+                removal.check(&taken(&sent.answer), accepted, &words)
+            }
+            (Ok(after), None) => {
                 let mut wrong = Vec::new();
                 if after.contains(&login) != add {
                     let now = if add { "not among" } else { "still among" };
@@ -930,12 +1019,15 @@ impl Run<'_> {
             ),
             ("Administrators", after.join(", ")),
         ];
-        let result = json!({
+        let mut result = json!({
             "webUrl": address,
             "loginName": who.login,
             "signedInAccount": myself,
             "administrators": after,
         });
+        if let Some(removal) = &removal {
+            result["removal"] = removal.to_json();
+        }
         safety::report(env, self.options, sent, &check, Some(result), fields)
     }
 

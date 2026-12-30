@@ -23,7 +23,7 @@
        "childCount": 4
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-30T04:11:29Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:53Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -98,11 +98,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-30T04:11:32Z",
+      "createdDateTime": "2026-12-30T12:42:55Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-30T04:11:32Z",
-       "lastModifiedDateTime": "2026-12-30T04:11:32Z"
+       "createdDateTime": "2026-12-30T12:42:55Z",
+       "lastModifiedDateTime": "2026-12-30T12:42:55Z"
       },
       "folder": {
        "childCount": 0
@@ -117,7 +117,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:55Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -153,7 +153,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-30T04:11:32Z",
+      "createdDateTime": "2026-12-30T12:42:55Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -168,7 +168,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:55Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -187,7 +187,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "278",
+       "listItemId": "289",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -239,11 +239,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:11:32Z",
+     "createdAt": "2026-12-30T12:42:55Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-30T04:11:32Z",
+     "lastModifiedAt": "2026-12-30T12:42:55Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "access",
@@ -276,7 +276,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
-      "createdDateTime": "2026-12-30T04:11:32Z",
+      "createdDateTime": "2026-12-30T12:42:55Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000000B},2\"",
       "folder": {
        "childCount": 0
@@ -291,7 +291,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:11:32Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:55Z",
       "name": "access",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -310,7 +310,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "278",
+       "listItemId": "289",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000000b",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -361,7 +361,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.uploadSession",
-      "expirationDateTime": "2026-12-30T04:26:35.673Z",
+      "expirationDateTime": "2026-12-30T12:57:56.891Z",
       "nextExpectedRanges": [
        "0-"
       ],
@@ -398,7 +398,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-30T04:11:35Z",
+      "createdDateTime": "2026-12-30T12:42:57Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -410,8 +410,8 @@
        "mimeType": "text/plain"
       },
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-30T04:11:35Z",
-       "lastModifiedDateTime": "2026-12-30T04:11:37Z"
+       "createdDateTime": "2026-12-30T12:42:57Z",
+       "lastModifiedDateTime": "2026-12-30T12:42:57Z"
       },
       "id": "01MADEUPITEM0003",
       "isAuthoritative": false,
@@ -424,7 +424,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:11:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:57Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -457,7 +457,7 @@
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
       "@odata.etag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
-      "createdDateTime": "2026-12-30T04:11:35Z",
+      "createdDateTime": "2026-12-30T12:42:57Z",
       "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
       "file": {
        "fileExtension": ".txt",
@@ -476,7 +476,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:11:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:42:57Z",
       "name": "a.txt",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -495,7 +495,7 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000000c",
-       "listItemId": "279",
+       "listItemId": "290",
        "listItemUniqueId": "00000000-0000-4000-8000-00000000001a",
        "siteId": "00000000-0000-4000-8000-00000000000e",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
@@ -558,11 +558,11 @@
       "size",
       "quickXorHash"
      ],
-     "createdAt": "2026-12-30T04:11:35Z",
+     "createdAt": "2026-12-30T12:42:57Z",
      "driveId": "b!made-up-drive-01",
      "eTag": "\"{00000000-0000-4000-8000-00000000001A},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-30T04:11:37Z",
+     "lastModifiedAt": "2026-12-30T12:42:57Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": "text/plain",
      "name": "a.txt",
@@ -1062,8 +1062,8 @@
       "IsMultilingual": true,
       "IsRevertHomepageLinkHidden": false,
       "Language": 1033,
-      "LastItemModifiedDate": "2026-12-30T04:11:36Z",
-      "LastItemUserModifiedDate": "2026-12-30T04:11:36Z",
+      "LastItemModifiedDate": "2026-12-30T12:42:57Z",
+      "LastItemUserModifiedDate": "2026-12-30T12:42:57Z",
       "LogoAlignment": 0,
       "MasterUrl": "/sites/spo-live/_catalogs/masterpage/seattle.master",
       "MegaMenuEnabled": true,
@@ -1827,7 +1827,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "cb22a2546ad2cba23adcd0fdbd168259b036f862f93369ff39d41feefc85ee94",
+     "digest": "452b689947ab3c04c6d52b0859fb43058faebbabf6b5f7f7697049b793f4446d",
      "effects": [
       "Gives the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -1844,7 +1844,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"423b0f39b8411e84d4aa5c8ccd657222a8dc58feea6e854938271e19fc67aa83\"",
+     "version": "\"bddc79717cfefe0fe254f2d1f4c5ef8bb3e0b634d64832d944753366819b3aa8\"",
      "warnings": []
     },
     "result": null
@@ -2432,7 +2432,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "cb22a2546ad2cba23adcd0fdbd168259b036f862f93369ff39d41feefc85ee94",
+     "digest": "452b689947ab3c04c6d52b0859fb43058faebbabf6b5f7f7697049b793f4446d",
      "effects": [
       "Gives the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -2449,7 +2449,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"423b0f39b8411e84d4aa5c8ccd657222a8dc58feea6e854938271e19fc67aa83\"",
+     "version": "\"bddc79717cfefe0fe254f2d1f4c5ef8bb3e0b634d64832d944753366819b3aa8\"",
      "warnings": []
     },
     "result": {
@@ -3229,7 +3229,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "8983ab7c15a3889b414c81c9c16dd7ce0c5f0b8ce526e2d00515b2197ef021d6",
+     "digest": "3e60b8cdc67ed23b8530ffe7cc0d1a9f9e0421c7dadda8e5e8473db971855635",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access",
       "It counts for everything below that follows the permissions of the target",
@@ -3246,7 +3246,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"0b977ece8eb8b6a422fcc6b2a609d93d7b1aa6154a7211181b9fd4237fe52190\"",
+     "version": "\"595d4028f313f1d9d41b8a76a5f2b5d597125ff807499f45d222772d17c720eb\"",
      "warnings": []
     },
     "result": {
@@ -4213,7 +4213,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "70921f2006b8a9841cbc5244dfef86cc1cb5338c623f48b3fe5ef929efa39b1e",
+     "digest": "b3ec43f12a347acb9d8cf261e229cc2bea41fb6af630a0132eadab8b04081d95",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Edit on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access",
       "It counts for everything below that follows the permissions of the target",
@@ -4231,7 +4231,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"114162f19cab349825e595a0428a8578c402094db1656ad10bcf8f4bc71bab02\"",
+     "version": "\"82d9262b01aed7b472d3915efad944a66873ce23b6e7be858cdedf5312c9032a\"",
      "warnings": []
     },
     "result": {
@@ -5257,7 +5257,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "870c1bfc669a1fd7ba0952d783ce76b41155f9d5d32c0a17c9e2b6bf88836cd0",
+     "digest": "1ec34162d74db970a17945a795c674279fc2780c2f24c23b75e463fc9a86d050",
      "effects": [
       "Gives the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access/a.txt permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -5275,7 +5275,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Edit, Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"1ba404b61003042d7da5c2afe045afc822678d0fa53ea1db13157bf0bc2acc9c\"",
+     "version": "\"bb1012cceab25ba448362069c26964aa8a081c5309887cae10a1eba2e7a9eae6\"",
      "warnings": []
     },
     "result": {
@@ -5935,6 +5935,33 @@
     },
     "status": 200,
     "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "Member": {
+       "Id": 10,
+       "LoginName": "i:0#.f|membership|kim.akers@contoso.example",
+       "PrincipalType": 1,
+       "Title": "Kim Akers"
+      },
+      "PrincipalId": 10,
+      "RoleDefinitionBindings": [
+       {
+        "Id": 1073741830,
+        "Name": "Edit",
+        "RoleTypeKind": 6
+       }
+      ]
+     }
+    },
+    "status": 200,
+    "target": "/sites/spo-live/_api/web/GetFolderByServerRelativePath(decodedUrl='%2Fsites%2Fspo-live%2FShared%20Documents%2Faccess')/ListItemAllFields/RoleAssignments/getbyprincipalid(10)?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
   "exit": 0,
@@ -5953,7 +5980,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "0b1b87b90493be641bb032bce9268cdd50c1d830a7b2c31236dd019901c546d9",
+     "digest": "4323a6ee7a1af6a3f2eae9ed07b9e2f8700dc69b9817edf85d0404c43ce0fcf7",
      "effects": [
       "Takes the role Read on the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -5971,7 +5998,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Edit, Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"2839985d99e562b7dcf07d5ad5ed4a5ff9aab57265e3e01a35ad1335a61755dc\"",
+     "version": "\"05e84622157af126a6df9629ac54c0671767a6f947b12aac2de86867076717f5\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -6024,6 +6051,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "without",
+      "code": null,
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": null
+     },
      "type": "folder",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access"
     }
@@ -6730,7 +6764,7 @@
       "Hidden": false,
       "Id": "00000000-0000-4000-8000-00000000000c",
       "ItemCount": 11,
-      "LastItemModifiedDate": "2026-12-30T04:11:36Z",
+      "LastItemModifiedDate": "2026-12-30T12:42:57Z",
       "RootFolder": {
        "ServerRelativeUrl": "/sites/spo-live/Shared Documents"
       },
@@ -6764,13 +6798,6 @@
         "Id": 255
        },
        {
-        "FileRef": "/sites/spo-live/Shared Documents/guest",
-        "FileSystemObjectType": 1,
-        "HasUniqueRoleAssignments": false,
-        "ID": 257,
-        "Id": 257
-       },
-       {
         "FileRef": "/sites/spo-live/Shared Documents/columns",
         "FileSystemObjectType": 1,
         "HasUniqueRoleAssignments": false,
@@ -6778,11 +6805,18 @@
         "Id": 259
        },
        {
+        "FileRef": "/sites/spo-live/Shared Documents/guest",
+        "FileSystemObjectType": 1,
+        "HasUniqueRoleAssignments": false,
+        "ID": 280,
+        "Id": 280
+       },
+       {
         "FileRef": "/sites/spo-live/Shared Documents/access",
         "FileSystemObjectType": 1,
         "HasUniqueRoleAssignments": true,
-        "ID": 278,
-        "Id": 278
+        "ID": 289,
+        "Id": 289
        },
        {
         "FileRef": "/sites/spo-live/Shared Documents/files/R&D #1 ü.txt",
@@ -6806,13 +6840,6 @@
         "Id": 256
        },
        {
-        "FileRef": "/sites/spo-live/Shared Documents/guest/a.txt",
-        "FileSystemObjectType": 0,
-        "HasUniqueRoleAssignments": false,
-        "ID": 258,
-        "Id": 258
-       },
-       {
         "FileRef": "/sites/spo-live/Shared Documents/columns/a.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": false,
@@ -6820,11 +6847,18 @@
         "Id": 260
        },
        {
+        "FileRef": "/sites/spo-live/Shared Documents/guest/a.txt",
+        "FileSystemObjectType": 0,
+        "HasUniqueRoleAssignments": false,
+        "ID": 281,
+        "Id": 281
+       },
+       {
         "FileRef": "/sites/spo-live/Shared Documents/access/a.txt",
         "FileSystemObjectType": 0,
         "HasUniqueRoleAssignments": true,
-        "ID": 279,
-        "Id": 279
+        "ID": 290,
+        "Id": 290
        }
       ]
      }
@@ -6851,7 +6885,7 @@
      "type": "folder"
     },
     {
-     "id": 278,
+     "id": 289,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/access",
      "type": "folder"
@@ -6863,7 +6897,7 @@
      "type": "file"
     },
     {
-     "id": 279,
+     "id": 290,
      "list": "Documents",
      "path": "/sites/spo-live/Shared Documents/access/a.txt",
      "type": "file"
@@ -7838,7 +7872,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "9d7ec3404867b3772db5c73a341cc4046745b0c6a57daeecf47c0675655d85e9",
+     "digest": "f88ae375fcc4462c88cb6846d82a1bce18ec6e9bfb8ff0d57ca23e64da122790",
      "effects": [
       "Makes the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -7857,7 +7891,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"7fd2517aa9cd85d607d803970884915de069a6625d4001591dd0cd2cfed9180c\"",
+     "version": "\"7ea49ab7bb259b81f462959eddf55932e65c5adcb6cf0d7f0d99dc507b9e2320\"",
      "warnings": [
       "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
@@ -9235,7 +9269,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "f56a217863ecec5652b9b8aa4f04093dc9259dd969ab5c9ab52ee84247c6e435",
+     "digest": "d108e09f710aaa884db71f98fe6bcd17f3cedb85bb46d496da53d4403bbde3c4",
      "effects": [
       "Makes the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access/a.txt follow the permissions of the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -9254,7 +9288,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Edit, Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"c585dee891a38386c27387d61c94b5ed02ab7d0677915be205bcea8650215a3a\"",
+     "version": "\"1ea18f1aaac2b29096ec1ef7ee359c55862c2c9427509bd32ec95ced7f342354\"",
      "warnings": [
       "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
@@ -10238,7 +10272,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "f4489cdf9cc22fe675083a1d7788dda38a1a407a94ffca176cd4f48ecd2965e7",
+     "digest": "9ffaee7523fc1a4ec7e55f273ef8b715b195f55d3544b6268e3a4aebbf6218c6",
      "effects": [
       "Gives the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -10255,7 +10289,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"df002b53c759e1c5e76d4ac790515855ac1798ef982336f1e6585e018c783a3a\"",
+     "version": "\"5ed00999c200069e3153706cd9ef6cf87a0ace8df5ccfe43062af1a7d2964efa\"",
      "warnings": []
     },
     "result": {
@@ -10963,7 +10997,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access grant",
-     "digest": "db2b773eab827716a54368b916cae649bf496cffe7a4a0afbf32b95504b2f7b5",
+     "digest": "8ecd3e294181ec0387e796f5004151177f95649ac4608a815c0e312b734568e8",
      "effects": [
       "Gives \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents",
       "It counts for everything below that follows the permissions of the target",
@@ -10980,7 +11014,7 @@
       "the person was found among the people of the site, by the name that they sign in with"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"20506e066f57a248d611e5e6bd45445074782fa6f235ee6ea481789d7c3d95d4\"",
+     "version": "\"23f5c0c2e45f0ba39ce43acbd5710f40f4ea78038fdbf3fe6ca64d785f2d25dc\"",
      "warnings": []
     },
     "result": {
@@ -11518,6 +11552,26 @@
     },
     "status": 200,
     "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FShared%20Documents')/RoleAssignments?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, System.ArgumentException",
+       "message": {
+        "lang": "en-US",
+        "value": "Can not find the principal with id: 10."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/GetList('%2Fsites%2Fspo-live%2FShared%20Documents')/RoleAssignments/getbyprincipalid(10)?$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,Member%2FPrincipalType,RoleDefinitionBindings%2FId,RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind&$expand=Member,RoleDefinitionBindings"
    }
   ],
   "exit": 0,
@@ -11536,7 +11590,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access revoke",
-     "digest": "d484411abffdaab5d1d13780846255eb7cdb78fee175fb22e0cb14c9b29efe6f",
+     "digest": "b6598abc3b4ebb0c258285d8ab9fc6febb887478beef243a4f6b24bba2730521",
      "effects": [
       "Takes the role Read on the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents from \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example)",
       "It counts for everything below that follows the permissions of the target",
@@ -11554,7 +11608,7 @@
       "before: \"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) has Read"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"e9566400c962aa742d2fe6a4bda701a47819a95c27a97931490af8e596a68a53\"",
+     "version": "\"a75add3ea2621c1c43279caa0b9e65046c5e3b69567b98db14f52a1c5f0fef10\"",
      "warnings": [
       "what is below and has permissions of its own does not change: whoever was given access there keeps it. That was not looked at. 'spo access broken https://contoso.sharepoint.com/sites/spo-live' finds such folders, files and rows, but not in hidden lists or subsites"
      ]
@@ -11605,6 +11659,13 @@
       }
      ],
      "ownPermissions": true,
+     "removal": {
+      "asked": "notFound",
+      "code": "-1, System.ArgumentException",
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": 404
+     },
      "type": "list",
      "webUrl": "https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents"
     }
@@ -12527,7 +12588,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access restore-inheritance",
-     "digest": "34e6573b7cb05c022180599b5936bb6e86e3371b50395fcb5a9e2e040e10e00e",
+     "digest": "60164ebe6aa73090a3766665223beb1eac9bbf8eb02cff0148d34b43ee854879",
      "effects": [
       "Makes the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents follow the permissions of the site https://contoso.sharepoint.com/sites/spo-live. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
@@ -12545,7 +12606,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"80b13f8ddbb5dd1f807f60c9b8f040fde81491677aa98dd42a73bf6d637706f6\"",
+     "version": "\"8681cff73fb522ef5dc3beed6c969c2c985ae8ab7b25b9e4440e77ed9cc0ec13\"",
      "warnings": [
       "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]

@@ -20,7 +20,7 @@
        "code": "accessDenied",
        "innerError": {
         "client-request-id": "00000000-0000-4000-8000-00000000000b",
-        "date": "2026-12-30T04:09:27",
+        "date": "2026-12-30T12:36:09",
         "request-id": "00000000-0000-4000-8000-00000000000b"
        },
        "message": "Access denied"
@@ -58,7 +58,7 @@
    "error": {
     "code": "AccessDenied",
     "correlationId": "00000000-0000-4000-8000-00000000000b",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000000b; date: Wed, 30 Dec 2026 04:13:52 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000000b; date: Wed, 30 Dec 2026 13:33:13 GMT)",
     "status": 403
    }
   }
@@ -84,7 +84,7 @@
        "code": "accessDenied",
        "innerError": {
         "client-request-id": "00000000-0000-4000-8000-00000000000f",
-        "date": "2026-12-30T04:09:34",
+        "date": "2026-12-30T12:36:16",
         "request-id": "00000000-0000-4000-8000-00000000000f"
        },
        "message": "Access denied"
@@ -166,7 +166,7 @@
        "code": "accessDenied",
        "innerError": {
         "client-request-id": "00000000-0000-4000-8000-00000000001a",
-        "date": "2026-12-30T04:09:35",
+        "date": "2026-12-30T12:36:17",
         "request-id": "00000000-0000-4000-8000-00000000001a"
        },
        "message": "Caller does not have required permissions for this API"
@@ -189,7 +189,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -344,7 +344,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:35 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:14 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -964,7 +964,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -1608,213 +1608,220 @@
        },
        {
         "Description": "This is a sharing link group.",
+        "Id": 84,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+       },
+       {
+        "Description": "This is a sharing link group.",
         "Id": 38,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 37,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 74,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 72,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 48,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 41,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 16,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 14,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 54,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 42,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 24,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 23,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 63,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 62,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 82,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 32,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 31,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 52,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 49,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 35,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 45,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 44,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 81,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 53,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 79,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 77,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
        }
       ]
      }
@@ -1827,7 +1834,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 42,
+   "count": 43,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -1920,213 +1927,220 @@
     },
     {
      "description": "This is a sharing link group.",
+     "id": 84,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+    },
+    {
+     "description": "This is a sharing link group.",
      "id": 38,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 37,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 74,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 72,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 48,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 41,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 16,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 14,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 54,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 42,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 24,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 23,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 63,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 62,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 82,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 32,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 31,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 52,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
     },
     {
      "description": "This is a sharing link group.",
      "id": 49,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
     },
     {
      "description": "This is a sharing link group.",
      "id": 35,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
     },
     {
      "description": "This is a sharing link group.",
      "id": 45,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
     },
     {
      "description": "This is a sharing link group.",
      "id": 44,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
     },
     {
      "description": "This is a sharing link group.",
      "id": 81,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
     },
     {
      "description": "This is a sharing link group.",
      "id": 53,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
     },
     {
      "description": "This is a sharing link group.",
      "id": 79,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
     },
     {
      "description": "This is a sharing link group.",
      "id": 77,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
     }
    ]
   }
@@ -2216,7 +2230,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:53 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 403
    }
   }
@@ -2245,7 +2259,7 @@
        "childCount": 5
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -2254,7 +2268,7 @@
       "root": {},
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -2305,9 +2319,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000af",
-        "date": "2026-12-30T04:09:46",
-        "request-id": "00000000-0000-4000-8000-0000000000af"
+        "client-request-id": "00000000-0000-4000-8000-0000000000b1",
+        "date": "2026-12-30T12:36:27",
+        "request-id": "00000000-0000-4000-8000-0000000000b1"
        },
        "message": "Access denied"
       }
@@ -2323,8 +2337,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000af",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000af; date: Wed, 30 Dec 2026 04:13:53 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000b1",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b1; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 403
    }
   }
@@ -2440,7 +2454,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, Microsoft.SharePoint.SPException; the server said: The file /sites/spo-live/Shared Documents/limited does not exist.; date: Wed, 30 Dec 2026 04:13:54 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: -2130575338, Microsoft.SharePoint.SPException; the server said: The file /sites/spo-live/Shared Documents/limited does not exist.; date: Wed, 30 Dec 2026 13:33:15 GMT)",
     "status": 404
    }
   }
@@ -2643,7 +2657,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 04:13:54 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:16 GMT)",
     "status": 403
    }
   }
@@ -2671,7 +2685,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -2694,9 +2708,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000b3",
-        "date": "2026-12-30T04:09:51",
-        "request-id": "00000000-0000-4000-8000-0000000000b3"
+        "client-request-id": "00000000-0000-4000-8000-0000000000b5",
+        "date": "2026-12-30T12:36:32",
+        "request-id": "00000000-0000-4000-8000-0000000000b5"
        },
        "message": "Access denied"
       }
@@ -2712,8 +2726,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000b3",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b3; date: Wed, 30 Dec 2026 04:13:54 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000b5",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000b5; date: Wed, 30 Dec 2026 13:33:16 GMT)",
     "status": 403
    }
   }
@@ -2738,9 +2752,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000b5",
-        "date": "2026-12-30T04:09:58",
-        "request-id": "00000000-0000-4000-8000-0000000000b5"
+        "client-request-id": "00000000-0000-4000-8000-0000000000b7",
+        "date": "2026-12-30T12:36:39",
+        "request-id": "00000000-0000-4000-8000-0000000000b7"
        },
        "message": "Access denied"
       }
@@ -2820,9 +2834,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000b6",
-        "date": "2026-12-30T04:09:59",
-        "request-id": "00000000-0000-4000-8000-0000000000b6"
+        "client-request-id": "00000000-0000-4000-8000-0000000000b8",
+        "date": "2026-12-30T12:36:40",
+        "request-id": "00000000-0000-4000-8000-0000000000b8"
        },
        "message": "Caller does not have required permissions for this API"
       }
@@ -2844,7 +2858,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -2999,7 +3013,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:38 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:16 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -3620,7 +3634,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -4266,213 +4280,220 @@
        },
        {
         "Description": "This is a sharing link group.",
+        "Id": 84,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+       },
+       {
+        "Description": "This is a sharing link group.",
         "Id": 38,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 37,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 74,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 72,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 48,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 41,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 16,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 14,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 54,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 42,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 24,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 23,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 63,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 62,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 82,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 32,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 31,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 52,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 49,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 35,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 45,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 44,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 81,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 53,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 79,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 77,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
        }
       ]
      }
@@ -4485,7 +4506,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 42,
+   "count": 43,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -4578,213 +4599,220 @@
     },
     {
      "description": "This is a sharing link group.",
+     "id": 84,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+    },
+    {
+     "description": "This is a sharing link group.",
      "id": 38,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 37,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 74,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 72,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 48,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 41,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 16,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 14,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 54,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 42,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 24,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 23,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 63,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 62,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 82,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 32,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 31,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 52,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
     },
     {
      "description": "This is a sharing link group.",
      "id": 49,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
     },
     {
      "description": "This is a sharing link group.",
      "id": 35,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
     },
     {
      "description": "This is a sharing link group.",
      "id": 45,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
     },
     {
      "description": "This is a sharing link group.",
      "id": 44,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
     },
     {
      "description": "This is a sharing link group.",
      "id": 81,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
     },
     {
      "description": "This is a sharing link group.",
      "id": 53,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
     },
     {
      "description": "This is a sharing link group.",
      "id": 79,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
     },
     {
      "description": "This is a sharing link group.",
      "id": 77,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
     }
    ]
   }
@@ -4874,7 +4902,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:56 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:17 GMT)",
     "status": 403
    }
   }
@@ -4903,7 +4931,7 @@
        "childCount": 5
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-30T04:08:43Z",
+      "lastModifiedDateTime": "2026-12-30T12:35:24Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -4912,7 +4940,7 @@
       "root": {},
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -4945,7 +4973,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "etag": "\"{00000000-0000-4000-8000-0000000000B8},1\"",
+     "etag": "\"{00000000-0000-4000-8000-0000000000BA},1\"",
      "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0002')"
     },
     "host": "graph.microsoft.com",
@@ -4963,7 +4991,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000B8},1\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000BA},1\"",
       "commentSettings": {
        "commentingDisabled": {
         "isDisabled": false
@@ -4978,11 +5006,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-30T04:10:08Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000B8},1\"",
+      "createdDateTime": "2026-12-30T12:36:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000BA},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-30T04:10:08Z",
-       "lastModifiedDateTime": "2026-12-30T04:10:08Z"
+       "createdDateTime": "2026-12-30T12:36:49Z",
+       "lastModifiedDateTime": "2026-12-30T12:36:49Z"
       },
       "folder": {
        "childCount": 0
@@ -4997,7 +5025,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:08Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:49Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -5006,7 +5034,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -5032,9 +5060,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
-      "createdDateTime": "2026-12-30T04:10:08Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
+      "createdDateTime": "2026-12-30T12:36:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
       "folder": {
        "childCount": 0
       },
@@ -5048,7 +5076,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:08Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:49Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -5058,7 +5086,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -5067,8 +5095,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "275",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b8",
+       "listItemId": "286",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000ba",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -5120,11 +5148,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:08Z",
+     "createdAt": "2026-12-30T12:36:49Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-30T04:10:08Z",
+     "lastModifiedAt": "2026-12-30T12:36:49Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -5218,13 +5246,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-0000000000b8,2\""
+     "etag": "\"00000000-0000-4000-8000-0000000000ba,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-0000000000ba",
+      "GUID": "00000000-0000-4000-8000-0000000000bc",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -5258,7 +5286,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:56 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:17 GMT)",
     "status": 403
    }
   }
@@ -5282,9 +5310,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
-      "createdDateTime": "2026-12-30T04:10:08Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
+      "createdDateTime": "2026-12-30T12:36:49Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
       "folder": {
        "childCount": 0
       },
@@ -5298,7 +5326,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:08Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:49Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -5308,7 +5336,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -5317,8 +5345,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "275",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b8",
+       "listItemId": "286",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000ba",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -5335,7 +5363,7 @@
     "host": "graph.microsoft.com",
     "method": "DELETE",
     "requestHeaders": {
-     "if-match": "\"{00000000-0000-4000-8000-0000000000B8},2\""
+     "if-match": "\"{00000000-0000-4000-8000-0000000000BA},2\""
     },
     "status": 204,
     "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002"
@@ -5375,18 +5403,18 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "folder delete",
-     "digest": "2a338f753751f51e354382130108092aba3584d67e663e7ead98a52a7ab47ccc",
+     "digest": "cf56cf8a5f54675c7c55c4ad79bdb71d59ec77a3ea8b8de9d0951ec30356217a",
      "effects": [
       "Deletes the folder \"limited\", https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/limited",
       "It is empty",
       "It goes to the recycle bin of the site. It can be restored from there for 93 days, unless somebody empties the bin first"
      ],
      "host": "graph.microsoft.com",
-     "ifMatch": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
+     "ifMatch": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0002",
      "preflight": [
-      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T04:10:08Z by SharePoint App"
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T12:36:49Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": [
@@ -5395,11 +5423,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:08Z",
+     "createdAt": "2026-12-30T12:36:49Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000B8},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000BA},2\"",
      "id": "01MADEUPITEM0002",
-     "lastModifiedAt": "2026-12-30T04:10:08Z",
+     "lastModifiedAt": "2026-12-30T12:36:49Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -5609,7 +5637,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 04:13:56 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -5637,7 +5665,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:12Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:53Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -5660,9 +5688,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000bc",
-        "date": "2026-12-30T04:10:17",
-        "request-id": "00000000-0000-4000-8000-0000000000bc"
+        "client-request-id": "00000000-0000-4000-8000-0000000000be",
+        "date": "2026-12-30T12:36:56",
+        "request-id": "00000000-0000-4000-8000-0000000000be"
        },
        "message": "Access denied"
       }
@@ -5678,8 +5706,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000bc",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000bc; date: Wed, 30 Dec 2026 04:13:56 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000be",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000be; date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -5704,9 +5732,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000be",
-        "date": "2026-12-30T04:10:24",
-        "request-id": "00000000-0000-4000-8000-0000000000be"
+        "client-request-id": "00000000-0000-4000-8000-0000000000c0",
+        "date": "2026-12-30T12:37:03",
+        "request-id": "00000000-0000-4000-8000-0000000000c0"
        },
        "message": "Access denied"
       }
@@ -5786,9 +5814,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000bf",
-        "date": "2026-12-30T04:10:25",
-        "request-id": "00000000-0000-4000-8000-0000000000bf"
+        "client-request-id": "00000000-0000-4000-8000-0000000000c1",
+        "date": "2026-12-30T12:37:04",
+        "request-id": "00000000-0000-4000-8000-0000000000c1"
        },
        "message": "Caller does not have required permissions for this API"
       }
@@ -5810,7 +5838,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:12Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:53Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -5965,7 +5993,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:39 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:18 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -6586,7 +6614,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:12Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:53Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -7232,213 +7260,220 @@
        },
        {
         "Description": "This is a sharing link group.",
+        "Id": 84,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+       },
+       {
+        "Description": "This is a sharing link group.",
         "Id": 38,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 37,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 74,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 72,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 48,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 41,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 16,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 14,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 54,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 42,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 24,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 23,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 63,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 62,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 82,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 32,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 31,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 52,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 49,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 35,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 45,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 44,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 81,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 53,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 79,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 77,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
        }
       ]
      }
@@ -7451,7 +7486,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 42,
+   "count": 43,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -7544,213 +7579,220 @@
     },
     {
      "description": "This is a sharing link group.",
+     "id": 84,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+    },
+    {
+     "description": "This is a sharing link group.",
      "id": 38,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 37,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 74,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 72,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 48,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 41,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 16,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 14,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 54,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 42,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 24,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 23,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 63,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 62,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 82,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 32,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 31,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 52,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
     },
     {
      "description": "This is a sharing link group.",
      "id": 49,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
     },
     {
      "description": "This is a sharing link group.",
      "id": 35,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
     },
     {
      "description": "This is a sharing link group.",
      "id": 45,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
     },
     {
      "description": "This is a sharing link group.",
      "id": 44,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
     },
     {
      "description": "This is a sharing link group.",
      "id": 81,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
     },
     {
      "description": "This is a sharing link group.",
      "id": 53,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
     },
     {
      "description": "This is a sharing link group.",
      "id": 79,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
     },
     {
      "description": "This is a sharing link group.",
      "id": 77,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
     }
    ]
   }
@@ -7840,7 +7882,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:57 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:18 GMT)",
     "status": 403
    }
   }
@@ -7869,7 +7911,7 @@
        "childCount": 5
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-30T04:10:12Z",
+      "lastModifiedDateTime": "2026-12-30T12:36:53Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -7878,7 +7920,7 @@
       "root": {},
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -7911,7 +7953,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "etag": "\"{00000000-0000-4000-8000-0000000000C1},1\"",
+     "etag": "\"{00000000-0000-4000-8000-0000000000C3},1\"",
      "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0003')"
     },
     "host": "graph.microsoft.com",
@@ -7929,7 +7971,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C1},1\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C3},1\"",
       "commentSettings": {
        "commentingDisabled": {
         "isDisabled": false
@@ -7944,11 +7986,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-30T04:10:33Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C1},1\"",
+      "createdDateTime": "2026-12-30T12:37:13Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000C3},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-30T04:10:33Z",
-       "lastModifiedDateTime": "2026-12-30T04:10:33Z"
+       "createdDateTime": "2026-12-30T12:37:13Z",
+       "lastModifiedDateTime": "2026-12-30T12:37:13Z"
       },
       "folder": {
        "childCount": 0
@@ -7963,7 +8005,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:33Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:13Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -7972,7 +8014,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -7998,9 +8040,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
-      "createdDateTime": "2026-12-30T04:10:33Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
+      "createdDateTime": "2026-12-30T12:37:13Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
       "folder": {
        "childCount": 0
       },
@@ -8014,7 +8056,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:33Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:13Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -8024,7 +8066,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -8033,8 +8075,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "276",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c1",
+       "listItemId": "287",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c3",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -8086,11 +8128,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:33Z",
+     "createdAt": "2026-12-30T12:37:13Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-30T04:10:33Z",
+     "lastModifiedAt": "2026-12-30T12:37:13Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -8184,13 +8226,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-0000000000c1,2\""
+     "etag": "\"00000000-0000-4000-8000-0000000000c3,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-0000000000c3",
+      "GUID": "00000000-0000-4000-8000-0000000000c5",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -8224,7 +8266,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:57 GMT)",
+    "message": "nothing was sent: contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8248,9 +8290,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
-      "createdDateTime": "2026-12-30T04:10:33Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
+      "createdDateTime": "2026-12-30T12:37:13Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
       "folder": {
        "childCount": 0
       },
@@ -8264,7 +8306,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:33Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:13Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -8274,7 +8316,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -8283,8 +8325,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "276",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c1",
+       "listItemId": "287",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c3",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -8301,7 +8343,7 @@
     "host": "graph.microsoft.com",
     "method": "DELETE",
     "requestHeaders": {
-     "if-match": "\"{00000000-0000-4000-8000-0000000000C1},2\""
+     "if-match": "\"{00000000-0000-4000-8000-0000000000C3},2\""
     },
     "status": 204,
     "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0003"
@@ -8341,18 +8383,18 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "folder delete",
-     "digest": "89329bfa3947252f5a6604db437064b6e105dd2c52257df3ff1f06186dec78da",
+     "digest": "c2f8565b3739e6928435120f8c17bd05080a83ba1da231c6fe09ecbae4f78c66",
      "effects": [
       "Deletes the folder \"limited\", https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/limited",
       "It is empty",
       "It goes to the recycle bin of the site. It can be restored from there for 93 days, unless somebody empties the bin first"
      ],
      "host": "graph.microsoft.com",
-     "ifMatch": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
+     "ifMatch": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0003",
      "preflight": [
-      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T04:10:33Z by SharePoint App"
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T12:37:13Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": [
@@ -8361,11 +8403,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:33Z",
+     "createdAt": "2026-12-30T12:37:13Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000C1},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000C3},2\"",
      "id": "01MADEUPITEM0003",
-     "lastModifiedAt": "2026-12-30T04:10:33Z",
+     "lastModifiedAt": "2026-12-30T12:37:13Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -8575,7 +8617,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 04:13:57 GMT)",
+    "message": "contoso.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file, or may not see or change who has access there; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: -2147024891, System.UnauthorizedAccessException; the server said: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)); date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8603,7 +8645,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:17Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -8626,9 +8668,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000c5",
-        "date": "2026-12-30T04:10:40",
-        "request-id": "00000000-0000-4000-8000-0000000000c5"
+        "client-request-id": "00000000-0000-4000-8000-0000000000c7",
+        "date": "2026-12-30T12:37:20",
+        "request-id": "00000000-0000-4000-8000-0000000000c7"
        },
        "message": "Access denied"
       }
@@ -8644,8 +8686,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000c5",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000c5; date: Wed, 30 Dec 2026 04:13:57 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000c7",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the app may use only selected sites, and does not have full control of this one; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000c7; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -8670,9 +8712,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000c7",
-        "date": "2026-12-30T04:10:47",
-        "request-id": "00000000-0000-4000-8000-0000000000c7"
+        "client-request-id": "00000000-0000-4000-8000-0000000000c9",
+        "date": "2026-12-30T12:37:27",
+        "request-id": "00000000-0000-4000-8000-0000000000c9"
        },
        "message": "Access denied"
       }
@@ -8752,9 +8794,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000c8",
-        "date": "2026-12-30T04:10:47",
-        "request-id": "00000000-0000-4000-8000-0000000000c8"
+        "client-request-id": "00000000-0000-4000-8000-0000000000ca",
+        "date": "2026-12-30T12:37:28",
+        "request-id": "00000000-0000-4000-8000-0000000000ca"
        },
        "message": "Caller does not have required permissions for this API"
       }
@@ -8776,7 +8818,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:17Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -8931,7 +8973,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:40 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 13:33:19 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -9577,7 +9619,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:10:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:17Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -10272,213 +10314,220 @@
        },
        {
         "Description": "This is a sharing link group.",
+        "Id": 84,
+        "OnlyAllowMembersViewMembership": true,
+        "OwnerTitle": "System Account",
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+       },
+       {
+        "Description": "This is a sharing link group.",
         "Id": 38,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 37,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 74,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 72,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 48,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 41,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 16,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 14,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 28,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 27,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 54,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 42,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 20,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 19,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 24,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 23,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 63,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 62,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 82,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 32,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 31,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 52,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 49,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 35,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 45,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 44,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 81,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 53,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 79,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
        },
        {
         "Description": "This is a sharing link group.",
         "Id": 77,
         "OnlyAllowMembersViewMembership": true,
         "OwnerTitle": "System Account",
-        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+        "Title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
        }
       ]
      }
@@ -10491,7 +10540,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 42,
+   "count": 43,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -10584,213 +10633,220 @@
     },
     {
      "description": "This is a sharing link group.",
+     "id": 84,
+     "onlyMembersSeeMembers": true,
+     "owner": "System Account",
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationView.00000000-0000-4000-8000-00000000004b"
+    },
+    {
+     "description": "This is a sharing link group.",
      "id": 38,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.Flexible.00000000-0000-4000-8000-00000000004b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.Flexible.00000000-0000-4000-8000-00000000004d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 37,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004a.OrganizationEdit.00000000-0000-4000-8000-00000000004c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004c.OrganizationEdit.00000000-0000-4000-8000-00000000004e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 74,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.Flexible.00000000-0000-4000-8000-00000000004e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.Flexible.00000000-0000-4000-8000-00000000005a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 72,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000004d.OrganizationEdit.00000000-0000-4000-8000-00000000004f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000004f.OrganizationEdit.00000000-0000-4000-8000-00000000005b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 48,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005a.OrganizationView.00000000-0000-4000-8000-00000000005b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 41,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005c.OrganizationView.00000000-0000-4000-8000-00000000005d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationView.00000000-0000-4000-8000-00000000005f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 16,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.Flexible.00000000-0000-4000-8000-00000000005f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.Flexible.00000000-0000-4000-8000-00000000006b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 14,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000005e.OrganizationEdit.00000000-0000-4000-8000-00000000006a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006a.OrganizationEdit.00000000-0000-4000-8000-00000000006c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 28,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.Flexible.00000000-0000-4000-8000-00000000006c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.Flexible.00000000-0000-4000-8000-00000000006e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 27,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006b.OrganizationEdit.00000000-0000-4000-8000-00000000006d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000006d.OrganizationEdit.00000000-0000-4000-8000-00000000006f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 54,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
     },
     {
      "description": "This is a sharing link group.",
      "id": 42,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000007b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationView.00000000-0000-4000-8000-00000000007d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 20,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.Flexible.00000000-0000-4000-8000-00000000007d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.Flexible.00000000-0000-4000-8000-00000000007f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 19,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007c.OrganizationEdit.00000000-0000-4000-8000-00000000007e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000007e.OrganizationEdit.00000000-0000-4000-8000-00000000008a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 24,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.Flexible.00000000-0000-4000-8000-00000000008a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.Flexible.00000000-0000-4000-8000-00000000008c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 23,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000007f.OrganizationEdit.00000000-0000-4000-8000-00000000008b"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008b.OrganizationEdit.00000000-0000-4000-8000-00000000008d"
     },
     {
      "description": "This is a sharing link group.",
      "id": 63,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.Flexible.00000000-0000-4000-8000-00000000008d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.Flexible.00000000-0000-4000-8000-00000000008f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 62,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008c.OrganizationEdit.00000000-0000-4000-8000-00000000008e"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000008e.OrganizationEdit.00000000-0000-4000-8000-00000000009a"
     },
     {
      "description": "This is a sharing link group.",
      "id": 82,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000008f.OrganizationView.00000000-0000-4000-8000-00000000009a"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationView.00000000-0000-4000-8000-00000000009c"
     },
     {
      "description": "This is a sharing link group.",
      "id": 32,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.Flexible.00000000-0000-4000-8000-00000000009c"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.Flexible.00000000-0000-4000-8000-00000000009e"
     },
     {
      "description": "This is a sharing link group.",
      "id": 31,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009b.OrganizationEdit.00000000-0000-4000-8000-00000000009d"
+     "title": "SharingLinks.00000000-0000-4000-8000-00000000009d.OrganizationEdit.00000000-0000-4000-8000-00000000009f"
     },
     {
      "description": "This is a sharing link group.",
      "id": 52,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-00000000009e.OrganizationView.00000000-0000-4000-8000-00000000009f"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
     },
     {
      "description": "This is a sharing link group.",
      "id": 49,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a0.OrganizationView.00000000-0000-4000-8000-0000000000a1"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
     },
     {
      "description": "This is a sharing link group.",
      "id": 35,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a2.OrganizationView.00000000-0000-4000-8000-0000000000a3"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationView.00000000-0000-4000-8000-0000000000a5"
     },
     {
      "description": "This is a sharing link group.",
      "id": 45,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.Flexible.00000000-0000-4000-8000-0000000000a5"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.Flexible.00000000-0000-4000-8000-0000000000a7"
     },
     {
      "description": "This is a sharing link group.",
      "id": 44,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a4.OrganizationEdit.00000000-0000-4000-8000-0000000000a6"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a6.OrganizationEdit.00000000-0000-4000-8000-0000000000a8"
     },
     {
      "description": "This is a sharing link group.",
      "id": 81,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a7.OrganizationView.00000000-0000-4000-8000-0000000000a8"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.OrganizationView.00000000-0000-4000-8000-0000000000aa"
     },
     {
      "description": "This is a sharing link group.",
      "id": 53,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000a9.Flexible.00000000-0000-4000-8000-0000000000aa"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
     },
     {
      "description": "This is a sharing link group.",
      "id": 79,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.Flexible.00000000-0000-4000-8000-0000000000ac"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.Flexible.00000000-0000-4000-8000-0000000000ae"
     },
     {
      "description": "This is a sharing link group.",
      "id": 77,
      "onlyMembersSeeMembers": true,
      "owner": "System Account",
-     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ab.OrganizationEdit.00000000-0000-4000-8000-0000000000ad"
+     "title": "SharingLinks.00000000-0000-4000-8000-0000000000ad.OrganizationEdit.00000000-0000-4000-8000-0000000000af"
     }
    ]
   }
@@ -10992,9 +11048,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -11008,9 +11064,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -11088,7 +11144,16 @@
     "method": "GET",
     "response": {
      "json": {
-      "value": []
+      "value": [
+       {
+        "Email": "",
+        "Id": 83,
+        "IsSiteAdmin": false,
+        "LoginName": "c:0t.c|tenant|00000000-0000-4000-8000-0000000000cb",
+        "PrincipalType": 4,
+        "Title": "spo-live-dir"
+       }
+      ]
      }
     },
     "status": 200,
@@ -11154,11 +11219,11 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 1,
+   "count": 2,
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "the people inside a security group or Microsoft 365 group are not shown, and a policy can still refuse somebody who is. 'spo access people <site>' lists who is in the groups of the directory that have access to the site itself, when the sign-in may ask Microsoft Graph. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
@@ -11175,7 +11240,7 @@
      },
      {
       "id": 4,
-      "memberCount": 0,
+      "memberCount": 1,
       "roles": [
        "Read"
       ],
@@ -11222,6 +11287,26 @@
         "via": "site admin"
        }
       ]
+     },
+     {
+      "email": null,
+      "everyone": null,
+      "id": 83,
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-0000000000cb",
+      "roles": [
+       "Read"
+      ],
+      "title": "spo-live-dir",
+      "type": "security group",
+      "ways": [
+       {
+        "group": "Live Visitors",
+        "roles": [
+         "Read"
+        ],
+        "via": "group"
+       }
+      ]
      }
     ],
     "site": "https://contoso.sharepoint.com/sites/spo-live",
@@ -11253,7 +11338,7 @@
        "childCount": 5
       },
       "id": "01MADEUPITEM0001",
-      "lastModifiedDateTime": "2026-12-30T04:10:37Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:17Z",
       "name": "root",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -11262,7 +11347,7 @@
       "root": {},
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -11295,7 +11380,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "etag": "\"{00000000-0000-4000-8000-0000000000C9},1\"",
+     "etag": "\"{00000000-0000-4000-8000-0000000000CC},1\"",
      "location": "https://contoso.sharepoint.com/_api/v2.0/drives('b!made-up-drive-01')/items('01MADEUPITEM0001')/children('01MADEUPITEM0004')"
     },
     "host": "graph.microsoft.com",
@@ -11313,7 +11398,7 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#drives('b%21made-up-drive-01')/items('01MADEUPITEM0001')/children/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C9},1\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000CC},1\"",
       "commentSettings": {
        "commentingDisabled": {
         "isDisabled": false
@@ -11328,11 +11413,11 @@
         "displayName": "SharePoint App"
        }
       },
-      "createdDateTime": "2026-12-30T04:10:56Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C9},1\"",
+      "createdDateTime": "2026-12-30T12:37:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000CC},1\"",
       "fileSystemInfo": {
-       "createdDateTime": "2026-12-30T04:10:56Z",
-       "lastModifiedDateTime": "2026-12-30T04:10:56Z"
+       "createdDateTime": "2026-12-30T12:37:37Z",
+       "lastModifiedDateTime": "2026-12-30T12:37:37Z"
       },
       "folder": {
        "childCount": 0
@@ -11347,7 +11432,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:56Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:37Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -11356,7 +11441,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -11382,9 +11467,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
-      "createdDateTime": "2026-12-30T04:10:56Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
+      "createdDateTime": "2026-12-30T12:37:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
       "folder": {
        "childCount": 0
       },
@@ -11398,7 +11483,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:56Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:37Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -11408,7 +11493,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -11417,8 +11502,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "277",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c9",
+       "listItemId": "288",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000cc",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -11470,11 +11555,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:56Z",
+     "createdAt": "2026-12-30T12:37:37Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
      "id": "01MADEUPITEM0004",
-     "lastModifiedAt": "2026-12-30T04:10:56Z",
+     "lastModifiedAt": "2026-12-30T12:37:37Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -11568,13 +11653,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-0000000000c9,2\""
+     "etag": "\"00000000-0000-4000-8000-0000000000cc,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-0000000000ca",
+      "GUID": "00000000-0000-4000-8000-0000000000cd",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -11720,9 +11805,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -11736,9 +11821,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -11774,13 +11859,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-0000000000c9,2\""
+     "etag": "\"00000000-0000-4000-8000-0000000000cc,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-0000000000ca",
+      "GUID": "00000000-0000-4000-8000-0000000000cd",
       "HasUniqueRoleAssignments": false
      }
     },
@@ -11926,9 +12011,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -11942,9 +12027,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -11994,13 +12079,13 @@
    {
     "headers": {
      "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8",
-     "etag": "\"00000000-0000-4000-8000-0000000000c9,2\""
+     "etag": "\"00000000-0000-4000-8000-0000000000cc,2\""
     },
     "host": "contoso.sharepoint.com",
     "method": "GET",
     "response": {
      "json": {
-      "GUID": "00000000-0000-4000-8000-0000000000ca",
+      "GUID": "00000000-0000-4000-8000-0000000000cd",
       "HasUniqueRoleAssignments": true
      }
     },
@@ -12088,7 +12173,7 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "access break-inheritance",
-     "digest": "30cbef7017e67a665f18966ded1c2c2657ac864b9dc2ea4e1f84143f93dc58ee",
+     "digest": "bd924e110ab2d96cddc431bc939195cc716033bd72998d704c85d8e32bde12ac",
      "effects": [
       "Gives the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/limited permissions of its own, a copy of those it follows now",
       "Nobody gains or loses access now",
@@ -12105,7 +12190,7 @@
       "before: \"Live Members\" (Live Members) has Edit"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"ad15452ba0e310978743cdcd3e2b7e8e232fb17b6897661ca9639b71986b2d70\"",
+     "version": "\"7149373a1b33bf7ee94af11692b8a022ce74724477d0242708a4e01b98ab31c0\"",
      "warnings": []
     },
     "result": {
@@ -12170,9 +12255,9 @@
     "response": {
      "json": {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)/$entity",
-      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
-      "createdDateTime": "2026-12-30T04:10:56Z",
-      "eTag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
+      "@odata.etag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
+      "createdDateTime": "2026-12-30T12:37:37Z",
+      "eTag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
       "folder": {
        "childCount": 0
       },
@@ -12186,7 +12271,7 @@
         "displayName": "SharePoint App"
        }
       },
-      "lastModifiedDateTime": "2026-12-30T04:10:56Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:37Z",
       "name": "limited",
       "parentReference": {
        "driveId": "b!made-up-drive-01",
@@ -12196,7 +12281,7 @@
        "path": "/drives/b!made-up-drive-01/root:",
        "sharepointIds": {
         "listId": "00000000-0000-4000-8000-00000000001e",
-        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b0",
+        "listItemUniqueId": "00000000-0000-4000-8000-0000000000b2",
         "siteId": "00000000-0000-4000-8000-00000000000d",
         "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
         "webId": "00000000-0000-4000-8000-00000000000e"
@@ -12205,8 +12290,8 @@
       },
       "sharepointIds": {
        "listId": "00000000-0000-4000-8000-00000000001e",
-       "listItemId": "277",
-       "listItemUniqueId": "00000000-0000-4000-8000-0000000000c9",
+       "listItemId": "288",
+       "listItemUniqueId": "00000000-0000-4000-8000-0000000000cc",
        "siteId": "00000000-0000-4000-8000-00000000000d",
        "siteUrl": "https://contoso.sharepoint.com/sites/spo-live",
        "tenantId": "00000000-0000-4000-8000-000000000002",
@@ -12223,7 +12308,7 @@
     "host": "graph.microsoft.com",
     "method": "DELETE",
     "requestHeaders": {
-     "if-match": "\"{00000000-0000-4000-8000-0000000000C9},2\""
+     "if-match": "\"{00000000-0000-4000-8000-0000000000CC},2\""
     },
     "status": 204,
     "target": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0004"
@@ -12263,18 +12348,18 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "folder delete",
-     "digest": "62db3701655a3019f0e91316e63539535660f028bb67661a16e082285e3bbe8a",
+     "digest": "f748cb2794229a5ddbdd5b994a7bcddf7bcec428d8019f69e11ac7f869367abb",
      "effects": [
       "Deletes the folder \"limited\", https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/limited",
       "It is empty",
       "It goes to the recycle bin of the site. It can be restored from there for 93 days, unless somebody empties the bin first"
      ],
      "host": "graph.microsoft.com",
-     "ifMatch": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
+     "ifMatch": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
      "method": "DELETE",
      "path": "/v1.0/drives/b%21made-up-drive-01/items/01MADEUPITEM0004",
      "preflight": [
-      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T04:10:56Z by SharePoint App"
+      "the folder is there, in the site https://contoso.sharepoint.com/sites/spo-live. It has 0 bytes and was last changed at 2026-12-30T12:37:37Z by SharePoint App"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
      "warnings": [
@@ -12283,11 +12368,11 @@
     },
     "result": {
      "childCount": 0,
-     "createdAt": "2026-12-30T04:10:56Z",
+     "createdAt": "2026-12-30T12:37:37Z",
      "driveId": "b!made-up-drive-01",
-     "eTag": "\"{00000000-0000-4000-8000-0000000000C9},2\"",
+     "eTag": "\"{00000000-0000-4000-8000-0000000000CC},2\"",
      "id": "01MADEUPITEM0004",
-     "lastModifiedAt": "2026-12-30T04:10:56Z",
+     "lastModifiedAt": "2026-12-30T12:37:37Z",
      "lastModifiedBy": "SharePoint App",
      "mimeType": null,
      "name": "limited",
@@ -12506,9 +12591,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -12522,9 +12607,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -12728,9 +12813,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -12744,9 +12829,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -13113,9 +13198,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -13129,9 +13214,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -13344,9 +13429,9 @@
        {
         "Member": {
          "Id": 54,
-         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f",
+         "LoginName": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b",
          "PrincipalType": 8,
-         "Title": "SharingLinks.00000000-0000-4000-8000-00000000006e.AnonymousView.00000000-0000-4000-8000-00000000006f"
+         "Title": "SharingLinks.00000000-0000-4000-8000-00000000007a.AnonymousView.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 54,
         "RoleDefinitionBindings": [
@@ -13360,9 +13445,9 @@
        {
         "Member": {
          "Id": 55,
-         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000006f",
+         "LoginName": "c:0u.c|tenant|a.0000000000004000800000000000007b",
          "PrincipalType": 4,
-         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000006e.00000000-0000-4000-8000-00000000006f"
+         "Title": "SLinkClaim.00000000-0000-4000-8000-00000000007a.00000000-0000-4000-8000-00000000007b"
         },
         "PrincipalId": 55,
         "RoleDefinitionBindings": [
@@ -13422,6 +13507,26 @@
     },
     "status": 200,
     "target": "/sites/spo-live/_api/web/sitegroups(5)/users?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
+   },
+   {
+    "headers": {
+     "content-type": "application/json;odata=nometadata;streaming=true;charset=utf-8"
+    },
+    "host": "contoso.sharepoint.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "odata.error": {
+       "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+       "message": {
+        "lang": "en-US",
+        "value": "User cannot be found."
+       }
+      }
+     }
+    },
+    "status": 404,
+    "target": "/sites/spo-live/_api/web/sitegroups(5)/users/getbyid(15)?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin"
    }
   ],
   "exit": 0,
@@ -13473,6 +13578,13 @@
       "siteAdmin": false,
       "title": "Sam Green",
       "type": "user"
+     },
+     "removal": {
+      "asked": "notFound",
+      "code": "-1, Microsoft.SharePoint.Client.ResourceNotFoundException",
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": 404
      }
     }
    }
@@ -13501,7 +13613,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:11:00Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:42Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -13583,7 +13695,7 @@
    "add",
    "/sites/spo-live",
    "--app",
-   "00000000-0000-4000-8000-0000000000cb",
+   "00000000-0000-4000-8000-0000000000ce",
    "--name",
    "Another",
    "--role",
@@ -13605,7 +13717,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:11:00Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:42Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -13696,7 +13808,7 @@
    {
     "headers": {
      "content-type": "application/json;odata.metadata=minimal;odata.streaming=true;IEEE754Compatible=false;charset=utf-8",
-     "location": "https://contoso.sharepoint.com/_api/v2.0/sites('contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e')/permissions('aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy')"
+     "location": "https://contoso.sharepoint.com/_api/v2.0/sites('contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e')/permissions('aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy')"
     },
     "host": "graph.microsoft.com",
     "method": "POST",
@@ -13706,7 +13818,7 @@
        {
         "application": {
          "displayName": "Another",
-         "id": "00000000-0000-4000-8000-0000000000cb"
+         "id": "00000000-0000-4000-8000-0000000000ce"
         }
        }
       ],
@@ -13725,7 +13837,7 @@
        {
         "application": {
          "displayName": "Another",
-         "id": "00000000-0000-4000-8000-0000000000cb"
+         "id": "00000000-0000-4000-8000-0000000000ce"
         }
        }
       ],
@@ -13733,11 +13845,11 @@
        {
         "application": {
          "displayName": "Another",
-         "id": "00000000-0000-4000-8000-0000000000cb"
+         "id": "00000000-0000-4000-8000-0000000000ce"
         }
        }
       ],
-      "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+      "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
       "roles": [
        "read"
       ]
@@ -13761,7 +13873,7 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
@@ -13769,11 +13881,11 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
-        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
         "roles": [
          "read"
         ]
@@ -13827,7 +13939,7 @@
        {
         "application": {
          "displayName": "Another",
-         "id": "00000000-0000-4000-8000-0000000000cb"
+         "id": "00000000-0000-4000-8000-0000000000ce"
         }
        }
       ],
@@ -13836,34 +13948,36 @@
       ]
      },
      "command": "admin app-grant add",
-     "digest": "3f1bd01e8945027417f7ab65ce184b8b0907eaad0447f606b2adbc9b1b156abc",
+     "digest": "3be47584335e24e3e16a9ad7727ed4d8681f74df8277fcdd21d029a26649eec7",
      "effects": [
-      "Gives the app \"Another\" (00000000-0000-4000-8000-0000000000cb) the role read on https://contoso.sharepoint.com/sites/spo-live",
+      "Gives the app \"Another\" (00000000-0000-4000-8000-0000000000ce) the role read on https://contoso.sharepoint.com/sites/spo-live",
       "The app can then use everything in the site in that way, without a person",
-      "To undo it: spo admin app-grant remove https://contoso.sharepoint.com/sites/spo-live --app 00000000-0000-4000-8000-0000000000cb"
+      "To undo it: spo admin app-grant remove https://contoso.sharepoint.com/sites/spo-live --app 00000000-0000-4000-8000-0000000000ce"
      ],
      "host": "graph.microsoft.com",
      "method": "POST",
      "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions",
      "preflight": [
-      "Microsoft Graph listed 1 apps with a role on the site"
+      "Microsoft Graph listed 1 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"c470a82a88fbf4e396e2451e9931b7e41ee1d12fcd241fbfc633f00b54b0885e\"",
-     "warnings": []
+     "version": "\"93e9c8e99ae7a2d9ec0ca7c12740cad743f4b9a8a3780389fe05f436e9cb67a8\"",
+     "warnings": [
+      "Microsoft Graph gave no total for the apps that it listed, so a role that this app has on the site already may have been left out. If one was, the app will have two"
+     ]
     },
     "result": {
      "after": [
       {
-       "appId": "00000000-0000-4000-8000-0000000000cb",
+       "appId": "00000000-0000-4000-8000-0000000000ce",
        "displayName": "Another",
-       "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+       "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
        "roles": [
         "read"
        ]
       }
      ],
-     "appId": "00000000-0000-4000-8000-0000000000cb",
+     "appId": "00000000-0000-4000-8000-0000000000ce",
      "before": []
     }
    }
@@ -13877,7 +13991,7 @@
    "remove",
    "/sites/spo-live",
    "--app",
-   "00000000-0000-4000-8000-0000000000cb",
+   "00000000-0000-4000-8000-0000000000ce",
    "--yes",
    "--json"
   ],
@@ -13895,7 +14009,7 @@
       "description": "",
       "displayName": "Live",
       "id": "contoso.sharepoint.com,00000000-0000-4000-8000-00000000000d,00000000-0000-4000-8000-00000000000e",
-      "lastModifiedDateTime": "2026-12-30T04:11:00Z",
+      "lastModifiedDateTime": "2026-12-30T12:37:42Z",
       "name": "spo-live",
       "root": {},
       "siteCollection": {
@@ -13922,7 +14036,7 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
@@ -13930,11 +14044,11 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
-        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
         "roles": [
          "read"
         ]
@@ -13982,7 +14096,7 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
@@ -13990,11 +14104,11 @@
          {
           "application": {
            "displayName": "Another",
-           "id": "00000000-0000-4000-8000-0000000000cb"
+           "id": "00000000-0000-4000-8000-0000000000ce"
           }
          }
         ],
-        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+        "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
         "roles": [
          "read"
         ]
@@ -14031,7 +14145,7 @@
     "host": "graph.microsoft.com",
     "method": "DELETE",
     "status": 204,
-    "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
+    "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
    },
    {
     "headers": {
@@ -14070,6 +14184,28 @@
     },
     "status": 200,
     "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions"
+   },
+   {
+    "headers": {
+     "content-type": "application/json"
+    },
+    "host": "graph.microsoft.com",
+    "method": "GET",
+    "response": {
+     "json": {
+      "error": {
+       "code": "itemNotFound",
+       "innerError": {
+        "client-request-id": "00000000-0000-4000-8000-0000000000cf",
+        "date": "2026-12-30T12:37:50",
+        "request-id": "00000000-0000-4000-8000-0000000000cf"
+       },
+       "message": "App doesnt have any permissions on this site"
+      }
+     }
+    },
+    "status": 404,
+    "target": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
    }
   ],
   "exit": 0,
@@ -14089,35 +14225,42 @@
      "account": "app-00000000-0000-4000-8000-00000000000a",
      "body": null,
      "command": "admin app-grant remove",
-     "digest": "3e517d75ad2a9b3d58cae2c4f23dbc1b17e4c4af5c30b1b65af786c9f93954f1",
+     "digest": "c0f049dbd4fee0d287c8e3f7992667a5f70271ec01c8aaa8cde118dbc54be716",
      "effects": [
-      "Takes away what the app \"Another\" (00000000-0000-4000-8000-0000000000cb), with the role read has on https://contoso.sharepoint.com/sites/spo-live",
+      "Takes away what the app \"Another\" (00000000-0000-4000-8000-0000000000ce), with the role read has on https://contoso.sharepoint.com/sites/spo-live",
       "It keeps what other permissions give it",
       "To undo it, give the role again with 'spo admin app-grant add'"
      ],
      "host": "graph.microsoft.com",
      "method": "DELETE",
-     "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+     "path": "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d%2C00000000-0000-4000-8000-00000000000e/permissions/aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
      "preflight": [
-      "Microsoft Graph listed 2 apps with a role on the site"
+      "Microsoft Graph listed 2 apps with a role on the site, without a total"
      ],
      "tenant": "00000000-0000-4000-8000-000000000002",
-     "version": "\"5993e8eb56828526fed4ce2ffaa3b9a221c4c76e8c1c0b4d6cf0f045f07472e6\"",
+     "version": "\"08a30ed0d3b855e4dfcaa0fd3f28a6179758f9ebdde7c705a4c7a0daa38a8159\"",
      "warnings": []
     },
     "result": {
      "after": [],
-     "appId": "00000000-0000-4000-8000-0000000000cb",
+     "appId": "00000000-0000-4000-8000-0000000000ce",
      "before": [
       {
-       "appId": "00000000-0000-4000-8000-0000000000cb",
+       "appId": "00000000-0000-4000-8000-0000000000ce",
        "displayName": "Another",
-       "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2JAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+       "id": "aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwY2VAMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
        "roles": [
         "read"
        ]
       }
-     ]
+     ],
+     "removal": {
+      "asked": "notFound",
+      "code": "itemNotFound",
+      "listHadTotal": false,
+      "proof": "asked",
+      "status": 404
+     }
     }
    }
   }
@@ -14142,9 +14285,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000cc",
-        "date": "2026-12-30T04:11:10",
-        "request-id": "00000000-0000-4000-8000-0000000000cc"
+        "client-request-id": "00000000-0000-4000-8000-0000000000d0",
+        "date": "2026-12-30T12:37:51",
+        "request-id": "00000000-0000-4000-8000-0000000000d0"
        },
        "message": "Access denied"
       }
@@ -14180,8 +14323,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000cc",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000cc; date: Wed, 30 Dec 2026 04:13:58 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000d0",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the account has no permission on this site or file; the app may use only selected sites, and this is not one; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d0; date: Wed, 30 Dec 2026 13:33:19 GMT)",
     "status": 403
    }
   }
@@ -14205,9 +14348,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000cd",
-        "date": "2026-12-30T04:11:12",
-        "request-id": "00000000-0000-4000-8000-0000000000cd"
+        "client-request-id": "00000000-0000-4000-8000-0000000000d1",
+        "date": "2026-12-30T12:37:52",
+        "request-id": "00000000-0000-4000-8000-0000000000d1"
        },
        "message": "Access denied"
       }
@@ -14223,8 +14366,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000cd",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000cd; date: Wed, 30 Dec 2026 04:13:58 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000d1",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d1; date: Wed, 30 Dec 2026 13:33:20 GMT)",
     "status": 403
    }
   }
@@ -14249,9 +14392,9 @@
       "error": {
        "code": "accessDenied",
        "innerError": {
-        "client-request-id": "00000000-0000-4000-8000-0000000000ce",
-        "date": "2026-12-30T04:11:13",
-        "request-id": "00000000-0000-4000-8000-0000000000ce"
+        "client-request-id": "00000000-0000-4000-8000-0000000000d2",
+        "date": "2026-12-30T12:37:53",
+        "request-id": "00000000-0000-4000-8000-0000000000d2"
        },
        "message": "Access denied"
       }
@@ -14267,8 +14410,8 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "correlationId": "00000000-0000-4000-8000-0000000000ce",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000ce; date: Wed, 30 Dec 2026 04:13:58 GMT)",
+    "correlationId": "00000000-0000-4000-8000-0000000000d2",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the token for this host does not hold Sites.Read.All, so an administrator has to consent to it; the app may use only selected sites, and this needs all of them; Conditional Access for workload identities refuses the app here (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-0000000000d2; date: Wed, 30 Dec 2026 13:33:20 GMT)",
     "status": 403
    }
   }

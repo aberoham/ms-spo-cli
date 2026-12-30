@@ -75,6 +75,11 @@ browser. Quote it. Type a path as people see it, without `%20`.
   too: the Office file is there and differs from the original. SharePoint usually changes such files on
   arrival, but `spo` cannot tell that from damage, so the content was not verified. Say so. Exit code 3 means that nothing was
   sent. **Exit code 4 means that the change may have been made:** look before you repeat it.
+- After `group member remove`, `access revoke`, `admin site admin remove` and `admin app-grant remove`, `verified`
+  means that the one thing was asked for and found gone. `unverified` there often means only that this question was
+  refused: `results.result.removal` says what came. After `admin site admin remove --me` expect it, because the site
+  no longer answers the person. Look with `group members`, `access show`, `admin site admins` or
+  `admin app-grant list`, tell the person what you see, and do not send the removal again.
 - A name that is taken is an error. `--replace` adds a new version to a file: add it only if the person
   said to replace that file.
 - A move can change who can open the file, and a copy can probably be opened by

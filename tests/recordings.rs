@@ -111,11 +111,106 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
         .await;
 }
 
+/// The steps that were recorded before a removal was read back by asking for
+/// the one thing that was removed: the recording, the number of the step, and
+/// the host and the whole address of what `spo` now asks besides, with the
+/// ids that the step's own exchanges have. Nothing is made up for the answer:
+/// the question gets `NOT_RECORDED`, which is no answer of SharePoint or
+/// Microsoft Graph, so the step ends `unverified` with exit code 4, as it
+/// does whenever that question does not tell. Everything else in the step is
+/// still played back as it was recorded.
+///
+/// These run as a person. What the question is answered with for an app is
+/// in the recordings; for a person nobody has seen it.
+///
+/// **Each of these steps is to be recorded again** (`tests/live/README.md`),
+/// and then taken out of this table: a step that has the exchange fails here
+/// until it is.
+const AWAITED: &[(&str, usize, &str, &str)] = &[
+    // `group member remove`: the one member.
+    (
+        "groups",
+        8,
+        TENANT,
+        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(10)\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
+    ),
+    (
+        "guest",
+        7,
+        TENANT,
+        "/sites/spo-live/_api/web/sitegroups(4)/users/getbyid(34)\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin",
+    ),
+    // `admin site admin remove`: who has the login name at the site.
+    (
+        "person",
+        8,
+        TENANT,
+        "/sites/spo-live-made/_api/web/siteusers\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Ckim.akers%40contoso.example%27",
+    ),
+    (
+        "person",
+        50,
+        TENANT,
+        "/sites/spo-closed/_api/web/siteusers\
+         ?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+         &$filter=LoginName%20eq%20%27i%3A0%23.f%7Cmembership%7Calex.wilber%40contoso.example%27",
+    ),
+    // `admin app-grant remove`: the permission, by its id.
+    (
+        "person",
+        15,
+        GRAPH,
+        "/v1.0/sites/contoso.sharepoint.com%2C00000000-0000-4000-8000-00000000000d\
+         %2C00000000-0000-4000-8000-00000000001d/permissions/\
+         aTowaS50fG1zLnNwLmV4dHwwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMWVAMDAwMDAwMDAt\
+         MDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+    ),
+];
+
+/// The status for a question that no recording has an answer to. Neither
+/// service sends it.
+const NOT_RECORDED: u16 = 418;
+
+/// Gives `NOT_RECORDED` to a `GET` of exactly `address` on `host`, after
+/// every recorded exchange. It notes how many exchanges had taken place when
+/// it came. The same address on another host, or another address, is a
+/// request that nothing is mounted for, and fails the run.
+async fn mount_awaited(
+    harness: &Harness,
+    host: &str,
+    address: &'static str,
+    log: &Log,
+    came: &Log,
+) {
+    let (log, came) = (Arc::clone(log), Arc::clone(came));
+    Mock::given(method("GET"))
+        .and(move |request: &Request| sent(request) == address)
+        .respond_with(move |_: &Request| {
+            came.lock().unwrap().push(log.lock().unwrap().len());
+            let error = serde_json::json!({"code": "notRecorded", "message": "not recorded"});
+            json_response(NOT_RECORDED, serde_json::json!({ "error": error }))
+        })
+        // After what was recorded.
+        .with_priority(100)
+        .mount(harness.server(host))
+        .await;
+}
+
 /// Checks that the hosts got the recorded requests, no more and no fewer, in
-/// the recorded order. So a write that is sent twice fails, and so does a
+/// the recorded order, and `besides` as many that are not recorded. So a write that is sent twice fails, and so does a
 /// check that is left out or comes only after the write. With `fewer`,
 /// requests may be missing. Returns the exchanges that took place.
-async fn in_order(harness: &Harness, all: &[Value], log: &Log, fewer: bool) -> Vec<Value> {
+async fn in_order(
+    harness: &Harness,
+    all: &[Value],
+    log: &Log,
+    fewer: bool,
+    besides: usize,
+) -> Vec<Value> {
     let name = |at: &usize| {
         let part = |key: &str| all[*at][key].as_str().unwrap();
         format!("{} {}{}", part("method"), part("host"), part("target"))
@@ -125,7 +220,11 @@ async fn in_order(harness: &Harness, all: &[Value], log: &Log, fewer: bool) -> V
     for host in [GRAPH, TENANT, MY, ADMIN] {
         received += harness.asked(host).await.len();
     }
-    assert_eq!(received, took_place.len(), "a request that is not recorded");
+    assert_eq!(
+        received,
+        took_place.len() + besides,
+        "a request that is not recorded"
+    );
     if !fewer {
         let recorded: Vec<_> = (0..all.len()).map(|at| name(&at)).collect();
         assert_eq!(took_place.iter().map(name).collect::<Vec<_>>(), recorded);
@@ -252,6 +351,22 @@ async fn play(name: &str) {
         for (number, exchange) in exchanges.iter().enumerate() {
             mount(&harness, number, exchange, &log).await;
         }
+        let awaited = AWAITED
+            .iter()
+            .find(|(recording, at, ..)| *recording == name && *at == number + 1)
+            .map(|(.., host, address)| (*host, *address));
+        let came = Log::default();
+        if let Some((host, address)) = awaited {
+            let recorded = exchanges
+                .iter()
+                .any(|exchange| exchange["method"] == "GET" && exchange["target"] == address);
+            assert!(
+                !recorded,
+                "{name}, step {}: the question is recorded now. Take the step out of AWAITED",
+                number + 1
+            );
+            mount_awaited(&harness, host, address, &log, &came).await;
+        }
         let here = harness.root.path().to_str().unwrap().to_owned();
         for (file, text) in step["files"].as_object().unwrap() {
             std::fs::write(harness.file(file), text.as_str().unwrap()).unwrap();
@@ -285,7 +400,15 @@ async fn play(name: &str) {
             .as_str()
             .unwrap_or_default()
             .to_owned();
-        let asked = in_order(&harness, &exchanges, &log, fewer).await;
+        let besides = came.lock().unwrap().clone();
+        if awaited.is_some() {
+            // Asked once, after everything that was recorded, and the
+            // command says that it does not know.
+            assert_eq!(besides, [exchanges.len()], "{shown}\n{printed}");
+            assert_eq!(result["results"]["check"], "unverified", "{shown}");
+            assert_eq!(run.code(), 4, "{shown}");
+        }
+        let asked = in_order(&harness, &exchanges, &log, fewer, besides.len()).await;
         if update {
             step["exchanges"] = asked.into();
             step["exit"] = run.code().into();

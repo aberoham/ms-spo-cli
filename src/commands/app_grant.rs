@@ -17,7 +17,9 @@ use crate::model::wire::text;
 use crate::output::OutputOptions;
 use crate::path::Typed;
 use crate::routes::WriteRoute;
-use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::safety::{
+    self, Approval, Asked, Check, GoneCode, PlanInput, Progress, Removal, RemovalWords, WritePlan,
+};
 use crate::surface::graph;
 use crate::token::Access;
 
@@ -218,15 +220,17 @@ impl Grant {
     }
 }
 
-/// The grants of a site, why they may not be all, and whether nothing tells:
-/// the list ended, and Microsoft Graph gives no total.
+/// The grants of a site, why they may not be all, whether nothing tells (the
+/// list ended, and Microsoft Graph gives no total), and whether a total that
+/// agrees with them shows that they are all.
 async fn grants(
     env: &mut Env,
     session: &Session,
     site: &str,
-) -> Result<(Vec<Grant>, Vec<String>, bool)> {
+) -> Result<(Vec<Grant>, Vec<String>, bool, bool)> {
     let listing = graph::app_grants(&session.transport, site, &mut env.stderr).await?;
     let no_total = listing.no_total();
+    let has_total = listing.has_total();
     let read: Vec<Grant> = listing.items.iter().filter_map(Grant::read).collect();
     let mut reasons: Vec<String> = listing.stopped.into_iter().collect();
     if read.len() < listing.items.len() {
@@ -235,14 +239,16 @@ async fn grants(
             listing.items.len() - read.len()
         ));
     }
-    Ok((read, reasons, no_total))
+    Ok((read, reasons, no_total, has_total))
 }
 
-/// The grants of a site, where a part of them is not enough.
-async fn all(env: &mut Env, session: &Session, site: &str) -> Result<Vec<Grant>> {
-    let (grants, reasons, _) = grants(env, session, site).await?;
+/// The grants of a site, where a part of them is not enough, and whether
+/// Microsoft Graph gave a total that agrees with them. Without one, the list
+/// does not show that an app has no role.
+async fn all(env: &mut Env, session: &Session, site: &str) -> Result<(Vec<Grant>, bool)> {
+    let (grants, reasons, _, has_total) = grants(env, session, site).await?;
     if reasons.is_empty() {
-        return Ok(grants);
+        return Ok((grants, has_total));
     }
     Err(SpoError::message(format!(
         "not all the apps of the site could be read: {}",
@@ -290,7 +296,7 @@ async fn list(
     const HEADERS: &[&str] = &["APP", "NAME", "ROLES"];
     crate::output::selected_indices(&options.select, HEADERS)?;
     let (site, address) = find(env, session, typed).await?;
-    let (grants, reasons, no_total) = grants(env, session, &site).await?;
+    let (grants, reasons, no_total, _) = grants(env, session, &site).await?;
     let rows = grants
         .iter()
         .map(|grant| {
@@ -331,7 +337,7 @@ async fn change(
     wanted: Option<&AddArgs>,
 ) -> Result<Outcome> {
     let (site, address) = find(env, session, typed).await?;
-    let before = all(env, session, &site)
+    let (before, counted) = all(env, session, &site)
         .await
         .map_err(|error| error.context("nothing was sent"))?;
     let of_app = |grants: &[Grant]| -> Vec<Grant> {
@@ -395,7 +401,21 @@ async fn change(
             return refuse("the app has more than one role on the site, and spo takes one away")
         }
     };
+    // The grant that is taken away, to ask for it alone afterwards.
+    let revoked = match &route {
+        WriteRoute::RevokeApp { grant, .. } => Some(grant.clone()),
+        _ => None,
+    };
     let mut warnings = Vec::new();
+    // A list without a total does not show that the app has no role yet
+    // (rule 8), and Graph documents no way to ask for the grants of one app.
+    if wanted.is_some() && !counted {
+        warnings.push(
+            "Microsoft Graph gave no total for the apps that it listed, so a role that this app \
+             has on the site already may have been left out. If one was, the app will have two"
+                .to_owned(),
+        );
+    }
     if wanted.is_some_and(|args| args.role == Role::FullControl) {
         warnings.push("the app will be able to change who has access to the site".to_owned());
     }
@@ -406,15 +426,19 @@ async fn change(
             route,
             body,
             if_match: None,
-            version: Some(stand_in(
-                &before.iter().map(Grant::to_json).collect::<Value>(),
-            )),
+            // Whether a total stood behind the list is a part of what is
+            // approved.
+            version: Some(stand_in(&json!([
+                before.iter().map(Grant::to_json).collect::<Value>(),
+                counted
+            ]))),
             content: None,
             effects,
             warnings,
             preflight: vec![format!(
-                "Microsoft Graph listed {} apps with a role on the site",
-                before.len()
+                "Microsoft Graph listed {} apps with a role on the site{}",
+                before.len(),
+                if counted { "" } else { ", without a total" }
             )],
         },
     )?;
@@ -422,7 +446,7 @@ async fn change(
         let now = all(env, session, &site).await.map_err(|error| {
             error.context("nothing was sent, because the site could not be read again")
         })?;
-        if now == before {
+        if now == (before.clone(), counted) {
             Ok(())
         } else {
             refuse(
@@ -434,15 +458,48 @@ async fn change(
         Progress::Done(outcome) => return Ok(outcome),
         Progress::Sent(sent) => sent,
     };
-    let after = all(env, session, &site).await.map(|grants| of_app(&grants));
+    let after = all(env, session, &site).await;
+    let listed_with_total = after.as_ref().is_ok_and(|(_, counted)| *counted);
+    let after = after.map(|(grants, _)| of_app(&grants));
+    // A role that was taken away and is not in the list is asked for alone:
+    // the list has no total, so it does not show that the role is gone.
+    let removal = match (&after, &revoked) {
+        (Ok(now), Some(grant)) if now.is_empty() => {
+            let alone = graph::app_grant(&session.transport, &site, grant, &mut env.stderr).await;
+            let asked = match alone {
+                Err(error) => Asked::refused(&error, GoneCode::NoSuchPermission),
+                Ok(value) if text(&value, &["id"]).as_ref() == Some(grant) => Asked::There,
+                Ok(_) => Asked::unclear(
+                    "Microsoft Graph's answer was not about the permission that was asked for",
+                ),
+            };
+            let removal = Removal {
+                asked,
+                counted: listed_with_total,
+            };
+            let line = removal.told("the role");
+            session.transport.note(&mut env.stderr, &line);
+            Some(removal)
+        }
+        _ => None,
+    };
     let said = match &sent.answer {
-        WriteAnswer::Accepted(_) => "SharePoint accepted the request".to_owned(),
+        WriteAnswer::Accepted(_) => "Microsoft Graph accepted the request".to_owned(),
         WriteAnswer::Unclear(reason) => format!("the request got no clear answer ({reason})"),
     };
     let accepted = matches!(sent.answer, WriteAnswer::Accepted(_));
-    let check = match &after {
-        Err(error) => Check::Unverified(format!("{said}, but {error}")),
-        Ok(after) => {
+    let check = match (&after, &removal) {
+        (Err(error), _) => Check::Unverified(format!("{said}, but {error}")),
+        (Ok(_), Some(removal)) => {
+            let words = RemovalWords {
+                it: "the role",
+                list_lacks: "the apps that Microsoft Graph listed no longer include it",
+                gone: "the app has no role on the site",
+                there: "the app still has it",
+            };
+            removal.check(&said, accepted, &words)
+        }
+        (Ok(after), None) => {
             let right = match (wanted, after.as_slice()) {
                 (Some(args), [one]) => one.roles == [args.role.word()],
                 (None, []) => true,
@@ -479,10 +536,13 @@ async fn change(
                 .join(", "),
         ),
     ];
-    let result = json!({
+    let mut result = json!({
         "appId": app.to_string(),
         "before": has.iter().map(Grant::to_json).collect::<Vec<_>>(),
         "after": now.iter().map(Grant::to_json).collect::<Vec<_>>(),
     });
+    if let Some(removal) = &removal {
+        result["removal"] = removal.to_json();
+    }
     safety::report(env, options, sent, &check, Some(result), fields)
 }

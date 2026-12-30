@@ -621,8 +621,15 @@ for almost four years (m365#7552).
   record of them. Without a total the plan says "nobody who was listed" where it would say "nobody", and warns that a
   permission that was not listed is lost as well. Whether a total stood behind the list is a part of what an approval
   is for: a plan made from a counted list is not good when the list that is read again has none.
-- **Not built:** after a removal, `verified` still means that the service accepted the request and that what was removed
-  is not in such a list (section 14).
+- A removal is never `verified` because what was removed is not in such a list (rule 8). `group member remove`,
+  `access revoke`, `admin site admin remove` and `admin app-grant remove` ask for the one member, principal, person or
+  permission, and only a 404 there with the code that was seen for that question, or an answer that has it without what was taken
+  away, says that it is gone. A list with a total that is the number of different entries in it says it too. Otherwise
+  the result is `unverified`, exit 4, with `removal` in the JSON (`docs/safety.md`). The codes are Observed for an app
+  and an Assumption for a person (`docs/api-notes.md`), so the status and code that came are shown. After a request
+  without a clear answer the question is asked as well, and the result is `unverified` whatever it shows.
+- `admin app-grant add` cannot ask Graph for the roles of one app (Docs: no filter is documented). With a list without a
+  total its plan warns that a role may have been left out, and that the app would then have two.
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - `spo` searches through Graph alone, so the `IndexDocId` paging of REST search (m365#5710) does not
   apply to it. Graph search has only a position (Docs), and loses
@@ -1357,12 +1364,13 @@ Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and
 R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
 characters in every CSOM request; `file download --recursive`, which was never promised; the field
 `correlationId` of an error in JSON (section 4.6); a type for the claims that stand for everybody, which
-no longer says "guests included" of a tenant whose setting it has not read (section 8); and R-16 with the
-mask that was seen for full control (section 9.2).
+no longer says "guests included" of a tenant whose setting it has not read (section 8); R-16 with the
+mask that was seen for full control (section 9.2); and a removal that is verified by asking for the one thing that was
+removed, and not by its absence from a list without a total (section 4.8). Ten recorded steps have that question, asked as
+an app. Five that run as a person do not yet and are to be recorded again: `AWAITED` in `tests/recordings.rs` lists them.
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
-| A removal is verified by asking for the one thing that was removed, not by its absence from a list without a total | 4.8, 7.1 | `group member remove`, `admin app-grant remove`, `admin site admin remove` and `access revoke` say `verified` when the service accepted the request and the member, grant, administrator or role is not in the list read afterwards (`src/commands/group_write.rs` `everybody` and `compare`, `app_grant.rs` `all`, `admin_write.rs` `administrators`, `access_write.rs` `Found::read_as` and `compare`). None of those lists has a total. For the same reason `admin app-grant add` would send a second grant if Graph left the first out of its list | Build before 1.0, on a branch of its own: reads by id, where only a 404 means absent. It needs new routes and new recordings |
 | Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:48`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
 | `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:770` (`tenant_method`) and `:798` (`pages_of`), and in `src/commands/admin_write.rs:586`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
 | CSOM enums and dates have typed readers | 8 | JSON read field by field. One function reads the dates (`src/surface/admin.rs:779`) | Drop |

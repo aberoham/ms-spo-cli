@@ -232,6 +232,15 @@ pub async fn app_grants(transport: &Transport, site: &str, log: Log<'_>) -> Resu
     transport.list(&route, &[], None, log).await
 }
 
+/// One role of an app on a site, by the id of the permission, as it came.
+pub async fn app_grant(transport: &Transport, site: &str, id: &str, log: Log<'_>) -> Result<Value> {
+    let route = ReadRoute::AppGrant {
+        site: site.into(),
+        id: id.into(),
+    };
+    transport.get(&route, &[], log).await
+}
+
 /// One permission of an item, which may be a link.
 pub async fn permission(
     transport: &Transport,

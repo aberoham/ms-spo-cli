@@ -290,6 +290,12 @@ impl Listing {
         !self.counted && self.stopped.is_none() && !self.limited
     }
 
+    /// Whether it came whole and the server's own count agrees with what
+    /// came. Only then does it show that something is not in it.
+    pub fn has_total(&self) -> bool {
+        self.counted && self.stopped.is_none() && !self.limited
+    }
+
     /// How many different rows of a list it holds.
     pub fn distinct_rows(&self) -> usize {
         let ids: HashSet<String> = self
@@ -563,7 +569,15 @@ impl Transport {
                 // be, so a count that is reached with it proves nothing. Nor
                 // does one that came after entries that were not looked at.
                 let twice = distinct.as_ref().map(|distinct| kept - distinct.len());
-                listing.counted = total.is_some() && twice == Some(0);
+                let differ = distinct.as_ref().map_or(0, HashSet::len);
+                listing.counted = total_agrees(total, kept, differ);
+                if let Some(total) = total.filter(|total| *total < differ as u64) {
+                    let line = format!(
+                        "the server counts {total} entries and sent {differ}, so its count does \
+                         not show that the list is whole"
+                    );
+                    self.log(&mut *log, &line);
+                }
                 if let (Some(total), Some(twice @ 1..)) = (total, twice) {
                     let line = format!(
                         "the server sent {twice} entries twice, so its count of {total} does \
@@ -2035,6 +2049,15 @@ fn expected(answer: &Value) -> Option<u64> {
 
 /// How many entries a collection has, by the server's own count: a number
 /// from Graph, and from SharePoint under another name and perhaps as text.
+/// Whether a server's own count shows that what came is everything: it is
+/// there, `came` entries came, all of them differ, and it is their number.
+/// A count that is reached with an entry that came twice proves nothing,
+/// because that entry may stand where another should be, and neither does a
+/// count that is not the number of what came.
+pub fn total_agrees(total: Option<u64>, came: usize, distinct: usize) -> bool {
+    came == distinct && total == Some(distinct as u64)
+}
+
 fn counted(body: &Value) -> Option<u64> {
     let count = body
         .get("@odata.count")
