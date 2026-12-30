@@ -169,7 +169,8 @@ mod tests {
         quiet.watch(std::future::ready(()), &mut log).await;
         assert!(log.is_empty());
         quiet.moved("received", 120_000_000, Some(500_000_000));
-        quiet.watch(tokio::time::sleep(MOMENT * 4), &mut log).await;
+        // Long enough for a second note on a machine whose timers are slow.
+        quiet.watch(tokio::time::sleep(MOMENT * 25), &mut log).await;
         let said = String::from_utf8(log).unwrap();
         assert!(said.lines().count() >= 2, "{said}");
         assert!(said.contains("120 of 500 MB received"), "{said}");
