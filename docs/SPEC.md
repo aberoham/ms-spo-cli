@@ -1002,7 +1002,8 @@ as `$filter`.
   `directoryLookup.ownerPermission` calls a token without it lacking, and only a refusal names it.
   What a group answered for itself, its name and what it said of hiding, stays when the list of its
   people is then refused. A group read whole with nobody in it is `read` with 0 people, and a table says
-  "read, nobody in it".
+  "read, nobody in it"; with only members that are not people it says "read, no people in it" and how
+  many others there are.
   It has worked as an app on the test tenant for a security group with one inside, and as a person on one
   tenant for a Microsoft 365 group and its owners; for a hidden and a deleted group it is Docs or
   Assumption ([api-notes](api-notes.md#who-is-in-a-group-of-the-directory)).

@@ -22,8 +22,9 @@
   refusal names the permission. Wherever the members of a group are asked for, the owners of one are asked for too,
   each group for itself: a refusal of the owners of one group no longer keeps `spo` from asking for those of the next.
 - A group of the directory that was read and has nobody in it shows as "read, nobody in it" above the table of
-  `access people` and `access outside`, where it said "0 people, 0 of them guests". `--json` is unchanged: `state` is
-  `read` and `people` is 0.
+  `access people` and `access outside`, where it said "0 people, 0 of them guests". One that holds only devices, apps
+  or contacts shows as "read, no people in it", with how many other members it has. `--json` is unchanged: `state` is
+  `read`, `people` is 0, and `otherMembers` counts the rest.
 - `access broken` and `access outside` no longer say that rows are missing "probably because this account may not see
   them". They say which lists count more rows than SharePoint sent, with both numbers, and that the cause is not
   known. Rows that the account may not see are named as one thing that does this, and not for a sign-in that

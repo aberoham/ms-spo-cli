@@ -658,6 +658,25 @@ async fn a_group_that_does_not_say_whether_it_hides_anybody_is_not_read_whole() 
     let shown = harness.run(&ARGS[..3]).await.expect(0).stdout();
     assert!(shown.contains("Sales: read, nobody in it"), "{shown}");
     assert!(!shown.contains("0 people"), "{shown}");
+
+    // A group that holds only a device has no people in it, and is not empty.
+    let harness = site_of_sales().await;
+    let open = named(1, "Sales", Value::Null);
+    harness.json(GRAPH, &directory_group(&id(1)), open).await;
+    let device =
+        json!({"@odata.type": "#microsoft.graph.device", "id": id(90), "displayName": "PC"});
+    members(&harness, 1, &[device]).await;
+    let answer = harness.run(&ARGS).await.expect(0).json();
+    let group = &answer["results"]["groups"][0];
+    assert_eq!(group["state"], "read");
+    assert_eq!(
+        (&group["people"], &group["otherMembers"]),
+        (&json!(0), &json!(1))
+    );
+    let shown = harness.run(&ARGS[..3]).await.expect(0).stdout();
+    let said = "Sales: read, no people in it (1 other member that is not a person)";
+    assert!(shown.contains(said), "{shown}");
+    assert!(!shown.contains("nobody in it"), "{shown}");
 }
 
 /// Graph answers 200 for a group that it does not let the sign-in read, with

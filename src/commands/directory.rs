@@ -255,9 +255,17 @@ impl Looked {
         };
         // "0 people" alone leaves a reader to wonder whether the read failed.
         if self.is_whole() && self.people.is_empty() {
-            return match self.claim.part {
-                Part::Owners => format!("{label}: read, it has no owners"),
-                Part::Members => format!("{label}: read, nobody in it"),
+            // A device, an app or a contact is in it, and is no person.
+            let others = match self.others {
+                0 => String::new(),
+                1 => " (1 other member that is not a person)".to_owned(),
+                others => format!(" ({others} other members that are not people)"),
+            };
+            return match (self.claim.part, self.others) {
+                (Part::Owners, 0) => format!("{label}: read, it has no owners"),
+                (Part::Owners, _) => format!("{label}: read, no people own it{others}"),
+                (Part::Members, 0) => format!("{label}: read, nobody in it"),
+                (Part::Members, _) => format!("{label}: read, no people in it{others}"),
             };
         }
         let mut line = match self.is_counted() {
