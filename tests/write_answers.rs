@@ -1088,16 +1088,14 @@ mod admin {
         let seen = answer.log.clone();
         let answers = (admins(before), admins(after));
         then_post(&harness, target, &body, 2, answers, &seen).await;
-        let expected = format!(
-            "<Parameter Type=\"String\">{}</Parameter><Parameter Type=\"String\">{SAM}</Parameter>\
-             <Parameter Type=\"Boolean\">{}</Parameter>",
-            address(),
-            verb == "add"
-        );
-        on_other_write(&harness, "POST", ADMIN, XML, Sent::With(expected), answer).await;
+        // The whole request, so that it does nothing else as well.
+        let expected = Sent::Text(set_site_admin_xml(&address(), SAM, verb == "add"));
+        on_other_write(&harness, "POST", ADMIN, XML, expected.clone(), answer).await;
         let who = "sam@contoso.example";
         let args = ["admin", "site", "admin", verb, SITE, who];
-        Case::new(harness, &args, "POST", XML).looks(seen)
+        Case::new(harness, &args, "POST", XML)
+            .with(expected)
+            .looks(seen)
     }
 
     pub async fn site_admin_add(answer: Written, appeared: bool) -> Case {
@@ -1133,6 +1131,32 @@ mod admin {
         harness
             .reads_in_turn("POST", ADMIN, XML, &body, vec![page])
             .await;
+    }
+
+    /// The site is made by SharePoint itself, on the tenant's host. Without
+    /// a clear answer the administration is asked whether it is there.
+    pub async fn site_create(answer: Written, appeared: bool) -> Case {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let after = if appeared { site("Unlock") } else { no_site() };
+        let seen = answer.log.clone();
+        sites(&harness, 2, (no_site(), after), &seen).await;
+        deleted_sites(&harness, &[]).await;
+        let body = json!({"request": {
+            "Title": "Finance", "Url": address(), "Lcid": 1033, "ShareByEmailEnabled": false,
+            "WebTemplate": "STS#3", "Owner": ALEX}});
+        let target = "/_api/SPSiteManager/create";
+        harness.on_write(TENANT, target, &body, answer).await;
+        let args = [
+            "admin",
+            "site",
+            "create",
+            SITE,
+            "--title",
+            "Finance",
+            "--template",
+            "team",
+        ];
+        Case::new(harness, &args, "POST", target).looks(seen)
     }
 
     pub async fn site_delete(answer: Written, appeared: bool) -> Case {
@@ -1472,6 +1496,7 @@ const COMMANDS: &[(&str, &str, Setup)] = &[
         setup!(access::restore_inheritance),
     ),
     ("admin site set", ADMIN, setup!(admin::site_set)),
+    ("admin site create", TENANT, setup!(admin::site_create)),
     ("admin site delete", ADMIN, setup!(admin::site_delete)),
     (
         "admin deleted-site restore",
@@ -1798,17 +1823,51 @@ async fn a_write_is_counted_whatever_answers_it() {
     assert!(said.contains("more often than the test let it"), "{said}");
 }
 
-/// The harness: a request that nothing is mounted for, and that no run saw,
-/// fails the test when the harness ends.
-#[tokio::test]
-async fn a_request_outside_any_run_is_found_at_the_end() {
-    let harness = Harness::new().await;
-    let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let entry = (GRAPH, "GET".to_owned(), "/late".to_owned());
-        harness.unmounted.lock().unwrap().push(entry);
-        drop(harness);
-    }));
+/// What the harness says when it ends and fails the test.
+fn at_the_end(harness: Harness) -> String {
+    let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(harness)));
     let said = found.expect_err("the end of the harness lets it pass");
-    let said = said.downcast::<String>().unwrap();
-    assert!(said.contains("nothing is mounted for GET"), "{said}");
+    *said.downcast::<String>().unwrap()
+}
+
+/// The harness: what is sent after the last run returned is checked when
+/// the harness ends. Here another task sends it, as a command would that
+/// left a request behind.
+#[tokio::test]
+async fn a_request_after_the_last_run_is_found_at_the_end() {
+    // One that nothing is mounted for.
+    let harness = folder_to_create(&create_body("2027")).await;
+    harness.run(CREATE_FOLDER).await.expect(0);
+    let late = format!("{}/v1.0/late", harness.graph.uri());
+    let asks = async move { reqwest::get(late).await.unwrap().status() };
+    assert_eq!(tokio::spawn(asks).await.unwrap(), 418);
+    let said = at_the_end(harness);
+    assert!(
+        said.contains("nothing is mounted for GET graph.microsoft.com/v1.0/late"),
+        "{said}"
+    );
+
+    // The write once more, which a mock of the test's own answers as often
+    // as it is asked. Nothing is unmounted, and still it was not allowed.
+    let harness = Harness::signed_in(ms_spo_cli::token::Access::Write).await;
+    mount_free_name(&harness, "2027").await;
+    let there = child_target("2027");
+    harness.json(GRAPH, &there, new_folder("NEW", "2027")).await;
+    let body = create_body("2027");
+    harness.expect_write(GRAPH, "POST", CREATE, Sent::Json(body.clone()), 1);
+    Mock::given(method("POST"))
+        .and(Exactly(CREATE.to_owned()))
+        .and(Sent::Json(body.clone()))
+        .respond_with(json_response(201, new_folder("NEW", "2027")))
+        .mount(&harness.graph)
+        .await;
+    harness.run(CREATE_FOLDER).await.expect(0);
+    let late = format!("{}{CREATE}", harness.graph.uri());
+    let writes = async move {
+        let sent = reqwest::Client::new().post(late).json(&body).send();
+        sent.await.unwrap().status()
+    };
+    assert_eq!(tokio::spawn(writes).await.unwrap(), 201);
+    let said = at_the_end(harness);
+    assert!(said.contains("more often than the test let it"), "{said}");
 }

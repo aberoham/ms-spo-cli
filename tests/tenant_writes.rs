@@ -10,8 +10,7 @@ use ms_spo_cli::env::ScriptedInput;
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{body_string_contains, method};
-use wiremock::{Mock, ResponseTemplate};
+use wiremock::ResponseTemplate;
 
 const SITE: &str = "/sites/finance";
 const ID: &str = "00000000-0000-4000-8000-000000000021";
@@ -69,11 +68,11 @@ fn deleted(id: &str) -> Value {
            "DeletionTime": "2026-01-02T00:00:00"})
 }
 
-/// What a request has to carry: nothing said, the text of a request in XML,
-/// or JSON.
+/// What a request has to carry: nothing, the text of a request in XML, or
+/// JSON.
 fn carried(body: &Value) -> Sent {
     match body.as_str() {
-        _ if body.is_null() => Sent::Anything,
+        _ if body.is_null() => Sent::Nothing,
         Some(xml) => Sent::Text(xml.to_owned()),
         None => Sent::Json(body.clone()),
     }
@@ -180,19 +179,9 @@ async fn an_administrator_is_added_alone_and_the_others_are_looked_at() {
         let body = json!({"siteId": ID});
         let all = vec![before(), before(), list(after)];
         answers(&harness, "POST", ADMIN, &target, &body, all).await;
-        let expected = format!(
-            "<Parameter Type=\"String\">{}</Parameter><Parameter Type=\"String\">{SAM}</Parameter>\
-             <Parameter Type=\"Boolean\">true</Parameter>",
-            address()
-        );
-        harness.expect_write(ADMIN, "POST", XML, Sent::With(expected.clone()), 1);
-        Mock::given(method("POST"))
-            .and(Exactly(XML.to_owned()))
-            .and(body_string_contains(expected))
-            .respond_with(answer)
-            .expect(1)
-            .mount(harness.server(ADMIN))
-            .await;
+        // The whole request, so that nothing else is in it.
+        let expected: Value = set_site_admin_xml(&address(), SAM, true).into();
+        change(&harness, "POST", ADMIN, XML, &expected, answer).await;
         let args = [
             "admin",
             "site",
@@ -232,7 +221,9 @@ async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_s
     let refusal = json!({"ErrorCode": -2130575276, "ErrorMessage": "No.",
                          "ErrorTypeName": "Microsoft.SharePoint.SPException"});
     let no = client_answer(&refusal);
-    change(&harness, "POST", ADMIN, XML, &Value::Null, no).await;
+    // Sam is to be removed: the same request with `true` would add them.
+    let unmake: Value = set_site_admin_xml(&address(), SAM, false).into();
+    change(&harness, "POST", ADMIN, XML, &unmake, no).await;
     let run = harness.run(&remove("--verbose")).await.expect(1).json();
     assert_eq!(run["error"]["code"], "PersonNotFound");
     assert!(run["error"].to_string().contains("--gone"), "{run:#}");

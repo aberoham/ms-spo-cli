@@ -2379,21 +2379,26 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
     let asked_to_wait = graph_error(429, "activityLimitReached").insert_header("Retry-After", "1");
     let asked_too_long =
         graph_error(503, "serviceNotAvailable").insert_header("Retry-After", "120");
-    for (answer, code, waits) in [
+    for (answer, code, waits, error) in [
         // A clear no: nothing changed.
-        (graph_error(400, "invalidRequest"), 1, 0),
-        (graph_error(401, "InvalidAuthenticationToken"), 1, 0),
-        (graph_error(403, "accessDenied"), 1, 0),
-        (graph_error(409, "nameAlreadyExists"), 1, 0),
+        (graph_error(400, "invalidRequest"), 1, 0, "invalidRequest"),
+        (
+            graph_error(401, "InvalidAuthenticationToken"),
+            1,
+            0,
+            "TokenRefused",
+        ),
+        (graph_error(403, "accessDenied"), 1, 0, "AccessDenied"),
+        (graph_error(409, "nameAlreadyExists"), 1, 0, "AlreadyExists"),
         // Not a clear answer: it looks, and does not repeat.
-        (graph_error(408, "requestTimeout"), 4, 0),
-        (asked_to_wait, 4, 1),
+        (graph_error(408, "requestTimeout"), 4, 0, ""),
+        (asked_to_wait, 4, 1, ""),
         // No longer than any other request waits.
-        (asked_too_long, 4, 60),
-        (graph_error(500, "generalException"), 4, 0),
-        (graph_error(503, "serviceNotAvailable"), 4, 0),
-        (page, 4, 0),
-        (late, 4, 0),
+        (asked_too_long, 4, 60, ""),
+        (graph_error(500, "generalException"), 4, 0, ""),
+        (graph_error(503, "serviceNotAvailable"), 4, 0, ""),
+        (page, 4, 0, ""),
+        (late, 4, 0, ""),
     ] {
         for appeared in [true, false] {
             let harness = Harness::signed_in(Access::Write).await;
@@ -2421,10 +2426,26 @@ async fn r21_a_write_is_sent_once_whatever_the_answer() {
             assert_eq!(harness.clock.sleeps(), waits);
             let shown = run.json();
             let reads = harness.asked(GRAPH).await.len() - 1;
+            // What Graph was asked after the write, in the order in which it
+            // arrived.
+            let all = harness.graph.received_requests().await.unwrap();
+            let write = all.iter().position(|one| one.method == "POST");
+            let write = write.expect("the write was sent");
+            let afterwards: Vec<String> = all[write + 1..]
+                .iter()
+                .map(|one| format!("{} {}", one.method, sent(one)))
+                .collect();
             if code == 1 {
-                assert!(shown["error"]["code"].is_string(), "{shown}");
+                assert_eq!(shown["error"]["code"], error, "{shown}");
+                assert!(shown.get("results").is_none(), "{shown}");
                 assert_eq!(reads, 2, "nothing to read back");
+                assert!(afterwards.is_empty(), "{afterwards:?}");
             } else {
+                // One look at the name, and only after the write.
+                let look = format!("GET {}", child_target("2027"));
+                assert_eq!(afterwards, [look]);
+                let applied = shown["results"].get("applied");
+                assert_eq!(applied, Some(&Value::Null), "{shown}");
                 assert_eq!(shown["results"]["check"], "unverified");
                 assert_eq!(shown["results"]["applied"], Value::Null);
                 assert_eq!(shown["results"]["result"].is_object(), appeared);

@@ -82,12 +82,14 @@ pull request with `SPO_LINT_FILES=<file> cargo test --test fixture_lint -- --ign
 - `tests/relocations.rs` has `file rename`, `file move` and `file copy`, with R-23.
 - `tests/writes.rs` has the commands that change the tenant. `on_write` mounts the one `POST` a test
   expects, body included.
-- `tests/write_answers.rs` has R-21 for every command that writes, but the uploads: each answer of the
-  table, sent once, and the read that follows comes after it. A new write gets a line in its table.
+- `tests/write_answers.rs` has R-21 for every command that writes but `folder create`, which
+  `tests/regressions.rs` has, and `file upload`: each answer of the table, sent once, and the read
+  that follows comes after it. A new write gets a line in its table.
 - `tests/support` runs whole commands against six separate mock hosts. A request that nothing is
   mounted for answers 418 and fails the run, whatever the command printed, and so does a write that
   the test did not allow (`on_write`, `writes_in_turn`, `expect_write`) or that is sent once more
-  than allowed. Every run is checked for tokens on the wrong host and secrets in the output.
+  than allowed, also after the last run: the end of the harness looks again. A request to
+  `ProcessQuery` is expected with its whole body. Every run is checked for tokens on the wrong host and secrets in the output.
   **Mount exact addresses, query included.**
 - `tests/recordings.rs` plays back what SharePoint really answered. When a change alters what `spo` prints, run
   `SPO_UPDATE_RECORDINGS=output cargo test --test recordings` and read the difference. When `spo` asks for less than

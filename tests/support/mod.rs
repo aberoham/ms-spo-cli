@@ -180,8 +180,6 @@ pub enum Sent {
     Json(Value),
     /// Exactly this text.
     Text(String),
-    /// This text somewhere in it.
-    With(String),
 }
 
 impl Match for Sent {
@@ -193,7 +191,6 @@ impl Match for Sent {
                 serde_json::from_slice::<Value>(&request.body).is_ok_and(|sent| sent == *value)
             }
             Self::Text(text) => request.body == text.as_bytes(),
-            Self::With(text) => memchr::memmem::find(&request.body, text.as_bytes()).is_some(),
         }
     }
 }
@@ -206,6 +203,27 @@ struct Allowance {
     target: String,
     body: Sent,
     left: Option<usize>,
+}
+
+/// The address of the older client protocol, for reads and writes alike.
+pub const PROCESS_QUERY: &str = "/_vti_bin/client.svc/ProcessQuery";
+
+/// The whole request of `Tenant.SetSiteAdmin`, written out: `login` as XML
+/// has it, and whether it makes an administrator or unmakes one.
+pub fn set_site_admin_xml(site: &str, login: &str, add: bool) -> String {
+    format!(
+        "<Request AddExpandoFieldTypeSuffix=\"true\" SchemaVersion=\"15.0.0.0\" \
+         LibraryVersion=\"16.0.0.0\" ApplicationName=\"spo\" \
+         xmlns=\"http://schemas.microsoft.com/sharepoint/clientquery/2009\"><Actions>\
+         <ObjectPath Id=\"2\" ObjectPathId=\"1\" /><ObjectPath Id=\"4\" ObjectPathId=\"3\" />\
+         </Actions><ObjectPaths>\
+         <Constructor Id=\"1\" TypeId=\"{{268004ae-ef6b-4e9b-8425-127220d84719}}\" />\
+         <Method Id=\"3\" ParentId=\"1\" Name=\"SetSiteAdmin\"><Parameters>\
+         <Parameter Type=\"String\">{site}</Parameter>\
+         <Parameter Type=\"String\">{login}</Parameter>\
+         <Parameter Type=\"Boolean\">{add}</Parameter></Parameters></Method></ObjectPaths>\
+         </Request>"
+    )
 }
 
 pub type Unmounted = Arc<Mutex<Vec<(&'static str, String, String)>>>;
@@ -384,6 +402,18 @@ impl Harness {
 
     fn allow(&self, host: &str, verb: &str, target: &str, body: Sent, left: Option<usize>) {
         assert_ne!(verb, "GET", "a GET needs no allowance");
+        let any = matches!(body, Sent::Anything);
+        // A read that would take any body would take a write for a read.
+        assert!(
+            left.is_some() || !any,
+            "a read of {target} that is a {verb} has to name its body"
+        );
+        // Reads and writes go to this one address, and only the whole body
+        // tells them apart, and one write from another.
+        assert!(
+            !target.ends_with(PROCESS_QUERY) || matches!(body, Sent::Text(_)),
+            "a request to {target} has to name its whole body"
+        );
         self.allowed.lock().unwrap().push(Allowance {
             host: host.to_owned(),
             verb: verb.to_owned(),
@@ -717,7 +747,27 @@ impl Harness {
     }
 
     async fn check_requests(&self, run: &Run) {
-        let printed = || format!("{}{}", run.stdout(), run.stderr());
+        let printed = format!("{}{}", run.stdout(), run.stderr());
+        self.check_new(&printed).await;
+        // A `MockServer` that is dropped waits for its lock without the
+        // runtime. If this task has used up what tokio lets one poll do, as
+        // the reads above can, that wait never ends. Yielding starts anew,
+        // and lets a request that is still on its way arrive.
+        tokio::task::yield_now().await;
+        // Last, so that nothing that came meanwhile is missed. What comes
+        // later still, the next run finds, or the end of the harness.
+        if let Some(why) = self.unmounted() {
+            panic!("{why}\n{printed}");
+        }
+        assert!(
+            !printed.contains("unexpectedRequest"),
+            "a request no test expected:\n{printed}"
+        );
+    }
+
+    /// Checks the requests that have arrived at any host since this last
+    /// looked. `printed` is what the run said, for the message of a failure.
+    async fn check_new(&self, printed: &str) {
         let agent = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"));
         let before = |name: &'static str| self.looked_at.lock().unwrap().get(name).copied();
         let all = self.identity.received_requests().await.unwrap();
@@ -750,7 +800,7 @@ impl Harness {
                     "GET" => {}
                     "POST" | "PUT" | "PATCH" | "DELETE" => {
                         if let Err(why) = self.count(host, request) {
-                            panic!("{why}\n{}", printed());
+                            panic!("{why}\n{printed}");
                         }
                     }
                     other => panic!("{other} {host}{target}"),
@@ -786,21 +836,6 @@ impl Harness {
             }
             self.looked_at.lock().unwrap().insert(host, all.len());
         }
-        // A `MockServer` that is dropped waits for its lock without the
-        // runtime. If this task has used up what tokio lets one poll do, as
-        // the reads above can, that wait never ends. Yielding starts anew,
-        // and lets a request that is still on its way arrive.
-        tokio::task::yield_now().await;
-        // Last, so that nothing that came meanwhile is missed. What comes
-        // later still, the next run finds, or the end of the harness.
-        if let Some(why) = self.unmounted() {
-            panic!("{why}\n{}", printed());
-        }
-        assert!(
-            !printed().contains("unexpectedRequest"),
-            "a request no test expected:\n{}",
-            printed()
-        );
     }
 
     /// Takes out the requests that nothing was mounted for, and says which
@@ -864,12 +899,31 @@ impl Harness {
     }
 }
 
-/// Answers 418 to what no other mock matches, and keeps what it was.
-/// A request that came after the last run looked, or outside any run.
+/// A request that came after the last run looked, or outside any run, is
+/// checked like any other: against what the test let be sent, and for
+/// whether anything was mounted for it.
 impl Drop for Harness {
     fn drop(&mut self) {
         if std::thread::panicking() {
             return;
+        }
+        // On a thread of its own: this one may be in a runtime that has no
+        // more turns to give, and then reading what a server got never ends.
+        if let Some(why) = self.unmounted() {
+            panic!("{why}");
+        }
+        let harness = &*self;
+        let checked = std::thread::scope(|scope| {
+            let check = || {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .build()
+                    .unwrap();
+                runtime.block_on(harness.check_new(""));
+            };
+            scope.spawn(check).join()
+        });
+        if let Err(why) = checked {
+            std::panic::resume_unwind(why);
         }
         if let Some(why) = self.unmounted() {
             panic!("{why}");
@@ -877,6 +931,7 @@ impl Drop for Harness {
     }
 }
 
+/// Answers 418 to what no other mock matches, and keeps what it was.
 async fn refuse_the_unexpected(server: &MockServer, name: &'static str, unmounted: Unmounted) {
     Mock::given(any())
         .respond_with(move |request: &Request| {
