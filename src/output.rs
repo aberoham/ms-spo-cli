@@ -149,6 +149,14 @@ pub const UNTRUSTED_KEYS: &[&str] = &[
     // job that failed.
     "file",
     "error",
+    // What the directory says of a group and of the people in it, and how
+    // somebody comes in: the names of groups, which their owners choose.
+    "directoryName",
+    "directoryGroup",
+    "nestedIn",
+    "how",
+    "mail",
+    "userPrincipalName",
 ];
 
 /// Whether text under this key may be somebody's. This tool's own names begin

@@ -924,6 +924,7 @@ impl Ready {
                         name: named(&one.member),
                         login: one.member.login.clone(),
                         id: one.member.id,
+                        directory_id: None,
                         is_many: false,
                     };
                     effects

@@ -361,6 +361,7 @@ fn command_groups_list_exactly_their_shipped_commands() {
                 "mine",
                 "broken",
                 "outside",
+                "people",
                 "grant",
                 "revoke",
                 "break-inheritance",

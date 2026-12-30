@@ -116,6 +116,7 @@ fn the_routes_are_exactly_these() {
     let web = || place("/sites/a");
     let id = || "I".to_owned();
     let drive = || "D".to_owned();
+    let guid = || uuid::Uuid::parse_str("00000000-0000-4000-8000-000000000081").unwrap();
     let list = || ListRef::parse("{00000000-0000-4000-8000-000000000071}").unwrap();
     let mine = |on| ReadRoute::MyPermissions {
         web: web(),
@@ -173,6 +174,9 @@ fn the_routes_are_exactly_these() {
             item: id(),
         },
         ReadRoute::TenantSettings,
+        ReadRoute::DirectoryGroup { id: guid() },
+        ReadRoute::DirectoryMembers { group: guid() },
+        ReadRoute::DirectoryOwners { group: guid() },
         ReadRoute::AllSettings,
         ReadRoute::StorageQuotas,
         ReadRoute::WebOf(web()),
@@ -256,6 +260,9 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::ItemPermission { .. }
             | ReadRoute::Content { .. }
             | ReadRoute::TenantSettings
+            | ReadRoute::DirectoryGroup { .. }
+            | ReadRoute::DirectoryMembers { .. }
+            | ReadRoute::DirectoryOwners { .. }
             | ReadRoute::AllSettings
             | ReadRoute::StorageQuotas
             | ReadRoute::WebOf(_)
@@ -308,6 +315,9 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/drives/D/items/I/permissions/P%2F1",
             "graph /v1.0/drives/D/items/I/content",
             "graph /v1.0/admin/sharepoint/settings",
+            "graph /v1.0/groups/00000000-0000-4000-8000-000000000081",
+            "graph /v1.0/groups/00000000-0000-4000-8000-000000000081/members",
+            "graph /v1.0/groups/00000000-0000-4000-8000-000000000081/owners",
             "contoso-admin /_api/SPO.Tenant",
             "contoso-admin /_api/StorageQuotas()",
             "contoso /_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2Fsites%2Fa%27",
@@ -348,6 +358,55 @@ fn the_routes_are_exactly_these() {
 
 /// Every request that changes the tenant. A new one changes this list,
 /// `docs/api-notes.md`, `docs/safety.md` and `docs/SPEC.md`.
+/// The header for the directory goes with every page of a group's members,
+/// in either form that Graph writes a group's address in, and with nothing
+/// else.
+#[test]
+fn every_page_about_a_group_of_the_directory_asks_the_directory() {
+    let id = "00000000-0000-4000-8000-000000000081";
+    for (address, wanted) in [
+        (
+            format!("https://graph.microsoft.com/v1.0/groups/{id}/members?$skiptoken=x"),
+            true,
+        ),
+        (
+            format!("https://graph.microsoft.com/v1.0/groups('{id}')/members?$skiptoken=x"),
+            true,
+        ),
+        (
+            // In capitals, which the lint of public data takes for another path.
+            format!(
+                "https://{}/V1.0/Groups('{id}')/owners",
+                "graph.microsoft.com"
+            ),
+            true,
+        ),
+        (
+            format!("https://graph.microsoft.com/v1.0/groups/{id}"),
+            true,
+        ),
+        (
+            "https://graph.microsoft.com/v1.0/groupSettings/x".to_owned(),
+            false,
+        ),
+        (
+            "https://graph.microsoft.com/v1.0/sites/root".to_owned(),
+            false,
+        ),
+        // The same path on another host.
+        (
+            format!(
+                "https://{}/v1.0/groups/{id}/members",
+                "contoso.sharepoint.com"
+            ),
+            false,
+        ),
+    ] {
+        let url = url::Url::parse(&address).unwrap();
+        assert_eq!(ReadRoute::asks_the_directory(&url), wanted, "{address}");
+    }
+}
+
 #[test]
 fn the_reads_that_are_posts_are_exactly_these() {
     let site = "00000000-0000-4000-8000-000000000071";

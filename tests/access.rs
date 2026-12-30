@@ -1769,6 +1769,131 @@ async fn the_plan_of_a_revoke_names_the_claim_for_everyone() {
     }
 }
 
+/// A sign-in that may ask the directory looks into a group before it says
+/// "not known".
+#[tokio::test]
+async fn who_keeps_access_is_looked_up_inside_a_group_of_the_directory() {
+    const ID: &str = "00000000-0000-4000-8000-000000000004";
+    let sales = format!("c:0t.c|tenant|{ID}");
+    let in_it = || directory_user(1, "Sam", "Sam@contoso.example", false);
+    let kim = || directory_user(2, "Kim", "kim@contoso.example", false);
+    let named = |visibility: Value| {
+        json_response(
+            200,
+            json!({"id": ID, "displayName": "Sales", "visibility": visibility}),
+        )
+    };
+    let in_sales = "(in the directory: Sales)";
+    let cases = [
+        (
+            named(Value::Null),
+            json_response(200, directory_listing(&[kim(), in_it()])),
+            format!("keeps access here: Read, through the directory group \\\"{sales} {in_sales}\\\""),
+        ),
+        (
+            named(Value::Null),
+            json_response(200, directory_listing(&[kim()])),
+            // SharePoint's list gives no id in the directory, and Sam may
+            // sign in by another name now: nobody found is not nobody.
+            format!("is not known: nobody in \\\"{sales} {in_sales}\\\" signs in by the name that SharePoint has for them"),
+        ),
+        // Somebody of whom Graph sent an id alone may be Sam.
+        (
+            named(Value::Null),
+            json_response(200, directory_listing(&[kim(), json!({"@odata.type": "#microsoft.graph.user",
+                "id": "00000000-0000-4000-8000-000000000097"})])),
+            "Microsoft Graph gave only an id for 1 of the people in it".to_owned(),
+        ),
+        // A count that is reached only because Kim came twice shows nothing:
+        // Sam may be whoever did not come.
+        (
+            named(Value::Null),
+            json_response(200, json!({"@odata.count": 2, "value": [kim(), kim()]})),
+            "Microsoft Graph sent 1 of its members twice".to_owned(),
+        ),
+        (
+            named(Value::Null),
+            json_response(200, json!({"value": []})),
+            "gave no count to compare".to_owned(),
+        ),
+        // An empty group that hides nobody holds nobody.
+        (
+            named(Value::Null),
+            json_response(200, directory_listing(&[])),
+            "has no other way in here that spo can see".to_owned(),
+        ),
+        // Whether it hides anybody is not said.
+        (
+            graph_error(403, "Authorization_RequestDenied"),
+            json_response(200, directory_listing(&[kim()])),
+            "did not say whether the group hides some of its members".to_owned(),
+        ),
+        // Who is hidden may be Sam.
+        (
+            named("HiddenMembership".into()),
+            json_response(200, directory_listing(&[kim()])),
+            format!("is not known: not everybody in \\\"{sales} {in_sales}\\\" is known: it hides who is in it"),
+        ),
+        (
+            named(Value::Null),
+            graph_error(403, "Authorization_RequestDenied"),
+            "is not known: Microsoft Graph refused to say (Authorization_RequestDenied)".to_owned(),
+        ),
+        (
+            graph_error(404, "Request_ResourceNotFound"),
+            graph_error(404, "Request_ResourceNotFound"),
+            format!("is not known: who is in \\\"{sales}\\\" is not known: group not found in the directory, or hidden from this account"),
+        ),
+    ];
+    for (group, members, said) in cases {
+        let harness = ready().await;
+        harness.store_sign_in(Access::Write, &directory_scope(Access::Write));
+        let held = [owners(), sam(&[READ]), given(12, &sales, 4, &[READ])];
+        states(&harness, &file(), (true, &held), (true, &held)).await;
+        nobody_else(&harness).await;
+        let gone = said.contains("not found");
+        harness.on(GRAPH, &directory_group(ID), group).await;
+        if !gone {
+            let target = directory_people(ID, "members");
+            harness.on(GRAPH, &target, members).await;
+        }
+        let run = harness
+            .run(&[&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat())
+            .await;
+        let effects = run.expect(0).json()["results"]["plan"]["effects"].to_string();
+        assert!(effects.contains(&said), "{said}\n{effects}");
+        // Only the empty group that hides nobody lets the plan say that
+        // nothing else is seen.
+        assert_eq!(
+            effects.contains("no other way in"),
+            said.contains("no other way in"),
+            "{said}\n{effects}"
+        );
+        assert_eq!(harness.written(TENANT).await, 0);
+    }
+}
+
+/// Without the permission nothing is asked, and the plan names it.
+#[tokio::test]
+async fn who_keeps_access_names_the_permission_that_would_tell() {
+    let sales = "c:0t.c|tenant|00000000-0000-4000-8000-000000000004";
+    let harness = ready().await;
+    let held = [owners(), sam(&[READ]), given(12, sales, 4, &[READ])];
+    states(&harness, &file(), (true, &held), (true, &held)).await;
+    nobody_else(&harness).await;
+    let run = harness
+        .run(&[&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat())
+        .await;
+    let effects = run.expect(0).json()["results"]["plan"]["effects"].to_string();
+    let said = format!(
+        "is not known: SharePoint does not show who is in {sales}, and this sign-in does not hold \
+         GroupMember.ReadBasic.All to ask Microsoft Graph"
+    );
+    assert!(effects.contains(&said), "{effects}");
+    // Graph was not asked: the harness would have failed the run.
+    assert!(harness.asked(GRAPH).await.is_empty());
+}
+
 /// "Everyone" in a group may count for a guest or not.
 #[tokio::test]
 async fn whether_a_guest_is_everyone_is_not_known() {

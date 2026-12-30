@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use super::access_write::{self, GrantArgs, InheritanceArgs, RevokeArgs};
 use super::file::Target;
 use super::outside::{self, OutsideArgs};
+use super::people::{self, PeopleArgs};
 use super::{cell, deliver, yes_no, Completeness, Human, Session, NO_TOTAL};
 use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
@@ -40,6 +41,7 @@ pub const NEEDS: &[Need] = &[
     super::list::need("access mine"),
     super::list::need("access broken"),
     outside::OUTSIDE,
+    people::PEOPLE,
     access_write::GRANT,
     access_write::REVOKE,
     access_write::BREAK,
@@ -133,6 +135,15 @@ Examples:
     )]
     Outside(OutsideArgs),
     #[command(
+        about = "Show the people who get into a site through a group of the directory",
+        long_about = people::ABOUT,
+        after_help = "\
+Examples:
+  spo access people /sites/finance
+  spo access people /sites/finance --json"
+    )]
+    People(PeopleArgs),
+    #[command(
         about = "Give somebody a role on a site, library, folder, file or list",
         long_about = access_write::GRANT_ABOUT,
         after_help = "\
@@ -198,6 +209,7 @@ pub enum Ready {
     Mine(Target),
     Write(access_write::Ready),
     Outside(outside::Ready),
+    People(people::Ready),
     Broken {
         site: Typed,
         list: Option<ListRef>,
@@ -218,6 +230,7 @@ impl AccessCommand {
             Self::Mine(_) => "access mine",
             Self::Broken(_) => "access broken",
             Self::Outside(_) => outside::OUTSIDE.command,
+            Self::People(_) => people::PEOPLE.command,
             Self::Grant(_) => access_write::GRANT.command,
             Self::Revoke(_) => access_write::REVOKE.command,
             Self::BreakInheritance(_) => access_write::BREAK.command,
@@ -237,6 +250,7 @@ impl AccessCommand {
             Self::BreakInheritance(args) => Ready::Write(args.check(false)?),
             Self::RestoreInheritance(args) => Ready::Write(args.check(true)?),
             Self::Outside(args) => Ready::Outside(args.check()?),
+            Self::People(args) => Ready::People(args.check()?),
             Self::Broken(args) => Ready::Broken {
                 site: Typed::parse("SITE", &args.site)?.site("SITE")?,
                 list: args.list.as_deref().map(ListRef::parse).transpose()?,
@@ -258,6 +272,7 @@ impl Ready {
             Self::Write(ready) => ready.run(env, options, session, approval).await,
             Self::Show { target, limited } => show(env, options, session, &target, limited).await,
             Self::Outside(ready) => ready.run(env, options, session).await,
+            Self::People(ready) => ready.run(env, options, session).await,
             Self::Mine(target) => mine(env, options, session, &target).await,
             Self::Broken { site, list, hidden } => {
                 broken(env, options, session, &site, list.as_ref(), hidden).await

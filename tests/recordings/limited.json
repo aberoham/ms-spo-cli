@@ -314,7 +314,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -344,7 +344,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:52 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:35 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -352,6 +352,12 @@
       "check": "read settings",
       "evidence": "HTTP 403: the token does not hold SharePointTenantSettings.Read.All",
       "section": "Tenant",
+      "status": "missing"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
       "status": "missing"
      },
      {
@@ -602,7 +608,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -632,7 +638,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -644,7 +656,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -2957,7 +2969,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2987,7 +2999,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:54 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:38 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -2995,6 +3007,12 @@
       "check": "read settings",
       "evidence": "HTTP 403: the token does not hold SharePointTenantSettings.Read.All",
       "section": "Tenant",
+      "status": "missing"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
       "status": "missing"
      },
      {
@@ -3245,7 +3263,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -3275,7 +3293,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -3287,7 +3311,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -5911,7 +5935,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -5941,7 +5965,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:56 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:39 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -5949,6 +5973,12 @@
       "check": "read settings",
       "evidence": "HTTP 403: the token does not hold SharePointTenantSettings.Read.All",
       "section": "Tenant",
+      "status": "missing"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
       "status": "missing"
      },
      {
@@ -6199,7 +6229,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -6229,7 +6259,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -6241,7 +6277,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -8865,7 +8901,7 @@
   "files": {},
   "scope": "Sites.Selected",
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -8895,7 +8931,7 @@
      },
      {
       "check": "admin",
-      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 04:13:57 GMT)",
+      "evidence": "contoso-admin.sharepoint.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a (code: -2147024891, System.UnauthorizedAccessException; the server said: Attempted to perform an unauthorized operation.; date: Wed, 30 Dec 2026 12:06:40 GMT)",
       "section": "Hosts",
       "status": "missing"
      },
@@ -8903,6 +8939,12 @@
       "check": "read settings",
       "evidence": "HTTP 403: the token does not hold SharePointTenantSettings.Read.All",
       "section": "Tenant",
+      "status": "missing"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
       "status": "missing"
      },
      {
@@ -9153,7 +9195,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -9183,7 +9225,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -9195,7 +9243,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },

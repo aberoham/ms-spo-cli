@@ -260,6 +260,10 @@ pub struct Listing {
     pub items: Vec<Value>,
     /// Why the list stopped before its last page, if it did.
     pub stopped: Option<String>,
+    /// The kind of the refusal that stopped it on a later page, when a
+    /// server's answer did: what to tell a refused sign-in by, which the
+    /// words of `stopped` are not for.
+    pub stopped_by: Option<ErrorKind>,
     /// `--limit` left something out.
     pub limited: bool,
     /// It stopped because a page was over the size limit.
@@ -490,6 +494,7 @@ impl Transport {
                 Err(error) if page == 0 => return Err(error),
                 Err(error) => {
                     listing.too_large = matches!(error, SpoError::TooLarge(..));
+                    listing.stopped_by = error.api().map(|refusal| refusal.kind);
                     listing.stopped = Some(format!("page {} failed: {error}", page + 1));
                     return Ok(listing);
                 }
@@ -1519,6 +1524,9 @@ impl Transport {
         let mut request = request
             .timeout(self.settings.timeout)
             .header(ACCEPT, accept_for(url));
+        if ReadRoute::asks_the_directory(url) {
+            request = request.header("ConsistencyLevel", "eventual");
+        }
         if let Some(token) = token {
             request = request.bearer_auth(token);
         }

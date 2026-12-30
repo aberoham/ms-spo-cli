@@ -8,7 +8,8 @@ use clap::Args;
 use serde_json::{json, Value};
 
 use super::access::{about_one_list, scan, Own};
-use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL};
+use super::directory::{Looked, Lookup};
+use super::{cell, deliver, Completeness, Human, Session, NO_TOTAL, NO_TOTAL_GRAPH};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
@@ -16,6 +17,7 @@ use crate::error::{Result, SpoError};
 use crate::model::access::{
     audience, is_link, stands_for_a_link, Assignment, Audience, ClaimSettings, LinkName,
 };
+use crate::model::directory::{Claim, Standing};
 use crate::model::group::Member;
 use crate::output::OutputOptions;
 use crate::path::{Place, ServerRelativePath, Typed};
@@ -39,8 +41,12 @@ With --include-organization it also shows what is open to the whole \
 organisation: such links, and roles given to everyone except guests.
 
 SharePoint does not show who is in a security group or a Microsoft 365 group, \
-such as that of a team, and a guest can be in one. The command names \
-those that have access. Above the table, it counts for each guest the places \
+such as that of a team, and a guest can be in one. When the sign-in holds \
+GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is \
+in each such group that has access, the groups inside it included, and shows \
+the guests among them; 'spo access people' lists everybody. Without that \
+permission, and for a group that Graph does not show whole, the command names \
+the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places \
 listed, not what is below them. It shows what was given: a link may have expired, \
 and the settings of the site or the tenant may forbid sharing by now.
 
@@ -90,6 +96,29 @@ struct Opening {
     link: Option<String>,
     /// Which of `places`.
     place: usize,
+    /// The group of the directory that they are in, and the groups inside
+    /// it that lead to them, when that is how they come in.
+    inside: Option<String>,
+    /// Their sign-in name in the directory, then, and their id there.
+    principal: Option<String>,
+    directory_id: Option<String>,
+}
+
+impl Opening {
+    /// What tells one guest from another: the sign-in name, which a login
+    /// name of SharePoint ends in (Derived).
+    fn guest(&self) -> String {
+        match self.principal.as_ref().or(self.directory_id.as_ref()) {
+            Some(name) => name.to_lowercase(),
+            None => {
+                let login = self.who.login.as_deref().unwrap_or_default().to_lowercase();
+                match login.strip_prefix("i:0#.f|membership|") {
+                    Some(name) => name.to_owned(),
+                    None => login,
+                }
+            }
+        }
+    }
 }
 
 /// The members that came with a group, unless some may be missing.
@@ -121,11 +150,22 @@ struct Search<'a> {
     openings: Vec<Opening>,
     /// Groups of the directory with access, whose members stay unknown, by login.
     unknown: BTreeMap<String, Member>,
+    /// What each of them was given, to give to the guests in it.
+    given: Vec<(String, Opening)>,
+    /// Those that Microsoft Graph was asked about, and what it said.
+    looked: Vec<(Member, Looked)>,
+    /// Whether one stays unknown because the sign-in may not look inside.
+    no_permission: bool,
+    /// Groups that are named in a way that tells no id in the directory.
+    unnamed: Vec<String>,
+    lookup: Value,
     reasons: Vec<String>,
     /// One of the lists read ended without a total to compare: who was
     /// given what on the site, a list or a row, the people of the site, or
     /// who is in a group.
     no_total: bool,
+    /// The same for who Microsoft Graph says is in a group of the directory.
+    no_total_graph: bool,
     /// Links that were met on something.
     met: BTreeSet<u32>,
     unread: usize,
@@ -184,7 +224,9 @@ impl Search<'_> {
             }),
             Some(_) => {}
             None if matches!(who.principal_type, Some(2 | 4)) => {
-                self.unknown.entry(login.to_lowercase()).or_insert(who);
+                let login = login.to_lowercase();
+                self.unknown.entry(login.clone()).or_insert(who);
+                self.given.push((login, opening));
             }
             None => {}
         }
@@ -257,8 +299,12 @@ impl Search<'_> {
                     || audience(person).is_some()
             })
             .collect();
-        // The rest is noted once.
-        let again = people.iter().filter(|person| audience(person).is_some());
+        // The rest is noted once. A group of the directory in it is kept:
+        // its guests come in at every place that the SharePoint group does.
+        let again = people.iter().filter(|person| {
+            audience(person).is_some()
+                || (person.login.is_some() && matches!(person.principal_type, Some(2 | 4)))
+        });
         self.members.insert(id, again.cloned().collect());
         people
     }
@@ -307,6 +353,9 @@ impl Search<'_> {
                 group,
                 link,
                 place,
+                inside: None,
+                principal: None,
+                directory_id: None,
             };
             if stands_for_a_link(member) {
                 claims.push(Opening {
@@ -415,14 +464,81 @@ impl Search<'_> {
         }
     }
 
+    /// Asks Microsoft Graph who is in the groups of the directory that have
+    /// access, and adds the guests among them. A group stays in `unknown`
+    /// unless Graph showed all of it and said of everybody whether they are
+    /// a guest.
+    async fn look_inside(&mut self, env: &mut Env) {
+        let mut lookup = Lookup::new(self.session).await;
+        for (login, group) in std::mem::take(&mut self.unknown) {
+            let Some(claim) = Claim::of(&group) else {
+                self.unnamed.push(format!(
+                    "{}: not known, its login name is not that of a group of the directory that \
+                     spo knows",
+                    cell(&group.title)
+                ));
+                self.unknown.insert(login, group);
+                continue;
+            };
+            let looked = lookup.look(env, self.session, claim).await;
+            let label = looked.label(&group.title);
+            for one in &looked.people {
+                if one.who.standing() != Standing::Guest {
+                    continue;
+                }
+                let mut inside = vec![label.clone()];
+                inside.extend(one.through.iter().cloned());
+                for (_, given) in self.given.iter().filter(|(to, _)| *to == login) {
+                    self.openings.push(Opening {
+                        who: Member {
+                            title: one.who.name.clone(),
+                            email: one.who.address().map(str::to_owned),
+                            ..Member::default()
+                        },
+                        audience: Audience::Guest,
+                        roles: given.roles.clone(),
+                        via: given.via,
+                        group: given.group.clone(),
+                        link: given.link.clone(),
+                        place: given.place,
+                        inside: Some(inside.join(" > ")),
+                        principal: one.who.principal_name.clone(),
+                        directory_id: Some(one.who.id.clone()),
+                    });
+                }
+            }
+            self.reasons.extend(
+                looked
+                    .partial
+                    .iter()
+                    .map(|reason| format!("the group \"{label}\": {reason}")),
+            );
+            if let Some(why) = looked.unknown.as_ref().filter(|why| why.is_failure()) {
+                self.reasons.push(format!(
+                    "who is in the group \"{label}\" could not be read: {}",
+                    why.sentence()
+                ));
+            }
+            self.no_permission |= looked
+                .unknown
+                .as_ref()
+                .is_some_and(|why| why.is_no_permission());
+            if !looked.is_whole() || looked.standings().1 > 0 {
+                self.unknown.insert(login, group.clone());
+            }
+            self.no_total_graph |= looked.no_total;
+            self.looked.push((group, looked));
+        }
+        self.lookup = lookup.to_json();
+    }
+
     /// Each guest once, with the places they can open, the most first.
     fn guests(&self) -> Vec<(&Member, BTreeSet<usize>)> {
         let mut guests: BTreeMap<String, (&Member, BTreeSet<usize>)> = BTreeMap::new();
         for one in &self.openings {
             if one.audience == Audience::Guest {
-                let login = one.who.login.as_deref().unwrap_or_default().to_lowercase();
                 let guest = guests
-                    .entry(login)
+                    .entry(one.guest())
                     .or_insert_with(|| (&one.who, BTreeSet::new()));
                 guest.1.insert(one.place);
             }
@@ -452,6 +568,9 @@ impl Search<'_> {
                 group: None,
                 link: None,
                 place: 0,
+                inside: None,
+                principal: None,
+                directory_id: None,
             };
             self.add(admin, opening);
         }
@@ -489,8 +608,14 @@ impl Ready {
             members: BTreeMap::new(),
             openings: Vec::new(),
             unknown: BTreeMap::new(),
+            given: Vec::new(),
+            looked: Vec::new(),
+            no_permission: false,
+            unnamed: Vec::new(),
+            lookup: Value::Null,
             reasons: scan.reasons,
             no_total: of_the_site.no_total() || users.no_total(),
+            no_total_graph: false,
             met: BTreeSet::new(),
             unread: 0,
             looked_at: 0,
@@ -551,6 +676,7 @@ impl Ready {
             let title = cell(&places[ids[0].0].list);
             search.rows(env, list, &title, ids).await;
         }
+        search.look_inside(env).await;
         if search.unread > 0 {
             search.reasons.push(format!(
                 "for {} entries, SharePoint did not say who was given what in a form this tool \
@@ -614,6 +740,23 @@ impl Ready {
         about.extend(super::access::everyone_lines(
             search.openings.iter().map(|opening| &opening.who),
         ));
+        // What Graph said of each group that it was asked about.
+        about.extend(
+            search
+                .looked
+                .iter()
+                .filter(|(_, looked)| {
+                    !looked
+                        .unknown
+                        .as_ref()
+                        .is_some_and(|why| why.is_no_permission())
+                })
+                .map(|(group, looked)| ("Group", looked.line(&group.title))),
+        );
+        // Without the permission, nothing is said of any group one by one.
+        if !search.no_permission {
+            about.extend(search.unnamed.iter().map(|line| ("Group", line.clone())));
+        }
         if !search.unknown.is_empty() {
             let names: Vec<String> = search
                 .unknown
@@ -639,9 +782,15 @@ impl Ready {
                     },
                     one.audience.as_str().to_owned(),
                     one.roles.join(", "),
-                    match &one.group {
-                        Some(group) => format!("group {}", cell(&Some(group.clone()))),
-                        None => one.via.to_owned(),
+                    {
+                        let how = match &one.group {
+                            Some(group) => format!("group {group}"),
+                            None => one.via.to_owned(),
+                        };
+                        match &one.inside {
+                            Some(inside) => format!("{how}, in {inside}"),
+                            None => how,
+                        }
                     },
                     place.kind.to_owned(),
                     cell(&place.path),
@@ -662,6 +811,9 @@ impl Ready {
                     "roles": one.roles,
                     "via": one.via,
                     "group": one.group,
+                    "directoryGroup": one.inside,
+                    "userPrincipalName": one.principal,
+                    "directoryId": one.directory_id,
                     "linkId": one.link,
                     "type": place.kind,
                     "path": place.path,
@@ -675,6 +827,10 @@ impl Ready {
                 "loginName": guest.login,
                 "places": places.len(),
             })).collect::<Vec<_>>(),
+            "directoryGroups": search.looked.iter().map(|(group, looked)| {
+                looked.to_json(&group.title, &group.login)
+            }).collect::<Vec<_>>(),
+            "directoryLookup": search.lookup,
             "linksNotSeenInUse": elsewhere,
             "groupsNotLookedInto": search.unknown.values().map(|group| json!({
                 "title": group.title,
@@ -684,11 +840,22 @@ impl Ready {
         const NOTE: &str = "this is what was given; a link may have expired, and the settings of \
 the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at";
         const WITH_GROUPS: &str =
-            "security groups or Microsoft 365 groups have access, and a guest \
-can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may \
-have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists \
-and subsites are not looked at";
+            "security groups or Microsoft 365 groups have access whose people \
+are not all known, for the reason given with each, and a guest can be in one. For the rest, this \
+is what was given; a link may have expired, and the settings of the site or the tenant may not \
+allow it any more. Hidden lists and subsites are not looked at";
+        const LACKS: &str = "security groups or Microsoft 365 groups have access, and a guest \
+can be in one: SharePoint does not show who is, and this sign-in does not hold \
+GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo \
+doctor' shows it). For the rest, this is what was given; a link may have expired, and the \
+settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not \
+looked at";
         let groups = !search.unknown.is_empty();
+        let with_groups = if search.no_permission {
+            LACKS
+        } else {
+            WITH_GROUPS
+        };
         deliver(
             env,
             options,
@@ -696,10 +863,11 @@ and subsites are not looked at";
             search.openings.len(),
             &Completeness {
                 reasons: search.reasons,
-                note: Some(if groups { WITH_GROUPS } else { NOTE }),
-                unknown: match search.no_total {
-                    true => Some(NO_TOTAL),
-                    false => groups.then_some(WITH_GROUPS),
+                note: Some(if groups { with_groups } else { NOTE }),
+                unknown: match (search.no_total, search.no_total_graph) {
+                    (true, _) => Some(NO_TOTAL),
+                    (_, true) => Some(NO_TOTAL_GRAPH),
+                    _ => groups.then_some(with_groups),
                 },
                 ..Completeness::default()
             },

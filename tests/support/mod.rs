@@ -1303,3 +1303,46 @@ pub fn bin_of_sites(start: &str) -> ms_spo_cli::routes::ReadPost {
         start: start.to_owned(),
     }
 }
+
+/// What a token for Graph names when an administrator has consented to
+/// looking inside the groups of the directory.
+pub fn directory_scope(access: Access) -> String {
+    format!(
+        "{} GroupMember.ReadBasic.All User.Read.All",
+        graph_scope(access)
+    )
+}
+
+/// The request for a group of the directory itself.
+pub fn directory_group(id: &str) -> String {
+    format!("/v1.0/groups/{id}?$select=id,displayName,visibility")
+}
+
+/// The request for its `members` or its `owners`.
+pub fn directory_people(id: &str, part: &str) -> String {
+    format!(
+        "/v1.0/groups/{id}/{part}?$select=id,displayName,mail,userPrincipalName,userType,\
+         accountEnabled,externalUserState&$top=999&$count=true"
+    )
+}
+
+/// The members or owners of a group as Graph sends them when asked to count:
+/// with how many there are.
+pub fn directory_listing(people: &[Value]) -> Value {
+    json!({"@odata.count": people.len(), "value": people})
+}
+
+/// Somebody as Graph lists them in a group, to a sign-in that may read
+/// users.
+pub fn directory_user(id: u32, name: &str, principal_name: &str, guest: bool) -> Value {
+    json!({
+        "@odata.type": "#microsoft.graph.user",
+        "id": format!("00000000-0000-4000-8000-0000000009{id:02}"),
+        "displayName": name,
+        "mail": null,
+        "userPrincipalName": principal_name,
+        "userType": if guest { "Guest" } else { "Member" },
+        "accountEnabled": true,
+        "externalUserState": if guest { json!("Accepted") } else { Value::Null },
+    })
+}

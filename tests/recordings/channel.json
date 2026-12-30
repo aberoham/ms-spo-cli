@@ -2223,7 +2223,7 @@
   "exit": 0,
   "files": {},
   "stdout": {
-   "count": 83,
+   "count": 85,
    "outcome": {
     "complete": true,
     "limited": false,
@@ -2262,6 +2262,12 @@
       "evidence": "Microsoft Graph showed them",
       "section": "Tenant",
       "status": "have"
+     },
+     {
+      "check": "look inside directory groups",
+      "evidence": "the Graph token holds neither GroupMember.ReadBasic.All nor GroupMember.Read.All; an administrator can consent to one, and to User.Read.All, for the app. Until then such a group stays 'not known'",
+      "section": "Directory",
+      "status": "missing"
      },
      {
       "check": "through Graph",
@@ -2511,7 +2517,7 @@
      },
      {
       "check": "link revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },
@@ -2541,7 +2547,13 @@
      },
      {
       "check": "access outside",
-      "evidence": "on this site",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
+      "section": "Commands",
+      "status": "have"
+     },
+     {
+      "check": "access people",
+      "evidence": "on this site; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "have"
      },
@@ -2553,7 +2565,7 @@
      },
      {
       "check": "access revoke",
-      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'",
+      "evidence": "the site answers; it depends on your permissions on the folder: 'spo access mine <folder>'; the people inside a group of the directory may not work: the graph token does not hold GroupMember.ReadBasic.All, and the command then says 'not known' for them",
       "section": "Commands",
       "status": "unknown"
      },

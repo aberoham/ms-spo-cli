@@ -951,6 +951,98 @@ async fn revoking_a_link_says_who_keeps_access() {
     assert!(!effects.contains("another link"), "{effects}");
 }
 
+/// A link names people by their id in the directory, which tells them
+/// from everybody in a group for certain, whatever they sign in with now.
+#[tokio::test]
+async fn who_keeps_access_through_a_group_of_the_directory_is_told_by_id() {
+    use ms_spo_cli::model::access::Assignment;
+    use ms_spo_cli::model::group::Member;
+    const API: &str = "/sites/finance/_api/web";
+    const SALES: &str = "00000000-0000-4000-8000-000000000004";
+    let harness = ready(false).await;
+    harness.store_sign_in(Access::Write, &directory_scope(Access::Write));
+    owns(&harness, true.into()).await;
+    let gone = "00000000-0000-4000-8000-000000000009";
+    let login = |name: &str| format!("i:0#.f|membership|{name}@contoso.example");
+    // What `directory_user` gives, which has no letters in it.
+    let id = |number: u32| format!("00000000-0000-4000-8000-0000000009{number:02}");
+    const LETTERS: &str = "00000000-0000-4000-8000-0000000000ab";
+    let person = |number: Option<u32>, name: &str| {
+        let mut person = json!({"siteUser": {"loginName": login(name), "displayName": name}});
+        if let Some(number) = number {
+            // In capitals: an id is the same in either case.
+            person["user"] = json!({"id": id(number).to_uppercase(), "displayName": name});
+        }
+        person
+    };
+    let mut there = link(gone, "view", "users");
+    there["grantedToIdentitiesV2"] = json!([
+        // Sam signs in as Samantha now, and SharePoint has the old name.
+        person(Some(1), "sam"),
+        person(Some(2), "kim"),
+        person(None, "lee"),
+        // Robin's name is in the group, with the id of somebody else: the
+        // name passed on, and this Robin is not in it.
+        person(Some(4), "robin"),
+        person(None, "max"),
+    ]);
+    // Max is known by an id with letters, written in capitals here.
+    there["grantedToIdentitiesV2"][4]["user"] =
+        json!({"id": LETTERS.to_uppercase(), "displayName": "max"});
+    assert_ne!(LETTERS.to_uppercase(), LETTERS);
+    harness.json(GRAPH, &one(gone), there).await;
+    let file = OWN.split_once('?').unwrap().0;
+    let given = |id: u32, title: &str, login: &str, kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": login, "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": 2, "Name": "Read", "RoleTypeKind": 2}]})
+    };
+    let name = format!("SharingLinks.00000000-0000-4000-8000-000000000008.Flexible.{gone}");
+    let sales = format!("c:0t.c|tenant|{SALES}");
+    let assignments = json!({"value": [given(7, &name, &name, 8), given(12, "Sales", &sales, 4)]});
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let target =
+        format!("{file}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings");
+    harness.json(TENANT, &target, assignments).await;
+    let alex = json!({"Id": 1, "Title": "alex", "LoginName": login("alex"), "PrincipalType": 1,
+                      "IsSiteAdmin": true});
+    let target = format!(
+        "{API}/siteusers?$select={}&$filter=IsSiteAdmin%20eq%20true",
+        Member::SELECT
+    );
+    harness
+        .json(TENANT, &target, json!({"value": [alex]}))
+        .await;
+    let named = json!({"id": SALES, "displayName": "Sales", "visibility": null});
+    harness.json(GRAPH, &directory_group(SALES), named).await;
+    let in_it = [
+        directory_user(1, "Samantha", "samantha@contoso.example", false),
+        directory_user(3, "Robin", "robin@contoso.example", false),
+        json!({"@odata.type": "#microsoft.graph.user", "id": LETTERS, "displayName": "Maxine",
+               "userPrincipalName": "maxine@contoso.example", "userType": "Member",
+               "accountEnabled": true}),
+    ];
+    let target = directory_people(SALES, "members");
+    harness
+        .json(GRAPH, &target, directory_listing(&in_it))
+        .await;
+
+    let args = ["link", "revoke", FILE, "--id", gone, "--dry-run", "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    for said in [
+        "sam keeps access here: Read, through the directory group \\\"Sales\\\"",
+        "kim has no other way in here that spo can see",
+        "robin has no other way in here that spo can see",
+        "max keeps access here: Read, through the directory group \\\"Sales\\\"",
+        "Whether lee keeps access here is not known: nobody in \\\"Sales\\\" signs in by the name \
+         that SharePoint has for them, which may be an old one, and nothing gave their id in the \
+         directory to compare",
+    ] {
+        assert!(effects.contains(said), "{said}\n{effects}");
+    }
+}
+
 /// Whom to warn before many links go.
 #[tokio::test]
 async fn the_plan_for_listed_links_counts_them_by_person() {

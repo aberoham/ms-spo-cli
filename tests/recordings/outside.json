@@ -615,11 +615,52 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
     "access": [],
+    "directoryGroups": [
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "SharePoint Administrator",
+      "userFields": null
+     },
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000c",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "Global Administrator",
+      "userFields": null
+     }
+    ],
+    "directoryLookup": {
+     "groupsAsked": 0,
+     "memberPermission": "not held",
+     "needs": "GroupMember.ReadBasic.All",
+     "ownerPermission": "not held",
+     "userPermission": "not held"
+    },
     "groupsNotLookedInto": [
      {
       "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
@@ -5286,13 +5327,15 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
     "access": [
      {
       "audience": "anyone with the link",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": null,
       "group": null,
@@ -5306,10 +5349,13 @@
       ],
       "title": "SharingLinks.00000000-0000-4000-8000-00000000006c.AnonymousView.00000000-0000-4000-8000-00000000007e",
       "type": "file",
+      "userPrincipalName": null,
       "via": "link"
      },
      {
       "audience": "guest",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": "pat.guest@contoso.example",
       "everyone": null,
       "group": null,
@@ -5323,9 +5369,51 @@
       ],
       "title": "Pat Guest",
       "type": "file",
+      "userPrincipalName": null,
       "via": "link"
      }
     ],
+    "directoryGroups": [
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "SharePoint Administrator",
+      "userFields": null
+     },
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000c",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "Global Administrator",
+      "userFields": null
+     }
+    ],
+    "directoryLookup": {
+     "groupsAsked": 0,
+     "memberPermission": "not held",
+     "needs": "GroupMember.ReadBasic.All",
+     "ownerPermission": "not held",
+     "userPermission": "not held"
+    },
     "groupsNotLookedInto": [
      {
       "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
@@ -6436,13 +6524,15 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
+    "note": "security groups or Microsoft 365 groups have access, and a guest can be in one: SharePoint does not show who is, and this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph, with which spo would look inside them ('spo doctor' shows it). For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known",
     "reasons": []
    },
    "results": {
     "access": [
      {
       "audience": "everyone except guests",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": {
        "claim": "everyone except guests",
@@ -6463,10 +6553,13 @@
       ],
       "title": "Everyone except external users",
       "type": "site",
+      "userPrincipalName": null,
       "via": "group"
      },
      {
       "audience": "everyone except guests",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": {
        "claim": "everyone except guests",
@@ -6487,10 +6580,13 @@
       ],
       "title": "Everyone except external users",
       "type": "library",
+      "userPrincipalName": null,
       "via": "group"
      },
      {
       "audience": "everyone except guests",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": {
        "claim": "everyone except guests",
@@ -6511,10 +6607,13 @@
       ],
       "title": "Everyone except external users",
       "type": "file",
+      "userPrincipalName": null,
       "via": "group"
      },
      {
       "audience": "anyone with the link",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": null,
       "group": null,
@@ -6528,10 +6627,13 @@
       ],
       "title": "SharingLinks.00000000-0000-4000-8000-00000000006c.AnonymousView.00000000-0000-4000-8000-00000000007e",
       "type": "file",
+      "userPrincipalName": null,
       "via": "link"
      },
      {
       "audience": "everyone except guests",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": {
        "claim": "everyone except guests",
@@ -6552,10 +6654,13 @@
       ],
       "title": "Everyone except external users",
       "type": "file",
+      "userPrincipalName": null,
       "via": "group"
      },
      {
       "audience": "guest",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": "pat.guest@contoso.example",
       "everyone": null,
       "group": null,
@@ -6569,10 +6674,13 @@
       ],
       "title": "Pat Guest",
       "type": "file",
+      "userPrincipalName": null,
       "via": "link"
      },
      {
       "audience": "everyone except guests",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": {
        "claim": "everyone except guests",
@@ -6593,10 +6701,13 @@
       ],
       "title": "Everyone except external users",
       "type": "file",
+      "userPrincipalName": null,
       "via": "group"
      },
      {
       "audience": "the organization, with the link",
+      "directoryGroup": null,
+      "directoryId": null,
       "email": null,
       "everyone": null,
       "group": null,
@@ -6610,9 +6721,51 @@
       ],
       "title": "SharingLinks.00000000-0000-4000-8000-00000000007a.OrganizationView.00000000-0000-4000-8000-00000000008b",
       "type": "file",
+      "userPrincipalName": null,
       "via": "link"
      }
     ],
+    "directoryGroups": [
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "SharePoint Administrator",
+      "userFields": null
+     },
+     {
+      "directoryName": null,
+      "guestOrMemberNotSaid": null,
+      "guests": null,
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000c",
+      "otherMembers": null,
+      "part": "members",
+      "people": null,
+      "reasons": [
+       "this sign-in does not hold GroupMember.ReadBasic.All for Microsoft Graph"
+      ],
+      "state": "not known",
+      "title": "Global Administrator",
+      "userFields": null
+     }
+    ],
+    "directoryLookup": {
+     "groupsAsked": 0,
+     "memberPermission": "not held",
+     "needs": "GroupMember.ReadBasic.All",
+     "ownerPermission": "not held",
+     "userPermission": "not held"
+    },
     "groupsNotLookedInto": [
      {
       "loginName": "c:0t.c|tenant|00000000-0000-4000-8000-00000000000b",
