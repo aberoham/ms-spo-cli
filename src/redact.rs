@@ -578,19 +578,17 @@ pub fn url(value: &::url::Url, redactor: &Redactor) -> String {
     clean.to_string()
 }
 
-/// Whether the value of `$orderby` is an order and nothing else: names
-/// separated by commas, each made of ASCII letters, digits, `_` and `/`, and
-/// each followed by `asc` or `desc` or by nothing. A column of SharePoint
-/// has such a name, and so has a property of Graph. Anything else under
-/// that key is somebody's text.
+/// Whether the value of `$orderby` is an order and nothing else: columns
+/// that every list has, separated by commas, each followed by `asc` or
+/// `desc` or by nothing. Anything else under that key is somebody's text.
 fn is_order(value: &str) -> bool {
+    // Only columns that every list has: another name could be somebody's
+    // text in an address that a server sent.
+    const NAMES: [&str; 6] = ["ID", "Id", "Modified", "Created", "Title", "FileLeafRef"];
     !value.is_empty()
         && value.split(',').all(|term| {
             let mut words = term.split(' ').filter(|word| !word.is_empty());
-            let name = words.next().is_some_and(|name| {
-                name.chars()
-                    .all(|one| one.is_ascii_alphanumeric() || matches!(one, '_' | '/'))
-            });
+            let name = words.next().is_some_and(|name| NAMES.contains(&name));
             let direction = words
                 .next()
                 .is_none_or(|word| matches!(word, "asc" | "desc"));
@@ -1140,7 +1138,8 @@ mod tests {
             ("Modified", "Modified"),
             ("Title asc,ID desc", "Title+asc%2CID+desc"),
             ("Title, Created desc", "Title%2C+Created+desc"),
-            ("fields/Due_x0020_Date asc", "fields%2FDue_x0020_Date+asc"),
+            ("fields/Due_x0020_Date asc", "REDACTED"),
+            ("Secret0Token asc", "REDACTED"),
             ("", "REDACTED"),
             ("ID DESC", "REDACTED"),
             ("ID desc desc", "REDACTED"),

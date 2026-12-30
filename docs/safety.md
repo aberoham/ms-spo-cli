@@ -133,7 +133,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   Graph can name one person of a link twice, with a login name and without (Observed for guests, as a person, on one
   tenant). The plan of `link revoke` names each person once: two entries are one person when they have the same id in the
   directory, or else the same address, and nothing that both have differs. Two with one address and two ids stay two. For a
-  person, what holds for several is said once, with their names below it; `--json` and the digest keep a line for each.
+  person, what holds for several is said once, with their names below it; `--json` keeps a line for each. The digest is of the request, and does not change with who is on the link.
 - `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
   each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and
   the plan says so. One that cannot be revoked where the file names it stops the whole list before anything is sent. `spo`

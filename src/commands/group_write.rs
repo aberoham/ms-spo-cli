@@ -320,9 +320,21 @@ fn search_kind(value: &Value) -> Kind {
         } else if !word.is_empty() {
             return Err(Other {
                 plain: plain_kind(&word, login),
-                said: Some(format!(
-                    "SharePoint's search for people gave {place} {word}"
-                )),
+                // Only a plain word is repeated: anything else is the
+                // server's text, which could hold an address.
+                said: Some(
+                    if word.len() <= 40
+                        && word
+                            .chars()
+                            .all(|one| one.is_ascii_alphanumeric() || one == '_')
+                    {
+                        format!("SharePoint's search for people gave {place} {word}")
+                    } else {
+                        format!(
+                            "SharePoint's search for people gave a {place} that spo does not know"
+                        )
+                    },
+                ),
             });
         }
     }
@@ -890,7 +902,8 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
         )),
         // No more is said than is known: the search can leave somebody out.
         // The code is that of a person who was not found.
-        Searched::Nobody => Err(SpoError::PersonNotFound(format!(
+        Searched::Nobody => {
+            let message = format!(
             "nothing was sent, because nobody on the site signs in with the address {}, {}, and \
              SharePoint's search for people knows nobody by it. That does not prove that nobody \
              has it: the search can leave somebody out, such as a guest who was invited a moment \
@@ -901,7 +914,15 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             } else {
                 EMAIL_UNASKED
             }
-        ))),
+        );
+            // If the site refused the question about the email, whether it knows
+            // the address is not known, and that is not "nobody".
+            if asked_email {
+                Err(SpoError::PersonNotFound(message))
+            } else {
+                refuse(&message)
+            }
+        }
         // As it was before anybody was looked up: SharePoint decides.
         Searched::Unasked(why) => Ok(Person {
             member: Member {

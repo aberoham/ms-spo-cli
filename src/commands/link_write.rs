@@ -817,7 +817,7 @@ async fn revoke(
     );
     effects.push(old_address("The link's address", item.kind.as_str()));
     // For a person, what is said of several in the same words is said once.
-    // `--json` and the digest have one line for each.
+    // `--json` has one line for each. The digest is of the request.
     let mut read = effects.clone();
     match who_keeps_access(env, session, &there, link_id, &losers).await {
         Ok(kept) => {

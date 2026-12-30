@@ -451,10 +451,12 @@ pub(super) fn are_one(one: &Known, other: &Known) -> bool {
 /// The people of one link, each once. Graph can name one person twice, as
 /// an account of the directory and as one of the site, the second without a
 /// login name (Observed for guests, as a person, on one tenant). Two entries
-/// are one person when they have the same id in the directory, or else the
-/// same address, in any letter case, and nothing that both have differs: not
-/// the id in the directory, the id on the site or the login name. Anything
-/// else stays two, and so does a group or an app.
+/// are one person when they have the same id in the directory, the same id
+/// on the site or the same login name, and nothing that both have differs;
+/// or when one has an address and nothing else, and exactly one other entry
+/// has that address. The same address alone is not enough for two entries
+/// that each have more: two accounts can have it. Anything else stays two,
+/// and so does a group or an app.
 pub fn people(people: &[Person]) -> Vec<Loser> {
     let known = |person: &Person| -> Known {
         [
@@ -470,12 +472,43 @@ pub fn people(people: &[Person]) -> Vec<Loser> {
         })
         .collect()
     };
+    // An address alone does not make two entries one person: an account of
+    // the directory and another of the site can have the same one. So it
+    // counts only for an entry that has nothing else, and only when one
+    // other entry has that address.
+    let bare = |one: &Known| one.len() == 1 && one.contains_key("email");
+    let mut full: BTreeMap<String, usize> = BTreeMap::new();
+    for person in people
+        .iter()
+        .filter(|person| !Loser::of_a_link(person).is_many)
+    {
+        let facts = known(person);
+        if !bare(&facts) {
+            for mail in facts.get("email").into_iter().flatten() {
+                *full.entry(mail.clone()).or_default() += 1;
+            }
+        }
+    }
     let mut found: Vec<(Known, Loser)> = Vec::new();
     for person in people {
         let (facts, loser) = (known(person), Loser::of_a_link(person));
         let same = found
             .iter_mut()
-            .find(|(other, earlier)| !loser.is_many && !earlier.is_many && are_one(other, &facts));
+            .find(|(other, earlier)| {
+                let named = ["directory", "site", "login"].iter().any(|kind| {
+                    matches!((other.get(*kind), facts.get(*kind)), (Some(one), Some(two)) if !one.is_disjoint(two))
+                });
+                // An entry with an address and nothing else is the second
+                // naming of the one account that has the address, when
+                // exactly one has it.
+                let alone = |one: &Known| {
+                    bare(one) && one["email"].iter().all(|mail| full.get(mail) == Some(&1))
+                };
+                (named || alone(other) || alone(&facts))
+                    && !loser.is_many
+                    && !earlier.is_many
+                    && are_one(other, &facts)
+            });
         match same {
             Some((other, earlier)) => {
                 for (kind, values) in facts {
@@ -662,6 +695,12 @@ mod tests {
         );
         for two in [
             // Two ids in the directory, two ids on the site, two login names.
+            [
+                // One address, an account of the directory and one of the site,
+                // with nothing to compare.
+                person(mail, None, [Some(ONE), None]),
+                person(mail, Some(PAT), [None, Some("12")]),
+            ],
             [
                 person(mail, None, [Some(ONE), None]),
                 person(mail, None, [Some(TWO), None]),

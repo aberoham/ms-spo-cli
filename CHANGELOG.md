@@ -29,7 +29,7 @@ From the first use of 0.1.0-rc.22 at work. Everything worked; this is what read 
 - **The plan of `link revoke` names each person once.** Microsoft Graph named each guest of a link twice, with a login
   name and without, and the plan had two lines for each. Two entries are one person when they have the same id in the
   directory, or else the same address, and nothing that both have differs; otherwise they stay two. For a person, what
-  holds for several people is said once, with their names below it. `--json` and the digest keep one line for each.
+  holds for several people is said once, with their names below it. `--json` keeps one line for each.
 - The plans of `link revoke` and `link revoke-listed` say that the address of the link stops working for everybody,
   also for those who keep access in another way, and to send them the address of the file itself (seen in a browser,
   on one tenant, for a link for the organisation).

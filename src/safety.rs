@@ -149,8 +149,8 @@ impl WritePlan {
 
     /// The effects as a person reads them: `lines` say the same as the
     /// effects, with what holds for several people said once and their names
-    /// below it. `--json` has the effects themselves, one for each person, and
-    /// the digest is of those.
+    /// below it. `--json` has the effects themselves, one for each person. The
+    /// digest is of the request and does not change with either.
     pub fn read_as(mut self, lines: Vec<String>) -> Self {
         self.read = (lines != self.effects).then_some(lines);
         self
