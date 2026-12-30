@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.22 - 2026-12-30
+
 - A list is called complete only when something shows that it is. `group members`, `site admins`, `access show`,
   `access outside`, `list fields`, `link list`, `file versions`, `site list`, `admin site admins`,
   `admin app-grant list`, an `item list` with `--filter` and a `file list` of a folder that Microsoft Graph does not
