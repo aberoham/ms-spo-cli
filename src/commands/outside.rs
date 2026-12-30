@@ -710,6 +710,26 @@ impl Search<'_> {
                 unchecked.push((one, why.to_owned()));
                 continue;
             };
+            // A link for anyone has an entry of its own, which told of it
+            // without its id (Observed). It stays also when Graph says that
+            // the link has ended: SharePoint does not say so.
+            let entry = link.to_lowercase().replace('-', "");
+            let scope = scopes.get(&one.key()).and_then(Option::as_deref);
+            if matches!(scope, Some("anonymous" | ENDED)) {
+                let known = self.openings.iter_mut().find(|known| {
+                    known.place == one.place
+                        && known.audience == Audience::Anyone
+                        && known
+                            .who
+                            .login
+                            .as_deref()
+                            .is_some_and(|login| login.to_lowercase().ends_with(&entry))
+                });
+                if let Some(known) = known {
+                    known.link = Some(link);
+                    continue;
+                }
+            }
             let audience = match scopes.get(&one.key()) {
                 Some(Some(scope)) => match scope.as_str() {
                     "users" | "existingAccess" | ENDED => continue,
@@ -735,22 +755,6 @@ impl Search<'_> {
                     continue;
                 }
             };
-            // A link for anyone has an entry of its own, which told of it
-            // without its id (Observed).
-            let entry = link.to_lowercase().replace('-', "");
-            if let Some(known) = self.openings.iter_mut().find(|known| {
-                audience == Audience::Anyone
-                    && known.place == one.place
-                    && known.audience == audience
-                    && known
-                        .who
-                        .login
-                        .as_deref()
-                        .is_some_and(|login| login.to_lowercase().ends_with(&entry))
-            }) {
-                known.link = Some(link);
-                continue;
-            }
             // It is a folder's own where the others are below it.
             let path = places[one.place].path.as_deref().unwrap_or_default();
             let from_above = below.get(&one.key()).is_some_and(|all| {

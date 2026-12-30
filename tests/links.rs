@@ -888,7 +888,12 @@ async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
     );
     let library = entry(
         "L3",
-        json!({"type": "library", "path": "/sites/finance/Docs"}),
+        json!({"type": "library", "path": "/sites/finance/Docs", "linkId": null}),
+    );
+    // This one is in the file at its own place too, and is revoked there.
+    let twice = entry(
+        "L1",
+        json!({"fromAbove": true, "path": "/sites/finance/Docs/G/3.txt"}),
     );
     let path = harness.file("links.json");
     let file = path.to_str().unwrap();
@@ -898,6 +903,7 @@ async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
                 entry("L1", json!({"fromAbove": null})),
                 above.clone(),
                 library.clone(),
+                twice,
             ],
             0,
         ),
@@ -908,6 +914,7 @@ async fn links_that_are_not_of_the_item_are_left_out_of_a_list() {
         let run = harness.run(&args).await.expect(code);
         let says = "They are shown at: /sites/finance/Docs, /sites/finance/Docs/F/2.txt";
         assert!(run.stdout().contains(says), "{}", run.stdout());
+        assert!(!run.stdout().contains("3.txt"), "{}", run.stdout());
         if code == 0 {
             let plan = &run.json()["results"]["plan"];
             assert_eq!(plan["typeToApprove"], "revoke 1");

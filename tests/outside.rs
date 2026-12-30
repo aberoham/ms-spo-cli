@@ -1361,6 +1361,37 @@ async fn an_entry_of_graph_that_cannot_be_read_is_told() {
     assert!(reasons.contains("Docs/2.txt"), "{reasons}");
 }
 
+/// Graph says that a link for anyone has ended, and SharePoint still has its
+/// entry. That stays in the report, with the id, so that it can be revoked.
+#[tokio::test]
+async fn an_entry_for_anyone_stays_when_graph_says_that_it_has_ended() {
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    members(&harness, 101, &[]).await;
+    let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(1));
+    let login = format!("c:0u.c|tenant|a.{}", link_id(1).replace('-', ""));
+    let all = [
+        given(101, &title, &title, 8, READ),
+        given(40, "SLinkClaim.a.b", &login, 4, READ),
+    ];
+    let rows = [
+        json!({"Id": 2, "RoleAssignments": all}),
+        json!({"Id": 3, "RoleAssignments": []}),
+        json!({"Id": 4, "RoleAssignments": []}),
+    ];
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let mut ended = scope(&link_id(1), "anonymous");
+    ended["expirationDateTime"] = json!("2020-01-31T09:00:00Z");
+    harness.json(GRAPH, &links_of(2), values(&[ended])).await;
+    let answer = harness.run(WHOLE).await.expect(0).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let links: Vec<&Value> = access.iter().filter(|one| one["via"] == "link").collect();
+    assert_eq!(links.len(), 1, "{answer:#}");
+    assert_eq!(links[0]["linkId"], link_id(1));
+}
+
 /// A link for anyone that SharePoint tells of without its id gets the id from
 /// Graph, and shows once.
 #[tokio::test]

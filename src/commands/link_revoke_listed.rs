@@ -82,9 +82,18 @@ impl Listed {
         };
         let mut links: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
         let mut others = 0;
-        let mut elsewhere = BTreeSet::new();
+        let mut elsewhere: Vec<(Option<String>, String)> = Vec::new();
         for (number, entry) in entries.iter().enumerate() {
             let text = |name: &str| entry.get(name).and_then(Value::as_str).map(str::trim);
+            if entry.get("fromAbove") == Some(&true.into())
+                || (entry.get("type").is_some_and(|kind| kind == "library")
+                    && entry.get("via").is_some_and(|via| via == "link"))
+            {
+                if let Some(path) = text("path").filter(|path| !path.is_empty()) {
+                    elsewhere.push((text("linkId").map(str::to_lowercase), path.to_owned()));
+                    continue;
+                }
+            }
             let id = match entry.get("linkId") {
                 None | Some(Value::Null) if entry.get("via").is_some_and(|via| via != "link") => {
                     others += 1;
@@ -98,12 +107,6 @@ impl Listed {
                     number + 1
                 )));
             };
-            if entry.get("fromAbove") == Some(&true.into())
-                || entry.get("type").is_some_and(|kind| kind == "library")
-            {
-                elsewhere.insert(path.to_owned());
-                continue;
-            }
             let known = links
                 .entry(id.to_lowercase())
                 .or_insert_with(|| (id.to_owned(), Vec::new()));
@@ -111,6 +114,12 @@ impl Listed {
                 known.1.push(path.to_owned());
             }
         }
+        // One that the file also has at its own place is revoked there.
+        let elsewhere: BTreeSet<String> = elsewhere
+            .into_iter()
+            .filter(|(id, _)| !id.as_ref().is_some_and(|id| links.contains_key(id)))
+            .map(|(_, path)| path)
+            .collect();
         if links.is_empty() {
             return Err(SpoError::message(match elsewhere.is_empty() {
                 true => "the file names no link".to_owned(),
