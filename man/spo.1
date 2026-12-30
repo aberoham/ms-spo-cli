@@ -112,7 +112,7 @@ streams JSON Lines.
 Show metadata for one file or folder.
 .It Cm file versions Ar target
 List the version history of a file.
-.It Cm file download Ar target Fl Fl out Ar path Oo Fl Fl force Oc
+.It Cm file download Ar target Fl Fl out Ar path Oo Fl Fl force Oc Oo Fl r | Fl Fl recursive Oc Oo Fl Fl jsonl Oc
 Stream one file to a temporary file beside
 .Ar path ,
 check its size and quickXorHash against what Microsoft Graph gives, and its length against what the server announced, and rename it into place.
@@ -121,6 +121,28 @@ If there is nothing to check it against, it is not kept.
 may be a file or an existing directory, in which the file keeps its name unless that begins with a dot;
 .Fl Fl force
 replaces an existing local file, and on Unix the file is readable only by its owner.
+.Pp
+With
+.Fl Fl recursive ,
+download a folder or a library: every file in it and in the folders below, one after the other, each as above.
+.Ar path
+is then a directory, which is made if it is not there; its parent is not.
+What is in the folder goes straight into it, in the same folders as in SharePoint.
+A folder is refused without
+.Fl Fl recursive ,
+and a file with it.
+.Pp
+Every name comes from SharePoint, so a folder download leaves out, and gives a reason for each: a file or folder whose name cannot be one part of a local path on every platform, or begins with a dot; one whose name this computer takes for the same as that of another that was just saved, as with names that differ only by case; a folder where a symbolic link, or something that is not a directory, has its name; a file that exists here, unless
+.Fl Fl force
+is given; a OneNote notebook; and a file that could not be read or did not pass its check.
+It goes on after each of these, and exits 4 if anything was left out or a folder could not be listed to its end.
+It stops early when no token can be had, or when the service could not be reached for three files or folders in a row.
+An interrupt keeps the files that are finished and removes the unfinished one.
+The output is a summary;
+.Fl Fl json
+adds each file's path, size and SHA-256, and
+.Fl Fl jsonl
+prints those one per line as each file is saved, then the outcome.
 .El
 .Ss Lists and search
 .Bl -tag -width Ds -compact
@@ -871,6 +893,7 @@ Inspect a site, list files and download a file:
 spo site get https://contoso.sharepoint.com/sites/finance
 spo file list \(aq/sites/finance/Shared Documents\(aq \-\-recursive
 spo file download \(aq/sites/finance/Shared Documents/Q1 report.xlsx\(aq \-\-out .
+spo file download \(aq/sites/finance/Shared Documents/2026\(aq \-\-out 2026 \-\-recursive
 .Ed
 .Pp
 List columns and filtered rows of a list:

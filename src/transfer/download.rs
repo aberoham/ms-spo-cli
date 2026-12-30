@@ -2,6 +2,9 @@
 //! temporary file beside the destination, checked, then renamed. The
 //! content is never parsed. The temporary file is removed when anything
 //! fails, and on Ctrl-C.
+//!
+//! A folder is downloaded file by file, each as above. What is here for
+//! that decides where on this computer a name from SharePoint may lead.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -41,22 +44,58 @@ pub fn destination(out: &Path, name: &str) -> Result<PathBuf> {
     if !is_dir {
         return Ok(out.to_path_buf());
     }
-    if !is_plain_name(name) {
-        return Err(SpoError::message(
-            "the file's name in SharePoint cannot be used as a local file name; give a file name \
-             in --out",
-        ));
-    }
-    // Whoever named the file would choose a file that programs here read by
-    // themselves, such as `.zshenv` in a home folder.
-    if name.starts_with('.') {
-        return Err(SpoError::message(
-            "the file's name in SharePoint begins with a dot, and a file with such a name is \
-             hidden here and may be one that other programs read by themselves; give a file \
-             name in --out",
-        ));
+    match refused_name(name) {
+        Some(Refused::NotPlain) => {
+            return Err(SpoError::message(
+                "the file's name in SharePoint cannot be used as a local file name; give a file \
+                 name in --out",
+            ))
+        }
+        Some(Refused::Hidden) => {
+            return Err(SpoError::message(
+                "the file's name in SharePoint begins with a dot, and a file with such a name is \
+                 hidden here and may be one that other programs read by themselves; give a file \
+                 name in --out",
+            ))
+        }
+        None => {}
     }
     Ok(out.join(name))
+}
+
+/// Why a name from SharePoint is not used as a local name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// It is not one ordinary path part on every platform.
+    NotPlain,
+    /// It begins with a dot. Whoever named the file would choose a file that
+    /// programs here read by themselves, such as `.zshenv` in a home folder.
+    Hidden,
+}
+
+impl Refused {
+    /// For a file or folder that a folder download leaves out.
+    pub fn why(self) -> &'static str {
+        match self {
+            Self::NotPlain => "its name in SharePoint cannot be used as a local name",
+            Self::Hidden => {
+                "its name begins with a dot, and such a name is hidden here and may be one that \
+                 other programs read by themselves; download it alone with a file name in --out"
+            }
+        }
+    }
+}
+
+/// Whether a name from SharePoint may be one part of a local path, and why
+/// not.
+pub fn refused_name(name: &str) -> Option<Refused> {
+    if !is_plain_name(name) {
+        Some(Refused::NotPlain)
+    } else if name.starts_with('.') {
+        Some(Refused::Hidden)
+    } else {
+        None
+    }
 }
 
 /// Whether a name from the server is one ordinary path part on every
@@ -90,6 +129,128 @@ fn is_plain_name(name: &str) -> bool {
         && !name.chars().any(|c| {
             c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
         })
+}
+
+fn shown(path: &Path) -> String {
+    crate::output::sanitize(&path.display().to_string())
+}
+
+/// The directory that a folder download fills: `out`, which is made when
+/// nothing is there. Whoever runs the command chose it, so it may be a
+/// symbolic link to a directory. Its parent is not made.
+pub fn root_dir(out: &Path) -> Result<()> {
+    match std::fs::metadata(out) {
+        Ok(found) if found.is_dir() => Ok(()),
+        Ok(_) => Err(SpoError::message(format!(
+            "{} exists and is not a directory; with --recursive, --out names a directory",
+            shown(out)
+        ))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            // A link that leads nowhere is not replaced.
+            if std::fs::symlink_metadata(out).is_ok() {
+                return Err(SpoError::message(format!(
+                    "{} is a symbolic link that leads nowhere",
+                    shown(out)
+                )));
+            }
+            std::fs::create_dir(out)
+                .map_err(|error| SpoError::Io(error).context(format!("creating {}", shown(out))))
+        }
+        Err(error) => Err(SpoError::Io(error).context(shown(out))),
+    }
+}
+
+/// Whether `path` is a directory itself, and why not. A symbolic link to one
+/// is not: the tree in SharePoint must not decide where files go.
+fn real_dir(path: &Path) -> std::result::Result<bool, String> {
+    match std::fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!("the local folder could not be looked at: {error}")),
+        Ok(found) if found.file_type().is_symlink() => Err(
+            "a symbolic link has its name here, and a folder download does not go through one"
+                .to_owned(),
+        ),
+        Ok(found) if found.is_dir() => Ok(true),
+        Ok(_) => Err("something that is not a folder has its name here".to_owned()),
+    }
+}
+
+/// Makes the directory `name` in `dir`, unless it is there. `name` has
+/// passed `refused_name`. The error is the reason, for a person.
+pub fn make_dir(dir: &Path, name: &str) -> std::result::Result<(), String> {
+    let path = dir.join(name);
+    if real_dir(&path)? {
+        return Ok(());
+    }
+    match std::fs::create_dir(&path) {
+        Ok(()) => {}
+        // Made meanwhile: looked at again below.
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(format!("the local folder could not be made: {error}")),
+    }
+    match real_dir(&path)? {
+        true => Ok(()),
+        false => Err("the local folder was removed meanwhile".to_owned()),
+    }
+}
+
+/// The directory `root/parts…`, when every part is a directory itself and no
+/// symbolic link. Looked at afresh each time, one part at a time.
+pub fn enter(root: &Path, parts: &[&str]) -> std::result::Result<PathBuf, String> {
+    let mut path = root.to_path_buf();
+    for part in parts {
+        if refused_name(part).is_some() {
+            return Err("its name in SharePoint cannot be used as a local name".to_owned());
+        }
+        path.push(part);
+        if !real_dir(&path)? {
+            return Err("the local folder was removed meanwhile".to_owned());
+        }
+    }
+    Ok(path)
+}
+
+/// What one run has put into one local directory. Two names from SharePoint
+/// can be one name here: macOS and Windows do not tell `Plan.docx` from
+/// `plan.docx`, and macOS not one way of writing an accent from another.
+#[derive(Debug, Default)]
+pub struct Written {
+    /// On Unix the file system itself says whether two names are one file.
+    #[cfg(unix)]
+    files: std::collections::HashSet<(u64, u64)>,
+    /// Elsewhere, names that differ by case alone are taken to be one.
+    #[cfg(not(unix))]
+    names: std::collections::HashSet<String>,
+}
+
+impl Written {
+    /// `path` was saved or made just now.
+    pub fn add(&mut self, path: &Path) {
+        #[cfg(unix)]
+        if let Ok(found) = std::fs::symlink_metadata(path) {
+            use std::os::unix::fs::MetadataExt;
+            self.files.insert((found.dev(), found.ino()));
+        }
+        #[cfg(not(unix))]
+        if let Some(name) = path.file_name() {
+            self.names.insert(name.to_string_lossy().to_lowercase());
+        }
+    }
+
+    /// Whether what is at `path` came from this run, under whatever name.
+    pub fn holds(&self, path: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::symlink_metadata(path)
+                .is_ok_and(|found| self.files.contains(&(found.dev(), found.ino())))
+        }
+        #[cfg(not(unix))]
+        {
+            path.file_name()
+                .is_some_and(|name| self.names.contains(&name.to_string_lossy().to_lowercase()))
+        }
+    }
 }
 
 /// Refuses a destination that exists, unless `force`, and one that is not
@@ -350,5 +511,55 @@ mod tests {
         );
         assert!(check_free(&file, true).is_ok());
         assert!(check_free(dir.path(), true).is_err());
+    }
+
+    #[test]
+    fn a_folder_is_made_one_part_at_a_time_and_never_through_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("out");
+        root_dir(&root).unwrap();
+        root_dir(&root).unwrap();
+        assert!(root_dir(&root.join("a").join("b")).is_err(), "no parents");
+        std::fs::write(root.join("file"), "x").unwrap();
+        assert!(root_dir(&root.join("file")).is_err());
+
+        make_dir(&root, "a").unwrap();
+        make_dir(&root, "a").unwrap();
+        make_dir(&root.join("a"), "b").unwrap();
+        assert_eq!(enter(&root, &["a", "b"]).unwrap(), root.join("a").join("b"));
+        assert!(make_dir(&root, "file").is_err());
+        assert!(enter(&root, &["a", ".."]).is_err());
+        assert!(enter(&root, &["a", "missing"]).is_err());
+        #[cfg(unix)]
+        {
+            let elsewhere = dir.path().join("elsewhere");
+            std::fs::create_dir(&elsewhere).unwrap();
+            std::os::unix::fs::symlink(&elsewhere, root.join("link")).unwrap();
+            assert!(make_dir(&root, "link").unwrap_err().contains("symbolic"));
+            assert!(enter(&root, &["link"]).is_err());
+            // One that leads nowhere is not replaced either.
+            std::os::unix::fs::symlink(dir.path().join("none"), root.join("dangling")).unwrap();
+            assert!(make_dir(&root, "dangling").is_err());
+            assert!(root_dir(&root.join("dangling")).is_err());
+            assert!(!dir.path().join("none").exists());
+        }
+    }
+
+    #[test]
+    fn what_a_run_wrote_is_known_under_any_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut written = Written::default();
+        let old = dir.path().join("old.txt");
+        std::fs::write(&old, "x").unwrap();
+        assert!(!written.holds(&old));
+        assert!(!written.holds(&dir.path().join("absent")));
+        let new = dir.path().join("New.txt");
+        std::fs::write(&new, "x").unwrap();
+        written.add(&new);
+        assert!(written.holds(&new));
+        assert!(!written.holds(&old));
+        // Only a file system that takes the two names for one says yes.
+        let other = dir.path().join("new.txt");
+        assert_eq!(written.holds(&other), other.exists());
     }
 }

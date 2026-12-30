@@ -107,16 +107,33 @@ Examples:
     )]
     Versions(FileOne),
     #[command(
-        about = "Download a file and check it",
+        about = "Download a file, or a folder with --recursive, and check it",
         long_about = "\
 Download one file. The content goes to a temporary file beside the \
 destination, is checked against the size and hash that Graph gives, and is \
 then renamed. A failed or interrupted download leaves nothing behind. On Unix \
-the file can be read by you alone.",
+the file can be read by you alone.
+
+With --recursive, download a folder or a library: every file in it and in the \
+folders below, one after the other, each as above. --out is then a directory, \
+which is made if it is not there. What is in the folder goes straight into it, \
+in the same folders as in SharePoint.
+
+A folder download goes on when one file fails. It leaves out, and says so for \
+each: a file that could not be read or did not pass the check; a file that is \
+here already, unless --force is given; a file or folder whose name cannot be \
+used here, or begins with a dot, or is the same to this computer as one that \
+was just saved; a folder where a symbolic link has its name here; and a \
+OneNote notebook. If anything was left out, or a folder could not be listed \
+to its end, the exit code is 4. It stops early when it cannot sign in, or when \
+the service cannot be reached three times in a row. Ctrl-C keeps the files \
+that are finished.",
         after_help = "\
 Examples:
   spo file download '/sites/finance/Shared Documents/Q1 report.xlsx' --out .
-  spo file download <address> --out report.xlsx --force"
+  spo file download <address> --out report.xlsx --force
+  spo file download '/sites/finance/Shared Documents/2026' --out 2026 --recursive
+  spo file download <address> --out backup --recursive --jsonl"
     )]
     Download(FileDownload),
     #[command(
@@ -277,11 +294,29 @@ pub struct FileDownload {
     #[arg(
         long,
         value_name = "PATH",
-        help = "File to write, or an existing directory to keep the file's own name in"
+        help = "File to write, or an existing directory to keep the file's own name in; with \
+--recursive, the directory to fill, which is made if it is not there"
     )]
     out: PathBuf,
-    #[arg(long, help = "Replace the local file if it exists")]
+    #[arg(
+        long,
+        help = "Replace the local file if it exists; with --recursive, each file that exists, \
+which is otherwise left as it is and reported"
+    )]
     force: bool,
+    #[arg(
+        short,
+        long,
+        help = "Download a folder: its files and those of the folders below"
+    )]
+    recursive: bool,
+    #[arg(
+        long,
+        requires = "recursive",
+        help = "Print one JSON object per file as it is saved, then one with the outcome; wins \
+over --json and --plain"
+    )]
+    jsonl: bool,
 }
 
 pub fn limit(text: &str) -> std::result::Result<usize, String> {
@@ -368,6 +403,9 @@ pub enum Ready {
         target: Target,
         out: PathBuf,
         force: bool,
+        /// A folder, and whether each file is printed as it is saved.
+        recursive: bool,
+        jsonl: bool,
     },
     Upload(upload::Ready),
     Relocate(relocate::Ready),
@@ -397,13 +435,22 @@ impl FileCommand {
                 }
                 // A destination that will be refused is refused now. The
                 // name inside a directory is not known yet.
-                if !download.out.is_dir() {
+                if download.recursive {
+                    if download.out.exists() && !download.out.is_dir() {
+                        return Err(SpoError::message(
+                            "with --recursive, --out names a directory, and something else has \
+                             that name",
+                        ));
+                    }
+                } else if !download.out.is_dir() {
                     download::check_free(&download.out, download.force)?;
                 }
                 Ready::Download {
                     target,
                     out: download.out,
                     force: download.force,
+                    recursive: download.recursive,
+                    jsonl: download.jsonl,
                 }
             }
         })
@@ -432,8 +479,15 @@ impl Ready {
             } => list(env, options, session, &target, recursive, limit, jsonl).await,
             Self::Get(target) => get(env, options, session, &target).await,
             Self::Versions(target) => versions(env, options, session, &target).await,
-            Self::Download { target, out, force } => {
-                download(env, options, session, &target, &out, force).await
+            Self::Download {
+                target,
+                out,
+                force,
+                recursive,
+                jsonl,
+            } => {
+                let tree = recursive.then_some(Tree { jsonl });
+                download(env, options, session, &target, &out, force, tree).await
             }
         }
     }
@@ -725,6 +779,100 @@ fn row(item: &Item, path: &str) -> Vec<String> {
     ]
 }
 
+/// A folder and those below it, read folder by folder, one request at a
+/// time, and each folder once. `file list` and a folder download both go
+/// this way.
+struct Walk {
+    visited: HashSet<(String, String)>,
+    /// The path below the folder asked for, which ends in `/` unless it is
+    /// that folder, and the folder.
+    waiting: VecDeque<(String, Item)>,
+}
+
+/// What reading the next folder came to.
+enum Step {
+    /// Its path, as in `Walk::waiting`, and what is in it.
+    Folder(String, Vec<Item>),
+    /// It was not read, `completeness` says why, and this is the error if
+    /// there was one.
+    Unread(Option<SpoError>),
+}
+
+impl Walk {
+    fn new(root: &Item) -> Self {
+        Self {
+            visited: HashSet::new(),
+            waiting: VecDeque::from([(String::new(), root.clone())]),
+        }
+    }
+
+    fn waits(&self) -> bool {
+        !self.waiting.is_empty()
+    }
+
+    /// A folder to read later. `path` ends in `/`.
+    fn later(&mut self, path: String, folder: Item) {
+        self.waiting.push_back((path, folder));
+    }
+
+    /// Reads the next folder, at most `left` items of it. Whatever shows
+    /// that not all of it came goes to `completeness`. Only a failure of
+    /// the folder asked for is an error.
+    async fn next(
+        &mut self,
+        session: &Session,
+        left: Option<usize>,
+        completeness: &mut Completeness,
+        log: crate::http::Log<'_>,
+    ) -> Result<Step> {
+        let Some((prefix, folder)) = self.waiting.pop_front() else {
+            return Ok(Step::Unread(None));
+        };
+        let shown = if prefix.is_empty() {
+            "the folder".to_owned()
+        } else {
+            format!("the folder {}", prefix.trim_end_matches('/'))
+        };
+        let read = match ids(&folder) {
+            Ok((drive, id)) => {
+                if !self.visited.insert((drive.to_owned(), id.to_owned())) {
+                    completeness.reasons.push(format!(
+                        "{shown}: Graph lists this folder in more than one place; it was read once"
+                    ));
+                    return Ok(Step::Unread(None));
+                }
+                graph::children(&session.transport, drive, id, left, log).await
+            }
+            Err(error) => Err(error),
+        };
+        let (items, listing) = match read {
+            Ok(read) => read,
+            // The folder asked for: the whole command failed.
+            Err(error) if prefix.is_empty() => return Err(error),
+            Err(error) => {
+                completeness
+                    .reasons
+                    .push(format!("{shown} could not be listed: {error}"));
+                return Ok(Step::Unread(Some(error)));
+            }
+        };
+        completeness.limited |= listing.limited;
+        if let Some(reason) = listing.stopped {
+            completeness.reasons.push(format!("{shown}: {reason}"));
+        } else if let Some(expected) = folder
+            .children
+            .filter(|expected| !listing.limited && *expected > items.len() as u64)
+        {
+            completeness.reasons.push(format!(
+                "{shown}: Graph counts {expected} items and listed {}; the rest may be hidden from \
+                 this account",
+                items.len()
+            ));
+        }
+        Ok(Step::Folder(prefix, items))
+    }
+}
+
 async fn list(
     env: &mut Env,
     options: &OutputOptions,
@@ -752,10 +900,8 @@ async fn list(
     let mut completeness = Completeness::default();
     let mut found: Vec<(String, Item)> = Vec::new();
     let mut count = 0;
-    // Folder by folder, one request at a time, and each folder once.
-    let mut visited = HashSet::new();
-    let mut waiting = VecDeque::from([(String::new(), root.clone())]);
-    while let Some((prefix, folder)) = waiting.pop_front() {
+    let mut walk = Walk::new(&root);
+    while walk.waits() {
         let left = limit.map(|limit| limit - count);
         if left == Some(0) {
             // What is left was not looked at, so it may be empty; the
@@ -763,52 +909,17 @@ async fn list(
             completeness.limited = true;
             break;
         }
-        let shown = if prefix.is_empty() {
-            "the folder".to_owned()
-        } else {
-            format!("the folder {}", prefix.trim_end_matches('/'))
+        let step = walk
+            .next(session, left, &mut completeness, &mut env.stderr)
+            .await?;
+        let Step::Folder(prefix, items) = step else {
+            continue;
         };
-        let read = match ids(&folder) {
-            Ok((drive, id)) => {
-                if !visited.insert((drive.to_owned(), id.to_owned())) {
-                    completeness.reasons.push(format!(
-                        "{shown}: Graph lists this folder in more than one place; it was read once"
-                    ));
-                    continue;
-                }
-                graph::children(&session.transport, drive, id, left, &mut env.stderr).await
-            }
-            Err(error) => Err(error),
-        };
-        let (items, listing) = match read {
-            Ok(read) => read,
-            // The folder asked for: the whole command failed.
-            Err(error) if prefix.is_empty() => return Err(error),
-            Err(error) => {
-                completeness
-                    .reasons
-                    .push(format!("{shown} could not be listed: {error}"));
-                continue;
-            }
-        };
-        completeness.limited |= listing.limited;
-        if let Some(reason) = listing.stopped {
-            completeness.reasons.push(format!("{shown}: {reason}"));
-        } else if let Some(expected) = folder
-            .children
-            .filter(|expected| !listing.limited && *expected > items.len() as u64)
-        {
-            completeness.reasons.push(format!(
-                "{shown}: Graph counts {expected} items and listed {}; the rest may be hidden from \
-                 this account",
-                items.len()
-            ));
-        }
         for item in items {
             let path = format!("{prefix}{}", cell(&item.name));
             count += 1;
             if recursive && item.kind == ItemKind::Folder {
-                waiting.push_back((format!("{path}/"), item.clone()));
+                walk.later(format!("{path}/"), item.clone());
             }
             if jsonl {
                 let whole = write_json_line(
@@ -945,6 +1056,12 @@ async fn versions(
     )
 }
 
+/// A folder download, and how it prints.
+#[derive(Debug, Clone, Copy)]
+struct Tree {
+    jsonl: bool,
+}
+
 async fn download(
     env: &mut Env,
     options: &OutputOptions,
@@ -952,8 +1069,31 @@ async fn download(
     target: &Target,
     out: &std::path::Path,
     force: bool,
+    tree: Option<Tree>,
 ) -> Result<Outcome> {
-    let item = locate_file(env, session, target).await?;
+    let item = locate(env, session, target).await?;
+    match (item.kind, tree) {
+        (ItemKind::Folder, Some(tree)) => {
+            return download_folder(env, options, session, &item, out, force, tree).await
+        }
+        (ItemKind::Folder, None) => {
+            return Err(SpoError::message(
+                "that is a folder, not a file; add --recursive to download what is in it, with \
+                 a directory in --out",
+            ))
+        }
+        (ItemKind::Package, _) => {
+            return Err(SpoError::message(
+                "that is a OneNote notebook, which is a folder and not a file",
+            ))
+        }
+        (ItemKind::File | ItemKind::Other, Some(_)) => {
+            return Err(SpoError::message(
+                "that is a file, not a folder; leave out --recursive",
+            ))
+        }
+        (ItemKind::File | ItemKind::Other, None) => {}
+    }
     let (drive, id) = ids(&item)?;
     let path = download::destination(out, item.name.as_deref().unwrap_or_default())?;
     let content = ReadRoute::Content {
@@ -999,6 +1139,270 @@ async fn download(
         results,
         1,
         &Completeness::default(),
+        Human::Fields(fields),
+    )
+}
+
+/// How many failures to reach the service or to get more from it than "later",
+/// one after the other, end a folder download. Each has been tried
+/// `MAX_ATTEMPTS` times already.
+const UNREACHABLE_IN_A_ROW: u32 = 3;
+
+/// Whether a failure would be every later file's too. `unreachable` counts
+/// the failures to reach the service since something last worked.
+fn ends_the_run(error: &SpoError, unreachable: &mut u32) -> bool {
+    if error.is_token_unavailable() || error.api().is_some_and(|refusal| refusal.status == 401) {
+        return true;
+    }
+    // No answer, or one that says to come back later, after every attempt.
+    if error.may_pass() {
+        *unreachable += 1;
+        return *unreachable >= UNREACHABLE_IN_A_ROW;
+    }
+    // The service answered, whatever it said.
+    if error.api().is_some() {
+        *unreachable = 0;
+    }
+    // A full disk takes no other file either.
+    matches!(root_cause(error), SpoError::Io(io) if io.kind() == std::io::ErrorKind::StorageFull)
+}
+
+fn root_cause(error: &SpoError) -> &SpoError {
+    match error {
+        SpoError::Context { source, .. } => root_cause(source),
+        other => other,
+    }
+}
+
+/// Downloads what is in `root` and below into `out`, a file at a time, as
+/// the folders are read. Every name comes from SharePoint, so each is
+/// checked before it is a part of a local path, and no directory is entered
+/// through a symbolic link. Whatever is left out is a reason in the outcome.
+async fn download_folder(
+    env: &mut Env,
+    options: &OutputOptions,
+    session: &Session,
+    root: &Item,
+    out: &std::path::Path,
+    force: bool,
+    tree: Tree,
+) -> Result<Outcome> {
+    ids(root)?;
+    let marker = if tree.jsonl && options.wrap_untrusted {
+        let id = untrusted_id()?;
+        use std::io::Write;
+        writeln!(env.stderr, "{}", untrusted_notice(&id))?;
+        Some(id)
+    } else {
+        None
+    };
+    let mut completeness = Completeness::default();
+    let mut walk = Walk::new(root);
+    let mut saved: Vec<Value> = Vec::new();
+    let (mut files, mut bytes, mut folders, mut skipped) = (0_usize, 0_u64, 0_usize, 0_usize);
+    let mut unreachable = 0;
+    let mut stopped = false;
+    'walk: while walk.waits() {
+        let step = walk
+            .next(session, None, &mut completeness, &mut env.stderr)
+            .await?;
+        let (prefix, items) = match step {
+            Step::Folder(prefix, items) => (prefix, items),
+            Step::Unread(error) => {
+                skipped += 1;
+                if error.is_some_and(|error| ends_the_run(&error, &mut unreachable)) {
+                    stopped = true;
+                    break;
+                }
+                continue;
+            }
+        };
+        unreachable = 0;
+        // The folder asked for has been read, so there is something to make
+        // a directory for.
+        if prefix.is_empty() {
+            download::root_dir(out)?;
+        }
+        let parts: Vec<&str> = prefix.split('/').filter(|part| !part.is_empty()).collect();
+        let dir = match download::enter(out, &parts) {
+            Ok(dir) => dir,
+            Err(why) => {
+                skipped += 1;
+                completeness.reasons.push(format!(
+                    "the folder {}: not downloaded: {why}",
+                    prefix.trim_end_matches('/')
+                ));
+                continue;
+            }
+        };
+        // Of this folder alone, so it is never larger than one listing.
+        let mut written = download::Written::default();
+        let mut listed = HashSet::new();
+        for item in items {
+            // A list that changes while it is read can give an item twice.
+            if item
+                .id
+                .as_ref()
+                .is_some_and(|id| !listed.insert(id.clone()))
+            {
+                continue;
+            }
+            let name = item.name.clone().unwrap_or_default();
+            let path = format!("{prefix}{name}");
+            let mut skip = |why: &str| {
+                skipped += 1;
+                completeness
+                    .reasons
+                    .push(format!("{path}: not downloaded: {why}"));
+            };
+            if let Some(refused) = download::refused_name(&name) {
+                skip(refused.why());
+                continue;
+            }
+            let local = dir.join(&name);
+            if written.holds(&local) {
+                skip(
+                    "this computer takes its name for the same as that of another in the \
+                     folder, which was saved",
+                );
+                continue;
+            }
+            let (drive, id) = match (item.kind, ids(&item)) {
+                (ItemKind::Folder, _) => {
+                    match download::make_dir(&dir, &name) {
+                        Ok(()) => {
+                            written.add(&local);
+                            folders += 1;
+                            walk.later(format!("{path}/"), item);
+                        }
+                        Err(why) => skip(&why),
+                    }
+                    continue;
+                }
+                (ItemKind::Package, _) => {
+                    skip("it is a OneNote notebook, which is not a file");
+                    continue;
+                }
+                (ItemKind::Other, _) => {
+                    skip("Graph does not say whether it is a file or a folder");
+                    continue;
+                }
+                (ItemKind::File, Err(_)) => {
+                    skip("Graph's answer lacks its id");
+                    continue;
+                }
+                (ItemKind::File, Ok(ids)) => ids,
+            };
+            let content = ReadRoute::Content {
+                drive: drive.to_owned(),
+                item: id.to_owned(),
+            };
+            let expected = Expected {
+                size: item.size,
+                quick_xor: item.quick_xor.clone(),
+            };
+            let done = download::download(
+                &session.transport,
+                &content,
+                &expected,
+                &local,
+                force,
+                &mut env.stderr,
+            )
+            .await;
+            match done {
+                Ok(file) => {
+                    written.add(&local);
+                    unreachable = 0;
+                    files += 1;
+                    bytes += file.bytes;
+                    let record = json!({
+                        "path": path,
+                        "size": file.bytes,
+                        "sha256": file.sha256,
+                    });
+                    if tree.jsonl {
+                        let whole = write_json_line(
+                            &mut env.stdout,
+                            &env.redactor,
+                            marker.as_deref(),
+                            record,
+                            &[],
+                        )?;
+                        if !whole {
+                            completeness.reasons.push(
+                                "the record of a file held a secret and was left out; the file \
+                                 was saved"
+                                    .to_owned(),
+                            );
+                        }
+                    } else if options.format == crate::output::OutputFormat::Json {
+                        saved.push(record);
+                    }
+                }
+                Err(SpoError::Interrupted) => return Err(SpoError::Interrupted),
+                Err(error) if error.metadata().0 == "TargetExists" => {
+                    skip("a file of that name is here already; --force replaces it");
+                }
+                Err(error) => {
+                    skip(&error.to_string());
+                    if ends_the_run(&error, &mut unreachable) {
+                        stopped = true;
+                        break 'walk;
+                    }
+                }
+            }
+        }
+    }
+    if stopped {
+        completeness.reasons.push(
+            "the download stopped there, because the last failure would be that of every other \
+             file too; what is left was not read"
+                .to_owned(),
+        );
+    }
+    let shown = out.display().to_string();
+    if tree.jsonl {
+        write_json_line(
+            &mut env.stdout,
+            &env.redactor,
+            marker.as_deref(),
+            json!({
+                "outcome": completeness.to_json(),
+                "count": files,
+                "savedTo": shown,
+                "bytes": bytes,
+                "folders": folders,
+                "skipped": skipped,
+            }),
+            &[],
+        )?;
+        return Ok(Outcome::finished(completeness.exit_code(), None));
+    }
+    let results = json!({
+        "site": root.site_url,
+        "name": root.name,
+        "webUrl": root.web_url,
+        "savedTo": shown,
+        "bytes": bytes,
+        "folders": folders,
+        "skipped": skipped,
+        "files": saved,
+    });
+    let mut fields = about(root);
+    fields.extend([
+        ("Saved to", shown),
+        ("Files", files.to_string()),
+        ("Bytes", bytes.to_string()),
+        ("Folders", folders.to_string()),
+        ("Left out", skipped.to_string()),
+    ]);
+    deliver(
+        env,
+        options,
+        results,
+        files,
+        &completeness,
         Human::Fields(fields),
     )
 }
