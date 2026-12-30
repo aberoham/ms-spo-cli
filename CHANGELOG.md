@@ -8,8 +8,10 @@
   `madeBy`. It is not an audit log. That the date and the author of the row are those of the link has not been compared with
   one; a revoked link has no row; and "System Account" means that SharePoint named no person, which `madeBy.namesAPerson`
   says as `false`. `--with-paths` asks where each item is, with one or two more requests for each. A name that is not in the
-  form of a link's group is shown as it came, with exit code 4. Nothing counts the rows, so `complete` is `null`. The route
-  has not been sent to a tenant by `spo` yet: an administrator of a site read the same rows with `item list`.
+  form of a link's group is shown as it came, with exit code 4. Nothing counts the rows, so `complete` is `null`. It
+  has worked on a tenant made for tests as an app with full control, and an administrator of a site read the same rows with
+  `item list`. Whether a member or a visitor of a site may read that list is not known: a 403 says so, and `spo doctor --site`
+  says `unknown` for `link made` unless the sign-in has full control of the site.
 - `access outside` and `link list` say in their notes that `spo link made` shows when the links were made and by whom, and
   `spo access --help` lists it.
 - With `--wrap-untrusted`, `linkKind` is marked too.

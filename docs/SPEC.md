@@ -4,7 +4,7 @@ Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and
 commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
-Administrator. `link made`, added after them, has not been sent to a tenant yet. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
+Administrator. `link made`, added after them, has worked there as an app with full control; a member, a subsite and a long list are not tried. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
 `docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
 
 This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
@@ -255,7 +255,7 @@ from the list is not proof of no access.
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
 | `link list <target>` | read | G, R | 2 |
-| `link made <site>` (when the site says each sharing link was made, and by whom; no audit log) | read | R | after 7, not tried live |
+| `link made <site>` (when the site says each sharing link was made, and by whom; no audit log) | read | R | after 7 |
 
 #### Tenant administration
 
@@ -1373,8 +1373,8 @@ removed, and not by its absence from a list without a total (section 4.8). Ten r
 an app, and five asked as a person. `AWAITED` in `tests/recordings.rs` is for a step that asks a question which no
 recording has yet; it is empty. Built as well, and never promised here: `link made`, a report of when the sharing links
 of a site were made and by whom, read from what the site's list of users and groups records for the group of each link.
-That this is the date and the maker of the link is Derived, and the route is an Assumption until it is tried on a tenant
-(`docs/api-notes.md`, "When a sharing link was made, and by whom").
+That this is the date and the maker of the link is Derived. The route and its fields are Observed for an app with full
+control; who else may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

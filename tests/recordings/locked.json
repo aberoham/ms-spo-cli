@@ -2733,9 +2733,9 @@
      },
      {
       "check": "link made",
-      "evidence": "on this site",
+      "evidence": "an administrator of a site and an app with full control have read the site's list of users and groups; whether a member or a visitor may is not known, and this sign-in does not have full control of the site",
       "section": "Commands",
-      "status": "have"
+      "status": "unknown"
      },
      {
       "check": "link create",

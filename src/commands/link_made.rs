@@ -28,9 +28,17 @@ use crate::path::{Place, Typed};
 use crate::surface::rest;
 
 /// What `item list` needs, because that is how the rows were first read: by
-/// an administrator of the site (Observed). Whether SharePoint shows them to
-/// a member of the site is not known, and `refused` says so on a 403.
+/// an administrator of the site, and since then by an app with full control
+/// (both Observed). Whether SharePoint shows them to a member of the site is
+/// not known: `refused` says so on a 403, and `doctor` says `unknown` for a
+/// sign-in that does not have full control of the site.
 pub const NEED: Need = super::list::need("link made");
+
+/// What `doctor` says of a sign-in that can read the site and does not have
+/// full control of it.
+pub const WHO_HAS_READ_IT: &str = "an administrator of a site and an app with full control have \
+read the site's list of users and groups; whether a member or a visitor may is not known, and \
+this sign-in does not have full control of the site";
 
 pub const ABOUT: &str = "\
 Show when each sharing link of a site was made and by whom, as far as the \
@@ -65,8 +73,9 @@ link, and a second if it is not a file, because the list does not hold \
 paths. An item that is not found as a file or folder of the site that you \
 named is deleted, in a subsite, in the recycle bin or hidden from you.
 
-Who may run it: an administrator of the site has read this list. Whether \
-SharePoint shows it to a member or a visitor is not known.";
+Who may run it: an administrator of the site has read this list, and an app \
+with full control. Whether SharePoint shows it to a member or a visitor is not \
+known, and 'spo doctor --site' says 'unknown' for such a sign-in.";
 
 #[derive(Debug, Clone, Args)]
 pub struct MadeArgs {
@@ -203,12 +212,14 @@ impl Made {
         Uuid::parse_str(&self.name.as_ref()?.item).ok()
     }
 
-    fn audience(&self) -> Option<&'static str> {
+    /// Who can use the link: the short value that `--json` has, and the
+    /// words for a person.
+    fn audience(&self) -> Option<(&'static str, &'static str)> {
+        const NAMED: &str = "the people it names";
         let name = self.name.as_ref()?;
-        Some(
-            name.audience()
-                .map_or("the people it names", |audience| audience.as_str()),
-        )
+        Some(name.audience().map_or((NAMED, NAMED), |audience| {
+            (audience.as_str(), audience.shown())
+        }))
     }
 }
 
@@ -296,8 +307,8 @@ fn refused(error: SpoError) -> SpoError {
     }
     error.context(
         "SharePoint did not show the site's list of users and groups, which holds the links' \
-         groups. An administrator of the site has read it; whether a member or a visitor of a \
-         site may is not known. Ask an owner or administrator of the site to run this command, \
+         groups. An administrator of the site has read it, and an app with full control; whether \
+         a member or a visitor of a site may is not known. Ask an owner or administrator of the site to run this command, \
          or to add you as an administrator of the site",
     )
 }
@@ -358,7 +369,7 @@ impl Ready {
                 let read = rest::user_info_rows(transport, &web, &wanted, &mut env.stderr)
                     .await
                     .map_err(|second| {
-                        second.context(format!(
+                        refused(second).context(format!(
                             "SharePoint refused the read with the makers' login names and \
                              addresses ({error}), and then with their names alone"
                         ))
@@ -370,6 +381,15 @@ impl Ready {
         let listing = read.listing;
         let no_total = listing.no_total();
         let mut reasons: Vec<String> = listing.stopped.clone().into_iter().collect();
+        // In windows of ID the reader keeps a row that came twice in a row
+        // once, and counts it.
+        if read.repeated > 0 {
+            reasons.push(format!(
+                "SharePoint sent {} rows twice, one after the other; each is here once, and the \
+                 list probably changed while it was read, so run the command again",
+                read.repeated
+            ));
+        }
         if listing.distinct_rows() < listing.items.len() && reasons.is_empty() {
             reasons.push(
                 "SharePoint sent some rows more than once, so the list probably changed while it \
@@ -429,7 +449,7 @@ impl Ready {
                         .map_or_else(|| "(not said)".to_owned(), Maker::shown),
                     // A name that is not understood stands here whole.
                     name.map_or_else(|| one.title.clone(), |name| name.kind.clone()),
-                    one.audience().unwrap_or_default().to_owned(),
+                    one.audience().map_or("", |(_, shown)| shown).to_owned(),
                     name.map(|name| name.item.clone()).unwrap_or_default(),
                     name.map(|name| name.link.clone()).unwrap_or_default(),
                 ];
@@ -453,7 +473,7 @@ impl Ready {
                     "knownForm": name.is_some(),
                     "itemId": name.map(|name| &name.item),
                     "linkKind": name.map(|name| &name.kind),
-                    "audience": one.audience(),
+                    "audience": one.audience().map(|(short, _)| short),
                     "linkId": name.map(|name| &name.link),
                     "created": one.created,
                     "madeBy": one.maker.as_ref().map(Maker::to_json),
@@ -560,9 +580,15 @@ mod tests {
         let read = |title: String| Made::read(&json!({"Id": 5, "Title": title}));
         let known = read(format!("SharingLinks.{item}.Brandnew.{link}"));
         assert_eq!(known.name.as_ref().unwrap().kind, "Brandnew");
-        assert_eq!(known.audience(), Some("a link, for whom is not known"));
+        assert_eq!(
+            known.audience().map(|(short, _)| short),
+            Some("a link, for whom is not known")
+        );
         let named = read(format!("SharingLinks.{item}.Flexible.{link}"));
-        assert_eq!(named.audience(), Some("the people it names"));
+        assert_eq!(
+            named.audience().map(|(short, _)| short),
+            Some("the people it names")
+        );
         for title in [
             "SharingLinks.our own group".to_owned(),
             format!("SharingLinks.{item}.Flexible.{link}.more"),

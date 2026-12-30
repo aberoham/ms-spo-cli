@@ -132,7 +132,7 @@ async fn a_person_and_the_system_account_are_told_apart_and_nothing_is_called_an
         json!({"name": "System Account", "loginName": SYSTEM, "email": null,
                "namesAPerson": false})
     );
-    assert_eq!(links[2]["audience"], "the organization, with the link");
+    assert_eq!(links[2]["audience"], "the organisation, with the link");
     assert_eq!(links[2]["madeBy"]["namesAPerson"], false);
     assert_eq!(links[3]["linkKind"], "Brandnew");
     assert_eq!(links[3]["audience"], "a link, for whom is not known");
@@ -168,6 +168,11 @@ async fn a_person_and_the_system_account_are_told_apart_and_nothing_is_called_an
         "{table}"
     );
     assert!(table.contains("(not said)"), "{table}");
+    // For a person, the words that the plans have for such a link.
+    assert!(
+        table.contains("anyone signed in to your organisation who has the link"),
+        "{table}"
+    );
     assert!(table.contains("Brandnew"), "{table}");
     let said = run.stderr();
     assert!(said.contains("note: this is no audit log"), "{said}");
@@ -235,7 +240,7 @@ async fn a_refusal_says_who_has_read_the_list_and_that_no_more_is_known() {
     let message = error["message"].as_str().unwrap();
     for part in [
         "did not show the site's list of users and groups",
-        "An administrator of the site has read it",
+        "An administrator of the site has read it, and an app with full control",
         "whether a member or a visitor of a site may is not known",
     ] {
         assert!(message.contains(part), "{part}: {message}");
@@ -393,6 +398,65 @@ async fn a_window_that_is_refused_too_leaves_a_part_and_says_which_ids() {
     assert_eq!(harness.asked(TENANT).await.len(), 4);
 }
 
+/// A row that comes twice shows that the list changed while it was read. In
+/// windows the reader keeps it once and counts it, or leaves out a row that
+/// is not of its window; either way the result is not called whole.
+#[tokio::test]
+async fn a_row_sent_twice_in_windows_of_id_is_a_reason_and_exit_code_4() {
+    let again = || {
+        row(
+            21,
+            &title(ITEM, "AnonymousView"),
+            "2026-11-03T09:12:44Z",
+            alex(),
+        )
+    };
+    let later = row(
+        5000,
+        &title(FOLDER, "Flexible"),
+        "2026-12-01T08:00:00Z",
+        system(),
+    );
+    // Twice in a row in one window, and once more in the window after it.
+    for (first, second, said) in [
+        (
+            vec![again(), again()],
+            vec![later.clone()],
+            "SharePoint sent 1 rows twice, one after the other",
+        ),
+        (
+            vec![again()],
+            vec![again(), later.clone()],
+            "whose ID is outside the window asked for",
+        ),
+    ] {
+        let harness = Harness::signed_in(Access::Read).await;
+        harness
+            .on(TENANT, &whole("500"), sharepoint_error(500, THRESHOLD))
+            .await;
+        let newest = format!("{ROWS}?{NEWEST}");
+        harness
+            .json(TENANT, &newest, json!({"value": [{"Id": 6000}]}))
+            .await;
+        harness.json(TENANT, &window(1, 4001), values(&first)).await;
+        harness
+            .json(TENANT, &window(4001, 6001), values(&second))
+            .await;
+        let run = harness.run(&[MADE, &["--json"]].concat()).await.expect(4);
+        let answer = run.json();
+        assert_eq!(answer["outcome"]["complete"], false, "{said}");
+        let reasons = answer["outcome"]["reasons"].to_string();
+        assert!(reasons.contains(said), "{reasons}");
+        // The row is there once.
+        let ids: Vec<u64> = links(&run)
+            .iter()
+            .map(|link| link["rowId"].as_u64().unwrap())
+            .filter(|id| *id == 21)
+            .collect();
+        assert_eq!(ids, [21], "{said}");
+    }
+}
+
 /// The login name and the address of a maker are asked for as in any list.
 /// If SharePoint refuses them here, the name that was seen to come is asked
 /// for alone, and the result says which request was answered.
@@ -438,6 +502,26 @@ async fn when_the_login_name_is_refused_the_name_alone_is_asked_for_and_the_resu
         harness.asked(TENANT).await,
         [whole("500"), name_only.clone()]
     );
+
+    // Refused the second time as SharePoint refuses somebody who may not
+    // read the list: the same is said of who has read it.
+    let harness = Harness::signed_in(Access::Read).await;
+    let unexplained = sharepoint_error(400, "-1, Microsoft.SharePoint.SPException");
+    harness.on(TENANT, &whole("500"), unexplained).await;
+    let denied = sharepoint_error(403, DENIED);
+    harness.on(TENANT, &name_only, denied).await;
+    let run = harness.run(&[MADE, &["--json"]].concat()).await.expect(1);
+    let error = &run.json()["error"];
+    assert_eq!(error["code"], "AccessDenied");
+    let message = error["message"].as_str().unwrap();
+    for part in [
+        "and then with their names alone",
+        "did not show the site's list of users and groups",
+        "An administrator of the site has read it, and an app with full control",
+        "whether a member or a visitor of a site may is not known",
+    ] {
+        assert!(message.contains(part), "{part}: {message}");
+    }
 
     // Refused again, it is an error that names both.
     let harness = Harness::signed_in(Access::Read).await;
@@ -623,6 +707,44 @@ async fn a_path_that_cannot_be_read_is_a_reason_and_a_refused_sign_in_ends_the_a
     );
     let asked = harness.asked(TENANT).await;
     assert!(!asked.contains(&by_id("File", FOLDER)), "{asked:?}");
+
+    // The sign-in is refused, and a new token as well: no other item is
+    // asked for, and what was read is still shown.
+    let harness = site(&rows).await;
+    harness
+        .redeem(
+            &format!("https://{TENANT}/.default offline_access"),
+            json_response(
+                200,
+                token("canary-tenant-access-0002", "canary-refresh-0002", ""),
+            ),
+        )
+        .await;
+    let no_token = wiremock::ResponseTemplate::new(401);
+    harness.on(TENANT, &by_id("File", ITEM), no_token).await;
+    let run = harness
+        .run(&[MADE, &["--with-paths", "--json"]].concat())
+        .await
+        .expect(4);
+    let both = self::links(&run);
+    assert_eq!(both.len(), 2);
+    assert_eq!(both[0]["madeBy"]["name"], "Alex Wilber");
+    assert_eq!(both[0]["pathState"], "not read");
+    assert_eq!(both[1]["pathState"], "not read");
+    let reason = run.json()["outcome"]["reasons"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        reason.starts_with("where 2 of 2 items are could not be read; stopped asking there."),
+        "{reason}"
+    );
+    // The rows, and the one item twice: with the old token and the new.
+    let file = by_id("File", ITEM);
+    assert_eq!(
+        harness.asked(TENANT).await,
+        [whole("500"), file.clone(), file]
+    );
 }
 
 #[tokio::test]

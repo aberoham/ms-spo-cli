@@ -1032,6 +1032,16 @@ fn with_a_plain_target(
                 "SharePoint did not say whether you may see who has access to this site".to_owned(),
             ),
         }
+    } else if need.command == super::link_made::NEED.command && site.web == Status::Have {
+        match site.controls {
+            Some(true) => (Status::Have, "on this site".to_owned()),
+            // That the site answers does not show that its hidden list of
+            // users and groups does.
+            _ => (
+                Status::Unknown,
+                super::link_made::WHO_HAS_READ_IT.to_owned(),
+            ),
+        }
     } else if !any(Status::Missing) && !any(Status::Unknown) {
         (Status::Have, "on this site".to_owned())
     } else if need.command == "site get" && any(Status::Have) {
