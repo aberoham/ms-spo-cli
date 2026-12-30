@@ -25,6 +25,47 @@
   other writes that need a whole list send nothing, and the link to the rest is not followed.
 - When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
   only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+- **`--yes` alone no longer approves a change for a login that stands for everybody.** `access grant` and `access
+  revoke` for "Everyone", "Everyone except external users" or an older claim for all users, `access
+  restore-inheritance` when such a login gains or loses a role by it, and `group member add` and `remove` for such a
+  login now end with exit 3 and `DigestRequired`, and send nothing, unless `--expect-digest` names the plan. At the
+  prompt you type the address of the target, or of the site for a group. A script that did this with `--yes` has to
+  pass the digest of the `--dry-run` plan.
+- **The same holds for a SharePoint group that such a login is in.** `access grant` and `access revoke` with
+  `--group`, and `access restore-inheritance` when a SharePoint group gains or loses a role by it, now read the
+  members of that group for the plan, with one more request for each group. If "Everyone" or another of these logins
+  is a member, or if the members could not be read whole, the plan says so in `warnings` and `--yes` alone ends with
+  exit 3 and `DigestRequired`.
+- `access show` no longer makes one entry of a SharePoint group and a claim that have the same login name. They are
+  told apart by id and kind as well.
+- The digest of a plan now covers that it affects everyone, and for the `access` commands what was read about the
+  members of a group that gains or loses a role; they are read again before the request. A digest from an earlier
+  version for `admin site set`, `admin site delete`, `admin settings set`, `link revoke-listed`, the version
+  commands, `recycle-bin empty` or a claim's role no longer matches: take a new one with `--dry-run`.
+- `group member add` no longer says "nothing was sent: nothing was sent" when the search for people answers in an
+  unknown form.
+
+- `access mine`, `site get` and `doctor --site` say why `everyKnownPermission` is `false`: `permissions.missing` names
+  the permissions that `spo` knows and the mask lacks, and `permissions.unnamed` has the numbers of the kinds that the
+  mask holds and `spo` has no name for. An administrator of a site that does not allow custom scripts lacks exactly
+  `AddAndCustomizePages`; `access mine` prints that as a line "Not held". Nothing was wrong with the comparison.
+
+- "Everyone" is no longer called "everyone, guests included". Whether a guest counts is the tenant's setting
+  `ShowEveryoneClaim`, which `access show`, `access outside` and the plans that warn of such a login do not read: they
+  now say "everyone in the organisation; whether guests are included depends on a tenant setting that was not read
+  (ShowEveryoneClaim)". In `--json` the `type` of such a principal is `everyone`, the `audience` in `access outside` is
+  `everyone; guests if the tenant says so`, and both have an object `everyone` with `claim`, `guestsIncluded` (`null`
+  when not known), `setting`, `settingRead`, `settingValue` and `says`; it is `null` for anybody else. A script that
+  compared either text has to change. `spo admin settings get --all` shows the setting.
+- The older claims `c:0!.s|windows` ("All Users (windows)") and `c:0!.s|forms:membership` are known, and no longer
+  shown as a plain security group. `spo` says that such a claim "probably stands for everyone in the organisation (not
+  confirmed)". Their setting is `ShowAllUsersClaim`. `access outside` lists a role given to
+  them. When `link revoke` or `access revoke` says who keeps access, such a role makes it "not known".
+
+- An error in `--json` has the field `correlationId`: the id that Graph or SharePoint gave the answer which the error
+  is about. It is still in `message`. The field is absent when no id came, as `retryAfterSeconds` is absent without a
+  wait, and for an error that is not about an answer of theirs. A refusal of the older client protocol (HTTP 200 with
+  `ErrorInfo`), which had no id before, has the one from `TraceCorrelationId`, in the message as well.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

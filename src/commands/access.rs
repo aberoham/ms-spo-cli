@@ -14,7 +14,9 @@ use crate::capability::{scope_holds, Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
 use crate::error::{ErrorKind, Result, SpoError};
-use crate::model::access::{is_link, kind as principal_kind, Assignment, Report, Via, Way};
+use crate::model::access::{
+    is_link, kind as principal_kind, Assignment, ClaimSettings, EveryoneClaim, Report, Via, Way,
+};
 use crate::model::group::Member;
 use crate::model::list::List;
 use crate::model::permission::PermissionMask;
@@ -266,11 +268,16 @@ impl Ready {
 
 /// A mask for output, with the raw halves: which numbers SharePoint sends
 /// is one of the things the first live session records.
+/// `everyKnownPermission` alone would leave a `false` unexplained: `missing`
+/// has the permissions that `spo` knows and the mask lacks, and `unnamed` the
+/// numbers of those that it holds and `spo` has no name for.
 pub fn mask_json(mask: PermissionMask) -> Value {
     json!({
         "summary": mask.summary(),
         "names": mask.names(),
         "everyKnownPermission": mask.holds_every_known_permission(),
+        "missing": mask.missing(),
+        "unnamed": mask.unnamed(),
         "high": mask.high().to_string(),
         "low": mask.low().to_string(),
     })
@@ -616,6 +623,9 @@ async fn show(
             format!("{hidden} entries, not shown"),
         ));
     }
+    about.extend(everyone_lines(
+        report.reachers.iter().map(|reacher| &reacher.who),
+    ));
     let count = report.reachers.len();
     let results = json!({
         "site": web.address(hosts),
@@ -647,6 +657,31 @@ async fn show(
             rows,
         },
     )
+}
+
+/// A line above a table for each claim in it that stands for everybody,
+/// with what is known of guests. No command reads the setting of the tenant
+/// that decides it, so each says that it was not read.
+pub fn everyone_lines<'a>(
+    members: impl Iterator<Item = &'a Member>,
+) -> Vec<(&'static str, String)> {
+    let mut claims: Vec<EveryoneClaim> = Vec::new();
+    for claim in members.filter_map(EveryoneClaim::of_member) {
+        if claim.setting().is_some() && !claims.contains(&claim) {
+            claims.push(claim);
+        }
+    }
+    claims
+        .into_iter()
+        .map(|claim| {
+            let label = match claim {
+                EveryoneClaim::Everyone | EveryoneClaim::ExceptExternal => "Everyone",
+                EveryoneClaim::AllUsersWindows => "All users (windows)",
+                EveryoneClaim::AllUsersForms => "All users (forms)",
+            };
+            (label, claim.describe(&ClaimSettings::NOT_READ))
+        })
+        .collect()
 }
 
 async fn mine(
@@ -698,15 +733,28 @@ async fn mine(
         "siteAdmin": site_admin,
         "permissions": mask_json(mask),
     });
-    let fields = vec![
+    let mut fields = vec![
         ("Site", web.address(hosts)),
         ("Target", format!("{} ({kind})", place.path)),
         ("You are", login.unwrap_or_else(|| "unknown".to_owned())),
         ("Site admin", yes_no(site_admin)),
         ("You can", mask.summary().to_owned()),
         ("Permissions", mask.names().join(", ")),
-        ("Mask", format!("High {}, Low {}", mask.high(), mask.low())),
     ];
+    // Somebody with nearly everything is told what is missing; for a reader
+    // the list would be most of the names.
+    let missing = mask.missing();
+    if mask.lacks_only_custom_pages() {
+        fields.push((
+            "Not held",
+            "AddAndCustomizePages. Everything else that spo knows is held. A site that does not \
+             allow custom scripts takes this one from everybody"
+                .to_owned(),
+        ));
+    } else if !missing.is_empty() && missing.len() <= 5 {
+        fields.push(("Not held", missing.join(", ")));
+    }
+    fields.push(("Mask", format!("High {}, Low {}", mask.high(), mask.low())));
     deliver(
         env,
         options,

@@ -4394,6 +4394,7 @@
   "stdout": {
    "error": {
     "code": "invalidRequest",
+    "correlationId": "00000000-0000-4000-8000-00000000002d",
     "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002d; date: Wed, 30 Dec 2026 00:53:07 GMT)",
     "status": 400
    }
@@ -4826,6 +4827,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000002e",
     "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the site or the organisation does not allow this, such as sharing with anyone or with people outside; the account has no permission on this site or file; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: notAllowed; the server said: The operation failed because sharing has been disabled on this site.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Wed, 30 Dec 2026 00:53:07 GMT)",
     "status": 403
    }
@@ -6562,6 +6564,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
+    "correlationId": "00000000-0000-4000-8000-00000000003c",
     "message": "nothing was sent. The item has no link with that id, or hides it: graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Permission was not found.; correlation id: 00000000-0000-4000-8000-00000000003c; date: Wed, 30 Dec 2026 00:53:08 GMT)",
     "status": 404
    }
@@ -7887,6 +7890,7 @@
     "principals": [
      {
       "email": "alex.wilber@contoso.example",
+      "everyone": null,
       "id": 6,
       "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
       "roles": [
@@ -7913,6 +7917,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 72,
       "loginName": "SharingLinks.00000000-0000-4000-8000-00000000001a.OrganizationEdit.00000000-0000-4000-8000-00000000001e",
       "roles": [
@@ -7932,6 +7937,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 74,
       "loginName": "SharingLinks.00000000-0000-4000-8000-00000000001a.Flexible.00000000-0000-4000-8000-00000000002b",
       "roles": [
@@ -7951,6 +7957,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 10,
       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
       "roles": [
@@ -7970,6 +7977,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 15,
       "loginName": "i:0#.f|membership|sam.green@contoso.example",
       "roles": [

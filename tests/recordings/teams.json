@@ -603,6 +603,9 @@
      "everyKnownPermission": false,
      "high": "2147483647",
      "low": "4294705151",
+     "missing": [
+      "AddAndCustomizePages"
+     ],
      "names": [
       "ViewListItems",
       "AddListItems",
@@ -639,7 +642,37 @@
       "EditMyUserInfo",
       "EnumeratePermissions"
      ],
-     "summary": "manage permissions and the site"
+     "summary": "manage permissions and the site",
+     "unnamed": [
+      11,
+      15,
+      16,
+      33,
+      34,
+      35,
+      36,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ]
     },
     "personal": null,
     "readOnly": false,

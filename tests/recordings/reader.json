@@ -828,6 +828,38 @@
       "everyKnownPermission": false,
       "high": "560",
       "low": "134287360",
+      "missing": [
+       "ViewListItems",
+       "AddListItems",
+       "EditListItems",
+       "DeleteListItems",
+       "ApproveItems",
+       "OpenItems",
+       "ViewVersions",
+       "DeleteVersions",
+       "CancelCheckout",
+       "ManagePersonalViews",
+       "ManageLists",
+       "AnonymousSearchAccessList",
+       "ViewPages",
+       "AddAndCustomizePages",
+       "ApplyThemeAndBorder",
+       "ApplyStyleSheets",
+       "ViewUsageData",
+       "CreateSSCSite",
+       "ManageSubwebs",
+       "CreateGroups",
+       "ManagePermissions",
+       "BrowseDirectories",
+       "AddDelPrivateWebParts",
+       "UpdatePersonalWebParts",
+       "ManageWeb",
+       "AnonymousSearchAccessWebLists",
+       "ManageAlerts",
+       "CreateAlerts",
+       "EditMyUserInfo",
+       "EnumeratePermissions"
+      ],
       "names": [
        "ViewFormPages",
        "Open",
@@ -835,7 +867,10 @@
        "UseClientIntegration",
        "UseRemoteAPIs"
       ],
-      "summary": "limited"
+      "summary": "limited",
+      "unnamed": [
+       42
+      ]
      },
      "readOnly": false,
      "sensitivityLabel": null,
@@ -14096,6 +14131,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
+    "correlationId": "00000000-0000-4000-8000-00000000004e",
     "message": "graph.microsoft.com answered HTTP 403: access denied for kim.akers@contoso.example. Likely causes: the account does not have the role SharePoint Administrator; the account does not have full control of this site; Conditional Access refuses this device or location (code: accessDenied; the server said: Access denied; correlation id: 00000000-0000-4000-8000-00000000004e; date: Tue, 29 Dec 2026 23:07:14 GMT)",
     "status": 403
    }
@@ -14400,6 +14436,38 @@
      "everyKnownPermission": false,
      "high": "560",
      "low": "134287360",
+     "missing": [
+      "ViewListItems",
+      "AddListItems",
+      "EditListItems",
+      "DeleteListItems",
+      "ApproveItems",
+      "OpenItems",
+      "ViewVersions",
+      "DeleteVersions",
+      "CancelCheckout",
+      "ManagePersonalViews",
+      "ManageLists",
+      "AnonymousSearchAccessList",
+      "ViewPages",
+      "AddAndCustomizePages",
+      "ApplyThemeAndBorder",
+      "ApplyStyleSheets",
+      "ViewUsageData",
+      "CreateSSCSite",
+      "ManageSubwebs",
+      "CreateGroups",
+      "ManagePermissions",
+      "BrowseDirectories",
+      "AddDelPrivateWebParts",
+      "UpdatePersonalWebParts",
+      "ManageWeb",
+      "AnonymousSearchAccessWebLists",
+      "ManageAlerts",
+      "CreateAlerts",
+      "EditMyUserInfo",
+      "EnumeratePermissions"
+     ],
      "names": [
       "ViewFormPages",
       "Open",
@@ -14407,7 +14475,10 @@
       "UseClientIntegration",
       "UseRemoteAPIs"
      ],
-     "summary": "limited"
+     "summary": "limited",
+     "unnamed": [
+      42
+     ]
     },
     "site": "https://contoso.sharepoint.com/sites/spo-live",
     "siteAdmin": false,

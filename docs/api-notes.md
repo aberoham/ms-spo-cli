@@ -122,7 +122,11 @@ to leave out the metadata it otherwise adds to every object (Docs).
   ends the list for `spo`. If the field is missing, a page fails, or a page comes a second time, the command exits 4.
 - CSOM writes a GUID as `/Guid(…)/` and a time as `/Date(…)/` with milliseconds since 1970. When a site was deleted comes as
   `/Date(2026,11,29,7,29,55,927)/`: a time without a zone, its month counted from 0. `/Date(1,0,1,0,0,0,0)/` stands for
-  none (Observed). It is a refusal with HTTP 200 when `ErrorInfo` of the first element is not `null` (Observed).
+  none (Observed). It is a refusal with HTTP 200 when `ErrorInfo` of the first element is not `null` (Observed). Such an
+  `ErrorInfo` has `TraceCorrelationId`, the id of the request (Observed, in `tests/recordings/person.json`; Docs: MS-CSOM). `spo` shows
+  it as the correlation id when no header names one. Whether the header `SPRequestGuid` comes with such a refusal is not known:
+  the recordings keep neither that header nor Graph's `request-id` (`tests/live/addon.py`), so a recorded error has
+  `correlationId` only where the body names the id.
 - With `IncludePersonalSite` 1 the answer has OneDrive sites too. One page of it held fewer of the ordinary sites (Observed, in
   one tenant, over REST). `--with-onedrive` still asks for both lists, unless `--template` names ordinary sites, and joins them
   by the id or the address of the site. If the longer one lacks an ordinary site, the command says so and exits 4. A site
@@ -412,9 +416,46 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
   and `spo` asks for none (Observed: none came). That each sends everything, or a link to the rest, is an Assumption.
   So what is read from them has `complete: null` and a note, and exit code 0. `/sitegroups`, `/lists` and the recycle
   bin were seen to come at once and stay `complete: true`.
-- Since March 2018, guests count as "everyone" only if the tenant says so (Docs, support article 4089534).
-- `RoleTypeKind` 1 and 9 are Limited Access (Docs). `c:0(.s|true` is everyone, and a login with
-  `spo-grid-all-users` is everyone except guests (Community).
+- `RoleTypeKind` 1 and 9 are Limited Access (Docs).
+- **The claims that stand for everybody.** What each login is, and what is known of guests:
+
+  | Login name | SharePoint shows it as | Label |
+  |---|---|---|
+  | `c:0(.s\|true` | Everyone | Observed: the login with that title, among the users of a site. Docs: everybody who signs in, and guests only if the tenant's `ShowEveryoneClaim` is true |
+  | `c:0-.f\|rolemanager\|spo-grid-all-users/<tenant id>` | Everyone except external users | Observed: the login with that title. Docs: the organisation's own people and no guests. Assumption: the part after the slash is the tenant's id; `spo` does not compare it |
+  | `c:0!.s\|windows` | All Users (windows) | Community: the login, and that it is what Microsoft calls All Authenticated Users. Never seen by `spo`. Docs, for that group: guests only if `ShowAllUsersClaim` is true |
+  | `c:0!.s\|forms:membership`, also written `forms%3amembership` | All Users (membership) | Community: the login, and that it is Microsoft's All Forms Users. Never seen by `spo`. Docs, for that group: guests only if `ShowAllUsersClaim` is true |
+
+  - Since 23 March 2018 a guest is no longer given Everyone, All Authenticated Users or All Forms Users, unless the
+    tenant says so: `Set-SPOTenant -ShowEveryoneClaim $true` for the first, `-ShowAllUsersClaim $true` for the
+    other two (Docs: "Grant Everyone claim to external users in Microsoft 365", once support article 4089534).
+    The same two settings decide whether the people picker offers the claim (Docs: `Set-SPOTenant`). The
+    third, `ShowEveryoneExceptExternalUsersClaim`, only hides or shows that claim in the picker (Docs).
+  - `ShowEveryoneClaim`, `ShowAllUsersClaim` and `ShowEveryoneExceptExternalUsersClaim` are fields of
+    `_api/SPO.Tenant` on the `-admin` host, as flags (Observed: false, false and true on the test tenant, in
+    `tests/recordings/settings.json`). `admin settings get --all` prints them.
+  - Not observed: whether a guest is really shut out of a role of Everyone while `ShowEveryoneClaim` is false.
+    Microsoft's article says that the value can be unset, and that only support can tell what then holds
+    (Docs), so the flag as read may not be the last word. Assumption, in `ClaimSettings`: a flag that was read
+    decides it.
+  - Assumption: one of the organisation's own people holds the two older claims in SharePoint Online. `spo`
+    does not count them as a way in when it says who keeps access; it says "not known". Where it names such a
+    claim it says "probably stands for everyone in the organisation (not confirmed)".
+  - A SharePoint group (principal type 8) is never taken for one of these claims, whatever its title or login name:
+    whoever makes a group names it, and its login name is its title (Observed).
+  - A role given to or taken from one of the four, and one of them put into or taken out of a SharePoint group, is
+    a change that everybody can feel: `--yes` needs `--expect-digest`. So is a role given to or taken from a
+    SharePoint group that one of the four is a member of. `access grant`, `access revoke` and `access
+    restore-inheritance` read `…/sitegroups(<id>)/users` for each SharePoint group that gains or loses a role. A 403
+    there (see `OnlyAllowMembersViewMembership` above), a list that was cut, or a member without login name or kind
+    is "not known", and is approved like a claim (Derived from rule 8; that a claim can be a member of a SharePoint
+    group is Observed, in the answers of `access outside`). So is a member whose login name is only spaces, and an
+    id or login name that comes twice. The group of a sharing link is read too: that such groups are titled
+    `SharingLinks.…` is Observed, but a title is a person's to choose, so it exempts nothing. The read is repeated
+    just before the request.
+  - No `access` command reads these settings: an ordinary account cannot, and an administrator's sign-in would
+    send a request that the recordings do not hold. So the output says that the setting was not read, and
+    `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.
 - A link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`. The kinds seen are `AnonymousView`,
   `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`, which is for named people, or for those
   who have access already. Its members are those it was made for, a guest included (Observed). Assumption: also those who have used it.
@@ -673,7 +714,7 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q3 Is a token for `-admin` given silently? | The same sign-in: `Hosts admin` | Yes, with one device code sign-in |
 | Q4 Least permission for `-admin`? | Needs a second registration with less; leave it if there is none | Microsoft names `AllSites.FullControl` (Docs) |
 | Q5 Can a person agree to `Files.ReadWrite` alone? | Ask the administrator for the user consent setting | Its policy seems to allow it (Derived). In a new tenant, `microsoft-user-default-recommended` is the policy for what people agree to for themselves. It includes every delegated permission and then excludes some, among them `Files.Read.All`, `Files.ReadWrite.All`, `Sites.Read.All` and `Sites.ReadWrite.All` of Microsoft Graph. `Files.Read`, `Files.ReadWrite`, and SharePoint's `MyFiles.Read` and `MyFiles.Write` are not excluded (Observed, in the policy). Not seen: somebody without a role who agrees |
-| Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | `High` 2147483647 and `Low` 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks the bit 262144, `AddAndCustomizePages` |
+| Q6 Masks of full control? | `spo access mine <a site you own> --json`: `high`, `low` | `High` 2147483647 and `Low` 4294705151 for the administrator of a OneDrive, in a browser, and on a site of the test tenant for a person and for an app (Observed, `tests/recordings/reading.json` and `app.json`). `Low` lacks the bit 262144, `AddAndCustomizePages`: no fault of the comparison, the mask really lacks it, and `access mine` names it in `missing`. Docs: a site that does not allow custom scripts takes that permission from everybody. Derived: that is why, since `DenyAddAndCustomizePages` was 2 on those sites (Observed). On a folder and on a row of the same site the app got `Low` 4294967295 (Observed, `access.json`, `row_access.json`). Both masks hold 28 kinds that have no name in the clients' source (11, 15, 16, 33 to 36, 42 to 62), and the masks of lesser roles held 16, 42 and 49 (Observed): `spo` lists them as `unnamed` and does not know what they allow |
 | Q11 Which hosts serve downloads? | `spo file download … --json`: is `servedFrom` the tenant host, `-my`, or another? | The tenant host, for files on it, and `-my` for a file on a OneDrive (Observed) |
 | Q12 Does an unmanaged device block downloads? | Only if the computer is unmanaged | In part. A site was set to limited access (`ConditionalAccessPolicy` 1), then to no access (2), for two minutes each, in a tenant without a Conditional Access policy. A person's sign-in still opened the site, listed its files and lists, and downloaded a file (Observed). Microsoft says that the setting can take up to 24 hours (Docs), so this proves little. Not seen: the same after a day, and with a policy in Entra that enforces it |
 | Q13 Does `/shares` work read-only? | `spo file get <address> --verbose`: one request, or several? | Yes for a file and for a library, with `Files.Read.All` and `Sites.Read.All`. The address of a site gets 400 |

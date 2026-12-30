@@ -22,6 +22,27 @@ use it, `admin settings set` changes the settings of the tenant, `admin version-
 - **What everybody can feel needs more.** For `admin site set`, `admin site delete` and `admin settings set` you type
   the address of the site, or the names of the settings. `--yes` works there only together with `--expect-digest`, so a
   script has to name the plan that somebody has read.
+- **So does a login that stands for everybody.** `access grant` and `access revoke` for "Everyone", "Everyone except
+  external users" or one of the older claims for all users, `access restore-inheritance` when such a login gains or
+  loses a role by it, and `group member add` and `remove` for such a login: you type the address of the target, or of
+  the site for a group, and `--yes` alone is refused with `DigestRequired` and sends nothing. A SharePoint group that
+  somebody called "Everyone" is a group like any other.
+- **And a SharePoint group that such a login is in.** When a SharePoint group gains or loses a role by `access grant`,
+  `access revoke` or `access restore-inheritance`, the plan reads who is in it (`…/sitegroups(<id>)/users`, one more
+  request for each such group). If one of these logins is a member, the change is treated as if the login had been
+  named. If the members could not be read, were cut short, or one came without a login name or a kind, the plan says
+  that it is not known, and the stronger approval is asked all the same: what could not be read is not "nobody".
+  A group in a Microsoft 365 or security group is not looked into: those are not SharePoint groups. The group of a
+  sharing link is read like any other, because only its title tells it apart, and anybody can choose a title.
+  What was found in each group is part of what the digest covers, and the members are read again just before the
+  request: if "Everyone" has joined since the plan was made, or the members can no longer be read, nothing is sent.
+  The list of members comes without a total, like the permissions themselves; the digest covers whether it had one,
+  so an approval made from a list with a total does not hold for one without.
+  Members count as read only if each has an id and a login name and neither comes twice, as for `group member add`,
+  and here also only if each has a kind and no login name has spaces before or after it: a claim is known by its
+  kind and its login name as written. The groups are under the digest by their ids, whatever order they came in.
+- **The digest says which approval was asked.** A plan that affects everyone has another digest than the same
+  request without that, so a digest from a plan that `--yes` alone approves never passes for one that needs more.
 - **It makes the change once**, whatever the answer. It never repeats a change by itself. Only `recycle-bin empty` and `link
   revoke-listed` send more than one request for one plan, each about other entries or another link. They stop at the first
   that is not clearly accepted.
@@ -101,7 +122,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
 - `link revoke`, and `access revoke` for a person, say in the plan who still gets in without what goes: through a role of their own, a SharePoint group,
   another link, or as an administrator of the site. That is about the target itself, and only informs. "No other way in here that
   spo can see" is not a promise. SharePoint does not show who is in a security group or a Microsoft 365 group, and whether guests count as "everyone"
-  is up to the tenant (Docs), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
+  is up to the tenant (Docs: its setting `ShowEveryoneClaim`, which these commands do not read), so the plan then says "not known" and why. A SharePoint Administrator can always make themselves an
   administrator of the site. `link revoke-listed` counts on how many of its links each person is named, but not who keeps access.
 - `link revoke-listed` ends the links that a file names, such as the output of `access outside --json`. The plan names
   each one, and needs its digest, or a person who types `revoke` and their number. A link that is gone already is left out, and
@@ -156,7 +177,7 @@ of a guest that they "could not be resolved" (`invalidRequest`).
   (Observed, for a file and a folder).
 - After each of them, who has which role there must be exactly what the plan says, or `spo` exits 4. That is about roles
   given directly, without Limited Access. It is not a list of everybody who can reach the target.
-- The digest covers the permissions that the plan was made from, and for a grant what the role allows. `spo` reads them again just before the
+- The digest covers the permissions that the plan was made from, for a grant what the role allows, and for a SharePoint group that gains or loses a role which logins for everybody are in it. `spo` reads them again just before the
   request, and stops if they have changed. **A change in the moment after that is not noticed.**
 
 **Sites and the tenant.** These commands have worked on a live tenant, for an app that signs in with a certificate.

@@ -667,6 +667,7 @@
      "everyKnownPermission": true,
      "high": "2147483647",
      "low": "4294967295",
+     "missing": [],
      "names": [
       "ViewListItems",
       "AddListItems",
@@ -704,7 +705,37 @@
       "EditMyUserInfo",
       "EnumeratePermissions"
      ],
-     "summary": "manage permissions and the site"
+     "summary": "manage permissions and the site",
+     "unnamed": [
+      11,
+      15,
+      16,
+      33,
+      34,
+      35,
+      36,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ]
     },
     "site": "https://contoso.sharepoint.com/sites/spo-live",
     "siteAdmin": true,
@@ -1208,6 +1239,7 @@
     "principals": [
      {
       "email": "alex.wilber@contoso.example",
+      "everyone": null,
       "id": 6,
       "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
       "roles": [
@@ -6290,6 +6322,7 @@
     "principals": [
      {
       "email": "alex.wilber@contoso.example",
+      "everyone": null,
       "id": 6,
       "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
       "roles": [
@@ -6316,6 +6349,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 10,
       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
       "roles": [
@@ -6616,6 +6650,7 @@
     "principals": [
      {
       "email": "alex.wilber@contoso.example",
+      "everyone": null,
       "id": 6,
       "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
       "roles": [
@@ -6642,6 +6677,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 10,
       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
       "roles": [
@@ -8209,6 +8245,7 @@
     "principals": [
      {
       "email": "alex.wilber@contoso.example",
+      "everyone": null,
       "id": 6,
       "loginName": "i:0#.f|membership|alex.wilber@contoso.example",
       "roles": [
@@ -8235,6 +8272,7 @@
      },
      {
       "email": null,
+      "everyone": null,
       "id": 10,
       "loginName": "i:0#.f|membership|kim.akers@contoso.example",
       "roles": [

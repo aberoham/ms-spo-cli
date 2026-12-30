@@ -254,6 +254,7 @@ Show the signed-in account's effective permissions on a site, library, folder, f
 Show what of
 .Ar site
 is open to people outside the organisation: guests, links that open for anyone, and roles given to everyone.
+Whether guests count as everyone is a setting of the tenant, ShowEveryoneClaim, which this command does not read; it shows such a role and says so.
 .Fl Fl include\-organization
 also shows what is open to the whole organisation.
 Groups of the directory that have access are named, because a guest can be in one.
@@ -448,19 +449,27 @@ also needs
 .It Cm access grant Ar target Fl Fl person Ar person | Fl Fl group Ar group Fl Fl role Ar role
 Give a person or SharePoint group a role, through SharePoint REST.
 A target that follows the permissions of what holds it is refused; inheritance is never broken as a side effect.
+A role for a login that stands for everybody needs the digest of the plan, or the address of the target typed.
+So does a role for a SharePoint group that holds such a login, or whose members could not be read.
 .It Cm access revoke Ar target Fl Fl person Ar person | Fl Fl group Ar group Oo Fl Fl role Ar role Oc
 Take away a role that was given directly on the target, through SharePoint REST.
 For a person, the plan says whether they keep access in another way, as far as that can be seen.
+A role for a login that stands for everybody needs the digest of the plan, or the address of the target typed.
+So does a role for a SharePoint group that holds such a login, or whose members could not be read.
 .It Cm access break\-inheritance Ar target
 Give a library, list, folder or file permissions of its own, which start as a copy of those it follows.
 .It Cm access restore\-inheritance Ar target
 Make a library, list, folder or file follow the permissions of what holds it again; its own are lost, and the plan lists who loses and who gains access.
+If a login that stands for everybody gains or loses a role by it, approval needs the digest of the plan, or the address of the target typed.
+So it is when a SharePoint group does that holds such a login, or whose members could not be read.
 .It Cm group member add Ar site Ar group Ar person
 Add a person or group to a SharePoint group through SharePoint REST.
 The person is named by an address or by a login name.
 An address is looked up among the people of the site, by the name that they sign in with and then by their email, and then with SharePoint\(aqs search for people, so a guest can be named by their own address; several matches or none send nothing.
+A login that stands for everybody needs the digest of the plan, or the address of the site typed.
 .It Cm group member remove Ar site Ar group Ar person
 Remove a person or group from a SharePoint group through SharePoint REST; they keep the access that they have in any other way.
+A login that stands for everybody needs the digest of the plan, or the address of the site typed.
 .It Cm admin site admin add Ar site Ar person | Fl Fl me
 Make one person or group an administrator of a site; the others stay as they are.
 .Fl Fl me

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::outside::whole;
 use super::{cell, Session};
 use crate::env::Env;
-use crate::model::access::{audience, stands_for_a_link, Assignment, Audience};
+use crate::model::access::{audience, stands_for_a_link, Assignment, Audience, EveryoneClaim};
 use crate::model::group::Member;
 use crate::model::link::Person;
 use crate::path::Place;
@@ -136,8 +136,9 @@ pub async fn lines(
             .filter(|one| unseen(one))
             .map(|one| cell(&one.title)),
     );
-    // Whether guests count is a setting of the tenant (Docs), and a guest account
-    // can be that of a member of the organisation.
+    // Whether guests count is a setting of the tenant (Docs), which is not
+    // read here, and a guest account can be that of a member of the
+    // organisation.
     let everyone = given
         .iter()
         .map(|(member, _)| *member)
@@ -146,17 +147,37 @@ pub async fn lines(
         .any(|member| {
             matches!(
                 audience(member),
-                Some(Audience::Everyone | Audience::EveryoneExceptGuests)
+                Some(Audience::Everyone(EveryoneClaim::Everyone) | Audience::EveryoneExceptGuests)
+            )
+        });
+    // The older claims have a reason of their own, and only that one.
+    let older = given
+        .iter()
+        .map(|(member, _)| *member)
+        .chain(&admins)
+        .chain(groups.values().flatten())
+        .any(|member| {
+            matches!(
+                audience(member),
+                Some(Audience::Everyone(
+                    EveryoneClaim::AllUsersWindows | EveryoneClaim::AllUsersForms
+                ))
             )
         });
     losers
         .iter()
         .map(|loser| {
+            // The older claims for all users are not counted as a way in:
+            // that one of the organisation's people holds them here was never
+            // seen (Assumption). They leave it "not known" below.
             let includes = |member: &Member| {
                 loser.is(member)
                     || (matches!(
                         audience(member),
-                        Some(Audience::Everyone | Audience::EveryoneExceptGuests)
+                        Some(
+                            Audience::Everyone(EveryoneClaim::Everyone)
+                                | Audience::EveryoneExceptGuests
+                        )
                     ) && loser.login.is_some()
                         && !loser.is_guest()
                         && !loser.is_many)
@@ -185,7 +206,7 @@ pub async fn lines(
             }
             // SharePoint promises no order, and an approval is for these words.
             ways.sort_unstable();
-            verdict(loser, &ways, is_admin, &blind, open_links, everyone)
+            verdict(loser, &ways, is_admin, &blind, open_links, everyone, older)
         })
         .collect()
 }
@@ -197,6 +218,7 @@ fn verdict(
     blind: &Blind,
     open_links: bool,
     everyone: bool,
+    older: bool,
 ) -> String {
     let name = &loser.name;
     let mut why: Vec<String> = Vec::new();
@@ -217,6 +239,12 @@ fn verdict(
     let counted = loser.login.is_some() && !loser.is_guest() && !loser.is_many;
     if everyone && !counted {
         why.push("access was given to everyone, which may or may not count for them".into());
+    }
+    if older {
+        why.push(
+            "access was given to an older claim for all users, which may or may not count for them"
+                .into(),
+        );
     }
     if !ways.is_empty() {
         // What is not known can be a larger role, but not than that of an

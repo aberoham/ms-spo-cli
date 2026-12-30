@@ -974,6 +974,9 @@ mod access {
         states(&harness, &file(), (true, &mine), after, &seen).await;
         let above = (true, &holder[..]);
         states(&harness, &library(), above, above, &Log::default()).await;
+        // Who is in the group that gains a role: nobody who stands for everybody.
+        let users = format!("{API}/sitegroups(9)/users?$select={}", Member::SELECT);
+        harness.json(TENANT, &users, json!({"value": []})).await;
         let request = "/resetroleinheritance()";
         change(harness, "restore-inheritance", &[], request, answer, seen).await
     }

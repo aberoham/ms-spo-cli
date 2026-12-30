@@ -962,6 +962,7 @@
   "stdout": {
    "error": {
     "code": "PersonNotFound",
+    "correlationId": "00000000-0000-4000-8000-00000000000e",
     "message": "nothing was changed. They are an administrator of the site, but SharePoint does not find their account, so it was probably deleted or disabled. Run the command again with --gone: contoso-admin.sharepoint.com answered HTTP 200: nobody has that sign-in address or login name, or more than one has it. A guest is known by a login name with #ext# in it, not by their own address (code: -2130575276, Microsoft.SharePoint.SPException; the server said: The user does not exist or is not unique.; date: Tue, 29 Dec 2026 20:28:32 GMT)",
     "status": 200
    }

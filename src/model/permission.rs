@@ -93,8 +93,37 @@ impl PermissionMask {
     /// Whether every permission in `KINDS` is present. This is what the
     /// tool can say; the number that SharePoint sends for full control has
     /// been seen on one site only (`docs/SPEC.md` Q6), so no value is compared.
+    /// It is `false` for that number, and rightly: the mask lacks
+    /// `AddAndCustomizePages`, as `missing` says.
     pub fn holds_every_known_permission(self) -> bool {
-        self.names().len() == KINDS.len()
+        self.missing().is_empty()
+    }
+
+    /// The permissions in `KINDS` that the mask does not hold.
+    pub fn missing(self) -> Vec<&'static str> {
+        KINDS
+            .iter()
+            .filter(|(kind, _)| self.0 >> (kind - 1) & 1 == 0)
+            .map(|(_, name)| *name)
+            .collect()
+    }
+
+    /// The numbers of the kinds that the mask holds and `KINDS` has no name
+    /// for. The mask seen for full control holds 28 of them (Observed):
+    /// SharePoint sets bits that it has given no meaning.
+    pub fn unnamed(self) -> Vec<u32> {
+        (1..=64)
+            .filter(|kind| self.0 >> (kind - 1) & 1 == 1)
+            .filter(|kind| KINDS.iter().all(|(known, _)| known != kind))
+            .collect()
+    }
+
+    /// Whether the mask is that of full control but for the one permission
+    /// that a site takes from everybody when it does not allow custom
+    /// scripts (Docs; Derived for the mask that was seen, on a site whose
+    /// `DenyAddAndCustomizePages` was on).
+    pub fn lacks_only_custom_pages(self) -> bool {
+        self.missing() == ["AddAndCustomizePages"]
     }
 
     /// One word a person can use, from the permissions that separate the
@@ -141,6 +170,27 @@ mod tests {
         ] {
             assert_eq!(PermissionMask::from_value(&value), None, "{value}");
         }
+    }
+
+    /// The mask that SharePoint sent an administrator of a site (Observed,
+    /// Q6; `tests/recordings/reading.json` has it).
+    #[test]
+    fn the_mask_seen_for_full_control_lacks_one_permission_and_holds_unnamed_bits() {
+        let seen = PermissionMask::from_halves(2_147_483_647, 4_294_705_151);
+        assert!(!seen.holds_every_known_permission());
+        assert_eq!(seen.missing(), ["AddAndCustomizePages"]);
+        assert!(seen.lacks_only_custom_pages());
+        assert_eq!(seen.names().len(), KINDS.len() - 1);
+        let unnamed = [11, 15, 16, 33, 34, 35, 36];
+        assert_eq!(seen.unnamed()[..7], unnamed);
+        assert_eq!(seen.unnamed()[7..], (42..=62).collect::<Vec<u32>>());
+        // Every bit is a kind that is held, or one that is not.
+        let all = PermissionMask::from_halves(u32::MAX, u32::MAX);
+        assert!(all.missing().is_empty() && !all.lacks_only_custom_pages());
+        assert_eq!(all.unnamed().len() + all.names().len(), 64);
+        let none = PermissionMask::from_halves(0, 0);
+        assert_eq!(none.missing().len(), KINDS.len());
+        assert!(none.unnamed().is_empty());
     }
 
     #[test]

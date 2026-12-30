@@ -2333,6 +2333,106 @@ async fn the_links_of_an_office_file_in_a_library_are_whole() {
     assert_eq!(answer["results"][0]["scope"], "organization");
 }
 
+/// A SharePoint group that somebody called `c:0(.s|true`, and whose members
+/// are hidden, is listed as itself. The claim "Everyone" has the same login
+/// name and is another entry, whichever of the two SharePoint names first.
+#[tokio::test]
+async fn a_hidden_group_named_like_everyone_is_not_merged_with_the_claim() {
+    let file = format!("{SITE}/Docs/f.txt");
+    let at = "GetFileByServerRelativePath(decodedUrl='%2Fsites%2Ffinance%2FDocs%2Ff.txt')\
+              /ListItemAllFields";
+    let base = format!("{SITE}/_api/web");
+    let select = "$select=PrincipalId,Member%2FId,Member%2FTitle,Member%2FLoginName,\
+                  Member%2FPrincipalType,RoleDefinitionBindings%2FId,\
+                  RoleDefinitionBindings%2FName,RoleDefinitionBindings%2FRoleTypeKind\
+                  &$expand=Member,RoleDefinitionBindings";
+    let given = |id: u32, title: &str, kind: u32, role: &str, role_kind: u32| {
+        json!({"PrincipalId": id,
+               "Member": {"Id": id, "Title": title, "LoginName": "c:0(.s|true",
+                          "PrincipalType": kind},
+               "RoleDefinitionBindings": [{"Id": role_kind, "Name": role,
+                                           "RoleTypeKind": role_kind}]})
+    };
+    let group = given(7, "c:0(.s|true", 8, "Edit", 6);
+    let claim = given(12, "Everyone", 4, "Read", 2);
+    for order in [[&group, &claim], [&claim, &group]] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let mount = async |target: String, answer: Value| {
+            harness.json(TENANT, &target, answer).await;
+        };
+        mount(
+            format!(
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2F{TENANT}%2F\
+                 sites%2Ffinance%2FDocs%2Ff.txt%27"
+            ),
+            json!({"value": format!("https://{TENANT}{SITE}")}),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}/EffectiveBasePermissions"),
+            json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}/RoleAssignments?{select}"),
+            json!({ "value": order }),
+        )
+        .await;
+        mount(
+            format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
+            json!({"HasUniqueRoleAssignments": true}),
+        )
+        .await;
+        harness
+            .on(
+                TENANT,
+                &format!(
+                    "{base}/sitegroups(7)/users?$select=Id,Title,Email,LoginName,PrincipalType,\
+                     IsSiteAdmin"
+                ),
+                sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException"),
+            )
+            .await;
+        mount(
+            format!(
+                "{base}/siteusers?$select=Id,Title,Email,LoginName,PrincipalType,IsSiteAdmin\
+                 &$filter=IsSiteAdmin%20eq%20true"
+            ),
+            json!({"value": []}),
+        )
+        .await;
+        mount(
+            format!("{base}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"),
+            json!({"IsSiteAdmin": true}),
+        )
+        .await;
+        let run = harness.run(&["access", "show", &file, "--json"]).await;
+        let answer = run.expect(4).json();
+        let mut seen: Vec<(String, String, bool)> = answer["results"]["principals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| {
+                (
+                    one["type"].as_str().unwrap().to_owned(),
+                    one["roles"].to_string(),
+                    one["everyone"].is_object(),
+                )
+            })
+            .collect();
+        seen.sort();
+        let entry = |kind: &str, roles: &str, claim| (kind.to_owned(), roles.to_owned(), claim);
+        assert_eq!(
+            seen,
+            [
+                entry("SharePoint group", r#"["Edit"]"#, false),
+                entry("everyone", r#"["Read"]"#, true),
+            ],
+            "{answer:#}"
+        );
+    }
+}
+
 /// One person who has access three ways is one entry, a hidden group is a
 /// reason, and Limited Access is counted and not shown.
 #[tokio::test]
@@ -2380,6 +2480,9 @@ async fn who_can_reach_a_file_and_how() {
         given(8, "Everyone except external users", everyone, 4, "Read", 2),
         given(9, "Visitors", "Visitors", 8, "Limited Access", 1),
         {"PrincipalId": 10},
+        given(12, "Everyone", "c:0(.s|true", 4, "Read", 2),
+        given(13, "All Users (windows)", "c:0!.s|windows", 4, "Read", 2),
+        given(14, "All Users (membership)", "c:0!.s|forms:membership", 4, "Read", 2),
     ]});
     mount(format!("{base}/{at}/RoleAssignments?{select}"), assignments).await;
     mount(
@@ -2423,7 +2526,7 @@ async fn who_can_reach_a_file_and_how() {
     let run = harness.run(&["access", "show", &file, "--json"]).await;
     let answer = run.expect(4).json();
     let results = &answer["results"];
-    assert_eq!(answer["count"], 4);
+    assert_eq!(answer["count"], 7);
     let sam = &results["principals"][0];
     assert_eq!(sam["email"], "sam@contoso.example");
     assert_eq!(sam["roles"], json!(["Read", "Full Control", "Edit"]));
@@ -2447,8 +2550,45 @@ async fn who_can_reach_a_file_and_how() {
             "user",
             "link for the organization",
             "SharePoint group",
-            "everyone except guests"
+            "everyone except guests",
+            "everyone",
+            "all users (windows)",
+            "all users (forms)",
         ]
+    );
+    // Each claim says what is known of guests: for the organisation's own
+    // people that they are not among them, for the others that the setting
+    // of the tenant was not read. Somebody else has no such part.
+    let said: Vec<Value> = results["principals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            let claim = &one["everyone"];
+            json!([
+                claim["guestsIncluded"],
+                claim["setting"],
+                claim["settingRead"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            json!([null, null, null]),
+            json!([null, null, null]),
+            json!([null, null, null]),
+            json!([false, null, null]),
+            json!([null, "ShowEveryoneClaim", false]),
+            json!([null, "ShowAllUsersClaim", false]),
+            json!([null, "ShowAllUsersClaim", false]),
+        ]
+    );
+    assert_eq!(results["principals"][0]["everyone"], Value::Null);
+    assert_eq!(
+        results["principals"][4]["everyone"]["says"],
+        "everyone in the organisation; whether guests are included depends on a tenant setting \
+         that was not read (ShowEveryoneClaim)"
     );
     let args = ["access", "show", &file, "--json", "--wrap-untrusted"];
     let wrapped = harness.run(&args).await.expect(4).json()["results"]["principals"][0].clone();
@@ -2470,6 +2610,17 @@ async fn who_can_reach_a_file_and_how() {
         text.contains("direct; group Finance Owners; link; site admin"),
         "{text}"
     );
+    for line in [
+        "whether guests are included depends on a tenant setting that was not read \
+         (ShowEveryoneClaim)",
+        "the older claim \"All Users (windows)\", which probably stands for everyone in the \
+         organisation (not confirmed); whether guests are included depends on a tenant setting \
+         that was not read (ShowAllUsersClaim)",
+        "the older claim \"All Users (membership)\", which probably stands for",
+    ] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+    assert!(!text.contains("guests included"), "{text}");
 }
 
 /// Who was given what, who is in a group and who administers the site are

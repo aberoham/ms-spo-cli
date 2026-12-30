@@ -5294,6 +5294,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 128,
       "linkId": "00000000-0000-4000-8000-00000000007e",
@@ -5310,6 +5311,7 @@
      {
       "audience": "guest",
       "email": "pat.guest@contoso.example",
+      "everyone": null,
       "group": null,
       "id": 129,
       "linkId": "00000000-0000-4000-8000-00000000007f",
@@ -6442,6 +6444,14 @@
      {
       "audience": "everyone except guests",
       "email": null,
+      "everyone": {
+       "claim": "everyone except guests",
+       "guestsIncluded": false,
+       "says": "everyone in the organisation except guests",
+       "setting": null,
+       "settingRead": null,
+       "settingValue": null
+      },
       "group": "Communication site Members",
       "id": null,
       "linkId": null,
@@ -6458,6 +6468,14 @@
      {
       "audience": "everyone except guests",
       "email": null,
+      "everyone": {
+       "claim": "everyone except guests",
+       "guestsIncluded": false,
+       "says": "everyone in the organisation except guests",
+       "setting": null,
+       "settingRead": null,
+       "settingValue": null
+      },
       "group": "Communication site Members",
       "id": null,
       "linkId": null,
@@ -6474,6 +6492,14 @@
      {
       "audience": "everyone except guests",
       "email": null,
+      "everyone": {
+       "claim": "everyone except guests",
+       "guestsIncluded": false,
+       "says": "everyone in the organisation except guests",
+       "setting": null,
+       "settingRead": null,
+       "settingValue": null
+      },
       "group": "Communication site Members",
       "id": 128,
       "linkId": null,
@@ -6490,6 +6516,7 @@
      {
       "audience": "anyone with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 128,
       "linkId": "00000000-0000-4000-8000-00000000007e",
@@ -6506,6 +6533,14 @@
      {
       "audience": "everyone except guests",
       "email": null,
+      "everyone": {
+       "claim": "everyone except guests",
+       "guestsIncluded": false,
+       "says": "everyone in the organisation except guests",
+       "setting": null,
+       "settingRead": null,
+       "settingValue": null
+      },
       "group": "Communication site Members",
       "id": 129,
       "linkId": null,
@@ -6522,6 +6557,7 @@
      {
       "audience": "guest",
       "email": "pat.guest@contoso.example",
+      "everyone": null,
       "group": null,
       "id": 129,
       "linkId": "00000000-0000-4000-8000-00000000007f",
@@ -6538,6 +6574,14 @@
      {
       "audience": "everyone except guests",
       "email": null,
+      "everyone": {
+       "claim": "everyone except guests",
+       "guestsIncluded": false,
+       "says": "everyone in the organisation except guests",
+       "setting": null,
+       "settingRead": null,
+       "settingValue": null
+      },
       "group": "Communication site Members",
       "id": 130,
       "linkId": null,
@@ -6554,6 +6598,7 @@
      {
       "audience": "the organization, with the link",
       "email": null,
+      "everyone": null,
       "group": null,
       "id": 130,
       "linkId": "00000000-0000-4000-8000-00000000008b",

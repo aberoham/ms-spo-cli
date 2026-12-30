@@ -11,7 +11,7 @@ use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
 use crate::cli::Outcome;
 use crate::env::Env;
-use crate::error::{Result, SpoError};
+use crate::error::{CorrelationId, Result, SpoError};
 use crate::hosts::Resource;
 use crate::http::WriteAnswer;
 use crate::model::access::{self, Assignment};
@@ -56,7 +56,12 @@ shows the login name that was found and whose it is. If several people fit, \
 or nobody, or what was found does not agree, nothing is sent. If the search \
 cannot be asked, the address is taken as the name that somebody signs in \
 with, as before, and the plan says so. A login name, as 'spo group members' \
-shows it, is sent as typed; a security group needs one.",
+shows it, is sent as typed; a security group needs one.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the site \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.",
         after_help = "\
 Examples:
   spo group member add /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -72,7 +77,12 @@ for one place at a time.
 
 PERSON is the address that somebody signs in with, or the login name that \
 'spo group members' shows. An email address that is not also the sign-in \
-address is not enough.",
+address is not enough.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the site \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.",
         after_help = "\
 Examples:
   spo group member remove /sites/finance \"Finance Visitors\" sam@contoso.example --dry-run
@@ -519,17 +529,20 @@ fn same(one: &str, other: &str) -> bool {
 
 /// Not "nobody", and no reason to go on without it: somebody may be named in
 /// there.
-fn unknown_form<T>(correlation: &str) -> Result<T> {
-    refuse(&format!(
-        "SharePoint's search for people answered in a form that this tool does not know, so it \
-         is not known whom the address stands for{}; run the command again with --trace to \
-         record it. If you know their login name, give that",
-        if correlation.is_empty() {
-            String::new()
-        } else {
-            format!(" (correlation id: {})", sanitize(correlation))
-        }
-    ))
+fn unknown_form<T>(correlation: &CorrelationId) -> Result<T> {
+    Err(SpoError::UnknownAnswer {
+        message: format!(
+            "nothing was sent, because SharePoint's search for people answered in a form that \
+             this tool does not know, so it is not known whom the address stands for{}; run the \
+             command again with --trace to record it. If you know their login name, give that",
+            if correlation.is_empty() {
+                String::new()
+            } else {
+                format!(" (correlation id: {})", sanitize(correlation.shown()))
+            }
+        ),
+        correlation_id: correlation.clone(),
+    })
 }
 
 /// What the search names without settling on one, for an error.
@@ -970,10 +983,49 @@ async fn everybody(
     group: u32,
 ) -> Result<Vec<Member>> {
     let listing = rest::members(&session.transport, place, group, &mut env.stderr).await?;
-    if let Some(reason) = listing.stopped {
-        return Err(SpoError::message(format!(
-            "the members of the group could not all be read: {reason}"
-        )));
+    whole(&listing).map_err(|why| SpoError::message(why.text()))
+}
+
+/// Why the members that were read do not say who is in a group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unclear {
+    /// The list stopped before its end.
+    Cut(String),
+    /// A member came without an id, or without a login name.
+    Unnamed,
+    /// Two members have the same id, or the same login name.
+    Twice,
+}
+
+impl Unclear {
+    /// A word for it that does not change with the tenant's language.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Cut(_) => "cut",
+            Self::Unnamed => "unnamed",
+            Self::Twice => "twice",
+        }
+    }
+
+    pub fn text(&self) -> String {
+        match self {
+            Self::Cut(reason) => {
+                format!("the members of the group could not all be read: {reason}")
+            }
+            Self::Unnamed => "SharePoint did not say who one of the members is".to_owned(),
+            Self::Twice => "SharePoint gave the same member twice, so who is in the group is not \
+                            clear"
+                .to_owned(),
+        }
+    }
+}
+
+/// The members of a group as they were listed, if the list is whole and each
+/// one is plain: an id and a login name that is more than spaces, and neither
+/// of them twice.
+pub fn whole(listing: &crate::http::Listing) -> std::result::Result<Vec<Member>, Unclear> {
+    if let Some(reason) = &listing.stopped {
+        return Err(Unclear::Cut(reason.to_string()));
     }
     let members: Vec<Member> = listing.items.iter().map(Member::read).collect();
     let mut ids = HashSet::new();
@@ -981,15 +1033,11 @@ async fn everybody(
     for member in &members {
         let login = member.login.as_deref().unwrap_or_default().trim();
         let (Some(id), false) = (member.id, login.is_empty()) else {
-            return Err(SpoError::message(
-                "SharePoint did not say who one of the members is",
-            ));
+            return Err(Unclear::Unnamed);
         };
         // Otherwise an id could name somebody else than its login does.
         if !ids.insert(id) || !logins.insert(login.to_lowercase()) {
-            return Err(SpoError::message(
-                "SharePoint gave the same member twice, so who is in the group is not clear",
-            ));
+            return Err(Unclear::Twice);
         }
     }
     Ok(members)
@@ -1134,6 +1182,13 @@ impl Ready {
                     SpoError::Message(text) if text.starts_with("nothing was sent") => {
                         SpoError::Message(text)
                     }
+                    SpoError::UnknownAnswer {
+                        message,
+                        correlation_id,
+                    } if message.starts_with("nothing was sent") => SpoError::UnknownAnswer {
+                        message,
+                        correlation_id,
+                    },
                     other => other.context("nothing was sent"),
                 })?;
             if let Some(why) = says_otherwise(&person.member, &before, "in the group") {
@@ -1193,9 +1248,13 @@ impl Ready {
             .to_owned(),
         );
         let mut warnings = Vec::new();
-        let kind = access::kind(&wanted);
-        if kind.starts_with("everyone") {
-            warnings.push(format!("this login stands for {kind}"));
+        // Everybody gains or loses what the group has: a person types the
+        // address of the site, and --yes needs the digest.
+        let everyone = access::EveryoneClaim::of_member(&wanted);
+        if let Some(claim) = everyone {
+            let whom = claim.describe(&access::ClaimSettings::NOT_READ);
+            warnings.push(format!("this login stands for {whom}"));
+            warnings.push(super::access_write::FOR_EVERYBODY.to_owned());
         }
         if !self.add && login.to_lowercase().ends_with(&own_ending(session)) {
             warnings.push("this is the account that you are signed in with".to_owned());
@@ -1257,6 +1316,10 @@ impl Ready {
                 .collect(),
             },
         )?;
+        let plan = match everyone {
+            Some(_) => plan.affects_everyone(&place.address(session.hosts()?)),
+            None => plan,
+        };
         let look = async |env: &mut Env| {
             let now = async {
                 let group = rest::group(

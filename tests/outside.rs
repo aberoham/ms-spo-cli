@@ -181,6 +181,15 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     let on_the_site = [
         given(5, "Finance Visitors", "Finance Visitors", 8, READ),
         given(8, "Finance team", team, 4, READ),
+        // The older claim for all users, and the organisation's own people.
+        given(9, "All Users (windows)", "c:0!.s|windows", 4, READ),
+        given(
+            10,
+            "Everyone except external users",
+            "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002",
+            4,
+            READ,
+        ),
     ];
     site(&harness, &on_the_site, true).await;
     let alex = format!("i:0#.f|membership|{ALEX}");
@@ -195,17 +204,30 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     let docs = "/sites/finance/Docs";
     let outside = [
         "guest | group | /sites/finance".to_owned(),
-        format!("everyone, guests included | direct | {docs}"),
+        "all users (windows); guests if the tenant says so | direct | /sites/finance".to_owned(),
+        format!("everyone; guests if the tenant says so | direct | {docs}"),
         format!("anyone with the link | link | {docs}/2.txt"),
         format!("guest | link | {docs}/3.txt"),
         format!("guest | direct | {docs}/4.txt"),
     ];
     assert_eq!(found(&answer), outside);
     let access = &answer["results"]["access"];
+    // Whether guests count as everyone was not read, and is not guessed.
+    assert_eq!(
+        access[2]["everyone"],
+        json!({"claim": "everyone", "guestsIncluded": null, "setting": "ShowEveryoneClaim",
+               "settingRead": false, "settingValue": null,
+               "says": "everyone in the organisation; whether guests are included depends on a \
+                        tenant setting that was not read (ShowEveryoneClaim)"})
+    );
+    assert_eq!(access[1]["everyone"]["claim"], "all users (windows)");
+    assert_eq!(access[1]["everyone"]["setting"], "ShowAllUsersClaim");
+    assert_eq!(access[1]["everyone"]["guestsIncluded"], Value::Null);
+    assert_eq!(access[0]["everyone"], Value::Null);
     // A role comes without the address, and the users of the site have it.
-    assert_eq!(access[4]["email"], "pat@fabrikam.example");
+    assert_eq!(access[5]["email"], "pat@fabrikam.example");
     assert_eq!(access[0]["group"], "Finance Visitors");
-    assert_eq!(access[2]["linkId"], LINK);
+    assert_eq!(access[3]["linkId"], LINK);
     // One link is on nothing that was met.
     let lost = &answer["results"]["linksNotSeenInUse"];
     assert_eq!(lost.as_array().unwrap().len(), 1, "{lost}");
@@ -228,8 +250,17 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
     let args = [&args[..], &["--include-organization"]].concat();
     let answer = harness.run(&args).await.expect(0).json();
     let with_link = format!("the organization, with the link | link | {docs}/4.txt");
-    assert_eq!(found(&answer).len(), 6);
+    assert_eq!(found(&answer).len(), 8);
     assert!(found(&answer).contains(&with_link), "{answer:#}");
+    // The organisation's own people: no guests, and no setting to read.
+    let staff = answer["results"]["access"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["audience"] == "everyone except guests")
+        .unwrap();
+    assert_eq!(staff["everyone"]["guestsIncluded"], false);
+    assert_eq!(staff["everyone"]["setting"], Value::Null);
 
     let run = harness
         .run(&["access", "outside", "/sites/finance"])
@@ -237,6 +268,16 @@ async fn whoever_is_outside_is_found_whichever_way_they_come_in() {
         .expect(0);
     let shown = run.stdout();
     assert!(shown.contains("Finance team"), "{shown}");
+    for line in [
+        "everyone in the organisation; whether guests are included depends on a tenant setting \
+         that was not read (ShowEveryoneClaim)",
+        "the older claim \"All Users (windows)\", which probably stands for everyone in the \
+         organisation (not confirmed); whether guests are included depends on a tenant setting \
+         that was not read (ShowAllUsersClaim)",
+    ] {
+        assert!(shown.contains(line), "{line}\n{shown}");
+    }
+    assert!(!shown.contains("guests included"), "{shown}");
     assert!(shown.contains("pat@fabrikam.example, 3 places"), "{shown}");
     assert!(
         shown.contains("1, expired, to something deleted"),

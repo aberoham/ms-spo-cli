@@ -66,7 +66,17 @@ email address, and then with SharePoint's own search for people. So a guest \
 can be named by their own address. The person must be known to the site \
 already, because this command adds nobody to a site. If they are not, nothing \
 is sent, and the error gives their login name: add them to a SharePoint group \
-with 'spo group member add'.";
+with 'spo group member add'.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the target \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.
+
+A SharePoint group that such a login is in counts the same. The members of a \
+group that gains or loses a role are read for the plan. If they cannot be read, \
+it is not known whether such a login is among them, and the stronger approval \
+is asked all the same.";
 
 pub const REVOKE_ABOUT: &str = "\
 Take one role on a site, library, folder, file or list away from one person or \
@@ -79,7 +89,17 @@ The target must have permissions of its own. Use 'spo link revoke' for a \
 sharing link.
 
 An address after --person has to be the one that they sign in with. For a \
-guest, give the login name that 'spo access show' shows.";
+guest, give the login name that 'spo access show' shows.
+
+A login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", is felt by everybody. Then you type the address of the target \
+to approve it, and --yes works only together with --expect-digest and the \
+digest of the plan.
+
+A SharePoint group that such a login is in counts the same. The members of a \
+group that gains or loses a role are read for the plan. If they cannot be read, \
+it is not known whether such a login is among them, and the stronger approval \
+is asked all the same.";
 
 pub const BREAK_ABOUT: &str = "\
 Give a library, list, folder or file permissions of its own. They start as a \
@@ -94,7 +114,17 @@ again. The permissions of its own are lost, and sharing links that depend on \
 them can stop working. The plan lists who gains and who loses access. No \
 command puts the old permissions back, so keep the plan.
 
-What is inside it and has permissions of its own keeps them.";
+What is inside it and has permissions of its own keeps them.
+
+If a login that stands for everybody, such as \"Everyone\" or \"Everyone except \
+external users\", gains or loses a role by it, you type the address of the \
+target to approve it, and --yes works only together with --expect-digest and \
+the digest of the plan.
+
+A SharePoint group that such a login is in counts the same. The members of a \
+group that gains or loses a role are read for the plan. If they cannot be read, \
+it is not known whether such a login is among them, and the stronger approval \
+is asked all the same.";
 
 #[derive(Debug, Clone, Args)]
 #[group(id = "who", required = true, multiple = false)]
@@ -574,12 +604,29 @@ struct Draft {
     way: Option<String>,
     effects: Vec<String>,
     warnings: Vec<String>,
+    /// Whether a role is given to, or taken from, a login that stands for
+    /// everybody. Then everybody can feel the change, and `--yes` alone does
+    /// not approve it.
+    everyone: bool,
+    /// The SharePoint groups that gain or lose a role, and what was read
+    /// about who is in each. An approval covers it, and it is read again
+    /// before the request.
+    groups: Vec<(Member, Inside)>,
 }
 
-fn warn_of(warnings: &mut Vec<String>, member: &Member) {
-    let kind = access::kind(member);
-    if kind.starts_with("everyone") {
-        warnings.push(format!("this login stands for {kind}"));
+/// What `--yes` alone does not approve, as the plan says it.
+pub const FOR_EVERYBODY: &str = "this changes what everybody whom that login stands for can open, \
+so --yes needs --expect-digest with the digest of this plan";
+
+/// Warns of a login that stands for everybody, and says whether it is one.
+fn warn_of(warnings: &mut Vec<String>, member: &Member) -> bool {
+    let claim = access::EveryoneClaim::of_member(member);
+    if let Some(claim) = claim {
+        let whom = claim.describe(&access::ClaimSettings::NOT_READ);
+        warnings.push(format!("this login stands for {whom}"));
+        if !warnings.iter().any(|known| known == FOR_EVERYBODY) {
+            warnings.push(FOR_EVERYBODY.to_owned());
+        }
     }
     let hidden = hidden_characters(&named(member));
     if !hidden.is_empty() {
@@ -588,7 +635,130 @@ fn warn_of(warnings: &mut Vec<String>, member: &Member) {
             hidden.join(", ")
         ));
     }
+    claim.is_some()
 }
+
+/// What was read about who is in a SharePoint group that gains or loses a
+/// role. A login that stands for everybody in it makes the change
+/// everybody's, as if the login had been named. A group that could not be
+/// read whole is not a group without such a login (rule 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Inside {
+    /// The claims among the members that were listed, which may be none,
+    /// and whether the list came without a total to compare.
+    Claims(Vec<access::EveryoneClaim>, bool),
+    /// A word for why it is not known, which is the same in every language,
+    /// and what a person is told.
+    NotKnown(&'static str, String),
+}
+
+/// One for each of `groups` that is a SharePoint group, in their order. Every
+/// group is read, with one request: the group of a sharing link too, because
+/// only its title tells it from another, and anybody can choose a title.
+async fn inside(
+    env: &mut Env,
+    session: &Session,
+    web: &Place,
+    groups: &[Member],
+) -> Vec<(Member, Inside)> {
+    let mut all = Vec::new();
+    for group in groups {
+        if group.principal_type != Some(8) {
+            continue;
+        }
+        let Some(id) = group.id else {
+            let why = "SharePoint gave no id for the group".to_owned();
+            all.push((group.clone(), Inside::NotKnown("no id", why)));
+            continue;
+        };
+        let read = rest::members(&session.transport, web, id, &mut env.stderr).await;
+        let found = match read {
+            // Why it failed is said, and is no part of what is approved:
+            // the text of an error is the tenant's, and differs each time.
+            Err(error) => Inside::NotKnown("not read", error.to_string()),
+            Ok(listing) => match super::group_write::whole(&listing) {
+                Err(why) => Inside::NotKnown(why.word(), why.text()),
+                // A claim is known by its kind and by its login name as it
+                // is written. Without a kind, or with spaces around the
+                // login name, a member is not plainly anybody.
+                Ok(members) if members.iter().any(|one| one.principal_type.is_none()) => {
+                    let why = "SharePoint did not say what kind one of the members is";
+                    Inside::NotKnown("no kind", why.to_owned())
+                }
+                Ok(members)
+                    if members.iter().any(|one| {
+                        one.login
+                            .as_deref()
+                            .is_some_and(|login| login != login.trim())
+                    }) =>
+                {
+                    let why = "the login name of one of the members has spaces around it";
+                    Inside::NotKnown("spaces", why.to_owned())
+                }
+                Ok(members) => {
+                    let mut claims: Vec<_> = members
+                        .iter()
+                        .filter_map(access::EveryoneClaim::of_member)
+                        .collect();
+                    claims.sort_by_key(|claim| claim.name());
+                    claims.dedup();
+                    Inside::Claims(claims, listing.no_total())
+                }
+            },
+        };
+        all.push((group.clone(), found));
+    }
+    all
+}
+
+/// What an approval covers of it: for each group its id, and the claims in
+/// it or the word for why they are not known.
+fn inside_state(all: &[(Member, Inside)]) -> Value {
+    // By id: SharePoint promises no order for what it lists.
+    let mut all: Vec<&(Member, Inside)> = all.iter().collect();
+    all.sort_by_key(|(group, _)| group.id);
+    all.into_iter()
+        .map(|(group, found)| match found {
+            Inside::Claims(claims, no_total) => {
+                let names: Vec<&str> = claims.iter().map(|claim| claim.name()).collect();
+                json!({"group": group.id, "claims": names, "noTotal": no_total})
+            }
+            Inside::NotKnown(word, _) => json!({"group": group.id, "notKnown": word}),
+        })
+        .collect()
+}
+
+/// Says in the plan what was found in the groups, and whether the change is
+/// one that everybody can feel.
+fn warn_of_inside(warnings: &mut Vec<String>, all: &[(Member, Inside)]) -> bool {
+    let mut said = Vec::new();
+    for (group, found) in all {
+        let name = named(group);
+        match found {
+            Inside::Claims(claims, _) => said.extend(claims.iter().map(|claim| {
+                format!(
+                    "the group {name} holds a login that stands for {}",
+                    claim.describe(&access::ClaimSettings::NOT_READ)
+                )
+            })),
+            Inside::NotKnown(_, why) => said.push(format!(
+                "who is in the group {name} could not be read ({why}), so it is not known \
+                 whether a login that stands for everybody is in it. This is taken as a change \
+                 that everybody can feel"
+            )),
+        }
+    }
+    if said.is_empty() {
+        return false;
+    }
+    warnings.extend(said);
+    warnings.push(FOR_EVERYBODY_IN_GROUP.to_owned());
+    true
+}
+
+/// What `--yes` alone does not approve when it is a group that holds the login.
+const FOR_EVERYBODY_IN_GROUP: &str = "this changes what everybody whom such a login stands for \
+can open, or may do so, and so --yes needs --expect-digest with the digest of this plan";
 
 impl Ready {
     async fn draft(
@@ -607,6 +777,9 @@ impl Ready {
         };
         let below = "It counts for everything below that follows the permissions of the target";
         let mut warnings = Vec::new();
+        let mut everyone = false;
+        // The SharePoint groups that gain or lose a role, and who is in them.
+        let mut groups = Vec::new();
         Ok(match &self.change {
             Change::Grant(who, wanted) => {
                 let (member, role, basis, way) =
@@ -665,7 +838,9 @@ impl Ready {
                     way.as_deref(),
                 ));
                 effects.push("To undo it, use 'spo access revoke'".to_owned());
-                warn_of(&mut warnings, &member);
+                everyone |= warn_of(&mut warnings, &member);
+                groups = inside(env, session, &found.web, std::slice::from_ref(&member)).await;
+                everyone |= warn_of_inside(&mut warnings, &groups);
                 Draft {
                     command: GRANT.command,
                     change: SecurityChange::Grant {
@@ -685,6 +860,8 @@ impl Ready {
                     way,
                     effects,
                     warnings,
+                    everyone,
+                    groups,
                 }
             }
             Change::Revoke(who, wanted) => {
@@ -753,7 +930,9 @@ impl Ready {
                         .extend(other_ways::lines(env, session, &found.web, &left, &[loser]).await);
                 }
                 effects.push("To undo it, use 'spo access grant'".to_owned());
-                warn_of(&mut warnings, &one.member);
+                everyone |= warn_of(&mut warnings, &one.member);
+                groups = inside(env, session, &found.web, std::slice::from_ref(&one.member)).await;
+                everyone |= warn_of_inside(&mut warnings, &groups);
                 if own_login(&one.member) {
                     warnings.push("this is the account that you are signed in with".to_owned());
                 }
@@ -784,6 +963,8 @@ impl Ready {
                     way: None,
                     effects,
                     warnings,
+                    everyone,
+                    groups,
                 }
             }
             Change::Break => Draft {
@@ -803,6 +984,8 @@ impl Ready {
                     "To undo it, use 'spo access restore-inheritance'".to_owned(),
                 ],
                 warnings,
+                everyone,
+                groups,
             },
             Change::Restore => {
                 let Some(above) = above else {
@@ -831,7 +1014,7 @@ impl Ready {
                     }
                     for (member, names) in changes {
                         effects.push(format!("{} {verb}: {}", named(member), names.join(", ")));
-                        warn_of(&mut warnings, member);
+                        everyone |= warn_of(&mut warnings, member);
                         if verb == "loses" && own_login(member) {
                             warnings
                                 .push("you lose what was given to you there directly".to_owned());
@@ -841,8 +1024,17 @@ impl Ready {
                         }
                     }
                 };
-                say("loses", found.beyond(&above.pairs()));
-                say("gains", above.beyond(&found.pairs()));
+                let (loses, gains) = (found.beyond(&above.pairs()), above.beyond(&found.pairs()));
+                let mut changed: Vec<Member> = Vec::new();
+                for (member, _) in loses.iter().chain(&gains) {
+                    if !changed.iter().any(|known| known.id == member.id) {
+                        changed.push((*member).clone());
+                    }
+                }
+                say("loses", loses);
+                say("gains", gains);
+                groups = inside(env, session, &found.web, &changed).await;
+                everyone |= warn_of_inside(&mut warnings, &groups);
                 // The plan is the only record of what is lost, so it does
                 // not pass for more than SharePoint is known to have sent.
                 if no_total {
@@ -869,6 +1061,8 @@ impl Ready {
                     way: None,
                     effects,
                     warnings,
+                    everyone,
+                    groups,
                 }
             }
         })
@@ -928,10 +1122,27 @@ impl Ready {
         let draft = self
             .draft(env, session, &found, above.as_ref(), &what)
             .await?;
-        let states = |found: &Found, above: Option<&Found>, basis: &Value| {
-            stand_in(&json!([found.state(), above.map(Found::state), basis]))
+        // Who is in a group that gains or loses a role decides how the change
+        // is approved, so it is part of what is approved.
+        let states = |found: &Found, above: Option<&Found>, basis: &Value, inside: &Value| {
+            stand_in(&json!([
+                found.state(),
+                above.map(Found::state),
+                basis,
+                inside
+            ]))
         };
-        let version = states(&found, above.as_ref(), &draft.basis);
+        let changed: Vec<Member> = draft
+            .groups
+            .iter()
+            .map(|(group, _)| group.clone())
+            .collect();
+        let version = states(
+            &found,
+            above.as_ref(),
+            &draft.basis,
+            &inside_state(&draft.groups),
+        );
         let mut preflight = vec![format!(
             "the target {}",
             if found.own {
@@ -969,6 +1180,12 @@ impl Ready {
                 preflight,
             },
         )?;
+        // A role of a login that stands for everybody: a person types the
+        // address of the target, and --yes needs the digest.
+        let plan = match draft.everyone {
+            true => plan.affects_everyone(&address),
+            false => plan,
+        };
         let look = async |env: &mut Env| {
             let mut torn = None;
             let read = async {
@@ -988,7 +1205,10 @@ impl Ready {
                     }
                     _ => Value::Null,
                 };
-                Ok(states(&now, above.as_ref(), &basis))
+                // The same groups: if others gain or lose a role now, the
+                // permissions differ, and that is found first.
+                let groups = inside(env, session, &now.web, &changed).await;
+                Ok(states(&now, above.as_ref(), &basis, &inside_state(&groups)))
             }
             .await
             .map_err(|error: SpoError| {

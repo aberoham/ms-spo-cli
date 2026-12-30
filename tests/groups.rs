@@ -356,13 +356,89 @@ async fn an_approval_is_for_the_rights_in_the_plan() {
     assert_eq!(digests.len(), 3);
 }
 
+/// A login that stands for everybody, put into a group or taken out of it,
+/// changes what everybody can open: `--yes` alone sends nothing, and the
+/// digest of the plan approves it.
+#[tokio::test]
+async fn everyone_in_a_group_needs_the_digest_of_the_plan() {
+    let staff = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
+    for login in [
+        "c:0(.s|true",
+        "c:0!.s|windows",
+        "c:0!.s|forms:membership",
+        staff,
+    ] {
+        let claim = json!({"Id": 14, "Title": "Everybody", "LoginName": login, "Email": "",
+                           "PrincipalType": 4, "IsSiteAdmin": false});
+        let (without, with) = (vec![alex()], vec![alex(), claim.clone()]);
+        for (verb, before, after) in [("add", &without, &with), ("remove", &with, &without)] {
+            let start = async || {
+                let harness = ready().await;
+                harness.first(TENANT, &users(), 2, list(before)).await;
+                harness.on(TENANT, &users(), list(after)).await;
+                harness
+            };
+            let args = args(verb, login);
+            let harness = start().await;
+            let refused = harness.run(&args).await.expect(3).json();
+            assert_eq!(refused["error"]["code"], "DigestRequired", "{verb} {login}");
+            assert_eq!(refused["results"]["applied"], false);
+            let plan = &refused["results"]["plan"];
+            let warnings = plan["warnings"].to_string();
+            assert!(
+                warnings.contains("so --yes needs --expect-digest with the digest of this plan"),
+                "{warnings}"
+            );
+            assert_eq!(harness.written(TENANT).await, 0);
+            let digest = plan["digest"].as_str().unwrap().to_owned();
+
+            let harness = start().await;
+            if verb == "add" {
+                let target = format!("{BASE}/sitegroups(5)/users");
+                let body = json!({ "LoginName": login });
+                let answer = json_response(201, claim.clone());
+                harness.on_write(TENANT, &target, &body, answer).await;
+            } else {
+                let target = format!("{BASE}/sitegroups(5)/users/removebyid(14)");
+                let done = json_response(200, json!({"odata.null": true}));
+                harness.on_change("POST", TENANT, &target, None, done).await;
+            }
+            let approved = [&args[..], &["--expect-digest", &digest]].concat();
+            let value = harness.run(&approved).await.expect(0).json();
+            assert_eq!(value["results"]["check"], "verified", "{verb} {login}");
+            assert_eq!(harness.written(TENANT).await, 1);
+        }
+    }
+}
+
 #[tokio::test]
 async fn the_plan_warns_and_the_safety_options_hold() {
     let everyone = "c:0-.f|rolemanager|spo-grid-all-users/00000000-0000-4000-8000-000000000002";
     let shouted = everyone.to_uppercase();
     for (verb, who, says) in [
-        ("add", everyone, "everyone except guests"),
-        ("add", shouted.as_str(), "everyone except guests"),
+        (
+            "add",
+            everyone,
+            "everyone in the organisation except guests",
+        ),
+        (
+            "add",
+            shouted.as_str(),
+            "everyone in the organisation except guests",
+        ),
+        (
+            "add",
+            "c:0(.s|true",
+            "everyone in the organisation; whether guests are included depends on a tenant \
+             setting that was not read (ShowEveryoneClaim)",
+        ),
+        (
+            "add",
+            "c:0!.s|windows",
+            "the older claim \\\"All Users (windows)\\\", which probably stands for everyone in \
+             the organisation (not confirmed); whether guests are included depends on a tenant \
+             setting that was not read (ShowAllUsersClaim)",
+        ),
         ("remove", ALEX, "signed in with"),
     ] {
         let harness = ready().await;
