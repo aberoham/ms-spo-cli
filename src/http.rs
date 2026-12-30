@@ -253,6 +253,15 @@ impl std::fmt::Debug for Transport {
     }
 }
 
+/// The failed request that ended a list on a later page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// The server refused, with this kind of error and this status.
+    Refused(ErrorKind, u16),
+    /// No answer came: no token, or no connection.
+    Unanswered,
+}
+
 /// The elements of a collection, across pages. Each stays raw JSON, so one
 /// odd element cannot fail the list.
 #[derive(Debug, Default)]
@@ -260,10 +269,10 @@ pub struct Listing {
     pub items: Vec<Value>,
     /// Why the list stopped before its last page, if it did.
     pub stopped: Option<String>,
-    /// The kind of the refusal that stopped it on a later page, when a
-    /// server's answer did: what to tell a refused sign-in by, which the
-    /// words of `stopped` are not for.
-    pub stopped_by: Option<ErrorKind>,
+    /// What stopped it on a later page, when a failed request did: what to
+    /// tell a refused sign-in or a busy server by, which the words of
+    /// `stopped` are not for.
+    pub stopped_by: Option<Stop>,
     /// `--limit` left something out.
     pub limited: bool,
     /// It stopped because a page was over the size limit.
@@ -494,7 +503,11 @@ impl Transport {
                 Err(error) if page == 0 => return Err(error),
                 Err(error) => {
                     listing.too_large = matches!(error, SpoError::TooLarge(..));
-                    listing.stopped_by = error.api().map(|refusal| refusal.kind);
+                    listing.stopped_by = match error.api() {
+                        Some(refusal) => Some(Stop::Refused(refusal.kind, refusal.status)),
+                        None if listing.too_large => None,
+                        None => Some(Stop::Unanswered),
+                    };
                     listing.stopped = Some(format!("page {} failed: {error}", page + 1));
                     return Ok(listing);
                 }

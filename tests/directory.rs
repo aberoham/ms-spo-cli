@@ -905,9 +905,13 @@ async fn a_refused_sign_in_on_a_later_page_asks_no_more() {
         "www-authenticate",
         "Bearer realm=\"\", error=\"insufficient_claims\", claims=\"e30=\"",
     );
+    // So does a busy or a broken Graph.
+    let busy = graph_error(429, "tooManyRequests").insert_header("retry-after", "600");
     for (failure, renewed) in [
         (graph_error(401, "InvalidAuthenticationToken"), true),
         (challenge, false),
+        (busy, false),
+        (graph_error(503, "serviceNotAvailable"), false),
     ] {
         let on_the_site = [
             given(8, "G1", &security(1), 4, "Read"),

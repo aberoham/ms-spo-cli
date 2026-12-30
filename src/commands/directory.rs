@@ -19,6 +19,7 @@ use crate::capability::{scope_holds, GRAPH_DIRECTORY, GRAPH_DIRECTORY_OWNERS, GR
 use crate::env::Env;
 use crate::error::{ErrorKind, SpoError};
 use crate::hosts::Resource;
+use crate::http::Stop;
 use crate::model::directory::{Claim, Entry, Kind, Named, Part, Standing};
 use crate::surface::graph;
 
@@ -517,12 +518,19 @@ impl Lookup {
             Err(error) => return Err(self.judge(&error, claim.part)),
         };
         let (mut partial, mut doubts) = (Vec::new(), Vec::new());
-        // A sign-in that is refused on a later page is refused for the next
-        // group too, as on the first page. What came before is kept.
-        if matches!(
-            listing.stopped_by,
-            Some(ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge)
-        ) {
+        // What ends the lookup on the first page ends it on a later one: a
+        // refused sign-in, a busy or broken server, or no answer at all. What
+        // came before is kept.
+        let ends = match listing.stopped_by {
+            Some(Stop::Refused(kind, status)) => {
+                matches!(kind, ErrorKind::TokenRefused | ErrorKind::ClaimsChallenge)
+                    || status == 429
+                    || status >= 500
+            }
+            Some(Stop::Unanswered) => true,
+            None => false,
+        };
+        if ends {
             self.failed = listing.stopped.clone();
         }
         if listing.limited {

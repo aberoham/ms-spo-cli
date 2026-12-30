@@ -708,7 +708,8 @@ on (Docs: a guest's, `PendingAcceptance` or `Accepted`).
 A refused token (`TokenRefused`) or a challenge for more proof (`ClaimsChallenge`), told by the kind of the
 error and not by its status, is about the sign-in and not about one group: no further group is asked about,
 as after 429 or a 5xx, and the command exits 4 with what it had read. That holds on a later page of a group's
-members too: `Listing::stopped_by` keeps the kind of the refusal that stopped a list.
+members too, and for 429, a 5xx or no answer there: `Listing::stopped_by` keeps the kind and the status of the
+refusal that stopped a list.
 
 The token: Microsoft's sign-in service puts every delegated permission that was consented to for an API into
 a token for it, whatever the request named (Observed for the permissions that `spo` asks for, here and in
