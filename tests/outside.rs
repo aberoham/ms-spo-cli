@@ -1257,6 +1257,34 @@ async fn a_link_that_only_graph_names_is_shown() {
     assert!(!answer["outcome"].to_string().contains("main link"));
 }
 
+/// A link that has ended is open to nobody, also when its group is still there.
+/// And a link that Graph did not tell about on the folder is shown where it
+/// did, on a file below.
+#[tokio::test]
+async fn what_graph_says_later_and_of_the_past_is_used() {
+    let harness = flexible([&[1], &[2], &[]]).await;
+    let refused = graph_error(404, "itemNotFound");
+    harness.on(GRAPH, &links_of(2), refused).await;
+    let mut ended = scope(&link_id(2), "organization");
+    ended["expirationDateTime"] = json!("2020-01-31T09:00:00Z");
+    let mut from_above = scope(&link_id(1), "organization");
+    from_above["inheritedFrom"] = json!({"id": "F"});
+    let second = values(&[ended, from_above]);
+    harness.json(GRAPH, &links_of(3), second).await;
+    let answer = harness.run(WHOLE).await.expect(4).json();
+    let access = answer["results"]["access"].as_array().unwrap();
+    let links: Vec<Value> = access
+        .iter()
+        .filter(|one| one["via"] == "link")
+        .map(|one| json!([one["path"], one["linkId"]]))
+        .collect();
+    let file = "/sites/finance/Docs/3.txt";
+    assert_eq!(links, [json!([file, link_id(1)])], "{answer:#}");
+    let left = answer["results"]["linksNotChecked"].as_array().unwrap();
+    assert_eq!(left.len(), 1, "{answer:#}");
+    assert_eq!(left[0]["linkId"], link_id(1));
+}
+
 /// What Graph says of a link without a group is not taken for more than it
 /// is: two answers that differ, or a word that nobody knows, stay unknown.
 #[tokio::test]

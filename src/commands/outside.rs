@@ -186,6 +186,9 @@ const REFUSED: usize = 5;
 /// How many items a reason names before it only counts them.
 const NAMED: usize = 5;
 
+/// Instead of the scope of a link that has expired, which nobody can use.
+const ENDED: &str = "(expired)";
+
 /// Why nothing is known of a link on something else than a file or folder.
 const NOT_A_FILE: &str =
     "it is not on a file, folder or library, and Microsoft Graph tells who can use a link only for files, folders and libraries";
@@ -606,21 +609,24 @@ impl Search<'_> {
                             cell(&own.path)
                         ));
                     }
+                    // Graph goes on naming a link that has expired (Observed).
+                    let now = env.clock.now();
                     for (key, id) in open {
                         let mut said = links
                             .iter()
                             .filter(|link| {
                                 link.id.as_ref().is_some_and(|one| one.to_lowercase() == id)
                             })
-                            .map(|link| &link.scope);
+                            .map(|link| match has_passed(link.expires.as_deref(), now) {
+                                true => Some(ENDED.to_owned()),
+                                false => link.scope.clone(),
+                            });
                         if let Some(first) = said.next() {
                             // Two that differ leave it unknown.
                             let same = said.all(|other| other == first);
-                            scopes.insert(key, first.clone().filter(|_| same));
+                            scopes.insert(key, first.filter(|_| same));
                         }
                     }
-                    // Graph goes on naming a link that has expired (Observed).
-                    let now = env.clock.now();
                     self.without_a_group.extend(
                         links
                             .into_iter()
@@ -692,7 +698,7 @@ impl Search<'_> {
             };
             let audience = match scopes.get(&one.key()) {
                 Some(Some(scope)) => match scope.as_str() {
-                    "users" | "existingAccess" => continue,
+                    "users" | "existingAccess" | ENDED => continue,
                     "organization" => Audience::Organization,
                     "anonymous" => Audience::Anyone,
                     other => {
@@ -825,16 +831,6 @@ impl Search<'_> {
         all.sort_by_key(|(_, links)| above(links));
         for ((place, id), mut links) in all {
             let from_above = above(&links);
-            let told = |one: &Flexible| {
-                from_above
-                    && one
-                        .link
-                        .as_ref()
-                        .is_some_and(|link| link.to_lowercase() == id)
-            };
-            if unchecked.iter().any(|(one, _)| told(one)) {
-                continue;
-            }
             if asked_for.contains(&(place, id.clone())) {
                 continue;
             }
@@ -851,6 +847,15 @@ impl Search<'_> {
             let audience = match audience {
                 Ok(audience) => audience,
                 Err(why) => {
+                    // The folder above has said that nobody knows.
+                    let told = |one: &Flexible| {
+                        one.link
+                            .as_ref()
+                            .is_some_and(|link| link.to_lowercase() == id)
+                    };
+                    if from_above && unchecked.iter().any(|(one, _)| told(one)) {
+                        continue;
+                    }
                     let unknown = Flexible {
                         link: link.id,
                         group: Member::default(),
@@ -1306,7 +1311,7 @@ doctor' shows it). For the rest, this is what was given; a link may have expired
 settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not \
 looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the \
 site tells";
-        const MAIN_LINKS: &str = "every file and folder has a main link, which SharePoint shows \
+        const MAIN_LINKS: &str = "Every file and folder has a main link, which SharePoint shows \
 nowhere among what was given. One that is open to the whole organisation is shown only where the \
 item has another link that Microsoft Graph was asked about, so there can be more of them";
         let groups = !search.unknown.is_empty();

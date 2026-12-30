@@ -6399,7 +6399,7 @@
    "outcome": {
     "complete": null,
     "limited": false,
-    "note": "security groups or Microsoft 365 groups have access whose people are not all known, for the reason given with each, and a guest can be in one. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known. every file and folder has a main link, which SharePoint shows nowhere among what was given. One that is open to the whole organisation is shown only where the item has another link that Microsoft Graph was asked about, so there can be more of them",
+    "note": "security groups or Microsoft 365 groups have access whose people are not all known, for the reason given with each, and a guest can be in one. For the rest, this is what was given; a link may have expired, and the settings of the site or the tenant may not allow it any more. Hidden lists and subsites are not looked at. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells. SharePoint sent its list to the end and gives no total to compare, so whether anything is missing is not known. Every file and folder has a main link, which SharePoint shows nowhere among what was given. One that is open to the whole organisation is shown only where the item has another link that Microsoft Graph was asked about, so there can be more of them",
     "reasons": []
    },
    "results": {
