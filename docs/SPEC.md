@@ -923,10 +923,16 @@ as `$filter`.
 - **Permission masks are one `u64`**, built from the `High` and `Low` values SharePoint sends. The
   Python client once swapped the halves, so a copied permission level granted different rights
   (py#959). Both clients also compare "full control" against `0xFFFF`-sized values, which looks
-  wrong. The value seen for full control is `High` 2147483647 and `Low` 4294705151 (Observed, Q6, on one
-  site): `Low` lacks `AddAndCustomizePages`. So `spo` compares no number. `access mine` prints
-  `everyKnownPermission`, which is `false` for that mask, and its summary goes by `ManagePermissions`
-  and `ManageWeb`.
+  wrong. The value seen for full control on a site is `High` 2147483647 and `Low` 4294705151 (Observed,
+  Q6, for a person and for an app): `Low` lacks `AddAndCustomizePages`, which a site that does not allow
+  custom scripts takes from everybody (Docs; Derived for these sites, whose `DenyAddAndCustomizePages` was
+  on). On a folder and a row of the same site an app got `Low` 4294967295 (Observed). So `spo` compares no
+  number. The summary of a mask goes by `ManagePermissions` and `ManageWeb`. `everyKnownPermission` is
+  `false` for the first mask, and rightly; beside it `missing` names the permissions that `spo` knows and
+  the mask lacks, and `unnamed` has the numbers of the kinds that the mask holds and `spo` has no name
+  for. Both full masks hold 28 of those, and smaller masks held the kinds 16, 42 and 49 (Observed): what
+  they allow is not known. `access mine` prints a line "Not held" for somebody who lacks five
+  permissions or fewer.
 - Principals keep SharePoint's login name (`i:0#.f|membership|…`, `c:0t.c|tenant|…`) beside a
   friendly form. Some kinds are told by the login name, because they matter most in an access
   report: a Microsoft 365 group, the owners of one (Community), and the claims that stand for everybody.
@@ -1003,7 +1009,7 @@ number for how many tests begin so.
 | R-13 | HTML or text with status 200 is an error | py#425, #466 | 1.3 | `regressions.rs`: `r13_…` (3) |
 | R-14 | Every list reaches the end or exits 4 | m365#2692; py#187, #599, #915 | 1.3 | `regressions.rs`: `r14_…` (7). Section 4.8 says which lists have no total to compare, and that they are not called complete |
 | R-15 | The threshold error is recognised and not retried | py#636, #726, #949 | 1.3 | `regressions.rs`: `r15_…` (2) |
-| R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…`. Its samples are the clients' (Community). The mask seen for full control (Q6) is not among them |
+| R-16 | Permission masks match server samples | py#959 | 1.6 | `regressions.rs`: `r16_…` (2). Full control is the mask that SharePoint sent (Observed, Q6), with what `access mine` says of it: the summary, `everyKnownPermission` false, `missing` with the one permission, `unnamed`, and the line "Not held". The mask with every bit, the editor and the reader are the clients' (Community); the first has been seen too, on a folder and a row |
 | R-17 | Transfers at 0, 1, chunk−1, chunk, chunk+1, 2×chunk+1 bytes keep size and hash. An upload starts at 1 byte: an empty one is refused by design (section 4.9) | m365#2199; py#265, #206 | 1.7, 5.2 | `regressions.rs`: `r17_…` (2), downloads from 0 bytes; `uploads.rs`: `r17_…` (2), uploads from 1 byte, and an empty file that is refused before anything is asked |
 | R-18 | Downloaded JSON is bytes, byte for byte | m365#7591; py#598 | 1.7 | `regressions.rs`: `r18_…` |
 | R-19 | More than 1 MB of JSON survives a slow pipe | m365#1266 | 1.3 | `regressions.rs`: `r19_…`. The command runs in the test's own process and writes into a pipe of the operating system that is read slowly. The built program's own stdout is not tried |
@@ -1020,10 +1026,6 @@ number for how many tests begin so.
 | R-30 | Group and site state are both reported after delete or restore | m365#3186, #6021 | 7.4 | `tenant_writes.rs`: `r30_…` |
 | R-31 | `--verbose` and `--trace` contain no token, pre-authenticated URL or key | m365 `Auth.ts:208` | 1.3 | `regressions.rs`: `r31_…` (2) |
 | R-32 | Query options are asserted as exact strings | py#1063 | 1.3 | `regressions.rs`: `r32_…` |
-
-Of R-16: `r16` takes `Low` 4294967295 for full control. The value seen live is 4294705151
-(`docs/api-notes.md`, Q6). The recording `tests/recordings/reading.json` holds it, for `access mine` with
-`everyKnownPermission` false; `r16` does not (section 14).
 
 Two parts of earlier wordings were dropped because the code has nothing that they could be about. R-25
 said "one `Method` per field": no request of `spo` writes fields over CSOM (section 11, 6.1). R-26 named
@@ -1219,7 +1221,7 @@ seen, as often and as widely as the answer says, and no more.
 | Q3 | Does one refresh token silently give an `-admin` token under this tenant's Conditional Access? Answered: yes, with one device code sign-in (Observed) | 1.9 |
 | Q4 | What is the least SharePoint permission for site permissions and for `-admin` reads? Microsoft names `AllSites.FullControl` (Docs). Answered in part: `AllSites.Read` got 403 for site permissions (Observed). Less was not tried on the `-admin` host | 1.9, 3.0 |
 | Q5 | Is `Files.ReadWrite` alone open to user consent? It is not on the blocked list, so an "own files only" mode might need no administrator. Answered in part: the policy of a new tenant does not exclude it (Observed), so it should be (Derived). Nobody without a role was seen to agree | 1.9 |
-| Q6 | What are the exact `High` and `Low` values of full control? Answered for one site: 2147483647 and 4294705151 for the administrator of a OneDrive, in a browser (Observed). `Low` lacks `AddAndCustomizePages`, so this is not every bit | 1.6 |
+| Q6 | What are the exact `High` and `Low` values of full control? Answered: 2147483647 and 4294705151 for the administrator of a OneDrive, in a browser, and for a person and an app on a site of the test tenant (Observed). `Low` lacks `AddAndCustomizePages`, so this is not every bit; `access mine` says so in `missing`. On a folder and a row of that site an app got every bit of `Low` (Observed) | 1.6 |
 | Q7 | Can `-admin` REST replace CSOM for site listing, properties and deleted sites? The service describes all of them for REST (Community); how a list goes on after its first page is not known. Answered: REST cannot for the two lists, because it does not name the next page, and CSOM needs no digest (Observed) | 3.0 |
 | Q8 | What does search return for a `Sites.Selected` app? Answered: 403, also with a grant on a site (Observed). `search` refuses to run for an app | 4.4 |
 | Q9 | Does a Graph upload avoid the 5,000-item threshold that REST uploads can hit? Answered in part: in one library of 5,150 files neither was refused (Observed) | 5.5 |
@@ -1305,8 +1307,9 @@ the list-view threshold, read in windows of ID, with the columns to index named 
 Assumption until tried on a tenant, section 4.8); named tests for R-23, R-25 and R-26, and wider ones for
 R-06, R-07, R-21 and R-22; property tests for OData literals, XML and `sanitize`; the refusal of control
 characters in every CSOM request; `file download --recursive`, which was never promised; the field
-`correlationId` of an error in JSON (section 4.6); and a type for the claims that stand for everybody, which
-no longer says "guests included" of a tenant whose setting it has not read (section 8).
+`correlationId` of an error in JSON (section 4.6); a type for the claims that stand for everybody, which
+no longer says "guests included" of a tenant whose setting it has not read (section 8); and R-16 with the
+mask that was seen for full control (section 9.2).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
@@ -1324,7 +1327,6 @@ no longer says "guests included" of a tenant whose setting it has not read (sect
 | A 403 names "an unmanaged device" and "custom scripts disabled" among its causes | 6.4 | Neither is in `capability::explain` (`src/capability.rs:443`). Conditional Access is listed for every 403 but one in a site that answered: "refuses this device or location" for a person, and "for workload identities refuses the app here" for an app (`:574`) | Unmanaged device: build later, once Q12 is answered. Custom scripts: drop |
 | `access show` names "Microsoft 365 group" as a way in | 8 | `Via` is direct, group, link or site admin (`src/model/access.rs:66`). A group of the directory is one entry, way `direct`, with the type "Microsoft 365 group", "security group" or the like; its people are not read (`src/commands/access.rs:466`, `:633`) | Drop the way. Reading who is in a directory group would need a permission in the directory, which this tool does not ask for on purpose |
 | `site admins` expands the owners of the Microsoft 365 group | research, platform report | The owners' claim is one entry, and the help says that the people in it are not shown (`src/commands/site.rs:76`, `:358`) | Drop, for the same reason as above. Looking up whose address it is (3.5) reads one person, and not who is in a group of the directory |
-| R-16: masks match server samples | 9.2 | The samples are the open-source clients' (`tests/regressions.rs:1262`). Full control there is `Low` 4294967295; the one value seen live is 4294705151. The recording `tests/recordings/reading.json` holds that one, with `everyKnownPermission` false; `r16` does not | Build before 1.0: add the observed mask to `r16`, with what `access mine` should say of it |
 | R-19 through a real pipe | 9.2 | A pipe of the operating system, read slowly, but written by the test's own process (`tests/regressions.rs:1448`) | Build later: one test in `tests/cli.rs` that pipes the built program |
 | Persona suites: each read command as six identities against one fixture site | 10 | None. `Harness::signed_in(access)` signs in one person (`tests/support/mod.rs:265`); recordings cover kinds of account | Drop. The recordings are the better evidence, because Microsoft wrote the answers |
 | The certificate file of an app is refused if others can read it, on every system | 5.3 | The check is under `#[cfg(unix)]` (`src/certificate.rs:51`). On Windows any file is taken | Build later, and say so in `docs/auth.md` until then |

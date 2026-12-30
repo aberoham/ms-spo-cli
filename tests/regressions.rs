@@ -1259,15 +1259,37 @@ async fn r15_the_list_view_threshold_is_recognised_and_not_retried() {
     assert_eq!(harness.asked(GRAPH).await.len(), 3);
 }
 
-/// The samples are those the open-source clients record (Community): full
-/// control as `High 2147483647`, an editor, and a reader.
+/// Full control is the mask that SharePoint sent (Observed, Q6). The editor,
+/// the reader and the mask with every bit are those the open-source clients
+/// record (Community).
 #[test]
 fn r16_permission_masks_match_server_samples() {
     let mask = |high: &str, low: &str| {
         PermissionMask::from_value(&json!({"High": high, "Low": low})).unwrap()
     };
-    let full = mask("2147483647", "4294967295");
-    assert!(full.holds_every_known_permission());
+    // What SharePoint sent an administrator of a site (Observed, Q6;
+    // `tests/recordings/reading.json` has it for `access mine`). It is not
+    // every bit: the site does not allow custom scripts, and that takes
+    // `AddAndCustomizePages` from everybody.
+    let full = mask("2147483647", "4294705151");
+    assert_eq!((full.high(), full.low()), (2_147_483_647, 4_294_705_151));
+    assert_eq!(full.summary(), "manage permissions and the site");
+    assert!(full.has("ManagePermissions") && full.has("ManageWeb"));
+    assert!(full.has("EnumeratePermissions") && full.has("ManageLists"));
+    assert!(!full.has("AddAndCustomizePages"));
+    assert!(!full.holds_every_known_permission());
+    assert_eq!(full.missing(), ["AddAndCustomizePages"]);
+    assert!(full.lacks_only_custom_pages());
+    // 34 of the 35 names, and 28 bits that have none.
+    assert_eq!(full.names().len(), 34);
+    assert_eq!(full.unnamed().len(), 28);
+    // What the open-source clients take for full control (Community): the
+    // one bit more, and nothing missing.
+    let every = mask("2147483647", "4294967295");
+    assert!(every.holds_every_known_permission());
+    assert!(every.missing().is_empty() && !every.lacks_only_custom_pages());
+    assert_eq!(every.unnamed(), full.unnamed());
+    assert_ne!(every, full);
     let editor = mask("432", "1011030767");
     assert!(editor.has("EditListItems") && editor.has("DeleteListItems"));
     assert!(!editor.has("ManagePermissions") && !editor.has("ManageWeb"));
@@ -1290,9 +1312,68 @@ fn r16_permission_masks_match_server_samples() {
         ]
     );
     assert_eq!(reader.summary(), "read");
+    assert!(reader.unnamed().is_empty() && editor.unnamed().is_empty());
+    assert_eq!(reader.missing().len() + reader.names().len(), 35);
     // The halves are not interchangeable.
     assert_ne!(mask("138612833", "176"), reader);
     assert_eq!((reader.high(), reader.low()), (176, 138612833));
+}
+
+/// What an administrator of a site is told of the mask that SharePoint sent
+/// one (Observed, Q6): that they manage the site, and which one permission
+/// they do not hold, in place of a bare `everyKnownPermission: false`.
+#[tokio::test]
+async fn r16_an_account_with_full_control_is_told_what_its_mask_lacks() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let target =
+        "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com%2F\
+         sites%2Ffinance%27";
+    let answer = json!({"value": format!("https://{TENANT}/sites/finance")});
+    harness.json(TENANT, target, answer).await;
+    let mask = json!({"EffectiveBasePermissions": {"High": "2147483647", "Low": "4294705151"}});
+    harness
+        .json(
+            TENANT,
+            "/sites/finance/_api/web/EffectiveBasePermissions",
+            mask,
+        )
+        .await;
+    harness
+        .json(
+            TENANT,
+            "/sites/finance/_api/web/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin",
+            json!({"Id": 1, "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": true}),
+        )
+        .await;
+    let args = ["access", "mine", "/sites/finance", "--json"];
+    let value = harness.run(&args).await.expect(0).json();
+    assert_eq!(value["results"]["siteAdmin"], true);
+    let told = &value["results"]["permissions"];
+    assert_eq!(told["summary"], "manage permissions and the site");
+    assert_eq!(told["everyKnownPermission"], false);
+    assert_eq!(told["missing"], json!(["AddAndCustomizePages"]));
+    assert_eq!(told["high"], "2147483647");
+    assert_eq!(told["low"], "4294705151");
+    let names = told["names"].as_array().unwrap();
+    assert_eq!(names.len(), 34);
+    assert!(names.contains(&json!("ManagePermissions")) && names.contains(&json!("ManageWeb")));
+    assert!(!names.contains(&json!("AddAndCustomizePages")));
+    // The bits that SharePoint sets and nobody has named, by their numbers.
+    let unnamed: Vec<u64> = [11, 15, 16, 33, 34, 35, 36]
+        .into_iter()
+        .chain(42..=62)
+        .collect();
+    assert_eq!(told["unnamed"], json!(unnamed));
+
+    let shown = harness.run(&args[..3]).await.expect(0).stdout();
+    for line in [
+        "You can:     manage permissions and the site",
+        "Not held:    AddAndCustomizePages. Everything else that spo knows is held. A site that \
+         does not allow custom scripts takes this one from everybody",
+        "Mask:        High 2147483647, Low 4294705151",
+    ] {
+        assert!(shown.contains(line), "{line}\n{shown}");
+    }
 }
 
 async fn mount_download(harness: &Harness, item: Value, content: ResponseTemplate) {

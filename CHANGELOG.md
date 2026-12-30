@@ -25,6 +25,11 @@
   other writes that need a whole list send nothing, and the link to the rest is not followed.
 - When the pages of a list give different counts, the highest one is compared, not the first. A count that is reached
   only because an entry came twice no longer makes a list `complete: true`: it is `null`, and `--verbose` says so.
+- `access mine`, `site get` and `doctor --site` say why `everyKnownPermission` is `false`: `permissions.missing` names
+  the permissions that `spo` knows and the mask lacks, and `permissions.unnamed` has the numbers of the kinds that the
+  mask holds and `spo` has no name for. An administrator of a site that does not allow custom scripts lacks exactly
+  `AddAndCustomizePages`; `access mine` prints that as a line "Not held". Nothing was wrong with the comparison.
+
 - "Everyone" is no longer called "everyone, guests included". Whether a guest counts is the tenant's setting
   `ShowEveryoneClaim`, which `access show`, `access outside` and the plans that warn of such a login do not read: they
   now say "everyone in the organisation; whether guests are included depends on a tenant setting that was not read
