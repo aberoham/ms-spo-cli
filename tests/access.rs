@@ -902,6 +902,25 @@ async fn taking_a_role_away_says_who_keeps_access() {
             plain.clone(),
             "keeps access here: Read, given to everyone".into(),
         ),
+        (
+            vec![given(12, sales, 4, &[READ])],
+            Some(vec![me.clone()]),
+            plain.clone(),
+            "keeps access here, and may have more than this: Full Control, through".into(),
+        ),
+        (
+            vec![given(12, &open_link, 8, &[EDIT])],
+            Some(vec![me.clone()]),
+            plain.clone(),
+            "keeps access here, and may have more than this: Full Control, through".into(),
+        ),
+        // Nobody has more than an administrator.
+        (
+            vec![given(12, sales, 4, &[READ])],
+            Some(vec![]),
+            vec![boss.clone(), admin(me.clone())],
+            "keeps access here: as an administrator of the site".into(),
+        ),
         // Limited Access opens nothing here.
         (
             vec![given(12, sales, 4, &[LIMITED])],

@@ -4394,7 +4394,7 @@
   "stdout": {
    "error": {
     "code": "invalidRequest",
-    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002d; date: Tue, 29 Dec 2026 23:48:20 GMT)",
+    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002d; date: Wed, 30 Dec 2026 00:53:07 GMT)",
     "status": 400
    }
   }
@@ -4826,7 +4826,7 @@
   "stdout": {
    "error": {
     "code": "AccessDenied",
-    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the site or the organisation does not allow this, such as sharing with anyone or with people outside; the account has no permission on this site or file; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: notAllowed; the server said: The operation failed because sharing has been disabled on this site.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Tue, 29 Dec 2026 23:48:20 GMT)",
+    "message": "graph.microsoft.com answered HTTP 403: access denied for app-00000000-0000-4000-8000-00000000000a. Likely causes: the site or the organisation does not allow this, such as sharing with anyone or with people outside; the account has no permission on this site or file; the site is locked or archived; Restricted Access Control limits the site to certain groups; Conditional Access for workload identities refuses the app here (code: notAllowed; the server said: The operation failed because sharing has been disabled on this site.; correlation id: 00000000-0000-4000-8000-00000000002e; date: Wed, 30 Dec 2026 00:53:07 GMT)",
     "status": 403
    }
   }
@@ -6104,7 +6104,7 @@
      "command": "link revoke",
      "digest": "22cd26b5b335735bf77be871057becb4027288531b48a1c9d91cede11de67b7d",
      "effects": [
-      "Revokes a link that lets anyone in the organization read the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links",
+      "Revokes a link that lets anyone in the organization read the folder /sites/spo-live/Shared Documents/links",
       "Whoever has access only through this link loses it. The link cannot be brought back",
       "Items below with permissions of their own can have the same link. It ends there too"
      ],
@@ -6431,7 +6431,7 @@
      "command": "link revoke",
      "digest": "b274649a15df6f3b5932eedbd3d42af86e12fcd668f42944a83e7b1eb476ac1a",
      "effects": [
-      "Revokes a link that lets anyone in the organization read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
+      "Revokes a link that lets anyone in the organization read the file /sites/spo-live/Shared Documents/links/a.txt",
       "Whoever has access only through this link loses it. The link cannot be brought back"
      ],
      "host": "graph.microsoft.com",
@@ -6562,7 +6562,7 @@
   "stdout": {
    "error": {
     "code": "NotFoundOrHidden",
-    "message": "nothing was sent. The item has no link with that id, or hides it: graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Permission was not found.; correlation id: 00000000-0000-4000-8000-00000000003c; date: Tue, 29 Dec 2026 23:48:21 GMT)",
+    "message": "nothing was sent. The item has no link with that id, or hides it: graph.microsoft.com answered HTTP 404: it is missing, or hidden from this account; SharePoint does not say which (code: itemNotFound; the server said: Permission was not found.; correlation id: 00000000-0000-4000-8000-00000000003c; date: Wed, 30 Dec 2026 00:53:08 GMT)",
     "status": 404
    }
   }
@@ -7111,10 +7111,10 @@
      "command": "link revoke",
      "digest": "520eb6ed2bfc42b325c4c6ae0a968a77103c0a0b7018bc3ebe5161b91c41cd61",
      "effects": [
-      "Revokes a link that lets the people named read the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
+      "Revokes a link that lets the people named read the file /sites/spo-live/Shared Documents/links/a.txt",
       "It was made for Sam Green",
       "Whoever has access only through this link loses it. The link cannot be brought back",
-      "Sam Green keeps access here: Contribute, through another link"
+      "Sam Green keeps access here, and may have more than this: Contribute, through another link"
      ],
      "host": "graph.microsoft.com",
      "method": "DELETE",
@@ -7501,7 +7501,7 @@
      "command": "link revoke",
      "digest": "4bf051ec4e7bd17fc4b46cae605528ebe02a95274e5668700a9ac88d8b576aa8",
      "effects": [
-      "Revokes a link that lets the people named read and change the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/links/a.txt",
+      "Revokes a link that lets the people named read and change the file /sites/spo-live/Shared Documents/links/a.txt",
       "It was made for Kim Akers, Sam Green",
       "Whoever has access only through this link loses it. The link cannot be brought back",
       "Whether Kim Akers keeps access here is not known: another link is open to more than named people",
@@ -10838,7 +10838,7 @@
      "command": "link revoke",
      "digest": "5a41307b7b68b0f7df244d4b266c38c9d13cd43a20e6b9ddaf50bff85cef2c55",
      "effects": [
-      "Revokes a link that lets anyone with the link read the file https://contoso.sharepoint.com/Shared%20Documents/spo-live-links/a.txt",
+      "Revokes a link that lets anyone with the link read the file /Shared Documents/spo-live-links/a.txt",
       "Whoever has access only through this link loses it. The link cannot be brought back"
      ],
      "host": "graph.microsoft.com",

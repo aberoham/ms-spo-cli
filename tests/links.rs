@@ -929,7 +929,7 @@ async fn revoking_a_link_says_who_keeps_access() {
     let effects = value["results"]["plan"]["effects"].to_string();
     for said in [
         "sam@contoso.example keeps access here: Read, given to everyone",
-        "kim@contoso.example keeps access here: Read, through the group \\\"Visitors\\\"",
+        "kim@contoso.example keeps access here, and may have more than this: Read, through the group \\\"Visitors\\\"",
         "pat@fabrikam.example keeps access here is not known: access was given to everyone",
         "lee@contoso.example keeps access here is not known: Microsoft Graph did not say which",
         "Whether Sales keeps access here is not known: it is a group",
