@@ -981,7 +981,8 @@ impl Run {
 /// `true`, a note says why, and nothing calls it incomplete.
 pub fn assert_no_total(answer: &Value, service: &str) {
     let outcome = &answer["outcome"];
-    assert_eq!(outcome["complete"], Value::Null, "{outcome}");
+    // A key that is not there reads as null too.
+    assert_eq!(outcome.get("complete"), Some(&Value::Null), "{outcome}");
     assert_eq!(outcome["reasons"], serde_json::json!([]), "{outcome}");
     let note = outcome["note"].as_str().unwrap_or_default();
     let said = format!("{service} sent its list to the end and gives no total to compare");

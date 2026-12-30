@@ -92,7 +92,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
 - `GET {admin}/_api/StorageQuotas()?api-version=1.3.2` has the storage of the tenant in megabytes, with one entry in `value` for
   the one region that was seen. Without `api-version` it is a 404 (Observed). The admin center asks for that version. That a
   tenant with several regions has an entry for each, with the same `TenantStorageMB`, is an Assumption, and so is that the parts
-  for holds lie inside `GeoUsedStorageMB`.
+  for holds lie inside `GeoUsedStorageMB`. No count came with the answer (Observed), so `admin storage` says
+  `complete: null` with a note.
 - A site has `VersionSize` and `VersionCount`, in the list too, even when `IncludeDetail` is false. `VersionSize` is in bytes: for
   a file with one old version of 150 MiB it was 157,286,411, and the tenant's `GeoUsedVersionSizeStorageMB` was 150 (Observed).
   A Global Reader is sent the same (Observed).

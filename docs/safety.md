@@ -244,6 +244,24 @@ Two reads have side effects that you may care about. **A download can appear in 
 in a file's activity, as it would from a browser. **Opening many files or sites counts towards
 throttling limits** that your other tools share.
 
+## What `verified` means after a removal
+
+For `link revoke`, `spo` asks for the one link by its id, and only a 404 counts as gone.
+
+For four other commands it does not yet. `group member remove`, `access revoke`, `admin site admin remove` and
+`admin app-grant remove` say `verified` when two things hold: the service accepted the request, and the member, role,
+administrator or grant is not in the list that `spo` reads afterwards. SharePoint and Microsoft Graph give no total for
+those lists, so a list that ended is not known to be whole. `verified` there means "accepted, and not listed any more",
+not "asked for and found gone". In the same way `admin app-grant add` looks for an earlier grant of the app in a list
+without a total before it sends a new one.
+
+A read by id for each of them is planned before 1.0 (`docs/SPEC.md`, section 14). Until then, look with
+`group members`, `access show`, `admin site admins` or `admin app-grant list` when it matters.
+
+`access restore-inheritance` takes away every permission that the target has of its own, whether SharePoint listed it
+or not. Its plan lists who loses and who gains. Without a total it says "nobody who was listed", not "nobody", and
+warns that a permission that was not listed is lost as well.
+
 ## It never gives access without being asked
 
 - A sharing link that has to be accepted first is reported and left alone. Accepting one can grant

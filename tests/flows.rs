@@ -2493,10 +2493,13 @@ async fn who_can_reach_a_file_is_not_called_complete() {
                    "PrincipalType": 8},
         "RoleDefinitionBindings": [{"Id": 1, "Name": "Full Control", "RoleTypeKind": 5}]});
     let page = format!("{base}/sitegroups(5)/users?%24skiptoken=2");
-    for (counted, complete) in [(false, Value::Null), (true, json!(true))] {
+    // Each list without its total by itself, all of them, and none.
+    for without in ["given", "members", "admins", "all", "none"] {
+        let counted = without == "none";
+        let complete = if counted { json!(true) } else { Value::Null };
         let harness = Harness::signed_in(Access::Read).await;
-        let count = |mut answer: Value, count: u64| {
-            if counted {
+        let count = |list: &str, mut answer: Value, count: u64| {
+            if without != list && without != "all" {
                 answer["odata.count"] = count.into();
             }
             answer
@@ -2515,7 +2518,7 @@ async fn who_can_reach_a_file_is_not_called_complete() {
             ),
             (
                 format!("{base}/{at}/RoleAssignments?{select}"),
-                count(json!({"value": [owners]}), 1),
+                count("given", json!({"value": [owners]}), 1),
             ),
             (
                 format!("{base}/{at}?$select=HasUniqueRoleAssignments"),
@@ -2525,6 +2528,7 @@ async fn who_can_reach_a_file_is_not_called_complete() {
             (
                 format!("{base}/sitegroups(5)/users?{users}"),
                 count(
+                    "members",
                     json!({"value": [person],
                            "odata.nextLink": format!("https://{TENANT}{page}")}),
                     2,
@@ -2537,7 +2541,7 @@ async fn who_can_reach_a_file_is_not_called_complete() {
             ),
             (
                 format!("{base}/siteusers?{users}&$filter=IsSiteAdmin%20eq%20true"),
-                count(json!({"value": [person]}), 1),
+                count("admins", json!({"value": [person]}), 1),
             ),
             (
                 format!("{base}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin"),
@@ -2549,12 +2553,15 @@ async fn who_can_reach_a_file_is_not_called_complete() {
         let run = harness.run(&["access", "show", &file, "--json"]).await;
         let answer = run.expect(0).json();
         assert_eq!(answer["count"], 2);
-        assert_eq!(answer["outcome"]["complete"], complete, "{answer:#}");
+        let said = answer["outcome"].get("complete");
+        assert_eq!(said, Some(&complete), "{without}: {answer:#}");
         let note = answer["outcome"]["note"].to_string();
         assert!(note.contains("are not shown"), "{note}");
         assert_eq!(note.contains("no total to compare"), !counted, "{note}");
         if !counted {
             assert_no_total(&answer, "SharePoint");
+        }
+        if without == "all" {
             let run = harness.run(&["access", "show", &file]).await.expect(0);
             let said = run.stderr();
             assert!(said.contains("note: SharePoint sent its list to the end"));
@@ -2802,7 +2809,24 @@ async fn more_results_are_not_forgotten_without_a_total() {
         harness.on_read_post(GRAPH, SEARCH, &body, answer).await;
     }
     let run = harness.run(&["search", "budget", "--json"]).await;
-    assert_eq!(run.expect(0).json()["count"], 3);
+    let answer = run.expect(0).json();
+    assert_eq!(answer["count"], 3);
+    // One of the two answers gave a total, and it was compared.
+    assert_eq!(answer["outcome"]["complete"], true);
+
+    // Graph says that there is no more, and never how many there are.
+    let mut only = hits(&["a.txt", "b.txt"], 0, false);
+    let container = &mut only["value"][0]["hitsContainers"][0];
+    container.as_object_mut().unwrap().remove("total");
+    let harness = Harness::signed_in(Access::Read).await;
+    let body = search_body("budget", 0, 200, false);
+    harness
+        .on_read_post(GRAPH, SEARCH, &body, json_response(200, only))
+        .await;
+    let run = harness.run(&["search", "budget", "--json"]).await;
+    let answer = run.expect(0).json();
+    assert_eq!(answer["count"], 2);
+    assert_no_total(&answer, "Microsoft Graph");
 }
 
 /// The order by date finds nothing. What was found before is kept, and that
@@ -3356,7 +3380,15 @@ async fn the_storage_of_the_tenant() {
         assert_eq!(got["results"]["limitMegabytes"], 1000);
         assert_eq!(got["results"]["usedMegabytes"], used);
         assert_eq!(got["results"]["leftMegabytes"], left);
-        assert_eq!(got["outcome"]["complete"], code == 0);
+        // Nothing says how many regions there are, so it is not called whole.
+        match code {
+            0 => {
+                assert_eq!(got["outcome"].get("complete"), Some(&Value::Null));
+                let note = got["outcome"]["note"].to_string();
+                assert!(note.contains("how many regions"), "{note}");
+            }
+            _ => assert_eq!(got["outcome"]["complete"], false),
+        }
         if left == -300 {
             let text = harness.run(&["admin", "storage"]).await.expect(0).stdout();
             assert!(text.contains("Over the limit by"), "{text}");
@@ -3376,6 +3408,12 @@ async fn the_storage_of_the_tenant() {
         let got = harness.run(&["admin", "storage", "--json"]).await;
         assert_eq!(got.expect(4).json()["results"]["limitMegabytes"], limit);
     }
+    // A count that agrees is a total, and then it is known.
+    let harness = Harness::signed_in(Access::AdminRead).await;
+    let sent = json!({"value": [region(json!("277"), 0)], "@odata.count": 1});
+    harness.json(ADMIN, target, sent).await;
+    let got = harness.run(&["admin", "storage", "--json"]).await;
+    assert_eq!(got.expect(0).json()["outcome"]["complete"], true);
     let harness = Harness::signed_in(Access::AdminRead).await;
     harness.json(ADMIN, target, json!({"value": []})).await;
     harness.run(&["admin", "storage"]).await.expect(1);

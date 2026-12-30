@@ -7807,7 +7807,7 @@
       "Makes the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
       "\"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) loses: Edit",
-      "Nobody gains a role there",
+      "Nobody who was listed gains a role there",
       "No command puts the old permissions back. Keep this plan, which lists them"
      ],
      "host": "contoso.sharepoint.com",
@@ -7823,7 +7823,7 @@
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"7fd2517aa9cd85d607d803970884915de069a6625d4001591dd0cd2cfed9180c\"",
      "warnings": [
-      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
     },
     "result": {
@@ -9202,7 +9202,7 @@
       "Makes the file https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access/a.txt follow the permissions of the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/access. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
       "\"Kim Akers\" (i:0#.f|membership|kim.akers@contoso.example) loses: Edit, Read",
-      "Nobody gains a role there",
+      "Nobody who was listed gains a role there",
       "No command puts the old permissions back. Keep this plan, which lists them"
      ],
      "host": "contoso.sharepoint.com",
@@ -9218,7 +9218,7 @@
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"c585dee891a38386c27387d61c94b5ed02ab7d0677915be205bcea8650215a3a\"",
      "warnings": [
-      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
     },
     "result": {
@@ -12493,8 +12493,8 @@
      "effects": [
       "Makes the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents follow the permissions of the site https://contoso.sharepoint.com/sites/spo-live. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
-      "Nobody loses a role there",
-      "Nobody gains a role there",
+      "Nobody who was listed loses a role there",
+      "Nobody who was listed gains a role there",
       "No command puts the old permissions back. Keep this plan, which lists them"
      ],
      "host": "contoso.sharepoint.com",
@@ -12509,7 +12509,7 @@
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"80b13f8ddbb5dd1f807f60c9b8f040fde81491677aa98dd42a73bf6d637706f6\"",
      "warnings": [
-      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
     },
     "result": {

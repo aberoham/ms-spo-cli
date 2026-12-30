@@ -119,8 +119,9 @@ struct Search<'a> {
     /// Groups of the directory with access, whose members stay unknown, by login.
     unknown: BTreeMap<String, Member>,
     reasons: Vec<String>,
-    /// Who was given what on the site, or its people, came as a list that
-    /// ended without a total to compare.
+    /// One of the lists read ended without a total to compare: who was
+    /// given what on the site, a list or a row, the people of the site, or
+    /// who is in a group.
     no_total: bool,
     /// Links that were met on something.
     met: BTreeSet<u32>,
@@ -235,7 +236,12 @@ impl Search<'_> {
             return known.clone();
         }
         let everybody = match self.ahead.remove(&id) {
-            Some(people) => people,
+            // They came inside the answer about several groups, and no count
+            // of that answer is one of them.
+            Some(people) => {
+                self.no_total = true;
+                people
+            }
             None if self.halted => return Vec::new(),
             None => self.read_group(env, id, &cell(&group.title)).await,
         };
@@ -258,6 +264,7 @@ impl Search<'_> {
         let transport = &self.session.transport;
         match rest::members(transport, self.web, id, &mut env.stderr).await {
             Ok(listing) => {
+                self.no_total |= listing.no_total();
                 self.reasons.extend(listing.stopped.map(|stopped| {
                     format!("the group \"{title}\" was not read to the end: {stopped}")
                 }));
@@ -367,7 +374,10 @@ impl Search<'_> {
                     return self.failed(&what, &error);
                 }
             };
-            self.reasons.extend(listing.stopped);
+            // A count of this answer would be one of rows, not of the roles
+            // inside each.
+            self.no_total |= listing.stopped.is_none();
+            self.reasons.extend(listing.stopped.clone());
             let given: Vec<&Value> = listing
                 .items
                 .iter()
@@ -523,6 +533,7 @@ impl Ready {
             };
             match read {
                 Ok(listing) => {
+                    search.no_total |= listing.no_total();
                     search.reasons.extend(listing.stopped);
                     search.assignments(env, index, &listing.items).await;
                 }

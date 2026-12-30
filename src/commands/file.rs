@@ -1018,6 +1018,7 @@ impl Walk {
         };
         completeness.limited |= listing.limited;
         let ended = listing.stopped.is_none();
+        let no_total = listing.no_total();
         // Graph can give an item twice, and then it may have left another
         // out, whether or not it counts the folder. It is kept once.
         let mut seen = HashSet::new();
@@ -1044,8 +1045,9 @@ impl Walk {
                 "{shown}: Graph counts {expected} items and listed {distinct}; the rest may be \
                  hidden from this account"
             ));
-        } else if folder.children.is_none() && !listing.limited {
-            // Without the count of a folder there is nothing to compare.
+        } else if folder.children.is_none() && no_total {
+            // Without the count of a folder, and without one in the answer,
+            // there is nothing to compare.
             completeness.unknown = Some(NO_TOTAL_GRAPH);
         }
         Ok(Step::Folder(prefix, items, ended))

@@ -418,3 +418,97 @@ async fn groups_are_read_together_and_none_is_lost() {
     assert_eq!(found(&answer)[1..], wanted);
     assert_eq!(answer["results"]["guests"][0]["places"], 3);
 }
+
+/// Every list that the report reads has to carry a total for the report to be
+/// called complete. Each of them without one, by itself, makes it `null`.
+#[tokio::test]
+async fn one_list_without_a_total_is_enough_to_not_call_it_complete() {
+    let select = Assignment::SELECT.replace('/', "%2F");
+    let given_at = |at: &str| {
+        format!("{at}/RoleAssignments?$select={select}&$expand=Member,RoleDefinitionBindings")
+    };
+    let docs = format!("{API}/GetList('%2Fsites%2Ffinance%2FDocs')");
+    let counted = |list: &[Value], with: bool| {
+        let mut answer = values(list);
+        if with {
+            answer["odata.count"] = list.len().into();
+        }
+        answer
+    };
+    let visitors = given(5, "Finance Visitors", "Finance Visitors", 8, READ);
+    let members_of =
+        |group: u32| format!("{API}/sitegroups({group})/users?$select={}", Member::SELECT);
+    let pat = json!({"Id": 34, "Title": "Pat", "LoginName": PAT, "PrincipalType": 1});
+    // Which list comes without its total. "rows" is what was given on a row,
+    // which comes inside the answer about the rows; groups that are read
+    // together come only after such rows.
+    for without in ["none", "site", "users", "list", "group", "rows"] {
+        let harness = Harness::signed_in(Access::Read).await;
+        let has = |name: &str| without != name;
+        let on_the_site = [visitors.clone()];
+        let people = counted(std::slice::from_ref(&pat), has("group"));
+        harness.json(TENANT, &members_of(5), people).await;
+        let answer = counted(&on_the_site, has("site"));
+        harness.json(TENANT, &given_at(API), answer).await;
+        let answer = counted(&[given_to_everyone()], has("list"));
+        harness.json(TENANT, &given_at(&docs), answer).await;
+        let groups = [json!({"Id": 5, "Title": "Finance Visitors"})];
+        let target = format!("{API}/sitegroups?$select={}", Group::SELECT);
+        harness.json(TENANT, &target, values(&groups)).await;
+        let users = [
+            json!({"Id": 1, "Title": "Alex Wilber", "Email": ALEX, "PrincipalType": 1,
+                   "LoginName": format!("i:0#.f|membership|{ALEX}"), "IsSiteAdmin": true}),
+            json!({"Id": 34, "Title": "Pat", "Email": "pat@fabrikam.example",
+                   "LoginName": PAT, "PrincipalType": 1, "IsSiteAdmin": false}),
+        ];
+        let target = format!("{API}/siteusers?$select={}", Member::SELECT);
+        let answer = counted(&users, has("users"));
+        harness.json(TENANT, &target, answer).await;
+        let target = format!("{API}?$select=HasUniqueRoleAssignments");
+        let own = json!({"HasUniqueRoleAssignments": true});
+        harness.json(TENANT, &target, own).await;
+        let target = format!(
+            "{API}/lists?$select=Id,Title,BaseType,BaseTemplate,ItemCount,Hidden,Created,\
+             LastItemModifiedDate,RootFolder%2FServerRelativeUrl,HasUniqueRoleAssignments\
+             &$expand=RootFolder&$filter=Hidden%20eq%20false"
+        );
+        let list = json!({"Id": LIST, "Title": "Docs", "BaseType": 1, "ItemCount": 2,
+                          "Hidden": false, "HasUniqueRoleAssignments": true,
+                          "RootFolder": {"ServerRelativeUrl": "/sites/finance/Docs"}});
+        harness.json(TENANT, &target, values(&[list])).await;
+        let target = format!("{API}/currentuser?$select=Id,LoginName,Title,Email,IsSiteAdmin");
+        let me = json!({"Id": 1, "IsSiteAdmin": true});
+        harness.json(TENANT, &target, me).await;
+        // One file has permissions of its own only where that is the case.
+        let rows: Vec<Value> = (1..=2)
+            .map(|id| {
+                json!({"Id": id, "FileRef": format!("/sites/finance/Docs/{id}.txt"),
+                       "FileSystemObjectType": 0,
+                       "HasUniqueRoleAssignments": id == 2 && without == "rows"})
+            })
+            .collect();
+        let target = format!(
+            "{API}/lists(guid'{LIST}')/items?$top=500\
+             &$select=Id,FileRef,FileSystemObjectType,HasUniqueRoleAssignments"
+        );
+        harness.json(TENANT, &target, values(&rows)).await;
+        if without == "rows" {
+            // The count is of the rows, not of what was given on each.
+            let row = json!({"Id": 2, "RoleAssignments": [given_to_everyone()]});
+            let answer = counted(&[row], true);
+            harness.json(TENANT, &batch(&[2]), answer).await;
+        }
+        let args = ["access", "outside", "/sites/finance", "--json"];
+        let answer = harness.run(&args).await.expect(0).json();
+        let outcome = &answer["outcome"];
+        assert!(outcome.get("complete").is_some(), "{without}: {outcome}");
+        if without == "none" {
+            assert_eq!(outcome["complete"], true, "{without}: {outcome}");
+            let note = outcome["note"].to_string();
+            assert!(!note.contains("no total to compare"), "{note}");
+        } else {
+            assert_no_total(&answer, "SharePoint");
+        }
+        assert!(!found(&answer).is_empty(), "{without}: {answer:#}");
+    }
+}

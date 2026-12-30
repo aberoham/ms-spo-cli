@@ -3977,8 +3977,8 @@
      "effects": [
       "Makes the folder https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents/app follow the permissions of the list https://contoso.sharepoint.com/sites/spo-live/Shared%20Documents. Its own are lost",
       "It counts for everything below that follows the permissions of the target",
-      "Nobody loses a role there",
-      "Nobody gains a role there",
+      "Nobody who was listed loses a role there",
+      "Nobody who was listed gains a role there",
       "No command puts the old permissions back. Keep this plan, which lists them"
      ],
      "host": "contoso.sharepoint.com",
@@ -3993,7 +3993,7 @@
      "tenant": "00000000-0000-4000-8000-000000000002",
      "version": "\"e9fb4fdc2e9936e979146f6e783622ed859e18d52b56db69b731c83ea172926c\"",
      "warnings": [
-      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known"
+      "who loses and who gains is what SharePoint listed, to the end of its lists. It gives no total to compare, so whether that is everybody is not known. A permission that it did not list is lost as well"
      ]
     },
     "result": {
@@ -6741,8 +6741,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint did not say how many regions the tenant has, so whether these numbers are those of all of them is not known",
     "reasons": []
    },
    "results": {

@@ -13426,8 +13426,9 @@
   "stdout": {
    "count": 1,
    "outcome": {
-    "complete": true,
+    "complete": null,
     "limited": false,
+    "note": "SharePoint did not say how many regions the tenant has, so whether these numbers are those of all of them is not known",
     "reasons": []
    },
    "results": {

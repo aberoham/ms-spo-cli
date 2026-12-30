@@ -13,7 +13,13 @@
   The what-if of a version trim printed only the first of them.
 - The plans of `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and
   `remove` say how many members, administrators or apps were listed, not how many there are. The plan of
-  `access restore-inheritance` warns that who loses and who gains is what SharePoint listed, with no total to compare.
+  `access restore-inheritance` warns that who loses and who gains is what SharePoint listed, with no total to compare,
+  and that a permission that was not listed is lost as well. It says "nobody who was listed loses a role" where it
+  said "nobody loses a role". An approval made from a list with a total does not hold when the list that is read
+  again has none.
+- `admin storage` prints `complete: null` unless SharePoint counted the regions that it sent, and `search` does when
+  Microsoft Graph says that there is no more without ever giving a total.
+- `access outside` is `complete: null` when any list that it read had no total, not only those of the site itself.
 
 ## v0.1.0-rc.21 - 2026-12-30
 

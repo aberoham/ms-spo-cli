@@ -567,8 +567,11 @@ for almost four years (m365#7552).
   - `file list` and `file download --recursive`: each folder's `childCount` from Graph against the
     distinct items listed;
   - `item list` without `--filter`: the list's `ItemCount`, read again if rows are short;
-  - `search`: Graph's highest total against the results kept;
-  - `admin storage` and the lists of the `-admin` host: a count or a word of more, if SharePoint sends one.
+  - `search`: Graph's highest total against the results kept. If Graph says that there is no more and never gave a
+    total, `complete` is `null`;
+  - the lists of sites of the `-admin` host: a word of more, which only `null` ends, and a count if SharePoint sends one;
+  - `admin storage`: a count or a word of more, if SharePoint sends one. Without a count `complete` is `null`: that a
+    tenant with several regions has an entry for each is an Assumption.
 - **Sent at once, with no link to more** (Observed, `docs/api-notes.md`): `group list` (`/sitegroups`, far past the usual
   page of 100), `list list` and the libraries of `admin version-limit show` (`/lists`), and `recycle-bin list`
   (thousands of entries at once, on one site, and whole to an administrator of the site and to an app with full
@@ -589,10 +592,17 @@ for almost four years (m365#7552).
   `admin site list` through Graph, `admin settings get --all`, the what-if of a version trim, an `item list` that was
   read in windows of ID, and one whose rows did not come in the order of their ids. A note of the command's own and the
   reason for `null` are both in `outcome.note`, one sentence after the other.
+- `access outside` reads many such lists: who was given what on the site, on each list and on each row, the people of
+  the site, and who is in each group. One of them without a total is enough for `null`. What was given on a row, and the
+  members of groups that are read together, come inside another answer, whose count is not theirs: they never have a total.
 - A write that reads such a list first treats it as what SharePoint listed, never as a count. The plans of
-  `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and `remove` say "listed N",
-  and the plan of `access restore-inheritance`, which is the only record of what is lost, warns that no total was there
-  to compare. None of them deletes or revokes what it did not list.
+  `group member add` and `remove`, `admin site admin add` and `remove` and `admin app-grant add` and `remove` say "listed N".
+  `access restore-inheritance` takes away every permission of the target's own, listed or not, and its plan is the only
+  record of them. Without a total the plan says "nobody who was listed" where it would say "nobody", and warns that a
+  permission that was not listed is lost as well. Whether a total stood behind the list is a part of what an approval
+  is for: a plan made from a counted list is not good when the list that is read again has none.
+- **Not built:** after a removal, `verified` still means that the service accepted the request and that what was removed
+  is not in such a list (section 14).
 - `--limit N` is the only way to ask for fewer, and the output says that it was limited.
 - `spo` searches through Graph alone, so the `IndexDocId` paging of REST search (m365#5710) does not
   apply to it. Graph search has only a position (Docs), and loses
@@ -1273,6 +1283,7 @@ characters in every CSOM request; and `file download --recursive`, which was nev
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|
+| A removal is verified by asking for the one thing that was removed, not by its absence from a list without a total | 4.8, 7.1 | `group member remove`, `admin app-grant remove`, `admin site admin remove` and `access revoke` say `verified` when the service accepted the request and the member, grant, administrator or role is not in the list read afterwards (`src/commands/group_write.rs` `everybody` and `compare`, `app_grant.rs` `all`, `admin_write.rs` `administrators`, `access_write.rs` `Found::read_as` and `compare`). None of those lists has a total. For the same reason `admin app-grant add` would send a second grant if Graph left the first out of its list | Build before 1.0, on a branch of its own: reads by id, where only a 404 means absent. It needs new routes and new recordings |
 | Exit code 5 when a wait reaches its deadline, and `resume` to continue | 3.3, 4.1 | No code 5: the help of `spo` lists 0, 1, 3, 4 and 130 (`src/cli.rs:48`). The one deadline is the five minutes for a copy (`src/commands/relocate.rs:29`); after it the copy is `unverified`, exit 4, and a look at the new place with `file get` is what continues | Drop. Exit 4 with a reason says the same, and nothing else waits |
 | `surface/csom.rs` with separate read and write request types; the read type cannot express a method outside its allow-list | 4.2, 4.4 | No such file or types. XML is built with `format!` in `src/routes.rs:770` (`tenant_method`) and `:798` (`pages_of`), and in `src/commands/admin_write.rs:586`. The guard is a test that lists every `ReadPost` with its body (`tests/routes.rs:352`) | Build later, if a fourth CSOM read or a third CSOM write arrives. Five fixed bodies do not pay for a type system |
 | CSOM enums and dates have typed readers | 8 | JSON read field by field. One function reads the dates (`src/surface/admin.rs:779`) | Drop |

@@ -1848,6 +1848,23 @@ async fn r14_a_list_without_a_total_is_not_called_complete() {
     let list = ["file", "list", "/sites/finance/Docs", "--json"];
     let run = harness.run(&list).await.expect(0);
     assert_no_total(&run.json(), "Microsoft Graph");
+
+    // The answer about its children can carry the count that the folder
+    // lacks, and that was compared.
+    let harness = Harness::signed_in(Access::Read).await;
+    let mut docs = folder("ROOT", "Docs", 0);
+    docs["folder"] = json!({});
+    harness.json(GRAPH, &share_target(DOCS), docs).await;
+    harness
+        .json(
+            GRAPH,
+            &children_target("ROOT"),
+            json!({"@odata.count": 1, "value": [file("A", "a", b"")]}),
+        )
+        .await;
+    let outcome = harness.run(&list).await.expect(0).json()["outcome"].clone();
+    assert_eq!(outcome["complete"], true, "{outcome}");
+    assert!(outcome.get("note").is_none(), "{outcome}");
 }
 
 #[tokio::test]
@@ -2071,7 +2088,7 @@ async fn r27_a_page_link_that_drops_the_filter_is_not_followed() {
         if exit == 0 {
             // Nothing counts the rows that match a filter.
             let outcome = &run.json()["outcome"];
-            assert_eq!(outcome["complete"], Value::Null, "{outcome}");
+            assert_eq!(outcome.get("complete"), Some(&Value::Null), "{outcome}");
             let note = outcome["note"].to_string();
             assert!(note.contains("nothing counts the rows"), "{note}");
         }

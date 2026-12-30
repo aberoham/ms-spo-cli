@@ -463,6 +463,61 @@ async fn restoring_inheritance_says_who_loses_and_who_gains() {
     assert!(run.expect(1).stdout().contains("nothing was sent"));
 }
 
+/// The reset takes every permission of its own away, listed or not. So
+/// without a total "nobody" is nobody among those listed, and a plan made
+/// from a list with a total is not good for one without.
+#[tokio::test]
+async fn restoring_inheritance_without_a_total_claims_only_what_was_listed() {
+    let same = [owners()];
+    let counted = || json_response(200, json!({"value": [owners()], "odata.count": 1}));
+    for with_total in [false, true] {
+        let harness = ready().await;
+        above(&harness).await;
+        let list = || if with_total { counted() } else { all(&same) };
+        harness
+            .first(TENANT, &standing(&file()), 2, own(true))
+            .await;
+        harness.on(TENANT, &standing(&file()), own(false)).await;
+        harness.on(TENANT, &assignments(&file()), list()).await;
+        harness.on(TENANT, &standing(&library()), own(true)).await;
+        harness.on(TENANT, &assignments(&library()), list()).await;
+        allow(&harness, RESTORE, done()).await;
+        let run = harness.run(&args("restore-inheritance", &[])).await;
+        let plan = run.expect(0).json()["results"]["plan"].clone();
+        let effects = plan["effects"].to_string();
+        let warnings = plan["warnings"].to_string();
+        for verb in ["loses", "gains"] {
+            let all_of_them = effects.contains(&format!("\"Nobody {verb} a role there\""));
+            let listed = effects.contains(&format!("Nobody who was listed {verb} a role there"));
+            assert_eq!(
+                (all_of_them, listed),
+                (with_total, !with_total),
+                "{effects}"
+            );
+        }
+        let warned = warnings.contains("did not list is lost as well");
+        assert_eq!(warned, !with_total, "{warnings}");
+    }
+
+    // The plan was made from a list with a total. The list that is read
+    // again has none, and says less.
+    let harness = ready().await;
+    above(&harness).await;
+    harness.on(TENANT, &standing(&file()), own(true)).await;
+    let target = assignments(&file());
+    harness.first(TENANT, &target, 1, counted()).await;
+    harness.on(TENANT, &target, all(&same)).await;
+    harness.on(TENANT, &standing(&library()), own(true)).await;
+    harness
+        .on(TENANT, &assignments(&library()), counted())
+        .await;
+    let run = harness.run(&args("restore-inheritance", &[])).await;
+    let error = run.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("have changed since the plan"), "{message}");
+    assert_eq!(harness.written(TENANT).await, 0);
+}
+
 #[tokio::test]
 async fn inheritance_is_not_changed_twice_or_for_a_site() {
     for (verb, there, says) in [
