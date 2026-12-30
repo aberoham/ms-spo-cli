@@ -20,7 +20,12 @@ fn a_failed_stdout_write_exits_1() {
         let mut command = Command::new(assert_cmd::cargo::cargo_bin!("spo"));
         // The shell that runs the tests must not change the result.
         for (name, _) in std::env::vars_os() {
-            if name.to_string_lossy().starts_with("SPO_") {
+            // Windows does not tell `spo_json` from `SPO_JSON`.
+            if name
+                .to_string_lossy()
+                .to_ascii_uppercase()
+                .starts_with("SPO_")
+            {
                 command.env_remove(name);
             }
         }

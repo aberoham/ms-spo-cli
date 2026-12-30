@@ -575,9 +575,17 @@ async fn the_sites_that_the_search_finds() {
     play("site_list").await;
 }
 
-/// Runs a step with these answers, and returns its exit code, what it printed
-/// as JSON, and all that it printed.
-async fn once(step: &Value, exchanges: &[Value], digest: &str) -> (u8, Value, String) {
+/// What a run came to: its exit code, what it printed as JSON, all that it
+/// printed, and the numbers of the exchanges that took place.
+struct Came {
+    code: i32,
+    printed: Value,
+    all: String,
+    log: Vec<usize>,
+}
+
+/// Runs a step with these answers.
+async fn once(step: &Value, exchanges: &[Value], digest: &str) -> Came {
     let harness = signed_in_as(step).await;
     let log = Log::default();
     for (number, exchange) in exchanges.iter().enumerate() {
@@ -590,9 +598,29 @@ async fn once(step: &Value, exchanges: &[Value], digest: &str) -> (u8, Value, St
     let args = args_of(step, &here, digest);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let run = harness.run(&args).await;
-    let printed = serde_json::from_str(&run.stdout()).unwrap_or(Value::Null);
-    let all = format!("{}{}", run.stdout(), run.stderr());
-    (u8::try_from(run.code()).unwrap(), printed, all)
+    let log = log.lock().unwrap().clone();
+    Came {
+        code: run.code(),
+        printed: serde_json::from_str(&run.stdout()).unwrap_or(Value::Null),
+        all: format!("{}{}", run.stdout(), run.stderr()),
+        log,
+    }
+}
+
+/// Whether an exchange changed something, or may have. A `POST` that only
+/// asks is one of these.
+fn is_write(exchange: &Value) -> bool {
+    const ASKS: [&str; 7] = [
+        "/v1.0/search/query",
+        "/_api/SPO.Tenant/GetSite",
+        "/_api/SPO.Tenant/GetFileVersion",
+        "/_api/SPO.Tenant/GetSPListItemCount",
+        "/_api/SPO.Tenant/RenderAdminListData",
+        "/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface",
+        "/oauth2/v2.0/token",
+    ];
+    let target = exchange["target"].as_str().unwrap();
+    exchange["method"] != "GET" && !ASKS.iter().any(|ask| target.contains(ask))
 }
 
 /// The sentences of a plan that say what could not be found out.
@@ -611,6 +639,39 @@ fn doubts(printed: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// Whether the answer holds each group that was asked for by its number, once
+/// and with its members. Then a next page could add nothing.
+fn holds_every_group(exchange: &Value) -> bool {
+    let target = exchange["target"].as_str().unwrap();
+    let Some((before, filter)) = target.split_once("&$filter=") else {
+        return false;
+    };
+    let mut asked: Vec<u64> = Vec::new();
+    for part in filter.split("%20or%20") {
+        match part.strip_prefix("Id%20eq%20").map(str::parse) {
+            Some(Ok(id)) => asked.push(id),
+            _ => return false,
+        }
+    }
+    // The rest of the members of one group.
+    let more = format!("Users@{}", "odata.nextLink");
+    let groups = exchange["response"]["json"]["value"].as_array().unwrap();
+    let mut came: Vec<u64> = groups
+        .iter()
+        .filter(|group| group["Users"].is_array() && group.get(&more).is_none())
+        .filter_map(|group| group["Id"].as_u64())
+        .collect();
+    asked.sort_unstable();
+    came.sort_unstable();
+    before.contains("/sitegroups?") && asked == came && groups.len() == came.len()
+}
+
+/// The plan of this step says without a cut that somebody "may have more than
+/// this", which is all that it says when the list of administrators is cut as
+/// well. The recordings `access` and `row_access` have the same list cut where
+/// the plan is otherwise sure.
+const DOUBTS_ALREADY: (&str, usize, &str) = ("links", 18, "/siteusers?");
+
 /// Says which case it was when anything fails in it, the harness included.
 struct Case(String);
 
@@ -628,9 +689,14 @@ impl Drop for Case {
 async fn cut_one(name: &str, steps: &[Value], at: usize, number: usize) {
     let step = &steps[at];
     let mut exchanges = step["exchanges"].as_array().unwrap().clone();
+    let whole_anyway = holds_every_group(&exchanges[number]);
     let target = exchanges[number]["target"].as_str().unwrap().to_owned();
-    exchanges[number]["response"]["json"]["odata.nextLink"] =
-        format!("https://{FOREIGN}/more").into();
+    let list = exchanges[number]["response"]["json"]
+        .as_object_mut()
+        .unwrap();
+    list.remove("@odata.nextLink");
+    let more = format!("https://{FOREIGN}/more");
+    list.insert("odata.nextLink".to_owned(), more.into());
     let shown = format!(
         "{name}, step {}: spo {}\ncut: {target}",
         at + 1,
@@ -640,74 +706,101 @@ async fn cut_one(name: &str, steps: &[Value], at: usize, number: usize) {
     let mut digest = String::new();
     if step["args"].to_string().contains("{digest}") {
         let before = &steps[at - 1];
-        let (_, plan, _) = once(before, before["exchanges"].as_array().unwrap(), "").await;
-        digest = plan["results"]["plan"]["digest"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        let plan = once(before, before["exchanges"].as_array().unwrap(), "").await;
+        let plan = &plan.printed["results"]["plan"];
+        digest = plan["digest"].as_str().unwrap().to_owned();
     }
-    let (code, printed, all) = once(step, &exchanges, &digest).await;
-    let named = all.contains("leads to another host") || all.contains("more regions than it sent");
-    match code {
+    let came = once(step, &exchanges, &digest).await;
+    let (printed, all) = (&came.printed, &came.all);
+    assert!(came.log.contains(&number), "{shown}\nit was not asked for");
+    let wrote = came.log.iter().any(|at| is_write(&exchanges[*at]));
+    let named = [
+        "leads to another host",
+        "more regions than it sent",
+        "more administrators than the",
+    ]
+    .iter()
+    .any(|words| all.contains(words));
+    match came.code {
         0 => {
-            // Groups that were asked for by number, with their members: the
-            // answer shows itself whether one is missing.
-            let by_number =
-                target.contains("/sitegroups?") && target.contains("$filter=Id%20eq%20");
             let known = doubts(&step["stdout"]);
-            // "May have more" holds for every reason to say it at once.
-            let new = doubts(&printed)
-                .iter()
-                .any(|line| !known.contains(line) || line.contains("may have more than this"));
-            assert!(by_number || new, "{shown}\nnobody is told: {printed:#}");
+            let told = doubts(printed);
+            let new = told.iter().any(|line| !known.contains(line));
+            let already = (name, at + 1) == (DOUBTS_ALREADY.0, DOUBTS_ALREADY.1)
+                && target.contains(DOUBTS_ALREADY.2)
+                && !told.is_empty();
+            assert!(
+                whole_anyway || new || already,
+                "{shown}\nnobody is told: {printed:#}"
+            );
         }
-        1 => assert!(named || all.contains("nothing was sent"), "{shown}\n{all}"),
+        1 => {
+            assert!(named || all.contains("nothing was sent"), "{shown}\n{all}");
+            assert!(!wrote, "{shown}\nsomething was sent: {:?}\n{all}", came.log);
+        }
         4 => {
             assert!(named, "{shown}\n{all}");
-            assert_ne!(printed["outcome"]["complete"], true, "{shown}\n{all}");
+            assert_eq!(printed["outcome"]["complete"], false, "{shown}\n{all}");
         }
         other => panic!("{shown}\nexit {other}\n{all}"),
     }
 }
 
-/// Rule 6 for every command at once. Each list that Microsoft sent in a
-/// recording gets a link to a next page that `spo` may not follow, one list
-/// at a time. No command may go on as if the list were whole.
+/// Rule 6 for the commands in the recordings at once. Each list that
+/// Microsoft sent to a command that succeeded gets a link to a next page that
+/// `spo` may not follow, one list at a time. No command may go on as if the
+/// list were whole.
 #[test]
 fn r14_no_command_takes_a_list_that_was_cut_short_for_whole() {
+    if std::env::var_os("SPO_UPDATE_RECORDINGS").is_some() {
+        // The recordings are being written at this moment.
+        return;
+    }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recordings");
-    let recordings: Vec<_> = std::fs::read_dir(folder)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    let cut_all = |path: &Path| {
-        let name = path.file_stem().unwrap().to_str().unwrap();
-        let steps: Vec<Value> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let mut done = 0;
+    let mut cases = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|kind| kind != "json") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let steps: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let steps = Arc::new(steps);
         for (at, step) in steps.iter().enumerate() {
             // One that failed already says nothing new when it fails again.
             if step["exit"] != 0 {
                 continue;
             }
             for (number, exchange) in step["exchanges"].as_array().unwrap().iter().enumerate() {
-                let list =
-                    exchange["method"] == "GET" && exchange["response"]["json"]["value"].is_array();
-                if list {
-                    runtime.block_on(cut_one(name, &steps, at, number));
-                    done += 1;
+                let target = exchange["target"].as_str().unwrap();
+                let lists =
+                    exchange["method"] == "GET" || target.ends_with("GetSiteAdministrators");
+                if lists && exchange["response"]["json"]["value"].is_array() {
+                    cases.push((name.clone(), Arc::clone(&steps), at, number));
                 }
             }
         }
-        done
-    };
-    let done: usize = std::thread::scope(|scope| {
-        let all: Vec<_> = recordings
-            .iter()
-            .map(|path| scope.spawn(|| cut_all(path)))
-            .collect();
-        all.into_iter().map(|one| one.join().unwrap()).sum()
-    });
+    }
     // Were the recordings read in another form, nothing would be cut.
-    assert!(done > 400, "only {done} lists were cut");
+    assert!(cases.len() > 400, "only {} lists to cut", cases.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        loop {
+            let case = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some((name, steps, at, number)) = cases.get(case) else {
+                return;
+            };
+            runtime.block_on(cut_one(name, steps, *at, *number));
+        }
+    };
+    let workers = std::thread::available_parallelism().map_or(2, |all| all.get().min(8));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(work);
+        }
+    });
 }
