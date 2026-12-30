@@ -1166,6 +1166,47 @@ fn pat() -> Value {
            "PrincipalType": 1, "IsSiteAdmin": false})
 }
 
+/// A guest whose login name has no form of a guest's is called a guest in the
+/// plan when the search for people says so: here in an entry that repeats the
+/// first one, as the search repeats entries.
+#[tokio::test]
+async fn a_guest_by_what_the_search_says_is_called_a_guest_in_the_plan() {
+    let login = "i:0#.f|membership|live.com#pat.guest@fabrikam.example";
+    let to_pat = &["--person", PAT_MAIL, "--role", "Read", "--dry-run"][..];
+    let harness = Harness::signed_in(Access::Write).await;
+    found(&harness, FILE, &file()).await;
+    harness.on(TENANT, &roles_target(), site_roles("1")).await;
+    let typed = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
+    harness.on(TENANT, &typed, all(&[])).await;
+    harness
+        .on(TENANT, &site_people("Email", PAT_MAIL), all(&[]))
+        .await;
+    let mut twin = json!({"Key": login, "DisplayText": "Pat Guest", "IsResolved": true,
+        "EntityType": "User", "EntityData": {"Email": PAT_MAIL, "PrincipalType": "GUEST_USER"},
+        "MultipleMatches": []});
+    let mut entry = twin.clone();
+    entry["EntityData"]
+        .as_object_mut()
+        .unwrap()
+        .remove("PrincipalType");
+    twin["MultipleMatches"] = json!([]);
+    entry["MultipleMatches"] = json!([twin]);
+    let answer = json_response(200, json!({"value": entry.to_string()}));
+    search(&harness, PAT_MAIL, answer).await;
+    let known = json!({"Id": 13, "Title": "Pat Guest", "LoginName": login, "Email": PAT_MAIL,
+                       "PrincipalType": 1, "IsSiteAdmin": false});
+    harness
+        .on(TENANT, &site_people("LoginName", login), all(&[known]))
+        .await;
+    states(&harness, &file(), (true, &[owners()]), (true, &[owners()])).await;
+    let value = harness.run(&args("grant", to_pat)).await.expect(0).json();
+    let effects = value["results"]["plan"]["effects"].to_string();
+    assert!(
+        effects.contains("This is a guest") && effects.contains("search for people says"),
+        "{effects}"
+    );
+}
+
 /// A guest is named by their own address, and gets the role by the number
 /// that the site has for them.
 #[tokio::test]

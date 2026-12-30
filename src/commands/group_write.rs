@@ -457,13 +457,14 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
             return unknown_form(&correlation);
         }
         let mut kind = search_kind(&answer);
+        let mut guest = search_guest(&answer);
         for twin in twins {
+            guest |= search_guest(twin);
             kind = match (kind, search_kind(twin)) {
                 (Err(what), _) | (_, Err(what)) => Err(what),
                 (Ok(said), Ok(too)) => Ok(said || too),
             };
         }
-        let guest = search_guest(&answer);
         let one = entry(&answer);
         return Ok(if others.is_empty() {
             Searched::One(one, kind, guest)
