@@ -1385,3 +1385,148 @@ async fn the_same_row_as_another_kind_is_not_left_out() {
         assert!(posts(&harness).await.is_empty());
     }
 }
+
+/// What the search for people called a user is kept for the plan. If the
+/// group then shows that login name as something else, when the plan is
+/// made, before the write or after it, that is not the one who was found.
+#[tokio::test]
+async fn what_the_search_called_a_user_is_not_taken_for_a_group_later() {
+    let found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
+    let mut group = person(13, "Pat Guest", PAT, "");
+    group["PrincipalType"] = 4.into();
+    let says = "is said to be of the kind \"security group\" in the group, and of the kind \
+                \"user\" where they were looked up";
+    // When the plan is made, and when the group is read again.
+    for first in [0, 1] {
+        let harness = ready().await;
+        if first > 0 {
+            harness.first(TENANT, &members(), first, list(&[])).await;
+        }
+        let there = list(std::slice::from_ref(&group));
+        harness.on(TENANT, &members(), there).await;
+        site(&harness, PAT_MAIL, &[]).await;
+        search(&harness, PAT_MAIL, in_text(&found)).await;
+        let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+        assert_eq!(error["error"]["code"], "CommandFailed", "{error}");
+        let message = message(&error);
+        assert!(message.contains(says), "{message}");
+        assert!(!posts(&harness).await.contains(&write()));
+    }
+    // Afterwards: sent once, and not verified.
+    for (answer, check) in [
+        (json_response(201, group.clone()), "different"),
+        (ResponseTemplate::new(503), "unverified"),
+    ] {
+        let harness = ready().await;
+        site(&harness, PAT_MAIL, &[]).await;
+        search(&harness, PAT_MAIL, in_text(&found)).await;
+        harness.first(TENANT, &members(), 2, list(&[])).await;
+        let there = list(std::slice::from_ref(&group));
+        harness.on(TENANT, &members(), there).await;
+        let body = json!({ "LoginName": PAT });
+        harness.on_write(TENANT, &write(), &body, answer).await;
+        let value = harness.run(&add(PAT_MAIL)).await.expect(4).json();
+        assert_eq!(value["results"]["check"], check);
+        let reason = value["outcome"]["reasons"]
+            .to_string()
+            .replace("\\\"", "\"");
+        assert!(reason.contains(says), "{reason}");
+        assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+    }
+}
+
+/// The site is asked for an email in two spellings. If it refuses the second
+/// after it answered the first, the answer is not whole: somebody found by
+/// the first is not taken, and with nobody found the site counts as not asked.
+#[tokio::test]
+async fn a_refusal_of_the_second_spelling_leaves_the_email_unasked() {
+    let typed = "Pat.Guest@Fabrikam.example";
+    let refusal = || {
+        sharepoint_error(
+            400,
+            "-1, Microsoft.SharePoint.Client.InvalidClientQueryException",
+        )
+    };
+    // Somebody was found by the first spelling: nothing is sent.
+    let harness = ready().await;
+    harness.on(TENANT, &members(), list(&[])).await;
+    harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+    let mut as_typed = pat();
+    as_typed["Email"] = typed.into();
+    harness
+        .on(TENANT, &by_email(typed), list(&[as_typed]))
+        .await;
+    harness.on(TENANT, &by_email(PAT_MAIL), refusal()).await;
+    let error = harness.run(&add(typed)).await.expect(1).json();
+    let text = message(&error);
+    assert!(text.contains("nothing was sent"), "{text}");
+    assert!(
+        text.contains("refused the other (HTTP 400)") && text.contains("\"Pat Guest\" (i:0#.f|"),
+        "{text}"
+    );
+    assert!(posts(&harness).await.is_empty());
+    // Nobody was found by the first: the plan says that the site could not
+    // be asked, and not that it did not know the address.
+    let harness = ready().await;
+    harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+    harness.on(TENANT, &by_email(typed), list(&[])).await;
+    harness.on(TENANT, &by_email(PAT_MAIL), refusal()).await;
+    let found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
+    search(&harness, typed, in_text(&found)).await;
+    allow(&harness, PAT, pat()).await;
+    let value = harness.run(&add(typed)).await.expect(0).json();
+    let (_, earlier) = plan_of(&value);
+    assert!(
+        earlier.contains("the site could not be asked by email"),
+        "{earlier}"
+    );
+    assert!(
+        !earlier.contains("the site did not know the address"),
+        "{earlier}"
+    );
+}
+
+/// Letter case does not matter in a login name: the same one in other
+/// letters among the matches is one principal, and is named once.
+#[tokio::test]
+async fn a_login_name_in_other_letters_is_the_same_one() {
+    let other = "i:0#.f|membership|pat.guest_fabrikam.example#ext#@adatum.example";
+    let loud = other.to_uppercase();
+    let unsettled =
+        |login: &str| json!({"Key": login, "DisplayText": "Pat G.", "IsResolved": false});
+    for (answer, says) in [
+        (
+            entry(
+                PAT_MAIL,
+                "",
+                "",
+                false,
+                &[unsettled(other), unsettled(&loud)],
+            ),
+            "did not settle on anybody for that address, and names",
+        ),
+        (
+            entry(
+                PAT,
+                "Pat Guest",
+                PAT_MAIL,
+                true,
+                &[unsettled(other), unsettled(&loud)],
+            ),
+            "knows several by that address",
+        ),
+    ] {
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        site(&harness, PAT_MAIL, &[]).await;
+        search(&harness, PAT_MAIL, in_text(&answer)).await;
+        let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+        let message = message(&error);
+        assert!(message.contains(says), "{message}");
+        let times = message
+            .to_lowercase()
+            .matches("#ext#@adatum.example")
+            .count();
+        assert_eq!(times, 1, "{message}");
+    }
+}

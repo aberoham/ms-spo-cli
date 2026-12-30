@@ -1560,3 +1560,63 @@ async fn a_kind_that_was_not_said_is_not_called_a_group() {
         assert!(!effects.contains(not), "{not}: {effects}");
     }
 }
+
+/// Where the site does not say what somebody is and the search for people
+/// called them a user, that is what the plan is for: it does not say "not
+/// said", and what is given afterwards to that login name as a group is not
+/// what was planned.
+#[tokio::test]
+async fn what_the_search_called_a_user_counts_where_the_site_says_nothing() {
+    let to_pat = &["--person", PAT_MAIL, "--role", "Read"][..];
+    let grant = "/roleassignments/addroleassignment(principalid=13,roledefid=2)";
+    let mut unsaid = pat();
+    unsaid.as_object_mut().unwrap().remove("PrincipalType");
+    for (kind, exit, check) in [(1, 0, "verified"), (4, 4, "different")] {
+        let harness = Harness::signed_in(Access::Write).await;
+        found(&harness, FILE, &file()).await;
+        harness.on(TENANT, &roles_target(), site_roles("1")).await;
+        let login = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
+        harness.on(TENANT, &login, all(&[])).await;
+        let by_email = site_people("Email", PAT_MAIL);
+        harness.on(TENANT, &by_email, all(&[])).await;
+        search(&harness, PAT_MAIL, person_found(PAT, "Pat Guest", "")).await;
+        let by_found = site_people("LoginName", PAT);
+        harness.on(TENANT, &by_found, all(&[unsaid.clone()])).await;
+        let (before, after) = ([owners()], [owners(), given(13, PAT, kind, &[READ])]);
+        states(&harness, &file(), (true, &before), (true, &after)).await;
+        allow(&harness, grant, done()).await;
+        let text = harness
+            .run(&args("grant", to_pat))
+            .await
+            .expect(exit)
+            .json()
+            .to_string();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["results"]["check"], check, "{text}");
+        let effects = value["results"]["plan"]["effects"].to_string();
+        assert!(!effects.contains("did not say whether"), "{effects}");
+        assert!(!effects.contains("This is a group"), "{effects}");
+        assert_eq!(
+            text.contains("is said to be of the kind"),
+            kind == 4,
+            "{text}"
+        );
+    }
+    // The same when it is given to a group there already: nothing is sent.
+    let harness = Harness::signed_in(Access::Write).await;
+    found(&harness, FILE, &file()).await;
+    harness.on(TENANT, &roles_target(), site_roles("1")).await;
+    let login = site_people("LoginName", &format!("i:0#.f|membership|{PAT_MAIL}"));
+    harness.on(TENANT, &login, all(&[])).await;
+    let by_email = site_people("Email", PAT_MAIL);
+    harness.on(TENANT, &by_email, all(&[])).await;
+    search(&harness, PAT_MAIL, person_found(PAT, "Pat Guest", "")).await;
+    let by_found = site_people("LoginName", PAT);
+    harness.on(TENANT, &by_found, all(&[unsaid])).await;
+    let there = [owners(), given(13, PAT, 4, &[LIMITED])];
+    states(&harness, &file(), (true, &there), (true, &there)).await;
+    let error = harness.run(&args("grant", to_pat)).await.expect(1).json();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("is said to be of the kind"), "{message}");
+    assert_eq!(posts(&harness).await, [SEARCH]);
+}

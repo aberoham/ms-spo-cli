@@ -421,17 +421,19 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
             Searched::One(one, kind)
         } else {
             // "Resolved" beside other matches is not one answer.
-            let others = others.into_iter().map(entry);
-            Searched::Named(std::iter::once(one).chain(others).collect())
+            let mut named = vec![one];
+            for other in others.into_iter().map(entry) {
+                add_once(&mut named, other);
+            }
+            Searched::Named(named)
         });
     }
     // Not resolved. Every login name in the answer is somebody whom the
     // address may stand for, and that is not "nobody", also when it is one.
     let mut named: Vec<Member> = Vec::new();
     for value in std::iter::once(&answer).chain(beside.iter().copied()) {
-        let one = entry(value);
-        if names(value) && !named.iter().any(|known| known.login == one.login) {
-            named.push(one);
+        if names(value) {
+            add_once(&mut named, entry(value));
         }
     }
     if !named.is_empty() {
@@ -441,6 +443,25 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
         return Ok(Searched::Nobody);
     }
     unknown_form(&correlation)
+}
+
+/// Adds somebody whom the search names, unless they are there already.
+/// Letter case does not matter in a login name.
+fn add_once(named: &mut Vec<Member>, one: Member) {
+    let login = one.login.as_deref().unwrap_or_default();
+    if !named.iter().any(|known| same_text(&known.login, login)) {
+        named.push(one);
+    }
+}
+
+/// Somebody as the search for people found them, with what it said they
+/// are: a user, if it said so. That is kept, so that anything read later
+/// that calls the same login name something else is seen to disagree.
+fn as_said(mut member: Member, user: bool) -> Member {
+    if user && member.principal_type.is_none() {
+        member.principal_type = Some(1);
+    }
+    member
 }
 
 fn same(one: &str, other: &str) -> bool {
@@ -552,6 +573,16 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                     &mut env.stderr,
                     &format!("{EMAIL_UNASKED} (HTTP 400); asking SharePoint's search for people"),
                 );
+                // What an earlier spelling found is then part of an answer
+                // and not all of it: it is not kept as if it were whole.
+                if let Some(found) = by_email.first() {
+                    return refuse(&format!(
+                        "the site answered one spelling of the address with {} as whose email \
+                         it is, and refused the other (HTTP 400), so it is not known whether \
+                         somebody else has it too. Give the login name of the one that you mean",
+                        listed(std::slice::from_ref(found))
+                    ));
+                }
                 asked_email = false;
                 break;
             }
@@ -596,12 +627,14 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
         }
         // The email that a site keeps can be old, or somebody else's, while
         // whoever signs in with the address has not been to the site.
+        let mut user_in_search = false;
         let agrees = match searched {
             Searched::One(one, kind)
                 if same_text(&one.login, known.login.as_deref().unwrap_or_default()) =>
             {
-                if let Err(what) = kind {
-                    return not_a_user(&one, "SharePoint's search for people", &what);
+                match kind {
+                    Ok(said) => user_in_search = said,
+                    Err(what) => return not_a_user(&one, "SharePoint's search for people", &what),
                 }
                 "SharePoint's search for people gave the same login name"
             }
@@ -653,12 +686,12 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
             }
         };
         return Ok(Person {
-            member: known.clone(),
+            member: as_said(known.clone(), user_in_search),
             way: Way::SiteEmail,
             how: format!(
                 "the person was found among the people of the site, by their email address{}; \
                  {agrees}",
-                unsaid(said)
+                unsaid(said || user_in_search)
             ),
         });
     }
@@ -683,7 +716,7 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                 ));
             }
             Ok(Person {
-                member: one,
+                member: as_said(one, said),
                 way: Way::Search,
                 how: format!(
                     "the person was found by SharePoint's search for people, which knew one by \
@@ -783,6 +816,8 @@ pub async fn known(env: &mut Env, session: &Session, web: &Place, who: &Who) -> 
             ));
         }
     }
+    // What the search said they are is kept where the site does not say.
+    let member = as_said(member, person.member.principal_type == Some(1));
     Ok(Person {
         member,
         way: person.way,
