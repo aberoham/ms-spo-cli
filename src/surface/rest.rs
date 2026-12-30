@@ -733,6 +733,11 @@ pub const WINDOW: u64 = 4000;
 /// change that.
 pub const SMALLEST_WINDOW: u64 = 500;
 
+/// The highest id that a row can have: SharePoint counts them in 32 bits
+/// with a sign (Docs: `SPListItem.ID` is an `Int32`). A newest row above it
+/// is not an answer to go by, and would mean windows without end.
+pub const HIGHEST_ID: u64 = i32::MAX as u64;
+
 /// How a filtered read went when SharePoint refused it whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Windows {
@@ -907,11 +912,10 @@ impl Reading<'_> {
     /// An error when nothing was read; after that, `Listing::stopped` says
     /// why the read did not get to the end.
     ///
-    /// The rows that went to the sink cannot be taken back. So a second
-    /// reading, in smaller pages, starts at the beginning as well, and
-    /// passes over the rows up to the last id that went: that needs no
-    /// address that SharePoint did not send, and it holds only as long as
-    /// the ids rise.
+    /// The rows that went to the sink cannot be taken back, and a second
+    /// reading from the start may not hold the same rows as the first. So
+    /// smaller pages are tried only while this read has sent on nothing.
+    /// After that, a page that is too large ends it.
     async fn run(&self, stream: &mut Stream<'_>, log: Log<'_>) -> Result<Listing> {
         let mut query: Vec<(&str, &str)> = self
             .options
@@ -928,27 +932,22 @@ impl Reading<'_> {
         let start = stream.count;
         let mut stopped: Option<String> = None;
         for top in tops {
-            if stopped.is_some() && stream.unordered {
-                break;
-            }
-            // Rows up to here went in an earlier reading.
-            let passed = stopped.as_ref().and(stream.last);
             let most = most_pages(top);
             let top = top.to_string();
             let mut query = query.clone();
             query.insert(0, ("$top", &top));
-            let mut outside = false;
+            let mut outside = None;
             let mut sink = |rows: Vec<Value>| -> Result<()> {
                 let mut page = Vec::with_capacity(rows.len());
                 for row in rows {
                     let id = row.get("Id").and_then(Value::as_u64);
-                    if id.is_some_and(|id| passed.is_some_and(|passed| id <= passed)) {
-                        continue;
-                    }
-                    if self
-                        .limit
-                        .is_some_and(|limit| stream.count - start >= limit)
-                    {
+                    let within = self
+                        .within
+                        .is_none_or(|(from, to)| id.is_some_and(|id| from <= id && id < to));
+                    if !within {
+                        // Neither sent on nor counted, and no page after it
+                        // is asked for.
+                        outside = Some(id);
                         break;
                     }
                     match id {
@@ -957,13 +956,14 @@ impl Reading<'_> {
                         }
                         _ => stream.unordered = true,
                     }
-                    outside |= self
-                        .within
-                        .is_some_and(|(from, to)| !id.is_some_and(|id| from <= id && id < to));
                     stream.count += 1;
                     page.push(row);
                 }
-                (stream.sink)(page)
+                (stream.sink)(page)?;
+                match outside {
+                    Some(_) => Err(SpoError::message("a row outside its window")),
+                    None => Ok(()),
+                }
             };
             let read = self
                 .transport
@@ -976,6 +976,17 @@ impl Reading<'_> {
                     &mut *log,
                 )
                 .await;
+            if let Some(id) = outside {
+                let shown = id.map_or_else(|| "without an ID".to_owned(), |id| format!("{id}"));
+                return Ok(Listing {
+                    stopped: Some(format!(
+                        "SharePoint sent a row ({shown}) whose ID is outside the window asked \
+                         for, so it did not apply the range of IDs; the row was left out"
+                    )),
+                    ..Listing::default()
+                });
+            }
+            let sent_on = stream.count > start;
             let earlier = |stopped: Option<String>, error: &SpoError| {
                 stopped.map_or_else(
                     || error.to_string(),
@@ -983,37 +994,36 @@ impl Reading<'_> {
                 )
             };
             match read {
-                Err(error @ SpoError::TooLarge(..)) => {
+                Err(error @ SpoError::TooLarge(..)) if !sent_on => {
                     stopped.get_or_insert(error.to_string());
                 }
-                Err(error) if stream.count == start && stopped.is_none() => return Err(error),
+                Err(error) if !sent_on && stopped.is_none() => return Err(error),
                 Err(error) => {
                     return Ok(Listing {
                         stopped: Some(earlier(stopped, &error)),
                         ..Listing::default()
                     })
                 }
-                Ok(mut listing) if outside => {
-                    listing.stopped = Some(
-                        "SharePoint sent a row whose ID is outside the window asked for, so it \
-                         did not apply the range of IDs"
-                            .to_owned(),
-                    );
-                    return Ok(listing);
-                }
-                Ok(listing) if listing.too_large => {
+                Ok(listing) if listing.too_large && !sent_on => {
                     stopped = stopped.or(listing.stopped);
+                }
+                Ok(mut listing) if listing.too_large => {
+                    let why = listing.stopped.take().unwrap_or_default();
+                    let last = stream
+                        .last
+                        .map_or_else(String::new, |last| format!(" (the highest ID was {last})"));
+                    listing.stopped = Some(format!(
+                        "{why}; the rows before that page were already given out{last}, so the \
+                         read could not start again in smaller pages; name fewer columns with \
+                         --field, or the ones you need, and run the command again"
+                    ));
+                    return Ok(listing);
                 }
                 Ok(listing) => return Ok(listing),
             }
         }
         let mut reason = stopped.unwrap_or_default();
-        reason.push_str(if stream.unordered {
-            "; the rows did not come in the order of their IDs, so smaller pages could not go on \
-             where these stopped; name the columns you need with --field"
-        } else {
-            "; name the columns you need with --field"
-        });
+        reason.push_str("; name the columns you need with --field");
         Ok(Listing {
             stopped: Some(reason),
             too_large: true,
@@ -1051,7 +1061,19 @@ async fn in_windows(
             &mut *log,
         )
         .await;
+    let no_start = |refusal: SpoError, why: &str| {
+        refusal.context(format!(
+            "the rows could not be read in windows of ID either, because {why}; {advice}"
+        ))
+    };
     let highest = match newest {
+        // One row, or none and no word of more. An answer that stopped for
+        // any other reason says nothing about the newest row.
+        Ok(listing) if listing.stopped.is_some() => {
+            let why = listing.stopped.unwrap_or_default();
+            let _ = writeln!(log, "The newest row of the list could not be read: {why}");
+            return Err(no_start(refusal, "the newest row could not be read"));
+        }
         Ok(listing) => listing
             .items
             .first()
@@ -1067,6 +1089,12 @@ async fn in_windows(
     let highest = match highest {
         // No row that this account can see.
         None => 0,
+        Some(Some(id)) if id > HIGHEST_ID => {
+            return Err(no_start(
+                refusal,
+                &format!("the newest row has the ID {id}, which no row of a list can have"),
+            ))
+        }
         Some(Some(id)) => id,
         Some(None) => {
             return Err(refusal.context(format!(
@@ -1094,6 +1122,15 @@ async fn in_windows(
             break;
         }
         let to = from.saturating_add(size).min(highest.saturating_add(1));
+        if to <= from {
+            // Cannot be, with a size from 500 and ids of 31 bits; and if it
+            // were, the loop would not end.
+            listing.stopped = Some(not_read(from, "the next window of IDs is empty"));
+            break;
+        }
+        // The ids in this window. The last window of a list is shorter than
+        // `size`.
+        let span = to - from;
         let read = Reading {
             transport,
             route,
@@ -1106,14 +1143,14 @@ async fn in_windows(
             within: Some((from, to)),
         };
         match read.run(&mut stream, &mut *log).await {
-            Err(error) if refused_by_threshold(&error) && size > SMALLEST_WINDOW => {
-                // A smaller window is another question, not the same one
-                // again.
-                size = (size / 2).max(SMALLEST_WINDOW);
+            Err(error) if refused_by_threshold(&error) && span > SMALLEST_WINDOW => {
+                // Half of what was refused, so that the next request asks
+                // for fewer ids: the same request is never sent again.
+                size = (span / 2).max(SMALLEST_WINDOW);
             }
             Err(error) if refused_by_threshold(&error) && stream.count == 0 => {
                 return Err(error.context(format!(
-                    "SharePoint refused the filter even within {size} IDs, so it does not use \
+                    "SharePoint refused the filter even within {span} IDs, so it does not use \
                      the index on ID for it; {advice}"
                 )))
             }
@@ -1121,7 +1158,7 @@ async fn in_windows(
                 listing.stopped = Some(not_read(
                     from,
                     &format!(
-                        "SharePoint refused the filter even within {size} IDs ({error}); {advice}"
+                        "SharePoint refused the filter even within {span} IDs ({error}); {advice}"
                     ),
                 ));
                 break;

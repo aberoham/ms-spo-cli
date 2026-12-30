@@ -4,7 +4,7 @@
 mod support;
 
 use ms_spo_cli::model::list::List;
-use ms_spo_cli::surface::rest::{most_pages, SMALLEST_WINDOW, WINDOW};
+use ms_spo_cli::surface::rest::{most_pages, HIGHEST_ID, SMALLEST_WINDOW, WINDOW};
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
@@ -382,15 +382,98 @@ async fn a_window_that_the_threshold_refuses_is_halved_and_then_given_up() {
 /// the range of ids, and then nothing about the windows holds.
 #[tokio::test]
 async fn a_row_outside_its_window_stops_the_read() {
-    let harness = refused(9000).await;
-    let first = page(&[3, 4001], None);
-    harness
-        .json(TENANT, &target(&window("500", 1, 4001)), first)
-        .await;
+    for jsonl in [false, true] {
+        let harness = refused(9000).await;
+        // The page says that more follows. Nothing answers that request, so
+        // the test fails if it is sent.
+        let more = after(4002, &kept(1, 4001));
+        let first = page(&[3, 4001, 4002], Some(&more));
+        harness
+            .json(TENANT, &target(&window("500", 1, 4001)), first)
+            .await;
+        let format = if jsonl { "--jsonl" } else { "--json" };
+        let args = [ROWS, &["--filter", FILTER, format]].concat();
+        let run = harness.run(&args).await.expect(4);
+        let (rows, last) = if jsonl {
+            let mut lines = lines(&run);
+            let last = lines.pop().unwrap();
+            (lines, last)
+        } else {
+            let whole = run.json();
+            (whole["results"].as_array().unwrap().clone(), whole)
+        };
+        // The row is neither printed nor counted.
+        assert_eq!(ids(&rows), [3]);
+        assert_eq!(last["count"], 1);
+        let reason = last["outcome"]["reasons"][0].to_string();
+        assert!(
+            reason.contains("a row (4001) whose ID is outside the window"),
+            "{reason}"
+        );
+        assert!(reason.contains("an ID from 1 to 9000"), "{reason}");
+        assert_eq!(asked_rows(&harness).await.len(), 3);
+    }
+}
+
+/// The last window of a list is shorter than the others. Half the size of
+/// a window can then be the same ids again, and the same request: after the
+/// threshold error, each request must ask for fewer ids than the one before.
+#[tokio::test]
+async fn a_refused_window_is_never_asked_for_again() {
     let args = [ROWS, &["--filter", FILTER, "--json"]].concat();
-    let run = harness.run(&args).await.expect(4);
-    let reason = run.json()["outcome"]["reasons"][0].to_string();
-    assert!(reason.contains("outside the window"), "{reason}");
+    for (highest, refused_windows) in [
+        // 300 ids are under the smallest window: one request, and no other.
+        (4300, &[(4001, 4301)][..]),
+        // 1,200 ids, then 600, then 500.
+        (5200, &[(4001, 5201), (4001, 4601), (4001, 4501)]),
+        // 3,000 ids: half of them, not half of 4,000, which would be all.
+        (
+            7000,
+            &[(4001, 7001), (4001, 5501), (4001, 4751), (4001, 4501)],
+        ),
+    ] {
+        let harness = refused(highest).await;
+        let first = page(&[3], None);
+        harness
+            .json(TENANT, &target(&window("500", 1, 4001)), first)
+            .await;
+        for (from, to) in refused_windows {
+            let target = target(&window("500", *from, *to));
+            harness.on(TENANT, &target, threshold()).await;
+        }
+        let run = harness.run(&args).await.expect(4);
+        assert_eq!(run.json()["count"], 1);
+        let reason = run.json()["outcome"]["reasons"][0].to_string();
+        let (from, to) = refused_windows.last().unwrap();
+        let within = format!("even within {} IDs", to - from);
+        assert!(reason.contains(&within), "{reason}");
+        assert!(
+            reason.contains(&format!("an ID from 4001 to {highest}")),
+            "{reason}"
+        );
+        let asked = asked_rows(&harness).await;
+        let mut expected = vec![
+            format!("$top=500&$filter={SENT}"),
+            NEWEST.to_owned(),
+            window("500", 1, 4001),
+        ];
+        expected.extend(
+            refused_windows
+                .iter()
+                .map(|(from, to)| window("500", *from, *to)),
+        );
+        assert_eq!(asked, expected);
+        assert!(harness.clock.sleeps().is_empty());
+    }
+
+    // A list shorter than the smallest window, refused in its only window.
+    let harness = refused(300).await;
+    let only = target(&window("500", 1, 301));
+    harness.on(TENANT, &only, threshold()).await;
+    let run = harness.run(&args).await.expect(1);
+    let message = run.json()["error"]["message"].to_string();
+    assert!(message.contains("even within 300 IDs"), "{message}");
+    assert_eq!(asked_rows(&harness).await.len(), 3);
 }
 
 /// When the newest row cannot be read, the threshold error is the answer.
@@ -411,6 +494,45 @@ async fn windows_need_the_newest_row() {
     );
     assert_eq!(message.matches("HTTP 500").count(), 1, "{message}");
     assert_eq!(asked_rows(&harness).await.len(), 2);
+
+    // An answer that is not one row, or none and nothing after: not an
+    // empty list. No window is read, and the command does not end well.
+    let link = format!("https://{TENANT}{}", after(0, ""));
+    for newest in [
+        json!({"value": [], "odata.nextLink": link}),
+        json!({"value": [{"Title": "no id"}]}),
+        json!({"value": [{"Id": "7"}]}),
+        json!({"value": ["7"]}),
+        json!({"value": [{"Id": -1}]}),
+        // More than the 31 bits of an id, up to windows without end.
+        json!({"value": [{"Id": 2_147_483_648_u64}]}),
+        json!({"value": [{"Id": u64::MAX}]}),
+    ] {
+        let harness = ready(9000).await;
+        harness.on(TENANT, &whole, threshold()).await;
+        harness.json(TENANT, &target(NEWEST), newest.clone()).await;
+        let run = harness.run(&args).await.expect(1);
+        let error = &run.json()["error"];
+        assert_eq!(error["code"], "ListViewThreshold", "{newest}");
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("in windows of ID either"), "{message}");
+        assert_eq!(asked_rows(&harness).await.len(), 2, "{newest}");
+    }
+
+    // The highest id that a row can have is taken, and the last window ends
+    // one above it.
+    let harness = ready(9000).await;
+    harness.on(TENANT, &whole, threshold()).await;
+    let newest = page(&[HIGHEST_ID], None);
+    harness.json(TENANT, &target(NEWEST), newest).await;
+    let first = target(&window("1", 1, 4001));
+    harness.json(TENANT, &first, page(&[5], None)).await;
+    let limited = [&args[..], &["--limit", "1"]].concat();
+    let whole_limited = target(&format!("$top=1&$filter={SENT}"));
+    harness.on(TENANT, &whole_limited, threshold()).await;
+    let run = harness.run(&limited).await.expect(0);
+    assert_eq!(run.json()["count"], 1);
+    assert_eq!(HIGHEST_ID, 2_147_483_647);
 
     // A list with no row that this account sees has no window to read.
     let harness = ready(9000).await;
@@ -510,39 +632,111 @@ async fn a_limit_holds_across_windows() {
     assert_eq!(run.json()["outcome"]["limited"], true);
 }
 
-/// Rows that were printed cannot be taken back. Smaller pages start at the
-/// beginning and pass over them, by their ids.
+/// Rows that were printed cannot be taken back, and a second reading from
+/// the start need not hold the same rows. So a page that is too large ends
+/// the read once rows were printed.
 #[tokio::test]
-async fn a_page_too_large_after_rows_were_printed_does_not_print_them_twice() {
-    let large = json!({"value": [{"Id": 3, "Body": "x".repeat(8 * 1024 * 1024)}]});
-    let harness = ready(3).await;
-    let second = after(2, "");
-    let first = page(&[1, 2], Some(&second));
+async fn a_page_too_large_after_rows_were_printed_ends_the_read() {
+    let large = json!({"value": [{"Id": 4, "Body": "x".repeat(8 * 1024 * 1024)}]});
+    let harness = ready(4).await;
+    let second = after(3, "");
+    let first = page(&[1, 3], Some(&second));
     harness.json(TENANT, &target("$top=500"), first).await;
     harness.json(TENANT, &second, large.clone()).await;
-    let smaller = page(&[1, 2, 3], None);
+    // No smaller page is mounted: asking for one would fail the test.
+    let run = harness.run(&[ROWS, &["--jsonl"]].concat()).await.expect(4);
+    let lines = lines(&run);
+    assert_eq!(ids(&lines[..2]), [1, 3]);
+    assert_eq!(lines[2]["count"], 2);
+    assert_eq!(lines[2]["outcome"]["complete"], false);
+    let reason = lines[2]["outcome"]["reasons"][0].as_str().unwrap();
+    assert!(reason.contains("page 2 failed"), "{reason}");
+    assert!(reason.contains("the highest ID was 3"), "{reason}");
+    assert!(reason.contains("fewer columns with --field"), "{reason}");
+    assert_eq!(asked_rows(&harness).await.len(), 2);
+
+    // Before any row was printed, smaller pages are tried, from the start.
+    let harness = ready(2).await;
+    harness
+        .json(TENANT, &target("$top=500"), large.clone())
+        .await;
+    let smaller = page(&[1, 2], None);
     harness.json(TENANT, &target("$top=100"), smaller).await;
     let run = harness.run(&[ROWS, &["--jsonl"]].concat()).await.expect(0);
-    let lines = lines(&run);
-    assert_eq!(ids(&lines[..3]), [1, 2, 3]);
-    assert_eq!(lines[3]["count"], 3);
-    assert_eq!(lines[3]["outcome"]["complete"], true);
+    let lines = self::lines(&run);
+    assert_eq!(ids(&lines[..2]), [1, 2]);
+    assert_eq!(lines[2]["outcome"]["complete"], true);
 
-    // No size of page is small enough: what was printed stays, and the way
-    // out is named.
-    let harness = ready(3).await;
-    let first = page(&[1, 2], Some(&second));
-    harness.json(TENANT, &target("$top=500"), first).await;
-    harness.json(TENANT, &second, large.clone()).await;
-    for top in ["$top=100", "$top=10"] {
+    // No size of page is small enough: the way out is named.
+    let harness = ready(1).await;
+    for top in ["$top=500", "$top=100", "$top=10"] {
         harness.json(TENANT, &target(top), large.clone()).await;
     }
     let run = harness.run(&[ROWS, &["--jsonl"]].concat()).await.expect(4);
     let lines = self::lines(&run);
-    assert_eq!(ids(&lines[..2]), [1, 2]);
-    assert_eq!(lines[2]["count"], 2);
-    let reason = lines[2]["outcome"]["reasons"][0].as_str().unwrap();
+    assert_eq!(lines[0]["count"], 0);
+    let reason = lines[0]["outcome"]["reasons"][0].as_str().unwrap();
     assert!(reason.contains("--field"), "{reason}");
+
+    // In a window, the rows of the windows before it do not count as
+    // printed: the window is read again from its start, in smaller pages.
+    let harness = refused(5000).await;
+    let first = page(&[3], None);
+    harness
+        .json(TENANT, &target(&window("500", 1, 4001)), first)
+        .await;
+    harness
+        .json(TENANT, &target(&window("500", 4001, 5001)), large.clone())
+        .await;
+    let smaller = page(&[4001, 5000], None);
+    harness
+        .json(TENANT, &target(&window("100", 4001, 5001)), smaller)
+        .await;
+    let args = [ROWS, &["--filter", FILTER, "--jsonl"]].concat();
+    let run = harness.run(&args).await.expect(0);
+    assert_eq!(ids(&self::lines(&run)[..3]), [3, 4001, 5000]);
+}
+
+/// The second page is answered only after the rows of the first are on
+/// stdout: the rows are printed as they arrive, not when the read ends.
+#[tokio::test]
+async fn the_rows_of_a_page_are_printed_before_the_next_page_is_asked_for() {
+    use std::sync::{Arc, Mutex};
+    use wiremock::matchers::method;
+    use wiremock::{Mock, Request};
+
+    let harness = ready(3).await;
+    let second = after(2, "");
+    let first = page(&[1, 2], Some(&second));
+    harness.json(TENANT, &target("$top=500"), first).await;
+    // What was on stdout when the second page was asked for.
+    let stdout: Arc<Mutex<Option<ms_spo_cli::env::SharedBuffer>>> = Arc::default();
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let (shared, noted) = (stdout.clone(), seen.clone());
+    let last = page(&[3], None);
+    Mock::given(method("GET"))
+        .and(Exactly(second.clone()))
+        .respond_with(move |_: &Request| {
+            let printed = shared.lock().unwrap().as_ref().unwrap().text();
+            noted.lock().unwrap().push(printed);
+            json_response(200, last.clone())
+        })
+        .mount(harness.server(TENANT))
+        .await;
+    let run = harness
+        .run_with(&[ROWS, &["--jsonl"]].concat(), |_, captured| {
+            *stdout.lock().unwrap() = Some(captured.stdout.clone());
+        })
+        .await
+        .expect(0);
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    let early: Vec<Value> = seen[0]
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(ids(&early), [1, 2]);
+    assert_eq!(lines(&run).len(), 4);
 }
 
 /// Printed one by one, rows are told apart by ids that rise. If they do
@@ -559,4 +753,18 @@ async fn rows_that_do_not_come_in_the_order_of_their_ids_are_not_called_complete
     assert_eq!(outcome["complete"], Value::Null);
     let note = outcome["note"].as_str().unwrap();
     assert!(note.contains("order of their IDs"), "{note}");
+}
+
+/// A row sent twice can hide one that is missing only when the count is
+/// reached. Fewer rows than the list holds is a shortfall in any order.
+#[tokio::test]
+async fn rows_out_of_order_are_still_compared_with_the_count_of_the_list() {
+    let harness = ready(100).await;
+    let rows = page(&[2, 1], None);
+    harness.json(TENANT, &target("$top=500"), rows).await;
+    let run = harness.run(&[ROWS, &["--jsonl"]].concat()).await.expect(4);
+    let outcome = &lines(&run)[2]["outcome"];
+    assert_eq!(outcome["complete"], false);
+    let reasons = outcome["reasons"].to_string();
+    assert!(reasons.contains("holds 100 rows"), "{reasons}");
 }

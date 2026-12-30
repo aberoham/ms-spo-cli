@@ -370,7 +370,7 @@ impl Rows {
                     .to_owned(),
             );
         }
-        if self.filter.is_none() && !listing.limited && !read.unordered && reasons.is_empty() {
+        if self.filter.is_none() && !listing.limited && reasons.is_empty() {
             reasons.extend(shortfall(env, session, &place, &list, distinct as u64).await);
         }
         // What is claimed of a read in windows: that each window ended, and

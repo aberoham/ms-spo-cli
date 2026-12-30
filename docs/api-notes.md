@@ -309,23 +309,25 @@ How `item list` reads a list of any size. Nothing here has been tried on a tenan
 | `$filter=(ID ge a and ID lt b) and (<filter>)`, with at most 4,000 ids from `a` to `b`, is not refused, whatever columns `<filter>` looks at | Assumption. Community reports go both ways: some say that the range of ids must come first, some that a column without an index is refused all the same |
 | The threshold refuses a query that looks through more than 5,000 rows, so that one over exactly 5,000 passes | Docs for the number; on which side 5,000 itself falls is an Assumption, and the reason that a window is 4,000 |
 | A link to the next page of a window keeps its `$filter` | Derived from what is Observed of a filter without windows |
+| The id of a row is a signed number of 32 bits, so none is above 2,147,483,647 | Docs (`SPListItem.ID` is an `Int32`) |
 | A row keeps its id for life, and no id is given twice in one list | Community |
 
 What `spo` does with them:
 
 - **Without a filter** it follows the links to the end. The read stops after 30,000,000 ÷ `$top` + 500 pages
   (60,500 pages of 500), which is more than the largest list has; it used to stop after 500 pages, which was
-  5,000 rows once pages of 10 were needed. `--jsonl` prints each page as it arrives. If a page is too large after
-  rows were printed, the smaller pages start at the beginning and the rows up to the last id printed are passed
-  over; no address is built for that.
+  5,000 rows once pages of 10 were needed. `--jsonl` prints each page as it arrives. A page that is too large is
+  read again in smaller pages only while no row has been printed. After that it ends the read with exit 4: a
+  second reading from the start need not hold the same rows as the first.
 - **With a filter** the request is sent once. On the threshold error it is not sent again. `spo` asks for the
   newest row, and then for each window of 4,000 ids from 1 to that row, the range of ids first and the filter
-  after it in brackets. A window that gets the threshold error is asked for again at half its size, down to
-  500 ids: that is another question, not the same one. If 500 ids are refused too, the read ends there.
+  after it in brackets. A window that gets the threshold error is followed by one of half as many ids, down to
+  500, so that no request is sent twice. If a window of 500 ids or fewer is refused, the read ends there.
+  A newest row that is not one row with an id of at most 2,147,483,647 is a failure, and no window is read.
 - **Either answer is accepted.** If the windows work, the outcome has `complete: null` and a note that begins
   `read in windows of ID`; with `--verbose` each window is a request in the log. If they do not, the error or the
   reason for exit 4 says `SharePoint refused the filter even within 500 IDs`, names the ids that were not read
-  and the columns that the filter looks at. A row from outside its window ends the read with a reason too.
+  and the columns that the filter looks at. A row from outside its window ends the read with a reason too; it is not printed, and no later page is asked for.
 - A read in windows is never called complete. Every window ended, and no row can be in two windows or between
   two; but nobody has seen SharePoint answer such a window, and nothing counts the rows that match a filter.
 
