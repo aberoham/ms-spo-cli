@@ -655,8 +655,7 @@ impl Ready {
                 }
                 if is_guest(member.login.as_deref().unwrap_or_default()) {
                     effects.push(
-                        "This is a guest: an account from outside the organisation, as its login \
-                         name with #ext# says"
+                        "This is a guest: an account from outside the organisation, as the form of its login name says"
                             .to_owned(),
                     );
                 }

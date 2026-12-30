@@ -1259,7 +1259,7 @@
       "Adds \"Pat Guest\" (i:0#.f|membership|pat.guest_contoso.example#ext#@contoso.example) to the SharePoint group \"Live Visitors\" of https://contoso.sharepoint.com/sites/spo-live",
       "They get all the access that the group has",
       "The group has this on the site: Read. It may have access to other places in the site collection too",
-      "This is a guest: an account from outside the organisation, as its login name with #ext# says",
+      "This is a guest: an account from outside the organisation, as the form of its login name says",
       "To undo it, remove them again"
      ],
      "host": "contoso.sharepoint.com",
@@ -2502,7 +2502,7 @@
   "stdout": {
    "error": {
     "code": "invalidRequest",
-    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002a; date: Wed, 30 Dec 2026 09:41:56 GMT)",
+    "message": "graph.microsoft.com answered HTTP 400 (code: invalidRequest; the server said: One or more users could not be resolved; correlation id: 00000000-0000-4000-8000-00000000002a; date: Wed, 30 Dec 2026 09:55:14 GMT)",
     "status": 400
    }
   }

@@ -1130,8 +1130,7 @@ impl Ready {
         let login = wanted.login.clone().unwrap_or_default();
         if self.add && is_guest(&login) {
             effects.push(
-                "This is a guest: an account from outside the organisation, as its login name \
-                 with #ext# says"
+                "This is a guest: an account from outside the organisation, as the form of its login name says"
                     .to_owned(),
             );
         }

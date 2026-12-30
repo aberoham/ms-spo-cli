@@ -531,13 +531,13 @@ What `spo` makes of it:
     whose `Key` is neither the typed text nor a login name. Nothing is sent, and the error has the correlation id.
 - A hit of step 2 is not taken alone: the email that a site keeps can be old, or somebody else's (Assumption that this
   happens). It is taken if the search gives the same login name, or if the search knows nobody **and** the login name
-  holds the address as a guest's does: `{local part}_{domain}#ext#@…` (Observed for one guest). That is the guest who
-  was seen. Any other hit of step 2 sends nothing, and the error names the person so that their login name can be
+  holds the address as a guest's does: `{local part}_{domain}#ext#@…`, or for an older guest `urn%3aspo%3aguest#`
+  and then the address itself (both Observed). Any other hit of step 2 sends nothing, and the error names the person so that their login name can be
   given: another login name from the search, several, a search that could not be asked, or a search that knows nobody
   for a login name that does not hold the address.
 - What says that somebody is a user: `PrincipalType` 1 among the people of a site (Observed), and `EntityType` `User`
-  in the search (Observed for a member). Another value there, or any value but `User` in `EntityData.PrincipalType`
-  of a resolved entry, stops the command, however the login name begins (Assumption about what a group has there).
+  in the search (Observed for a member), or `GUEST_USER` for a guest. Another value there, or any value but `User`
+  and `GUEST_USER` in `EntityData.PrincipalType` of a resolved entry, stops the command, however the login name begins (Assumption about what a group has there).
   Where neither is there, the person is taken and the plan says "what kind of principal this is was not said".
 - A resolved entry also has to have the address: as its email, as the name it signs in with, or as a guest's address
   in the login name. One that was found in another way, such as by a second address, sends nothing and is named

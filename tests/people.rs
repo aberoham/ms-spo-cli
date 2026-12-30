@@ -615,6 +615,28 @@ async fn an_older_guest_is_found_by_their_own_address_too() {
             earlier.contains("the login name holds the address as a guest's does"),
             "{earlier}"
         );
+        // Somebody else's address after that start says nothing about this
+        // one: the email that the site keeps is not enough.
+        let login = format!("i:0#.f|membership|{start}other@fabrikam.example");
+        let other = person(13, "Pat Guest", &login, PAT_MAIL);
+        let harness = ready().await;
+        harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+        harness
+            .on(
+                TENANT,
+                &by_email(PAT_MAIL),
+                list(std::slice::from_ref(&other)),
+            )
+            .await;
+        search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        let run = harness.run(&add(PAT_MAIL)).await.expect(1);
+        assert!(
+            run.stdout().contains("their login name does not hold it"),
+            "{}",
+            run.stdout()
+        );
+        assert_eq!(posts(&harness).await, [SEARCH]);
     }
 }
 
