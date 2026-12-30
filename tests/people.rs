@@ -584,6 +584,28 @@ async fn the_number_in_the_answer_has_to_be_the_one_in_the_group() {
     }
 }
 
+/// A guest whose login name has neither form of a guest's is still called
+/// one in the plan, when the search for people said so.
+#[tokio::test]
+async fn a_guest_by_what_the_search_says_is_called_a_guest_in_the_plan() {
+    let login = "i:0#.f|membership|live.com#pat.guest@fabrikam.example";
+    let harness = ready().await;
+    harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+    harness.on(TENANT, &by_email(PAT_MAIL), list(&[])).await;
+    let mut found = entry(login, "Pat Guest", PAT_MAIL, true, &[]);
+    found["EntityData"]["PrincipalType"] = "GUEST_USER".into();
+    search(&harness, PAT_MAIL, in_text(&found)).await;
+    allow(&harness, login, person(31, "Pat Guest", login, PAT_MAIL)).await;
+    let value = harness.run(&add(PAT_MAIL)).await.expect(0).json();
+    assert_eq!(value["results"]["check"], "verified");
+    let (effects, earlier) = plan_of(&value);
+    assert!(
+        effects.contains("This is a guest") && effects.contains("search for people says"),
+        "{effects}"
+    );
+    assert!(earlier.contains("calls them a guest"), "{earlier}");
+}
+
 /// An older guest has their own address in the login name after
 /// `urn:spo:guest#` (Observed on another tenant): that says whose it is, as
 /// the form with `#ext#` does.

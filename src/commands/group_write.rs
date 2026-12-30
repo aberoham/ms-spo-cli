@@ -149,6 +149,38 @@ impl Person {
 const TYPED: &str = "the login name is as typed; nobody was looked up by an address";
 const NOT_SAID: &str = "; what kind of principal this is was not said";
 const EMAIL_UNASKED: &str = "the site could not be asked by email";
+/// In how somebody was found, when the search said so. The plan's line on a
+/// guest goes by it as well as by the login name.
+pub const SEARCH_GUEST: &str = "SharePoint's search for people calls them a guest";
+
+/// Whether the search for people calls an entry a guest.
+fn search_guest(value: &Value) -> bool {
+    [
+        value.get("EntityType"),
+        value
+            .get("EntityData")
+            .and_then(|data| data.get("PrincipalType")),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|one| {
+        one.as_str()
+            .is_some_and(|text| text.trim().eq_ignore_ascii_case("GUEST_USER"))
+    })
+}
+
+/// What a plan says of a guest, or nothing: by the form of the login name, or
+/// because the search for people said so when they were looked up.
+pub fn guest_line(login: &str, how: Option<&str>) -> Option<String> {
+    let start = "This is a guest: an account from outside the organisation, as";
+    if is_guest(login) {
+        Some(format!("{start} the form of its login name says"))
+    } else if how.is_some_and(|how| how.contains(SEARCH_GUEST)) {
+        Some(format!("{start} SharePoint's search for people says"))
+    } else {
+        None
+    }
+}
 
 /// The start of the name in an older guest's login name, before their own
 /// address (Observed on one tenant, in this escaped form).
@@ -368,8 +400,9 @@ async fn on_site(
 
 /// What the search for people made of an address.
 enum Searched {
-    /// One principal with a login name, and what it is said to be.
-    One(Member, Kind),
+    /// One principal with a login name, what it is said to be, and whether
+    /// it is called a guest.
+    One(Member, Kind, bool),
     /// One or more whom it names without settling on one: nothing says who
     /// is meant.
     Named(Vec<Member>),
@@ -430,9 +463,10 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
                 (Ok(said), Ok(too)) => Ok(said || too),
             };
         }
+        let guest = search_guest(&answer);
         let one = entry(&answer);
         return Ok(if others.is_empty() {
-            Searched::One(one, kind)
+            Searched::One(one, kind, guest)
         } else {
             // "Resolved" beside other matches is not one answer.
             let mut named = vec![one];
@@ -643,16 +677,21 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
         // whoever signs in with the address has not been to the site.
         let mut user_in_search = false;
         let agrees = match searched {
-            Searched::One(one, kind)
+            Searched::One(one, kind, guest)
                 if same_text(&one.login, known.login.as_deref().unwrap_or_default()) =>
             {
                 match kind {
                     Ok(said) => user_in_search = said,
                     Err(what) => return not_a_user(&one, "SharePoint's search for people", &what),
                 }
-                "SharePoint's search for people gave the same login name"
+                if guest {
+                    "SharePoint's search for people gave the same login name; SharePoint's \
+                     search for people calls them a guest"
+                } else {
+                    "SharePoint's search for people gave the same login name"
+                }
             }
-            Searched::One(one, _) => {
+            Searched::One(one, _, _) => {
                 return refuse(&format!(
                     "the site and SharePoint's search for people do not agree whose address that \
                      is. On the site it is the email of {}. The search answers with {}. Give the \
@@ -710,7 +749,7 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
         });
     }
     match searched {
-        Searched::One(one, kind) => {
+        Searched::One(one, kind, guest) => {
             let said = match kind {
                 Ok(said) => said,
                 Err(what) => return not_a_user(&one, "SharePoint's search for people", &what),
@@ -734,8 +773,13 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                 way: Way::Search,
                 how: format!(
                     "the person was found by SharePoint's search for people, which knew one by \
-                     that address{}; {site}",
-                    unsaid(said)
+                     that address{}; {site}{}",
+                    unsaid(said),
+                    if guest {
+                        format!("; {SEARCH_GUEST}")
+                    } else {
+                        String::new()
+                    }
                 ),
             })
         }
@@ -1128,11 +1172,9 @@ impl Ready {
             rights_now.text.clone(),
         ];
         let login = wanted.login.clone().unwrap_or_default();
-        if self.add && is_guest(&login) {
-            effects.push(
-                "This is a guest: an account from outside the organisation, as the form of its login name says"
-                    .to_owned(),
-            );
+        if self.add {
+            let how = found.as_ref().map(|person| person.how.as_str());
+            effects.extend(guest_line(&login, how));
         }
         if !Who::is_person(&login) {
             effects.push(
