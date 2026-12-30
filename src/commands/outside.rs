@@ -20,7 +20,7 @@ use crate::model::access::{
 };
 use crate::model::directory::{Claim, Standing};
 use crate::model::group::Member;
-use crate::model::link::Link;
+use crate::model::link::{has_passed, Link};
 use crate::output::OutputOptions;
 use crate::path::{Place, ServerRelativePath, Typed};
 use crate::routes::{ListRef, Securable};
@@ -47,7 +47,7 @@ With --include-organization it also shows what is open to the whole \
 organisation: such links, and roles given to everyone except guests. The name \
 that SharePoint gives a link tells its audience only for some kinds. For a \
 link of the kind Flexible, which can be for named people, for everybody in \
-the organisation or for anyone, the command asks Microsoft Graph: one request for each file or folder \
+the organisation or for anyone, the command asks Microsoft Graph: one request for each file, folder or library \
 that has one. An item that Graph does not answer for is named, and the command \
 exits 4. So it does for such a link on a list or a row, which Graph tells nothing \
 about. Every file and folder also has a main link, which is in none of \
@@ -188,7 +188,7 @@ const NAMED: usize = 5;
 
 /// Why nothing is known of a link on something else than a file or folder.
 const NOT_A_FILE: &str =
-    "it is not on a file or folder, and Microsoft Graph tells who can use a link only for files and folders";
+    "it is not on a file, folder or library, and Microsoft Graph tells who can use a link only for files, folders and libraries";
 
 /// Whether a refusal of Microsoft Graph is about one item. SharePoint
 /// answers 500 for one list that is too long; from Graph it is the service.
@@ -576,14 +576,23 @@ impl Search<'_> {
             }
             let own = &places[*place];
             // Graph refuses every other thing (Observed), so it is not asked.
-            let (Some(ListRef::Id(list)), Some(row), "file" | "folder") =
-                (&own.within, own.id, own.kind)
-            else {
-                continue;
-            };
             let transport = &self.session.transport;
-            let asked =
-                graph::permissions_of_row(transport, self.web, *list, row, &mut env.stderr).await;
+            let asked = match (own.kind, &own.within, own.id) {
+                ("file" | "folder", Some(ListRef::Id(list)), Some(row)) => {
+                    graph::permissions_of_row(transport, self.web, *list, row, &mut env.stderr)
+                        .await
+                }
+                ("library", ..) => match self.address(own) {
+                    Ok(address) => {
+                        graph::permissions_by_address(transport, &address, &mut env.stderr).await
+                    }
+                    Err(error) => {
+                        why.insert(*place, error.to_string());
+                        continue;
+                    }
+                },
+                _ => continue,
+            };
             match asked {
                 Ok(listing) => {
                     only_refused = false;
@@ -610,10 +619,12 @@ impl Search<'_> {
                             scopes.insert(key, first.clone().filter(|_| same));
                         }
                     }
+                    // Graph goes on naming a link that has expired (Observed).
+                    let now = env.clock.now();
                     self.without_a_group.extend(
                         links
                             .into_iter()
-                            .filter(|link| !link.from_above)
+                            .filter(|link| !has_passed(link.expires.as_deref(), now))
                             .map(|link| (*place, link)),
                     );
                     let mut short =
@@ -742,7 +753,7 @@ impl Search<'_> {
             .collect();
         if !others.is_empty() {
             self.reasons.push(format!(
-                "who can use the links of {} things that are no files or folders, such as rows, is not known, and it may be the whole \
+                "who can use the links of {} lists, rows or other things that Microsoft Graph does not tell about is not known, and it may be the whole \
                  organisation: Microsoft Graph tells it only for files and folders. \
                  'linksNotChecked' in --json names them",
                 others.len()
@@ -773,9 +784,24 @@ impl Search<'_> {
         self.unchecked = Some(unchecked);
     }
 
+    /// The address of a library.
+    fn address(&self, own: &Own) -> Result<String> {
+        let path = own.path.as_deref().ok_or_else(|| {
+            SpoError::message("SharePoint did not say where it is, so nobody could be asked")
+        })?;
+        Ok(Place {
+            resource: self.web.resource,
+            path: ServerRelativePath::from_decoded(path)?,
+        }
+        .address(self.session.hosts()?))
+    }
+
     /// Adds the links for the organisation or anyone that only Graph named on
     /// an item. `asked_for` has those that the questions were about. What a
-    /// group elsewhere is called says nothing of a link here.
+    /// group elsewhere is called says nothing of a link here. A link that
+    /// comes from a folder above is shown on the first item that Graph names
+    /// it for, unless the report has it already: the folder itself may not
+    /// have been asked about.
     fn add_without_a_group(
         &mut self,
         asked_for: &BTreeSet<(usize, String)>,
@@ -793,7 +819,22 @@ impl Search<'_> {
             };
             all.entry((place, id)).or_default().push(link);
         }
+        // Those of the items themselves first.
+        let above = |links: &[Link]| links.iter().all(|link| link.from_above);
+        let mut all: Vec<_> = all.into_iter().collect();
+        all.sort_by_key(|(_, links)| above(links));
         for ((place, id), mut links) in all {
+            let from_above = above(&links);
+            let told = |one: &Flexible| {
+                from_above
+                    && one
+                        .link
+                        .as_ref()
+                        .is_some_and(|link| link.to_lowercase() == id)
+            };
+            if unchecked.iter().any(|(one, _)| told(one)) {
+                continue;
+            }
             if asked_for.contains(&(place, id.clone())) {
                 continue;
             }
@@ -824,7 +865,7 @@ impl Search<'_> {
             // without its id.
             let entry = id.replace('-', "");
             if let Some(known) = self.openings.iter_mut().find(|known| {
-                known.place == place
+                (known.place == place || from_above)
                     && known.audience == audience
                     && match &known.link {
                         Some(link) => link.to_lowercase() == id,

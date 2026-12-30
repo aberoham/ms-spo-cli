@@ -130,6 +130,8 @@ It stops at the first site that SharePoint does not clearly accept, with exit co
 spo admin site set-listed done.json --company-wide-links enabled --dry-run
 ```
 
+If you press Ctrl-C, `done.json` has the sites as far as the run got, and works the same way. A run that ends in another way, such as when the computer loses power, leaves no such file.
+
 After a run that stopped, keep the file of each run. A site that had `0 (Unknown)` gets `2 (NotDisabled)` on the way back. Links that people had may not work again.
 
 ## Create a site

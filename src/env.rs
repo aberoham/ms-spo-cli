@@ -407,6 +407,9 @@ pub struct Env {
     /// Undoes what a command left half done, and says what came of it. It
     /// runs when the command fails or is interrupted before `sent_write`.
     pub cleanup: Option<Cleanup>,
+    /// What a plan of several requests did so far, printed when Ctrl-C ends
+    /// the command before its report.
+    pub unfinished: Option<crate::safety::Unfinished>,
 }
 
 pub type Cleanup = std::pin::Pin<Box<dyn std::future::Future<Output = String> + Send>>;
@@ -488,6 +491,7 @@ impl Env {
             input: Arc::new(Stdin),
             sent_write: false,
             cleanup: None,
+            unfinished: None,
         }
     }
 
@@ -535,6 +539,7 @@ impl Env {
             input: Arc::new(ScriptedInput::default()),
             sent_write: false,
             cleanup: None,
+            unfinished: None,
         }
     }
 }

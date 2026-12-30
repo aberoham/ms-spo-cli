@@ -5,13 +5,15 @@
 - **`admin site set-listed <file> --company-wide-links disabled` forbids links for everybody in the organisation on up to 200
   sites under one plan**, or allows them again with `enabled`. The file has an address on each line, or is the output of
   `admin site list --json`. What the command prints with `--json` is the way back: given to it with the other value, it
-  changes the sites that the run changed, or may have changed if an answer was not clear, and no others. You type `disable` or `enable` and the number of sites, or give the
+  changes the sites that the run changed, or may have changed if an answer was not clear, and no others. Ctrl-C prints it too, as far as the run got. You type `disable` or `enable` and the number of sites, or give the
   digest of the plan.
 - **`access outside --include-organization` finds links that 0.2.0 missed.** It asked Microsoft Graph at an address that leaves out
   the main link of a file or folder. It asks at another one now, and shows every link for the organisation or for anyone that
   Graph names there, also one that SharePoint has no group for. An item without any other link is still not asked about, so
   `complete` is `null` with this option, and the note says why.
-- The same command no longer asks Graph about links on lists and rows, which it always refuses. They are in `linksNotChecked`
+- The same command shows a link for the organisation that a file has from a folder above, if the report does not have it
+  already, and leaves out a link that has expired.
+- It no longer asks Graph about links on lists and rows, which it always refuses. They are in `linksNotChecked`
   as before, and one line tells of all of them.
 - The plan of `admin site set --company-wide-links disabled` says that links for the organisation that exist were seen to
   stop working within a minute, and that it is not known whether they work again afterwards. It said that nothing was known.

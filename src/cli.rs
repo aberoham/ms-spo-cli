@@ -18,7 +18,8 @@ use crate::env::Env;
 use crate::error::{describe_wait, Result, SpoError};
 use crate::http::{HttpClient, DEFAULT_TIMEOUT, MAX_TIMEOUT_SECONDS};
 use crate::output::{
-    error_value, sanitize, sanitize_multiline, untrusted_error_value, OutputFormat, OutputOptions,
+    error_value, interrupted_value, sanitize, sanitize_multiline, untrusted_error_value,
+    OutputFormat, OutputOptions,
 };
 use crate::safety::{self, Approval};
 
@@ -622,8 +623,7 @@ async fn drive<P>(
                 }
                 Err(error) if env.stdout.has_failed() => printer.output_failed(&mut env, &error),
                 Err(SpoError::Interrupted) if env.sent_write => {
-                    let mut outcome =
-                        printer.fail(&mut env, json_mode, &SpoError::InterruptedWrite);
+                    let mut outcome = printer.interrupted(&mut env, json_mode);
                     outcome.exit_code = 130;
                     outcome
                 }
@@ -742,6 +742,34 @@ impl Printer {
                 ),
             ),
         }
+    }
+
+    /// Ctrl-C after something was sent. Of a plan with several requests it
+    /// tells which were, because that is what can be undone.
+    fn interrupted(&mut self, env: &mut Env, json_mode: bool) -> Outcome {
+        let error = SpoError::InterruptedWrite;
+        let Some(results) = env.unfinished.take().map(|so_far| so_far.to_json()) else {
+            return self.fail(env, json_mode, &error);
+        };
+        if json_mode {
+            return match interrupted_value(&error, results, self.wrap_untrusted) {
+                Ok(document) => self.deliver(env, Outcome::failure(Some(document))),
+                Err(error) => self.fail(env, true, &error),
+            };
+        }
+        let outcome = self.fail(env, false, &error);
+        let entries = results["result"].as_object().into_iter().flatten();
+        for entry in entries.filter_map(|(_, all)| all.as_array()).flatten() {
+            let says = match entry["sent"] {
+                Value::Bool(true) => "changed",
+                Value::Null => "perhaps changed",
+                _ => continue,
+            };
+            let name = entry["webUrl"].as_str().unwrap_or_default();
+            let name = sanitize(&env.redactor.redact_encoded(name));
+            let _ = writeln!(env.stderr, "note: {says}: {name}");
+        }
+        outcome
     }
 
     /// Exit 1: the error document on stdout under `--json`, otherwise

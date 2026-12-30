@@ -1211,9 +1211,17 @@ async fn a_link_that_only_graph_names_is_shown() {
         wide.clone(),
         wide,
         scope(&link_id(6), "existingAccess"),
+        from_above.clone(),
+        // One that has ended is not open to anybody.
+        json!({"id": link_id(5), "roles": ["read"], "expirationDateTime": "2020-01-31T09:00:00Z",
+               "link": {"type": "view", "scope": "organization"}}),
+    ]);
+    // The link of the folder above both files shows once.
+    let second = values(&[
+        scope(&link_id(2), "users"),
+        scope(&link_id(9), "anonymous"),
         from_above,
     ]);
-    let second = values(&[scope(&link_id(2), "users"), scope(&link_id(9), "anonymous")]);
     let (_, answer) = two(first, second).await;
     let access = answer["results"]["access"].as_array().unwrap();
     let links: Vec<Value> = access
@@ -1228,6 +1236,7 @@ async fn a_link_that_only_graph_names_is_shown() {
         [
             json!([format!("{docs}/2.txt"), link_id(2), organisation, ["read"]]),
             json!([format!("{docs}/2.txt"), link_id(7), organisation, ["write"]]),
+            json!([format!("{docs}/2.txt"), link_id(8), organisation, ["read"]]),
             json!([
                 format!("{docs}/3.txt"),
                 link_id(9),
@@ -1323,6 +1332,27 @@ async fn an_entry_for_anyone_gets_its_id_from_graph() {
     assert_eq!(links[0]["linkId"], link_id(7));
 }
 
+/// A library has no row, so Graph is asked by its address.
+#[tokio::test]
+async fn a_link_on_a_library_is_asked_about_by_its_address() {
+    let harness = Harness::signed_in(Access::Read).await;
+    let title = format!("SharingLinks.{ITEM}.Flexible.{}", link_id(1));
+    let on_docs = [given(101, &title, &title, 8, READ)];
+    site_with(&harness, &[], true, 4, 1, &on_docs).await;
+    members(&harness, 101, &[]).await;
+    let none = [2, 3, 4].map(|id| json!({"Id": id, "RoleAssignments": []}));
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&none))
+        .await;
+    let address = "u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3NpdGVzL2ZpbmFuY2UvRG9jcw";
+    let links = values(&[scope(&link_id(1), "organization")]);
+    let target = format!("/v1.0/shares/{address}/driveItem/permissions");
+    harness.json(GRAPH, &target, links).await;
+    let answer = harness.run(WHOLE).await.expect(0).json();
+    assert!(found(&answer).contains(&COMPANY.to_owned()), "{answer:#}");
+    assert_eq!(answer["results"]["linksNotChecked"], json!([]));
+}
+
 /// Graph refuses the links of whatever is no file or folder, so it is not
 /// asked about a list or its rows, and one line tells of all of them.
 #[tokio::test]
@@ -1355,11 +1385,17 @@ async fn nothing_is_asked_about_links_on_lists_and_rows() {
     );
     for one in left {
         let why = one["why"].as_str().unwrap();
-        assert!(why.contains("only for files and folders"), "{why}");
+        assert!(
+            why.contains("only for files, folders and libraries"),
+            "{why}"
+        );
     }
     let reasons = answer["outcome"]["reasons"].as_array().unwrap();
     assert_eq!(reasons.len(), 1, "{reasons:?}");
-    assert!(reasons[0].as_str().unwrap().contains("links of 2 things"));
+    assert!(reasons[0]
+        .as_str()
+        .unwrap()
+        .contains("links of 2 lists, rows"));
     assert!(harness.asked(GRAPH).await.is_empty());
 }
 

@@ -26,7 +26,7 @@ use crate::model::wire::text;
 use crate::output::OutputOptions;
 use crate::path::Typed;
 use crate::routes::WriteRoute;
-use crate::safety::{self, Approval, Check, PlanInput, Progress, WritePlan};
+use crate::safety::{self, Approval, Check, PlanInput, Progress, Unfinished, WritePlan};
 
 pub const NEED: Need = Need {
     command: "admin site set-listed",
@@ -309,6 +309,11 @@ impl Listed {
             }
             Ok(())
         };
+        // For Ctrl-C: what is printed then is the way back as well.
+        env.unfinished = Some(Unfinished::new(
+            "sites",
+            found.iter().map(One::unsent).collect(),
+        ));
         let sent = match safety::begin_after(env, options, session, approval, plan, again).await? {
             Progress::Done(outcome) => return Ok(outcome),
             Progress::Sent(sent) => sent,
@@ -318,14 +323,7 @@ impl Listed {
         let mut checks = Vec::new();
         let mut sites = Vec::new();
         for (number, one) in found.iter().enumerate() {
-            let mut shown = json!({
-                "webUrl": one.address,
-                "id": one.id.to_string(),
-                "before": one.has(),
-                "after": null,
-                "sent": false,
-                "check": null,
-            });
+            let mut shown = one.unsent();
             let mut check = None;
             if number <= last {
                 let answer = if number == last {
@@ -495,6 +493,18 @@ impl One {
 
     fn has(&self) -> Option<i64> {
         at(&self.shown, COMPANY_LINKS).as_i64()
+    }
+
+    /// The site in the report, before anything was sent for it.
+    fn unsent(&self) -> Value {
+        json!({
+            "webUrl": self.address,
+            "id": self.id.to_string(),
+            "before": self.has(),
+            "after": null,
+            "sent": false,
+            "check": null,
+        })
     }
 
     /// What the plan stands on, as for `admin site set`.

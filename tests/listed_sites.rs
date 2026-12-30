@@ -3,8 +3,9 @@
 mod support;
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use ms_spo_cli::env::ScriptedInput;
+use ms_spo_cli::env::{ManualInterrupt, ScriptedInput};
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
@@ -423,5 +424,76 @@ async fn a_person_types_what_happens_and_to_how_many_sites() {
         let shown = format!("{}{}", run.stdout(), run.stderr());
         assert!(shown.contains("and 1 more like it"), "{shown}");
         assert_eq!(shown.contains("2 of 2"), sent, "{shown}");
+    }
+}
+
+/// Ctrl-C while the second of three requests waits, or while the sites are
+/// read afterwards: what is printed says which were changed, and is the way
+/// back.
+#[tokio::test]
+async fn an_interrupted_run_leaves_the_way_back() {
+    let late = |answer: ResponseTemplate| answer.set_delay(Duration::from_secs(30));
+    let halfway = json!([true, null, false]);
+    for (reading, options, sent) in [
+        (false, &["--json"][..], halfway.clone()),
+        (false, &["--json", "--wrap-untrusted"], halfway),
+        (false, &["--plain"], Value::Null),
+        (true, &["--json"], json!([true, true, true])),
+    ] {
+        let harness = Harness::signed_in(Access::Admin).await;
+        let list = file(&harness, "/sites/a\n/sites/b\n/sites/c\n");
+        for name in ["a", "b", "c"] {
+            // Two plans and the look before the request; then the way back.
+            let mut all = vec![site(name, 2), site(name, 2), site(name, 2)];
+            all.push(match reading {
+                true => late(site(name, 1)),
+                false => site(name, 1),
+            });
+            has(&harness, name, all).await;
+        }
+        let there = plan(&harness, &list, &DISABLE).await;
+        let digest = there["digest"].as_str().unwrap();
+        takes(&harness, "a", 1, done()).await;
+        let second = if reading { done() } else { late(done()) };
+        takes(&harness, "b", 1, second).await;
+        if reading {
+            takes(&harness, "c", 1, done()).await;
+        }
+        let interrupt = Arc::new(ManualInterrupt::default());
+        let trigger = interrupt.clone();
+        let requests = if reading { 3 } else { 2 };
+        let press = async {
+            while harness.written(ADMIN).await < requests {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            // The answer to the last one has to arrive.
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            trigger.fire();
+        };
+        let args = ["admin", "site", "set-listed", &list, "--yes"];
+        let more = ["--expect-digest", digest];
+        let args = [&args[..], &DISABLE, &more, options].concat();
+        let run = harness.run_with(&args, move |env, _| env.interrupt = interrupt);
+        let (run, ()) = tokio::join!(run, press);
+        let run = run.expect(130);
+        if sent.is_null() {
+            let said = run.stderr();
+            let a = format!("note: changed: {}", address("a"));
+            let b = format!("note: perhaps changed: {}", address("b"));
+            assert!(said.contains(&a) && said.contains(&b), "{said}");
+            assert!(!said.contains(&format!("changed: {}", address("c"))));
+            continue;
+        }
+        let report = run.json();
+        assert_eq!(report["error"]["code"], "InterruptedWrite");
+        let sites = report["results"]["result"]["sites"].as_array().unwrap();
+        let told: Vec<&Value> = sites.iter().map(|one| &one["sent"]).collect();
+        assert_eq!(json!(told), sent, "{report:#}");
+        assert_eq!(sites[0]["before"], 2);
+        if !reading {
+            let back = file(&harness, &report.to_string());
+            let back = plan(&harness, &back, &ENABLE).await;
+            assert_eq!(back["paths"], json!([target("a"), target("b")]));
+        }
     }
 }

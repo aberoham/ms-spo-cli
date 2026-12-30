@@ -565,6 +565,66 @@ impl Sent {
     }
 }
 
+/// What several requests under one plan did so far, for a run that Ctrl-C ends
+/// before its report. Without it nobody could tell what to undo.
+pub struct Unfinished {
+    /// The name that the entries have in the report.
+    name: &'static str,
+    /// One for each request, in their order, as the report shows them.
+    entries: Vec<Value>,
+    plan: Value,
+    accepted: usize,
+    /// A request went out after those, and its answer is not known.
+    asked: bool,
+}
+
+impl Unfinished {
+    pub fn new(name: &'static str, entries: Vec<Value>) -> Self {
+        Self {
+            name,
+            entries,
+            plan: Value::Null,
+            accepted: 0,
+            asked: false,
+        }
+    }
+
+    /// The report, as far as it is known. `sent` is `null` where nobody knows
+    /// whether the request was carried out.
+    pub fn to_json(&self) -> Value {
+        let entries: Vec<Value> = self
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(number, entry)| {
+                let mut entry = entry.clone();
+                entry["sent"] = if number < self.accepted {
+                    true.into()
+                } else if number == self.accepted && self.asked {
+                    Value::Null
+                } else {
+                    false.into()
+                };
+                entry
+            })
+            .collect();
+        json!({
+            "applied": null,
+            "check": null,
+            "plan": self.plan,
+            "result": { self.name: entries },
+        })
+    }
+}
+
+/// Notes how far the requests of a plan got.
+fn so_far(env: &mut Env, accepted: usize, asked: bool) {
+    if let Some(unfinished) = &mut env.unfinished {
+        unfinished.accepted = accepted;
+        unfinished.asked = asked;
+    }
+}
+
 /// Decides about the plan and, once it is approved, sends it. An error means
 /// that nothing was changed.
 pub async fn begin(
@@ -601,8 +661,12 @@ pub async fn begin_after(
     // have been made.
     env.sent_write = true;
     let mut write = *write;
+    if let Some(unfinished) = &mut env.unfinished {
+        unfinished.plan = write.0.to_json();
+    }
     let mut refused = false;
     loop {
+        so_far(env, write.0.at, true);
         // A refusal does not give the plan back.
         let asked = write.0.clone();
         let (mut plan, answer, monitor) = match session.transport.send(write, &mut env.stderr).await
@@ -616,11 +680,15 @@ pub async fn begin_after(
             Err(error) => {
                 let reason = error.to_string();
                 refused = true;
+                so_far(env, asked.at, false);
                 (asked, WriteAnswer::Unclear(reason), None)
             }
         };
         let number = plan.at + 1;
         let all = plan.bodies.len();
+        if matches!(answer, WriteAnswer::Accepted(_)) {
+            so_far(env, number, false);
+        }
         let answer = match answer {
             WriteAnswer::Accepted(_) if number < all => {
                 plan.at = number;

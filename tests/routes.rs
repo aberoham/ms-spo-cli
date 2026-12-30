@@ -138,6 +138,9 @@ fn the_routes_are_exactly_these() {
         ReadRoute::ItemByAddress {
             address: "a".into(),
         },
+        ReadRoute::PermissionsByAddress {
+            address: "a".into(),
+        },
         ReadRoute::PermissionsOfRow {
             web: web(),
             list: uuid::Uuid::nil(),
@@ -273,6 +276,7 @@ fn the_routes_are_exactly_these() {
             | ReadRoute::SiteByPath(_)
             | ReadRoute::SiteDrives { .. }
             | ReadRoute::ItemByAddress { .. }
+            | ReadRoute::PermissionsByAddress { .. }
             | ReadRoute::PermissionsOfRow { .. }
             | ReadRoute::ItemByPath { .. }
             | ReadRoute::ChildByName { .. }
@@ -335,6 +339,7 @@ fn the_routes_are_exactly_these() {
             "graph /v1.0/sites/contoso.sharepoint.com:/sites/a",
             "graph /v1.0/sites/S/drives",
             "graph /v1.0/shares/u!YQ/driveItem",
+            "graph /v1.0/shares/u!YQ/driveItem/permissions",
             "graph /v1.0/sites/contoso.sharepoint.com:/sites/a:/lists/00000000-0000-0000-0000-000000000000/items/7/driveItem/permissions",
             "graph /v1.0/drives/D/root:/x%20y",
             "graph /v1.0/drives/D/root",

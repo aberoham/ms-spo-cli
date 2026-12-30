@@ -236,7 +236,7 @@ A signed-in Global Administrator did the same, and so did somebody with only the
   site that cannot be changed stops the whole list before anything is sent. A person types `disable` or `enable` and the
   number of sites; `--yes` needs the digest, which covers for every site what it covers for one. Every site is read again
   before the first request, and each that a request went to after the last. It stops at the first that is not clearly
-  accepted, and the report names those that nothing was sent for. The report is also the way back: given to the command
+  accepted, and the report names those that nothing was sent for. Ctrl-C prints the same list beside the error, with `sent` as far as it is known. The report is also the way back: given to the command
   with the other value, it changes the sites that the run changed, or may have changed, and no others: a site that refused is not among them, and
   a site that has the address of another now stops it, because the report has the id of each. The links that
   people had may not work again.

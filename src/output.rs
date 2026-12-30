@@ -295,6 +295,20 @@ pub fn untrusted_error_value(error: &SpoError) -> Result<Value> {
     Ok(value)
 }
 
+/// The error of a run that Ctrl-C ended after it had sent something, with
+/// what it did so far under `results`.
+pub fn interrupted_value(error: &SpoError, mut results: Value, wrap: bool) -> Result<Value> {
+    let mut value = error_value(error);
+    if wrap {
+        let id = untrusted_id()?;
+        wrap_every_string(&mut value["error"]["message"], &id);
+        wrap_untrusted(&mut results, &id);
+        value["untrustedNotice"] = Value::String(untrusted_notice(&id));
+    }
+    value["results"] = results;
+    Ok(value)
+}
+
 /// Writes `value` as pretty JSON and a newline. A failure of the writer is
 /// `SpoError::Io`, so callers can tell it from a serialisation error.
 pub fn write_pretty_json(mut writer: impl Write, value: &Value) -> Result<()> {

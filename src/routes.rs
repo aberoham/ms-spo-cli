@@ -180,6 +180,11 @@ pub enum ReadRoute {
     ItemByAddress {
         address: String,
     },
+    /// What is given on a library, its links among it, by its address. It has
+    /// no row, and by the list Graph refuses it (Observed).
+    PermissionsByAddress {
+        address: String,
+    },
     /// What is given on a file or folder, its links among it, by its row in
     /// the library: one request, and nothing of the item or its site first.
     /// By the address of the item, Graph leaves out its main link (Observed).
@@ -367,6 +372,7 @@ impl ReadRoute {
             | Self::SiteByPath(_)
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
+            | Self::PermissionsByAddress { .. }
             | Self::PermissionsOfRow { .. }
             | Self::ItemByPath { .. }
             | Self::Item { .. }
@@ -436,6 +442,9 @@ impl ReadRoute {
             Self::ItemByAddress { address } => {
                 // `u!` and base64url: nothing in it needs encoding.
                 format!("v1.0/shares/{}/driveItem", share_id(address))
+            }
+            Self::PermissionsByAddress { address } => {
+                format!("v1.0/shares/{}/driveItem/permissions", share_id(address))
             }
             Self::PermissionsOfRow { web, list, row } => {
                 let host = hosts.ok_or_else(hosts::unknown)?.host(web.resource);
