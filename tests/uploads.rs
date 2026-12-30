@@ -708,19 +708,18 @@ impl Clock for StopsAtTheFirstWait {
 /// Runs an upload with no server behind the upload address, so that no part
 /// ever arrives.
 async fn unreachable(harness: &Harness, argv: &[&str], stop: bool) -> Run {
-    let (mut env, captured) = harness.env();
-    env.host_map.as_mut().unwrap().remove(TENANT);
-    if stop {
-        let interrupt = Arc::new(ManualInterrupt::default());
-        env.interrupt = interrupt.clone();
-        env.clock = Arc::new(StopsAtTheFirstWait(
-            interrupt,
-            ManualClock::new(test_epoch()),
-        ));
-    }
-    let argv = [&["spo"][..], argv].concat();
-    let outcome = ms_spo_cli::cli::execute_with(env, argv).await;
-    Run { outcome, captured }
+    let change = |env: &mut ms_spo_cli::env::Env, _: &ms_spo_cli::env::Captured| {
+        env.host_map.as_mut().unwrap().remove(TENANT);
+        if stop {
+            let interrupt = Arc::new(ManualInterrupt::default());
+            env.interrupt = interrupt.clone();
+            env.clock = Arc::new(StopsAtTheFirstWait(
+                interrupt,
+                ManualClock::new(test_epoch()),
+            ));
+        }
+    };
+    harness.run_with(argv, change).await
 }
 
 #[tokio::test]
@@ -1311,8 +1310,9 @@ impl Replacing {
         harness
             .on_write(GRAPH, target, &body(behaviour), answer.clone())
             .await;
-        let session = (TENANT.to_owned(), SESSION.to_owned());
-        harness.writes.lock().unwrap().push(session);
+        let parts: u64 = self.parts.iter().flatten().map(|(times, _)| times).sum();
+        let parts = usize::try_from(parts).unwrap();
+        harness.expect_write(TENANT, "PUT", SESSION, Sent::Anything, parts);
         let words = ["put0", "put1", "put2"];
         for ((range, answers), word) in ranges.iter().zip(&self.parts).zip(words) {
             for answer in answers {
@@ -1846,8 +1846,7 @@ async fn on_part_then(
     effect: impl Fn() + Send + Sync + 'static,
     answer: ResponseTemplate,
 ) {
-    let target = (TENANT.to_owned(), SESSION.to_owned());
-    harness.writes.lock().unwrap().push(target);
+    harness.expect_write(TENANT, "PUT", SESSION, Sent::Anything, 1);
     Mock::given(method("PUT"))
         .and(Exactly(SESSION.to_owned()))
         .and(header("content-range", range))

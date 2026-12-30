@@ -10,8 +10,8 @@ use ms_spo_cli::env::ScriptedInput;
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{body_json, body_string_contains, method};
-use wiremock::{Mock, Request, ResponseTemplate};
+use wiremock::matchers::{body_string_contains, method};
+use wiremock::{Mock, ResponseTemplate};
 
 const SITE: &str = "/sites/finance";
 const ID: &str = "00000000-0000-4000-8000-000000000021";
@@ -69,8 +69,18 @@ fn deleted(id: &str) -> Value {
            "DeletionTime": "2026-01-02T00:00:00"})
 }
 
-/// Lets a run send `verb` to `target`, with this body, and answers in turn.
-/// The last answer is given for good.
+/// What a request has to carry: nothing said, the text of a request in XML,
+/// or JSON.
+fn carried(body: &Value) -> Sent {
+    match body.as_str() {
+        _ if body.is_null() => Sent::Anything,
+        Some(xml) => Sent::Text(xml.to_owned()),
+        None => Sent::Json(body.clone()),
+    }
+}
+
+/// Answers a read of `target`, with this body, in turn. The last answer is
+/// given for good.
 async fn answers(
     harness: &Harness,
     verb: &str,
@@ -80,32 +90,22 @@ async fn answers(
     all: Vec<ResponseTemplate>,
 ) {
     harness
-        .writes
-        .lock()
-        .unwrap()
-        .push((host.to_owned(), target.to_owned()));
-    let last = all.len() - 1;
-    for (number, answer) in all.into_iter().enumerate() {
-        let mock = Mock::given(method(verb)).and(Exactly(target.to_owned()));
-        let mock = if body.is_null() {
-            mock
-        } else {
-            match body.as_str() {
-                Some(xml) => {
-                    let xml = xml.to_owned();
-                    mock.and(move |sent: &Request| sent.body == xml.as_bytes())
-                }
-                None => mock.and(body_json(body)),
-            }
-        };
-        let mock = mock.respond_with(answer);
-        let server = harness.server(host);
-        if number == last {
-            mock.mount(server).await;
-        } else {
-            mock.up_to_n_times(1).mount(server).await;
-        }
-    }
+        .reads_in_turn(verb, host, target, &carried(body), all)
+        .await;
+}
+
+/// Lets a run send this write once, and answers it.
+async fn change(
+    harness: &Harness,
+    verb: &str,
+    host: &str,
+    target: &str,
+    body: &Value,
+    answer: ResponseTemplate,
+) {
+    harness
+        .writes_in_turn(verb, host, target, &carried(body), vec![answer])
+        .await;
 }
 
 async fn sites(harness: &Harness, all: Vec<ResponseTemplate>) {
@@ -185,11 +185,7 @@ async fn an_administrator_is_added_alone_and_the_others_are_looked_at() {
              <Parameter Type=\"Boolean\">true</Parameter>",
             address()
         );
-        harness
-            .writes
-            .lock()
-            .unwrap()
-            .push((ADMIN.to_owned(), XML.to_owned()));
+        harness.expect_write(ADMIN, "POST", XML, Sent::With(expected.clone()), 1);
         Mock::given(method("POST"))
             .and(Exactly(XML.to_owned()))
             .and(body_string_contains(expected))
@@ -235,15 +231,8 @@ async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_s
     answers(&harness, "POST", ADMIN, &target, &body, vec![list(&both)]).await;
     let refusal = json!({"ErrorCode": -2130575276, "ErrorMessage": "No.",
                          "ErrorTypeName": "Microsoft.SharePoint.SPException"});
-    answers(
-        &harness,
-        "POST",
-        ADMIN,
-        XML,
-        &Value::Null,
-        vec![client_answer(&refusal)],
-    )
-    .await;
+    let no = client_answer(&refusal);
+    change(&harness, "POST", ADMIN, XML, &Value::Null, no).await;
     let run = harness.run(&remove("--verbose")).await.expect(1).json();
     assert_eq!(run["error"]["code"], "PersonNotFound");
     assert!(run["error"].to_string().contains("--gone"), "{run:#}");
@@ -305,8 +294,8 @@ async fn an_administrator_whose_account_is_gone_is_removed_by_the_entry_of_the_s
         let change = format!("{SITE}/_api/web/siteusers/getbyid(18)");
         if exit != 1 {
             let body = json!({"IsSiteAdmin": false});
-            let done = vec![ResponseTemplate::new(204)];
-            answers(&harness, "PATCH", TENANT, &change, &body, done).await;
+            let done = ResponseTemplate::new(204);
+            self::change(&harness, "PATCH", TENANT, &change, &body, done).await;
         }
         let run = harness.run(&remove("--gone")).await.expect(exit).json();
         if exit == 1 {
@@ -365,8 +354,8 @@ async fn what_affects_a_whole_site_needs_its_address_or_the_digest() {
     let ready = async || {
         let harness = Harness::signed_in(Access::Admin).await;
         let body = json!({"LockState": "ReadOnly"});
-        let done = vec![ResponseTemplate::new(204)];
-        answers(&harness, "PATCH", ADMIN, &target, &body, done).await;
+        let done = ResponseTemplate::new(204);
+        change(&harness, "PATCH", ADMIN, &target, &body, done).await;
         harness
     };
 
@@ -439,8 +428,8 @@ async fn a_busy_site_is_waited_for_and_an_ignored_limit_is_reported() {
     // As text, because SharePoint refuses a number there.
     let body = json!({"StorageMaximumLevel": "2048"});
     let target = format!("/_api/SPO.Tenant/sites('{ID}')");
-    let done = vec![ResponseTemplate::new(204)];
-    answers(&harness, "PATCH", ADMIN, &target, &body, done).await;
+    let done = ResponseTemplate::new(204);
+    change(&harness, "PATCH", ADMIN, &target, &body, done).await;
     let with = ["--yes", "--json", "--expect-digest", known.as_str()];
     let run = harness.run(&[&args[..], &with].concat()).await.expect(4);
     assert_eq!(run.json()["results"]["check"], "different");
@@ -558,7 +547,7 @@ async fn a_new_site_is_the_one_that_was_made() {
             "Title": "Finance", "Url": address(), "Lcid": 1033, "ShareByEmailEnabled": false,
             "WebTemplate": "STS#3", "Owner": ALEX}});
         let target = "/_api/SPSiteManager/create";
-        answers(&harness, "POST", TENANT, target, &body, vec![answer]).await;
+        change(&harness, "POST", TENANT, target, &body, answer).await;
         let args = [
             "admin",
             "site",
@@ -622,7 +611,7 @@ async fn only_a_plain_site_is_deleted_and_it_has_to_be_among_the_deleted_ones() 
         let done = json_response(200, json!({"IsComplete": true, "HasTimedout": false}));
         let target = function("RemoveSite");
         let body = json!({"siteUrl": address()});
-        answers(&harness, "POST", ADMIN, &target, &body, vec![done]).await;
+        change(&harness, "POST", ADMIN, &target, &body, done).await;
         let with = ["--yes", "--json", "--expect-digest", known.as_str()];
         let run = harness.run(&[&args[..], &with].concat()).await;
         let run = run.expect(exit).json();
@@ -645,7 +634,7 @@ async fn a_restore_brings_back_the_site_that_was_deleted() {
         let target = function("RestoreDeletedSite");
         let body = json!({"siteUrl": address()});
         let begun = json_response(200, json!({"IsComplete": false, "HasTimedout": false}));
-        answers(&harness, "POST", ADMIN, &target, &body, vec![begun]).await;
+        change(&harness, "POST", ADMIN, &target, &body, begun).await;
         let args = ["admin", "deleted-site", "restore", SITE, "--yes", "--json"];
         let run = harness.run(&args).await.expect(exit).json();
         assert_eq!(run["results"]["check"], check, "{run:#}");
@@ -723,8 +712,8 @@ async fn settings_of_the_tenant_are_changed_one_by_one() {
         harness.on(GRAPH, SETTINGS, after).await;
         let body = json!({"isLoopEnabled": false,
                           "sharingAllowedDomainList": ["contoso.example", "fabrikam.example"]});
-        let done = vec![settings(false, &domains)];
-        answers(&harness, "PATCH", GRAPH, SETTINGS, &body, done).await;
+        let done = settings(false, &domains);
+        change(&harness, "PATCH", GRAPH, SETTINGS, &body, done).await;
         let with = ["--yes", "--json", "--expect-digest", known];
         let run = harness.run(&[&args[..], &with].concat()).await;
         let run = run.expect(exit).json();
@@ -799,8 +788,8 @@ async fn an_app_gets_the_role_that_was_asked_for() {
         harness.on(GRAPH, grants, list(&after)).await;
         let body = json!({"roles": ["read"], "grantedToIdentities":
                           [{"application": {"id": GROUP, "displayName": "Reader"}}]});
-        let done = vec![json_response(201, grant("read"))];
-        answers(&harness, "POST", GRAPH, grants, &body, done).await;
+        let done = json_response(201, grant("read"));
+        change(&harness, "POST", GRAPH, grants, &body, done).await;
         let run = harness.run(&args).await.expect(exit).json();
         if exit != 1 {
             assert_eq!(run["results"]["check"], check, "{run:#}");
@@ -820,7 +809,7 @@ async fn r30_a_group_is_never_taken_for_a_part_of_its_site() {
     let target = function("RestoreDeletedSite");
     let body = json!({"siteUrl": address()});
     let done = json_response(200, json!({"IsComplete": true}));
-    answers(&harness, "POST", ADMIN, &target, &body, vec![done]).await;
+    change(&harness, "POST", ADMIN, &target, &body, done).await;
     let args = ["admin", "deleted-site", "restore", SITE, "--yes", "--json"];
     let result = harness.run(&args).await.expect(0).json()["results"]["result"].clone();
     assert_eq!(result["site"]["id"], ID);

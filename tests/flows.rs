@@ -634,17 +634,30 @@ async fn a_sign_in_without_the_other_hosts_is_kept_and_says_so() {
     let warnings = run.json()["results"]["warnings"].clone();
     assert_eq!(warnings.as_array().unwrap().len(), 1, "{warnings}");
     assert!(warnings[0].as_str().unwrap().contains(MY));
-    harness.leave_unmounted(IDENTITY, "POST", &token_path("token"));
+    // Graph's own refresh is refused, once.
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(Exactly(token_path("token")))
+        .and(Form::new(&[("grant_type", "refresh_token")]))
+        .and(|request: &wiremock::Request| {
+            let scope = form_of(request)
+                .into_iter()
+                .find(|(name, _)| name == "scope");
+            scope.is_some_and(|(_, scope)| scope.starts_with("https://graph.microsoft.com/"))
+        })
+        .respond_with(json_response(400, fixture("aadsts65001.json")))
+        .expect(1)
+        .mount(&harness.identity)
+        .await;
     let run = harness.run(&["auth", "refresh"]).await;
-    assert_eq!(run.code(), 1, "Graph's own refresh is not mounted");
+    assert_eq!(run.code(), 1, "Graph's own refresh is refused");
 }
 
 #[tokio::test]
 async fn a_browser_sign_in_works() {
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::method;
     let harness = Harness::new().await;
     wiremock::Mock::given(method("POST"))
-        .and(path(token_path("token")))
+        .and(Exactly(token_path("token")))
         .and(Form::new(&[
             ("grant_type", "authorization_code"),
             ("code", "canary-auth-code-0001"),
@@ -2229,21 +2242,22 @@ async fn the_links_of_an_office_file_in_a_library_are_whole() {
                                          ?sourcedoc=%7B{id}%7D&file=f.docx"),
                       "parentReference": {"driveId": DRIVE}});
     let drive = DRIVE.replace('!', "%21");
-    use wiremock::matchers::path;
-    let once = |matcher: wiremock::matchers::PathExactMatcher, answer: Value| {
-        wiremock::Mock::given(matcher)
+    let path = |target: String| Exactly(target);
+    let once = |matcher: Exactly, answer: Value| {
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(matcher)
             .respond_with(json_response(200, answer))
             .expect(1)
     };
     once(path(format!("/v1.0/sites/{TENANT}:{SITE}")), site)
         .mount(&harness.graph)
         .await;
-    once(path("/v1.0/sites/S/drives"), drives)
+    let select = "?$select=id,name,driveType,webUrl";
+    once(path(format!("/v1.0/sites/S/drives{select}")), drives)
         .mount(&harness.graph)
         .await;
-    once(path(format!("/v1.0/drives/{drive}/root:/f.docx")), item)
-        .mount(&harness.graph)
-        .await;
+    let file = format!("/v1.0/drives/{drive}/root:/f.docx?{ITEM_QUERY}");
+    once(path(file), item).mount(&harness.graph).await;
     let link = json!({"value": [
         {"id": "2", "link": {"type": "view", "scope": "organization"}}]});
     once(
@@ -2456,8 +2470,11 @@ async fn permissions_that_are_refused_are_an_error() {
             json!({"EffectiveBasePermissions": {"High": "432", "Low": "1011030767"}}),
         )
         .await;
-    use wiremock::matchers::path;
-    wiremock::Mock::given(path(format!("{web}/RoleAssignments")))
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .and(Exactly(format!(
+            "{web}/RoleAssignments?$select={}&$expand=Member,RoleDefinitionBindings",
+            ms_spo_cli::model::access::Assignment::SELECT.replace('/', "%2F")
+        )))
         .respond_with(sharepoint_error(
             403,
             "-2147024891, System.UnauthorizedAccessException",
@@ -2724,7 +2741,7 @@ async fn a_search_that_gets_nowhere_stops() {
 /// A search is a read, so a busy server is asked again.
 #[tokio::test]
 async fn a_search_is_repeated_when_the_server_is_busy() {
-    use wiremock::matchers::{body_json, method, path};
+    use wiremock::matchers::{body_json, method};
     let harness = Harness::signed_in(Access::Read).await;
     let body = search_body("budget", 0, 200, false);
     harness
@@ -2736,7 +2753,7 @@ async fn a_search_is_repeated_when_the_server_is_busy() {
         )
         .await;
     wiremock::Mock::given(method("POST"))
-        .and(path("/v1.0/search/query"))
+        .and(Exactly("/v1.0/search/query".to_owned()))
         .and(body_json(&body))
         .respond_with(wiremock::ResponseTemplate::new(503))
         .up_to_n_times(1)

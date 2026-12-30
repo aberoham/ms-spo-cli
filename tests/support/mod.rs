@@ -21,8 +21,8 @@ use ms_spo_cli::secrets::{AccountLocks, MemoryStore};
 use ms_spo_cli::token::{Access, AccessToken, Credential, SecretString};
 use serde_json::{json, Value};
 use url::form_urlencoded;
-use wiremock::matchers::{any, body_json, header, method, path};
-use wiremock::{Match, Mock, MockServer, Request, ResponseTemplate};
+use wiremock::matchers::{any, body_json, header, method};
+use wiremock::{Match, Mock, MockServer, Request, Respond, ResponseTemplate};
 
 pub const CLIENT_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const TENANT_ID: &str = "00000000-0000-4000-8000-000000000002";
@@ -158,17 +158,54 @@ pub struct Harness {
     pub my: MockServer,
     pub admin: MockServer,
     pub foreign: MockServer,
-    /// The requests other than `GET` that a test expects: a host, and an
-    /// exact path and query. A write is also answered once only for each
-    /// time it was mounted, so the second of two lands in `unmounted`.
-    pub writes: Mutex<Vec<(String, String)>>,
+    /// The requests other than `GET` that a test expects, and how often.
+    /// Every run counts what was sent against them.
+    allowed: Mutex<Vec<Allowance>>,
+    /// How many requests of each host the runs have looked at.
+    looked_at: Mutex<BTreeMap<&'static str, usize>>,
     /// The requests that no mock matched, which got the answer of
     /// `refuse_the_unexpected`: a name for the host, the method, and the
-    /// path and query. A run takes them out as it checks them.
+    /// path and query. A run takes them out and fails if there are any, and
+    /// so does the end of the harness.
     pub unmounted: Unmounted,
-    /// The requests that a test expects to find nothing mounted for: a
-    /// host, a method, and a path and query.
-    pub left_unmounted: Mutex<Vec<(String, String, String)>>,
+}
+
+/// What a request other than `GET` has to carry to be the one that a test
+/// expects.
+#[derive(Clone, Debug)]
+pub enum Sent {
+    Anything,
+    Nothing,
+    /// This JSON, whatever its spacing and the order of its members.
+    Json(Value),
+    /// Exactly this text.
+    Text(String),
+    /// This text somewhere in it.
+    With(String),
+}
+
+impl Match for Sent {
+    fn matches(&self, request: &Request) -> bool {
+        match self {
+            Self::Anything => true,
+            Self::Nothing => request.body.is_empty(),
+            Self::Json(value) => {
+                serde_json::from_slice::<Value>(&request.body).is_ok_and(|sent| sent == *value)
+            }
+            Self::Text(text) => request.body == text.as_bytes(),
+            Self::With(text) => memchr::memmem::find(&request.body, text.as_bytes()).is_some(),
+        }
+    }
+}
+
+/// One request other than `GET` that a test expects. A write has a number of
+/// times that it may still be sent. A read that is a `POST` has none.
+struct Allowance {
+    host: String,
+    verb: String,
+    target: String,
+    body: Sent,
+    left: Option<usize>,
 }
 
 pub type Unmounted = Arc<Mutex<Vec<(&'static str, String, String)>>>;
@@ -193,9 +230,9 @@ impl Harness {
             my: MockServer::start().await,
             admin: MockServer::start().await,
             foreign: MockServer::start().await,
-            writes: Mutex::default(),
+            allowed: Mutex::default(),
+            looked_at: Mutex::default(),
             unmounted: Arc::default(),
-            left_unmounted: Mutex::default(),
         };
         // wiremock answers 404 to what it does not know, which the tool
         // would take for SharePoint's own answer.
@@ -308,7 +345,7 @@ impl Harness {
 
     /// Answers `GET https://<host><target>`, where `target` is the exact
     /// path and query.
-    pub async fn on(&self, host: &str, target: &str, response: ResponseTemplate) {
+    pub async fn on(&self, host: &str, target: &str, response: impl Respond + 'static) {
         Mock::given(method("GET"))
             .and(Exactly(target.to_owned()))
             .respond_with(response)
@@ -332,14 +369,56 @@ impl Harness {
             .await;
     }
 
-    /// Lets a run send `verb` to `https://<host><target>` although nothing
-    /// is mounted there, which answers 418. For a test that shows what the
-    /// tool does when a request fails in a way it does not know. `host` is
-    /// `IDENTITY` for the sign-in. Any other request that no mock matched
-    /// fails the run, whatever the tool printed.
-    pub fn leave_unmounted(&self, host: &str, verb: &str, target: &str) {
-        let entry = (host.to_owned(), verb.to_owned(), target.to_owned());
-        self.left_unmounted.lock().unwrap().push(entry);
+    /// Lets a run send this write `times` more times. The helpers below
+    /// call it; a test that mounts a write of its own has to.
+    pub fn expect_write(&self, host: &str, verb: &str, target: &str, body: Sent, times: usize) {
+        self.allow(host, verb, target, body, Some(times));
+    }
+
+    /// Lets a run ask this as often as it likes: a read that is not a `GET`
+    /// (`routes::ReadPost`). Where a write goes to the same address, as with
+    /// `ProcessQuery`, give the body.
+    pub fn expect_read(&self, host: &str, verb: &str, target: &str, body: Sent) {
+        self.allow(host, verb, target, body, None);
+    }
+
+    fn allow(&self, host: &str, verb: &str, target: &str, body: Sent, left: Option<usize>) {
+        assert_ne!(verb, "GET", "a GET needs no allowance");
+        self.allowed.lock().unwrap().push(Allowance {
+            host: host.to_owned(),
+            verb: verb.to_owned(),
+            target: target.to_owned(),
+            body,
+            left,
+        });
+    }
+
+    /// Counts a request other than `GET` against what the test expects.
+    /// An allowance that names a body goes before one that takes any.
+    fn count(&self, host: &str, request: &Request) -> std::result::Result<(), String> {
+        let target = sent(request);
+        let verb = request.method.as_str();
+        let mut allowed = self.allowed.lock().unwrap();
+        let mut fitting: Vec<&mut Allowance> = allowed
+            .iter_mut()
+            .filter(|one| one.host == host && one.verb == verb && one.target == target)
+            .filter(|one| one.body.matches(request))
+            .collect();
+        fitting.sort_by_key(|one| matches!(one.body, Sent::Anything));
+        if fitting.is_empty() {
+            return Err(format!(
+                "no test expected {verb} {host}{target} with this body"
+            ));
+        }
+        match fitting.iter_mut().find(|one| one.left != Some(0)) {
+            Some(one) => {
+                one.left = one.left.map(|left| left - 1);
+                Ok(())
+            }
+            None => Err(format!(
+                "{verb} {host}{target} was sent more often than the test let it"
+            )),
+        }
     }
 
     /// Answers a `POST` with exactly this body, and lets a run send it once.
@@ -351,12 +430,9 @@ impl Harness {
         host: &str,
         target: &str,
         body: &Value,
-        response: ResponseTemplate,
+        response: impl Respond + 'static,
     ) {
-        self.writes
-            .lock()
-            .unwrap()
-            .push((host.to_owned(), target.to_owned()));
+        self.expect_write(host, "POST", target, Sent::Json(body.clone()), 1);
         Mock::given(method("POST"))
             .and(Exactly(target.to_owned()))
             .and(header("content-type", "application/json"))
@@ -376,10 +452,7 @@ impl Harness {
         body: &Value,
         response: ResponseTemplate,
     ) {
-        self.writes
-            .lock()
-            .unwrap()
-            .push((host.to_owned(), target.to_owned()));
+        self.expect_read(host, "POST", target, Sent::Json(body.clone()));
         Mock::given(method("POST"))
             .and(Exactly(target.to_owned()))
             .and(header("content-type", "application/json"))
@@ -389,19 +462,65 @@ impl Harness {
             .await;
     }
 
+    /// Answers a read in turn, the last answer for good. For a read that is
+    /// a `POST`, with exactly this body.
+    pub async fn reads_in_turn(
+        &self,
+        verb: &str,
+        host: &str,
+        target: &str,
+        body: &Sent,
+        all: Vec<ResponseTemplate>,
+    ) {
+        if verb != "GET" {
+            self.expect_read(host, verb, target, body.clone());
+        }
+        let last = all.len() - 1;
+        for (number, answer) in all.into_iter().enumerate() {
+            let mock = Mock::given(method(verb))
+                .and(Exactly(target.to_owned()))
+                .and(body.clone())
+                .respond_with(answer);
+            if number == last {
+                mock.mount(self.server(host)).await;
+            } else {
+                mock.up_to_n_times(1).mount(self.server(host)).await;
+            }
+        }
+    }
+
+    /// Answers a write with this body in turn, each answer once, and lets a
+    /// run send it as often as there are answers.
+    pub async fn writes_in_turn(
+        &self,
+        verb: &str,
+        host: &str,
+        target: &str,
+        body: &Sent,
+        all: Vec<ResponseTemplate>,
+    ) {
+        self.expect_write(host, verb, target, body.clone(), all.len());
+        for answer in all {
+            Mock::given(method(verb))
+                .and(Exactly(target.to_owned()))
+                .and(body.clone())
+                .respond_with(answer)
+                .up_to_n_times(1)
+                .mount(self.server(host))
+                .await;
+        }
+    }
+
     /// Answers for one page of a list of sites, which is asked for with
     /// exactly the body of `route`. `tests/routes.rs` pins its text.
     pub async fn on_sites(&self, route: &ms_spo_cli::routes::ReadPost, response: ResponseTemplate) {
         let target = "/_vti_bin/client.svc/ProcessQuery".to_owned();
-        self.writes
-            .lock()
-            .unwrap()
-            .push((ADMIN.to_owned(), target.clone()));
-        let body = route.body().as_str().unwrap().to_owned();
+        let body = Sent::Text(route.body().as_str().unwrap().to_owned());
+        self.expect_read(ADMIN, "POST", &target, body.clone());
         Mock::given(method("POST"))
             .and(Exactly(target))
             .and(header("content-type", "text/xml"))
-            .and(move |request: &Request| request.body == body.as_bytes())
+            .and(body)
             .respond_with(response)
             .mount(&self.admin)
             .await;
@@ -415,12 +534,9 @@ impl Harness {
         target: &str,
         e_tag: &str,
         body: &Value,
-        response: ResponseTemplate,
+        response: impl Respond + 'static,
     ) {
-        self.writes
-            .lock()
-            .unwrap()
-            .push((host.to_owned(), target.to_owned()));
+        self.expect_write(host, "PATCH", target, Sent::Json(body.clone()), 1);
         // `header` would split it at its comma.
         let e_tag = e_tag.to_owned();
         Mock::given(method("PATCH"))
@@ -445,15 +561,12 @@ impl Harness {
         host: &str,
         target: &str,
         e_tag: Option<&str>,
-        response: ResponseTemplate,
+        response: impl Respond + 'static,
     ) {
-        self.writes
-            .lock()
-            .unwrap()
-            .push((host.to_owned(), target.to_owned()));
+        self.expect_write(host, verb, target, Sent::Nothing, 1);
         let mut mock = Mock::given(method(verb))
             .and(Exactly(target.to_owned()))
-            .and(|request: &Request| request.body.is_empty());
+            .and(Sent::Nothing);
         if verb == "POST" {
             mock = mock.and(header("content-length", "0"));
         }
@@ -473,7 +586,7 @@ impl Harness {
             .await;
     }
 
-    /// Lets a run send bytes to `SESSION`, and cancel it.
+    /// Lets a run send bytes to `SESSION`, and cancel it, `times` times.
     pub async fn on_session(
         &self,
         verb: &str,
@@ -481,10 +594,8 @@ impl Harness {
         times: u64,
         response: ResponseTemplate,
     ) {
-        self.writes
-            .lock()
-            .unwrap()
-            .push((TENANT.to_owned(), SESSION.to_owned()));
+        let often = usize::try_from(times).unwrap();
+        self.expect_write(TENANT, verb, SESSION, Sent::Anything, often);
         let mut mock = Mock::given(method(verb)).and(Exactly(SESSION.to_owned()));
         if let Some(range) = range {
             mock = mock.and(header("content-range", range));
@@ -518,7 +629,7 @@ impl Harness {
     /// Answers the redemption of a refresh token for `host`.
     pub async fn redeem(&self, scope: &str, response: ResponseTemplate) {
         Mock::given(method("POST"))
-            .and(path(token_path("token")))
+            .and(Exactly(token_path("token")))
             .and(Form::new(&[
                 ("grant_type", "refresh_token"),
                 ("scope", scope),
@@ -606,24 +717,12 @@ impl Harness {
     }
 
     async fn check_requests(&self, run: &Run) {
-        // First of all, so that the failure names the request and not what
-        // followed from its answer.
-        let unmounted = std::mem::take(&mut *self.unmounted.lock().unwrap());
-        let mut excused = false;
-        for (host, verb, target) in unmounted {
-            let entry = (host.to_owned(), verb.clone(), target.clone());
-            let left = self.left_unmounted.lock().unwrap().contains(&entry);
-            assert!(
-                left,
-                "nothing is mounted for {verb} {host}{target}\n{}{}",
-                run.stdout(),
-                run.stderr(),
-            );
-            excused = true;
-        }
+        let printed = || format!("{}{}", run.stdout(), run.stderr());
         let agent = concat!("NONISV|ms-spo-cli|spo/", env!("CARGO_PKG_VERSION"));
-        for request in self.identity.received_requests().await.unwrap() {
-            let target = sent(&request);
+        let before = |name: &'static str| self.looked_at.lock().unwrap().get(name).copied();
+        let all = self.identity.received_requests().await.unwrap();
+        for request in all.iter().skip(before(IDENTITY).unwrap_or(0)) {
+            let target = sent(request);
             assert_eq!(request.headers["user-agent"], agent, "{target}");
             // A token for a host is not for the one that gives them out.
             let bearer = request.headers.get("authorization");
@@ -634,6 +733,7 @@ impl Harness {
                 request.method
             );
         }
+        self.looked_at.lock().unwrap().insert(IDENTITY, all.len());
         for (host, name) in [
             (GRAPH, "graph"),
             (TENANT, "tenant"),
@@ -641,18 +741,20 @@ impl Harness {
             (ADMIN, "admin"),
             (FOREIGN, "none"),
         ] {
-            for request in self.server(host).received_requests().await.unwrap() {
-                let target = sent(&request);
+            let all = self.server(host).received_requests().await.unwrap();
+            // Each request once, because a write uses up what the test let.
+            for request in all.iter().skip(before(host).unwrap_or(0)) {
+                let target = sent(request);
                 assert_ne!(host, FOREIGN, "a request left the tenant: {target}");
-                let write = (host.to_owned(), target.clone());
-                let expected = match request.method.as_str() {
-                    "GET" => true,
+                match request.method.as_str() {
+                    "GET" => {}
                     "POST" | "PUT" | "PATCH" | "DELETE" => {
-                        self.writes.lock().unwrap().contains(&write)
+                        if let Err(why) = self.count(host, request) {
+                            panic!("{why}\n{}", printed());
+                        }
                     }
-                    _ => false,
-                };
-                assert!(expected, "{} {host}{target}", request.method);
+                    other => panic!("{other} {host}{target}"),
+                }
                 assert_eq!(request.headers["user-agent"], agent);
                 assert!(
                     !request.headers.contains_key("prefer"),
@@ -682,23 +784,35 @@ impl Harness {
                     assert_eq!(sent, [accept], "{host}{target}");
                 }
             }
+            self.looked_at.lock().unwrap().insert(host, all.len());
         }
-        // The answer to a read that a test left unmounted may be shown.
-        assert!(
-            excused
-                || !run.stderr().contains("unexpectedRequest")
-                    && !run.stdout().contains("unexpectedRequest"),
-            "a request no test expected:\n{}{}\ngraph: {:#?}\ntenant: {:#?}\nmy: {:#?}",
-            run.stdout(),
-            run.stderr(),
-            self.asked(GRAPH).await,
-            self.asked(TENANT).await,
-            self.asked(MY).await,
-        );
         // A `MockServer` that is dropped waits for its lock without the
         // runtime. If this task has used up what tokio lets one poll do, as
-        // the reads above can, that wait never ends. Yielding starts anew.
+        // the reads above can, that wait never ends. Yielding starts anew,
+        // and lets a request that is still on its way arrive.
         tokio::task::yield_now().await;
+        // Last, so that nothing that came meanwhile is missed. What comes
+        // later still, the next run finds, or the end of the harness.
+        if let Some(why) = self.unmounted() {
+            panic!("{why}\n{}", printed());
+        }
+        assert!(
+            !printed().contains("unexpectedRequest"),
+            "a request no test expected:\n{}",
+            printed()
+        );
+    }
+
+    /// Takes out the requests that nothing was mounted for, and says which
+    /// they were.
+    fn unmounted(&self) -> Option<String> {
+        // A test that failed in a server's thread says so itself.
+        let mut found = self.unmounted.lock().ok()?;
+        let all: Vec<String> = std::mem::take(&mut *found)
+            .into_iter()
+            .map(|(host, verb, target)| format!("nothing is mounted for {verb} {host}{target}"))
+            .collect();
+        (!all.is_empty()).then(|| all.join("\n"))
     }
 
     /// The stored credential for an account, parsed.
@@ -751,6 +865,18 @@ impl Harness {
 }
 
 /// Answers 418 to what no other mock matches, and keeps what it was.
+/// A request that came after the last run looked, or outside any run.
+impl Drop for Harness {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        if let Some(why) = self.unmounted() {
+            panic!("{why}");
+        }
+    }
+}
+
 async fn refuse_the_unexpected(server: &MockServer, name: &'static str, unmounted: Unmounted) {
     Mock::given(any())
         .respond_with(move |request: &Request| {
@@ -829,7 +955,7 @@ pub fn sharepoint_error(status: u16, code: &str) -> ResponseTemplate {
 /// the Graph token with the given claims.
 pub async fn mount_device_code(harness: &Harness, claims: &Value) {
     Mock::given(method("POST"))
-        .and(path(token_path("devicecode")))
+        .and(Exactly(token_path("devicecode")))
         .respond_with(json_response(200, fixture("device-code.json")))
         .mount(&harness.identity)
         .await;
@@ -841,7 +967,7 @@ pub async fn mount_device_code(harness: &Harness, claims: &Value) {
         ])
     };
     Mock::given(method("POST"))
-        .and(path(token_path("token")))
+        .and(Exactly(token_path("token")))
         .and(grant())
         .respond_with(json_response(400, fixture("authorization-pending.json")))
         .up_to_n_times(1)
@@ -849,7 +975,7 @@ pub async fn mount_device_code(harness: &Harness, claims: &Value) {
         .mount(&harness.identity)
         .await;
     Mock::given(method("POST"))
-        .and(path(token_path("token")))
+        .and(Exactly(token_path("token")))
         .and(grant())
         .respond_with(json_response(200, graph_token(claims)))
         .with_priority(2)

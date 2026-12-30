@@ -55,11 +55,8 @@ async fn bin(harness: &Harness, all: Vec<ResponseTemplate>) {
 
 /// Expects one request for these entries.
 async fn deletes(harness: &Harness, ids: &[String], answer: ResponseTemplate) {
-    harness
-        .writes
-        .lock()
-        .unwrap()
-        .push((TENANT.to_owned(), DELETE.to_owned()));
+    let body = Sent::Json(json!({"ids": ids}));
+    harness.expect_write(TENANT, "POST", DELETE, body, 1);
     Mock::given(method("POST"))
         .and(Exactly(DELETE.to_owned()))
         .and(body_json(json!({"ids": ids})))

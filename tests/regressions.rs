@@ -17,7 +17,7 @@ use ms_spo_cli::redact::Redactor;
 use ms_spo_cli::token::{Access, Credential, SecretString, StoredTokenProvider, TokenProvider};
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::method;
 use wiremock::{Mock, ResponseTemplate};
 
 const DRIVE: &str = "b!canteen-drive-0001";
@@ -129,7 +129,7 @@ async fn r01_a_failed_sign_in_is_a_failure_with_its_code() {
     // The identity platform refuses.
     let harness = Harness::new().await;
     Mock::given(method("POST"))
-        .and(path(token_path("devicecode")))
+        .and(Exactly(token_path("devicecode")))
         .respond_with(json_response(
             400,
             json!({"error": "unauthorized_client", "error_codes": [700016],
@@ -197,7 +197,7 @@ async fn r02_acs_credentials_are_explained() {
 async fn r03_pending_and_slow_down_are_states() {
     let harness = Harness::new().await;
     Mock::given(method("POST"))
-        .and(path(token_path("token")))
+        .and(Exactly(token_path("token")))
         .respond_with(json_response(
             400,
             json!({"error": "slow_down", "error_description": "AADSTS70016: langsamer"}),
