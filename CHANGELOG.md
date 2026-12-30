@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.2.0 - 2026-12-30
+
+- **Versions are plain numbers from here on:** 0.2.0 follows 0.1.0-rc.24, and there was no 0.1.0. It is not a promise that
+  nothing changes: until 1.0, a release can change a command, an option or the JSON, and this file says so. A release is no
+  longer marked as a pre-release on GitHub, and the Homebrew tap takes it by itself.
 - `spo link made` and `spo doctor --site` say that a member of a site, who is no administrator of it, has read the list of
   users and groups that `link made` uses. That was seen on one site, so `doctor` still says `unknown` for a sign-in
   without full control of the site.
