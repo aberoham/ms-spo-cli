@@ -429,15 +429,26 @@ async fn a_person_types_what_happens_and_to_how_many_sites() {
 
 /// Ctrl-C while the second of three requests waits, or while the sites are
 /// read afterwards: what is printed says which were changed, and is the way
-/// back.
+/// back. Where nobody reads it any more, stderr says it.
 #[tokio::test]
 async fn an_interrupted_run_leaves_the_way_back() {
+    struct Closed;
+    impl std::io::Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+    }
     let late = |answer: ResponseTemplate| answer.set_delay(Duration::from_secs(30));
     let halfway = json!([true, null, false]);
     for (reading, options, sent) in [
         (false, &["--json"][..], halfway.clone()),
         (false, &["--json", "--wrap-untrusted"], halfway),
         (false, &["--plain"], Value::Null),
+        // The reader of the pipe is gone.
+        (false, &["--json"], Value::Null),
         (true, &["--json"], json!([true, true, true])),
     ] {
         let harness = Harness::signed_in(Access::Admin).await;
@@ -473,9 +484,16 @@ async fn an_interrupted_run_leaves_the_way_back() {
         let args = ["admin", "site", "set-listed", &list, "--yes"];
         let more = ["--expect-digest", digest];
         let args = [&args[..], &DISABLE, &more, options].concat();
-        let run = harness.run_with(&args, move |env, _| env.interrupt = interrupt);
+        let closed = sent.is_null() && options == ["--json"];
+        let run = harness.run_with(&args, move |env, _| {
+            env.interrupt = interrupt;
+            if closed {
+                let redactor = env.redactor.clone();
+                env.stdout = ms_spo_cli::redact::RedactingWriter::new(Box::new(Closed), redactor);
+            }
+        });
         let (run, ()) = tokio::join!(run, press);
-        let run = run.expect(130);
+        let run = run.expect(if closed { 4 } else { 130 });
         if sent.is_null() {
             let said = run.stderr();
             let a = format!("note: changed: {}", address("a"));

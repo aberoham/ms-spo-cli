@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::error::{Result, SpoError};
+use crate::redact::{result_value, Redactor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputFormat {
@@ -297,7 +298,13 @@ pub fn untrusted_error_value(error: &SpoError) -> Result<Value> {
 
 /// The error of a run that Ctrl-C ended after it had sent something, with
 /// what it did so far under `results`.
-pub fn interrupted_value(error: &SpoError, mut results: Value, wrap: bool) -> Result<Value> {
+pub fn interrupted_value(
+    error: &SpoError,
+    results: &Value,
+    wrap: bool,
+    redactor: &Redactor,
+) -> Result<Value> {
+    let mut results = result_value(results, redactor);
     let mut value = error_value(error);
     if wrap {
         let id = untrusted_id()?;

@@ -47,6 +47,9 @@ pub struct Listed {
     links: Vec<(String, Vec<String>)>,
     /// Entries of the report that are no links.
     others: usize,
+    /// Where links are that this command cannot revoke there: those of a
+    /// folder above, and those of a whole library.
+    elsewhere: BTreeSet<String>,
     /// The report says itself that it is a part.
     partial: bool,
 }
@@ -79,6 +82,7 @@ impl Listed {
         };
         let mut links: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
         let mut others = 0;
+        let mut elsewhere = BTreeSet::new();
         for (number, entry) in entries.iter().enumerate() {
             let text = |name: &str| entry.get(name).and_then(Value::as_str).map(str::trim);
             let id = match entry.get("linkId") {
@@ -94,6 +98,12 @@ impl Listed {
                     number + 1
                 )));
             };
+            if entry.get("fromAbove") == Some(&true.into())
+                || entry.get("type").is_some_and(|kind| kind == "library")
+            {
+                elsewhere.insert(path.to_owned());
+                continue;
+            }
             let known = links
                 .entry(id.to_lowercase())
                 .or_insert_with(|| (id.to_owned(), Vec::new()));
@@ -102,7 +112,13 @@ impl Listed {
             }
         }
         if links.is_empty() {
-            return Err(SpoError::message("the file names no link"));
+            return Err(SpoError::message(match elsewhere.is_empty() {
+                true => "the file names no link".to_owned(),
+                false => format!(
+                    "the file names no link that can be revoked. {}",
+                    not_here(&elsewhere)
+                ),
+            }));
         }
         if links.len() > MOST {
             return Err(SpoError::message(format!(
@@ -119,6 +135,7 @@ impl Listed {
         Ok(Self {
             links,
             others,
+            elsewhere,
             partial: value
                 .pointer("/outcome/complete")
                 .is_some_and(|complete| *complete == Value::Bool(false)),
@@ -195,6 +212,9 @@ impl Listed {
                 missing.len(),
                 missing.join(", ")
             ));
+        }
+        if !self.elsewhere.is_empty() {
+            warnings.push(not_here(&self.elsewhere));
         }
         if self.partial {
             warnings.push(
@@ -352,6 +372,16 @@ impl One {
             self.link_id
         )
     }
+}
+
+/// What is said of links that the file has at a place that is not theirs.
+fn not_here(paths: &BTreeSet<String>) -> String {
+    let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+    format!(
+        "links of a folder above, or of a whole library, are left out, and stay open. Look for them \
+         with 'spo link list' on the folders above, or on the site in a browser. They are shown at: {}",
+        paths.join(", ")
+    )
 }
 
 async fn find(env: &mut Env, session: &Session, path: &str, id: &str) -> Result<One> {

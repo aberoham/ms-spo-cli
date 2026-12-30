@@ -11,8 +11,9 @@
   the main link of a file or folder. It asks at another one now, and shows every link for the organisation or for anyone that
   Graph names there, also one that SharePoint has no group for. An item without any other link is still not asked about, so
   `complete` is `null` with this option, and the note says why.
-- The same command shows a link for the organisation that a file has from a folder above, if the report does not have it
-  already, and leaves out a link that has expired.
+- The same command shows a link for the organisation that a file has from a folder above, unless the report has the
+  folder's own, and leaves out a link that has expired. Such a line has `fromAbove` in `--json`, and `link revoke-listed` leaves
+  it out, with a warning that says where it was shown. So it does for a link on a whole library.
 - It no longer asks Graph about links on lists and rows, which it always refuses. They are in `linksNotChecked`
   as before, and one line tells of all of them.
 - The plan of `admin site set --company-wide-links disabled` says that links for the organisation that exist were seen to

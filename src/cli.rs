@@ -752,10 +752,17 @@ impl Printer {
             return self.fail(env, json_mode, &error);
         };
         if json_mode {
-            return match interrupted_value(&error, results, self.wrap_untrusted) {
-                Ok(document) => self.deliver(env, Outcome::failure(Some(document))),
-                Err(error) => self.fail(env, true, &error),
-            };
+            let document = interrupted_value(&error, &results, self.wrap_untrusted, &env.redactor);
+            if let Ok(document) = document {
+                let outcome = self.deliver(env, Outcome::failure(Some(document)));
+                // Ctrl-C also ends the program that a pipe leads to.
+                if let Err(error) = env.stdout.flush() {
+                    self.output_failed(env, &error);
+                }
+                if outcome.stdout_value.is_some() && !self.stdout_failed {
+                    return outcome;
+                }
+            }
         }
         let outcome = self.fail(env, false, &error);
         let entries = results["result"].as_object().into_iter().flatten();

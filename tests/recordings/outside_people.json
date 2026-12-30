@@ -3173,7 +3173,8 @@
       "title": "Pat Guest",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "guest",
@@ -3193,7 +3194,8 @@
       "title": "Pat Guest",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      }
     ],
     "directoryGroups": [

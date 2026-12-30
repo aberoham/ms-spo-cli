@@ -640,7 +640,9 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
 - **Every file and folder has a main link, and it has no group** (Observed). Graph lists it with the id that the item has at
   SharePoint (`UniqueId`), and with the scope `existingAccess` until somebody opens it to more. At work there were main
   links that Graph lists with the scope `organization` (Observed). An app could not widen one: SharePoint answered
-  "Updating a main link is not supported through this api".
+  "Updating a main link is not supported through this api". `DELETE` on one that nobody had opened to more answers 204, and it
+  is there as before (Observed). Whether that closes one that was opened to more is not known; `link revoke-listed` says that
+  it is still there.
 - **Which address Graph is asked at decides whether it names the main link** (Observed on the tenant made for tests for files
   and a folder, and at work). `/drives/{id}/items/{id}/permissions`, `/drives/{id}/root:/{path}:/permissions` and
   `/sites/{site}/lists/{id}/items/{row}/driveItem/permissions` name it. `/shares/{id}/driveItem/permissions` does not, and neither

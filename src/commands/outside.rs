@@ -112,6 +112,8 @@ struct Opening {
     via: &'static str,
     group: Option<String>,
     link: Option<String>,
+    /// It is the link of a folder above, which Graph named for this item.
+    from_above: bool,
     /// Which of `places`.
     place: usize,
     /// The group of the directory that they are in, and the groups inside
@@ -287,6 +289,7 @@ impl Search<'_> {
         };
         match audience(&who) {
             Some(audience) if self.wanted(audience) => self.openings.push(Opening {
+                from_above: false,
                 who,
                 audience,
                 ..opening
@@ -415,6 +418,7 @@ impl Search<'_> {
             }
             let member = &self.known(&assignment.member);
             let opening = |via, group, link| Opening {
+                from_above: false,
                 who: Member::default(),
                 audience: Audience::Guest,
                 roles: roles.clone(),
@@ -428,6 +432,7 @@ impl Search<'_> {
             };
             if stands_for_a_link(member) {
                 claims.push(Opening {
+                    from_above: false,
                     who: member.clone(),
                     audience: Audience::Anyone,
                     ..opening("link", None, None)
@@ -738,6 +743,7 @@ impl Search<'_> {
                 continue;
             }
             self.openings.push(Opening {
+                from_above: false,
                 who: one.group,
                 audience,
                 roles: one.roles,
@@ -805,8 +811,8 @@ impl Search<'_> {
     /// Adds the links for the organisation or anyone that only Graph named on
     /// an item. `asked_for` has those that the questions were about. What a
     /// group elsewhere is called says nothing of a link here. A link that
-    /// comes from a folder above is shown on the first item that Graph names
-    /// it for, unless the report has it already: the folder itself may not
+    /// comes from a folder above is shown, marked, on each item that Graph
+    /// names it for, unless the report has the folder's own: that may not
     /// have been asked about.
     fn add_without_a_group(
         &mut self,
@@ -870,7 +876,7 @@ impl Search<'_> {
             // without its id.
             let entry = id.replace('-', "");
             if let Some(known) = self.openings.iter_mut().find(|known| {
-                (known.place == place || from_above)
+                (known.place == place || (from_above && !known.from_above))
                     && known.audience == audience
                     && match &known.link {
                         Some(link) => link.to_lowercase() == id,
@@ -888,6 +894,7 @@ impl Search<'_> {
                 continue;
             }
             self.openings.push(Opening {
+                from_above,
                 who: Member::default(),
                 audience,
                 // Graph's words for what it allows.
@@ -929,6 +936,7 @@ impl Search<'_> {
                 inside.extend(one.through.iter().cloned());
                 for (_, given) in self.given.iter().filter(|(to, _)| *to == login) {
                     self.openings.push(Opening {
+                        from_above: false,
                         who: Member {
                             title: one.who.name.clone(),
                             email: one.who.address().map(str::to_owned),
@@ -1000,6 +1008,7 @@ impl Search<'_> {
         }
         for admin in users.iter().filter(|user| user.site_admin == Some(true)) {
             let opening = Opening {
+                from_above: false,
                 who: Member::default(),
                 audience: Audience::Guest,
                 roles: vec!["Full Control".to_owned()],
@@ -1230,6 +1239,9 @@ impl Ready {
                     {
                         let how = match &one.group {
                             Some(group) => format!("group {group}"),
+                            None if one.from_above => {
+                                format!("{} of a folder above", one.via)
+                            }
                             None => one.via.to_owned(),
                         };
                         match &one.inside {
@@ -1260,6 +1272,7 @@ impl Ready {
                     "userPrincipalName": one.principal,
                     "directoryId": one.directory_id,
                     "linkId": one.link,
+                    "fromAbove": one.from_above.then_some(true),
                     "type": place.kind,
                     "path": place.path,
                     "list": place.list,

@@ -1216,7 +1216,7 @@ async fn a_link_that_only_graph_names_is_shown() {
         json!({"id": link_id(5), "roles": ["read"], "expirationDateTime": "2020-01-31T09:00:00Z",
                "link": {"type": "view", "scope": "organization"}}),
     ]);
-    // The link of the folder above both files shows once.
+    // The link of the folder above shows on both files, and is marked.
     let second = values(&[
         scope(&link_id(2), "users"),
         scope(&link_id(9), "anonymous"),
@@ -1227,25 +1227,29 @@ async fn a_link_that_only_graph_names_is_shown() {
     let links: Vec<Value> = access
         .iter()
         .filter(|one| one["via"] == "link")
-        .map(|one| json!([one["path"], one["linkId"], one["audience"], one["roles"]]))
-        .collect();
-    let docs = "/sites/finance/Docs";
-    let organisation = "the organisation, with the link";
-    assert_eq!(
-        links,
-        [
-            json!([format!("{docs}/2.txt"), link_id(2), organisation, ["read"]]),
-            json!([format!("{docs}/2.txt"), link_id(7), organisation, ["write"]]),
-            json!([format!("{docs}/2.txt"), link_id(8), organisation, ["read"]]),
+        .map(|one| {
             json!([
-                format!("{docs}/3.txt"),
-                link_id(9),
-                "anyone with the link",
-                ["read"]
-            ]),
-        ],
-        "{answer:#}"
-    );
+                one["path"],
+                one["linkId"],
+                one["audience"],
+                one["roles"],
+                one["fromAbove"]
+            ])
+        })
+        .collect();
+    let organisation = "the organisation, with the link";
+    let shown = [
+        ("2.txt", 2, organisation, "read", None),
+        ("2.txt", 7, organisation, "write", None),
+        ("2.txt", 8, organisation, "read", Some(true)),
+        ("3.txt", 9, "anyone with the link", "read", None),
+        ("3.txt", 8, organisation, "read", Some(true)),
+    ]
+    .map(|(file, link, audience, role, above)| {
+        let path = format!("/sites/finance/Docs/{file}");
+        json!([path, link_id(link), audience, [role], above])
+    });
+    assert_eq!(links, shown, "{answer:#}");
     assert_eq!(answer["outcome"]["complete"], Value::Null);
     let note = answer["outcome"]["note"].as_str().unwrap();
     assert!(note.contains("has a main link"), "{note}");

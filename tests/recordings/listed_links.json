@@ -3399,7 +3399,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-00000000000b.AnonymousView.00000000-0000-4000-8000-00000000001a",
       "type": "folder",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "anyone with the link",
@@ -3419,7 +3420,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-00000000000b.AnonymousView.00000000-0000-4000-8000-00000000001a",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "anyone with the link",
@@ -3439,7 +3441,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-00000000001d.AnonymousView.00000000-0000-4000-8000-00000000001f",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "anyone with the link",
@@ -3459,7 +3462,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-00000000000b.AnonymousView.00000000-0000-4000-8000-00000000001a",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "anyone with the link",
@@ -3479,7 +3483,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-00000000002a.AnonymousView.00000000-0000-4000-8000-00000000002c",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      }
     ],
     "directoryGroups": [

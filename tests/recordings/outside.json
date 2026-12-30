@@ -4866,7 +4866,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-0000000000bb.AnonymousView.00000000-0000-4000-8000-0000000000c3",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "guest",
@@ -4886,7 +4887,8 @@
       "title": "Pat Guest",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      }
     ],
     "directoryGroups": [
@@ -6429,7 +6431,8 @@
       "title": "Everyone except external users",
       "type": "site",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "everyone except guests",
@@ -6456,7 +6459,8 @@
       "title": "Everyone except external users",
       "type": "library",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "everyone except guests",
@@ -6483,7 +6487,8 @@
       "title": "Everyone except external users",
       "type": "file",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "anyone with the link",
@@ -6503,7 +6508,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-0000000000bb.AnonymousView.00000000-0000-4000-8000-0000000000c3",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "everyone except guests",
@@ -6530,7 +6536,8 @@
       "title": "Everyone except external users",
       "type": "file",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "guest",
@@ -6550,7 +6557,8 @@
       "title": "Pat Guest",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "everyone except guests",
@@ -6577,7 +6585,8 @@
       "title": "Everyone except external users",
       "type": "file",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "the organisation, with the link",
@@ -6597,7 +6606,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-0000000000bf.OrganizationView.00000000-0000-4000-8000-0000000000c6",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      },
      {
       "audience": "everyone except guests",
@@ -6624,7 +6634,8 @@
       "title": "Everyone except external users",
       "type": "file",
       "userPrincipalName": null,
-      "via": "group"
+      "via": "group",
+      "fromAbove": null
      },
      {
       "audience": "the organisation, with the link",
@@ -6644,7 +6655,8 @@
       "title": "SharingLinks.00000000-0000-4000-8000-0000000000c8.Flexible.00000000-0000-4000-8000-0000000000ca",
       "type": "file",
       "userPrincipalName": null,
-      "via": "link"
+      "via": "link",
+      "fromAbove": null
      }
     ],
     "directoryGroups": [
