@@ -802,7 +802,8 @@ async fn revoke(
         link.who(),
         link.may(),
         item.kind.as_str(),
-        address(item)
+        // The address of an Office file has only its id.
+        there.path.as_str()
     )];
     if !link.people.is_empty() {
         effects.push(format!("It was made for {}", link.named().join(", ")));

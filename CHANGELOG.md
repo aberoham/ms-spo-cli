@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The plan of `link revoke` names the file by its path. Where something could not be looked into, such as a group, it says that
+  somebody who keeps access may have more than the role that it names. The plan of `access revoke` does too.
+
 ## v0.1.0-rc.19 - 2026-12-29
 
 `v0.1.0-rc.18` was tagged and never released: a test of the note for slow commands failed on Windows.

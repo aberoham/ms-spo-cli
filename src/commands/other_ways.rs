@@ -162,7 +162,8 @@ pub async fn lines(
                         && !loser.is_many)
             };
             let mut ways: Vec<String> = Vec::new();
-            if admins.iter().any(includes) {
+            let is_admin = admins.iter().any(includes);
+            if is_admin {
                 ways.push("as an administrator of the site".into());
             }
             for (member, roles) in &given {
@@ -184,7 +185,7 @@ pub async fn lines(
             }
             // SharePoint promises no order, and an approval is for these words.
             ways.sort_unstable();
-            verdict(loser, &ways, &blind, open_links, everyone)
+            verdict(loser, &ways, is_admin, &blind, open_links, everyone)
         })
         .collect()
 }
@@ -192,20 +193,12 @@ pub async fn lines(
 fn verdict(
     loser: &Loser,
     ways: &[String],
+    is_admin: bool,
     blind: &Blind,
     open_links: bool,
     everyone: bool,
 ) -> String {
     let name = &loser.name;
-    if !ways.is_empty() {
-        return format!("{name} keeps access here: {}", ways.join("; "));
-    }
-    if loser.is_many {
-        return format!(
-            "Whether {name} keeps access here is not known: it is a group, and what its members \
-             have was not looked up"
-        );
-    }
     let mut why: Vec<String> = Vec::new();
     if loser.login.is_none() {
         why.push("Microsoft Graph did not say which account that is on the site".into());
@@ -221,8 +214,24 @@ fn verdict(
     if open_links {
         why.push("another link is open to more than named people".into());
     }
-    if everyone {
+    let counted = loser.login.is_some() && !loser.is_guest() && !loser.is_many;
+    if everyone && !counted {
         why.push("access was given to everyone, which may or may not count for them".into());
+    }
+    if !ways.is_empty() {
+        // What is not known can be a larger role, but not than that of an
+        // administrator.
+        let more = match !is_admin && (loser.is_many || !why.is_empty()) {
+            true => ", and may have more than this",
+            false => "",
+        };
+        return format!("{name} keeps access here{more}: {}", ways.join("; "));
+    }
+    if loser.is_many {
+        return format!(
+            "Whether {name} keeps access here is not known: it is a group, and what its members \
+             have was not looked up"
+        );
     }
     if why.is_empty() {
         format!("{name} has no other way in here that spo can see")
