@@ -4,7 +4,7 @@ Status: v1.4, 2026-12-29. Every phase of section 11 is built: phases 0 to 7, and
 commands added since (`recycle-bin empty`, `link revoke-listed`, `access outside`, and the `admin
 version-report`, `version-trim` and `version-limit` commands). All of them have worked on a live tenant,
 those of phase 7 on a tenant made for tests, for an app, a SharePoint Administrator and a Global
-Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Releases are pre-releases (`0.1.0-rc.N`) until the live checks of PR 1.9 are done:
+Administrator. `link made`, added after them, has worked there as an app with full control, and elsewhere for an administrator and a member of a site; a visitor, a subsite and a long list are not tried. Versions stay below 1.0 (`0.N.P`, since 0.2.0 without `-rc`) until the live checks of PR 1.9 are done:
 `docs/api-notes.md` has the answers so far, and section 12.2 says which questions are open.
 
 This document was compared with the code on 29 December 2026, and again after pull requests 87 to 92
@@ -1195,7 +1195,8 @@ can be used safely on a real tenant while its behaviour is still being learnt.
 - **1.9 Live checks.** Section 11.1. Results go into `docs/api-notes.md`, and labels here are
   updated.
 
-**Release v0.1.0** (read-only, apart from the writes of phases 5 and 6 that are built).
+**Release v0.1.0** (read-only, apart from the writes of phases 5 and 6 that are built). It came out only as release
+candidates, up to `0.1.0-rc.24`, which in the end had phase 7 as well; 0.2.0 followed them.
 
 ### Phase 2: lists and access reports (read-only)
 

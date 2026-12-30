@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 - 2026-12-30
 
+- **Versions are plain numbers from here on:** 0.2.0 follows 0.1.0-rc.24, and there was no 0.1.0. It is not a promise that
+  nothing changes: until 1.0, a release can change a command, an option or the JSON, and this file says so. A release is no
+  longer marked as a pre-release on GitHub, and the Homebrew tap takes it by itself.
 - **`access outside --include-organization` finds links for the whole organisation whose kind does not say so.** SharePoint calls
   a link `Flexible` when it is for named people, but some links for everybody in the organisation have that name too, and the
   command left those out without a word. It now asks Microsoft Graph about each item with such a link: one request for an item.

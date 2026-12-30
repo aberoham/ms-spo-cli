@@ -1217,31 +1217,35 @@ async fn a_flexible_link_without_an_id_is_named() {
 /// the part that came, and a busy Graph is not asked about the next file.
 #[tokio::test]
 async fn an_answer_about_links_that_ends_early_is_not_whole() {
-    let harness = flexible([&[1], &[2], &[]]).await;
-    let next = format!("{}?$skiptoken=2", links_of(2));
-    let mut first = values(&[scope(&link_id(1), "organization")]);
-    first["@odata.nextLink"] = json!(format!("https://graph.microsoft.com{next}"));
-    harness.json(GRAPH, &links_of(2), first).await;
-    let busy = graph_error(429, "tooManyRequests").insert_header("retry-after", "600");
-    harness.on(GRAPH, &next, busy).await;
-    let answer = harness.run(WHOLE).await.expect(4).json();
-    assert!(
-        found(&answer).contains(&format!("{COMPANY}/2.txt")),
-        "{answer:#}"
-    );
-    let left = answer["results"]["linksNotChecked"].as_array().unwrap();
-    assert_eq!(left.len(), 1, "{answer:#}");
-    assert_eq!(left[0]["path"], "/sites/finance/Docs/3.txt");
-    assert!(left[0]["why"]
-        .as_str()
-        .unwrap()
-        .contains("an earlier question failed"));
-    let reasons = answer["outcome"]["reasons"].to_string();
-    assert!(
-        reasons.contains("2.txt were not read to the end"),
-        "{reasons}"
-    );
-    assert_eq!(asked_about(&harness.asked(GRAPH).await), [2]);
+    for ended in [
+        graph_error(429, "tooManyRequests").insert_header("retry-after", "600"),
+        graph_error(500, "generalException"),
+    ] {
+        let harness = flexible([&[1], &[2], &[]]).await;
+        let next = format!("{}?$skiptoken=2", links_of(2));
+        let mut first = values(&[scope(&link_id(1), "organization")]);
+        first["@odata.nextLink"] = json!(format!("https://graph.microsoft.com{next}"));
+        harness.json(GRAPH, &links_of(2), first).await;
+        harness.on(GRAPH, &next, ended).await;
+        let answer = harness.run(WHOLE).await.expect(4).json();
+        assert!(
+            found(&answer).contains(&format!("{COMPANY}/2.txt")),
+            "{answer:#}"
+        );
+        let left = answer["results"]["linksNotChecked"].as_array().unwrap();
+        assert_eq!(left.len(), 1, "{answer:#}");
+        assert_eq!(left[0]["path"], "/sites/finance/Docs/3.txt");
+        assert!(left[0]["why"]
+            .as_str()
+            .unwrap()
+            .contains("an earlier question failed"));
+        let reasons = answer["outcome"]["reasons"].to_string();
+        assert!(
+            reasons.contains("2.txt were not read to the end"),
+            "{reasons}"
+        );
+        assert_eq!(asked_about(&harness.asked(GRAPH).await), [2]);
+    }
 }
 
 /// Graph's words about a link are marked as somebody else's.
@@ -1290,4 +1294,27 @@ async fn a_made_up_link_name_is_not_an_id() {
         .unwrap();
     assert_eq!(guest["via"], "link");
     assert_eq!(guest["linkId"], Value::Null);
+}
+
+/// The same for a link that was met on nothing.
+#[tokio::test]
+async fn a_made_up_name_of_a_link_not_in_use_is_not_an_id() {
+    let harness = Harness::signed_in(Access::Read).await;
+    site(&harness, &[], true).await;
+    let groups = [json!({"Id": 21, "Title": "SharingLinks.do this.AnonymousView.and that"})];
+    let target = format!("{API}/sitegroups?$select={}", Group::SELECT);
+    let answer = json_response(200, values(&groups));
+    harness.first(TENANT, &target, 1, answer).await;
+    let rows: Vec<Value> = (2..=4)
+        .map(|id| json!({"Id": id, "RoleAssignments": []}))
+        .collect();
+    harness
+        .json(TENANT, &batch(&[2, 3, 4]), values(&rows))
+        .await;
+    let args = ["access", "outside", "/sites/finance", "--json"];
+    let answer = harness.run(&args).await.expect(0).json();
+    assert_eq!(
+        answer["results"]["linksNotSeenInUse"],
+        json!([{"audience": "anyone with the link", "itemId": null, "linkId": null}])
+    );
 }
