@@ -654,8 +654,8 @@ for almost four years (m365#7552).
 - A filter on a column **with** an index that matches more rows than the threshold is refused whole and within
   every window of IDs (Observed, one list, one sign-in). When the smallest window of IDs is refused, `spo` reads
   the columns of the list once, with the request of `list fields`. The message then goes by them: it advises an
-  index only for a column that is not known to have one, and for one that has an index it says that the filter
-  matches too many rows and has to be narrowed. A column that the answer does not show, or a read of the columns
+  index only for a column that is not known to have one, and for one that has an index it says that SharePoint
+  refused all the same, that the filter most likely matches too many rows, and to narrow it. A column that the answer does not show, or a read of the columns
   that failed, is "not known" (rule 8), and the advice then says "if it has none".
 - If no row was given out, and the filter is one comparison with `ge`, `gt`, `lt` or `le`, or two of them joined
   by `and`, on one indexed column of dates or numbers, the rows are read **in windows of that column**. The
@@ -663,7 +663,9 @@ for almost four years (m365#7552).
   keep the borders of the filter, or stay open. A window that the threshold refuses is cut in two again, each
   half another request, down to one second or one whole number, and at most 20,000 windows are asked for. At the
   floor or the ceiling the read ends with exit 4 and what was read, or with the error if nothing was. A row that
-  comes in two windows is given out once and is a reason. Such a read is never called complete. Every other
+  comes in two windows is given out once and is a reason; a row without an id that a row can have ends the
+  read with a reason. A number of more than 15 digits, and a range that is empty or has no cut in it, are
+  declined. Such a read is never called complete. Every other
   filter is declined and not rewritten. **That SharePoint answers such a window is an Assumption**, derived from
   one list; `outcome.read` (`whole`, `windows of ID`, `windows of the column <name>`) and `--verbose` show which
   way a read went. `docs/api-notes.md` ("A filter on a column with an index") has the reasoning for the borders

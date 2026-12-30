@@ -121,6 +121,8 @@ pub enum Scalar {
 pub const FIRST_MOMENT: i64 = -2_208_988_800;
 pub const LAST_MOMENT: i64 = 218_721_254_399;
 pub const LARGEST_NUMBER: i64 = 1 << 53;
+/// The digits that a number in a filter may have, before and after the point.
+pub const MOST_DIGITS: usize = 15;
 
 impl Scalar {
     fn parse(text: &str) -> Option<Self> {
@@ -152,7 +154,13 @@ impl Scalar {
         };
         let (whole, part) = digits.split_once('.').unwrap_or((digits, "0"));
         let numeric = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-        if !numeric(whole) || !numeric(part) || text.len() > 40 {
+        // SharePoint may compare the value as a double. Fifteen digits are
+        // what every double holds exactly enough: with no more, a number
+        // that is not whole stays apart from the whole numbers beside it,
+        // and the floor and the ceiling taken here are those of the double
+        // too. `0.99999999999999999` is 1 as a double, and is declined.
+        let digits = whole.len() + digits.split_once('.').map_or(0, |(_, part)| part.len());
+        if !numeric(whole) || !numeric(part) || digits > MOST_DIGITS {
             return None;
         }
         let whole: i64 = whole.parse().ok().filter(|whole| *whole < LARGEST_NUMBER)?;
@@ -296,6 +304,12 @@ mod tests {
                 prefixed: false
             }
         );
+        // Fifteen digits are told from the whole number beside them.
+        assert_eq!(
+            range("N gt 0.99999999999999").unwrap().lower.unwrap().value,
+            Scalar::Number { floor: 0, ceil: 1 }
+        );
+        assert!(range("N ge 123456789012345").is_some());
         assert_eq!(
             range("N ge -7").unwrap().lower.unwrap().value,
             Scalar::Number {
@@ -325,6 +339,10 @@ mod tests {
             "Amount ge 5.",
             "Amount ge +5",
             "Amount ge 9007199254740992",
+            // More digits than a double holds: it would be compared as 1.
+            "Amount gt 0.99999999999999999 and Amount lt 3",
+            "Amount gt 0.999999999999999 and Amount lt 3.0000000000000001",
+            "Amount ge 1234567890123456",
             "Amount ge 5 and",
             "Amount ge",
             "not Amount ge 5",

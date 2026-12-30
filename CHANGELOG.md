@@ -18,8 +18,8 @@
 - **`item list --filter` no longer advises an index for a column that has one.** On a long list, a filter on
   `Modified`, which had an index, matched more than 5,000 rows: SharePoint refused it whole and within every window
   of IDs, and `spo` said to give `Modified` an index. When the smallest window of IDs is refused, `spo` now reads the
-  columns of the list, once, and says what they say: a column with an index needs a narrower filter, one without
-  needs an index, and one that SharePoint says nothing about gets "if it has none". The line printed when the
+  columns of the list, once, and says what they say: a column with an index most likely needs a narrower filter,
+  one without needs an index, and one that SharePoint says nothing about gets "if it has none". The line printed when the
   windows of ID start says "if it has none" too, because nothing is known then.
 - A filter that is one comparison with `ge`, `gt`, `lt` or `le`, or two of them joined by `and`, on one indexed
   column of dates or numbers is then read in windows of that column, if no row was printed yet. The range of the
@@ -32,8 +32,8 @@
 - `list fields` shows `always` under INDEXED for `ID`, where it said `no`: SharePoint answers `false` for it, though
   a filter on ID can always use an index. `--json` keeps `indexed` as SharePoint sent it and has a new `key`, which
   is `true` for `ID` alone. The help says what INDEXED means for a filter on a long list.
-- The general text of `ListViewThreshold` says that a filter has to match no more than 5,000 rows on an indexed
-  column or on ID, where it said only to filter on one.
+- The general text of `ListViewThreshold` says that a filter on an indexed column or on ID that matches fewer rows
+  is usually answered, where it said only to filter on one.
 
 - **Recorded as a person:** the five removals that waited for a signed build. A tenant administrator gets the same answers as an app
   when the member, the administrator or the permission that was removed is asked for, and a site that the administrator may not

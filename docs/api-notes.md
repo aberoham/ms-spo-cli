@@ -441,7 +441,11 @@ What `spo` does with them:
   `and`, on one column** that has an index and is `DateTime` (compared with `datetime'2026-01-31T00:00:00Z'`, or the
   same in quotes alone) or `Number`, `Currency` or `Integer` (compared with digits), the rows are read in windows of
   that column. `src/odata.rs` reads exactly these forms (`Range::parse`) and declines every other: brackets, `eq`,
-  a function, a second column, a date without a time or with an offset.
+  a function, a second column, a date without a time or with an offset, and a number of more than 15 digits.
+  SharePoint may compare a number as a double, and a longer one need not be the number that was typed:
+  `0.99999999999999999` is 1 as a double, and a cut at 1 would give a row that `gt` leaves out. With 15 digits
+  or fewer, a number that is not whole stays apart from the whole numbers beside it. A range that is empty, the
+  wrong way round, or one second or one whole number already is not read in windows either.
 - The whole range was refused, so it is not asked for again: it is cut in two. A cut is at a whole second or a whole
   number `m`; the window below ends `COLUMN lt m` and the one above starts `COLUMN ge m`. The lowest window keeps the
   filter's lower border as it was typed, or none, and the highest its upper border, or none. So the windows together
@@ -459,12 +463,14 @@ What `spo` does with them:
   either, the read ends: with exit 4 and what was read, or with the error if no row was read.
 - The IDs of the rows do not rise from one window to the next. Every ID that was given out is kept, one bit each,
   and a row that comes in a second window is not given out again; it is a reason for exit 4, because it means that
-  the row changed during the read. A row whose value moved into a window that was read already is missing, as in
+  the row changed during the read. A row whose `Id` is not a number from 1 to 2,147,483,647 cannot be told from
+  the rows of other windows: it is not given out, and it ends the read with a reason and exit 4. A row whose value moved into a window that was read already is missing, as in
   any read in pages; the note says so.
 - **Either answer is accepted.** `outcome.read` is `whole`, `windows of ID` or `windows of the column <name>`, with
   `--json` and `--jsonl`, and `--verbose` says the same on stderr, with the number of windows. If the windows of the
-  column are refused down to the floor, the message says that the column has an index and that the filter has to be
-  narrowed, and never advises an index for it.
+  column are refused down to the floor, the message says that the column has an index, that SharePoint refused all the
+  same and that the filter most likely matches more rows than the threshold allows, and never advises an index
+  for it. How many rows match is not known: nothing counts them.
 
 To turn the Derived and the Assumptions into Observed, on a tenant made for tests, in a list of more than 5,000 rows
 with an index on `Modified`:

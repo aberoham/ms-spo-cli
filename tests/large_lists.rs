@@ -155,12 +155,13 @@ async fn refused_in_ids(sent: &str) -> Harness {
     harness
 }
 
-/// The requests that every such read starts with, before the columns.
+/// The requests that every such read starts with, the columns last.
 fn observed(sent: &str) -> Vec<String> {
     let mut asked = vec![format!("$top=500&$filter={sent}"), NEWEST.to_owned()];
     asked.extend([4001, 2001, 1001, 501].map(|to| {
         format!("$top=500&$filter=%28ID%20ge%201%20and%20ID%20lt%20{to}%29%20and%20%28{sent}%29")
     }));
+    asked.push(COLUMNS.to_owned());
     asked
 }
 
@@ -191,13 +192,24 @@ fn ids(rows: &[Value]) -> Vec<u64> {
     rows.iter().map(|row| row["id"].as_u64().unwrap()).collect()
 }
 
-/// The requests for rows, without the two for the list itself.
+/// The requests for rows, in the order in which they were sent, without
+/// the two for the list itself. A read of the columns of the list is among
+/// them, as `COLUMNS`: it may come only after the windows of ids failed.
 async fn asked_rows(harness: &Harness) -> Vec<String> {
     let all = harness.asked(TENANT).await;
-    let rows = all.into_iter().filter(|target| target.contains("/items?"));
-    rows.map(|target| target.split_once("/items?").unwrap().1.to_owned())
-        .collect()
+    let query = |target: String| match target.split_once("/items?") {
+        Some((_, query)) => Some(query.to_owned()),
+        None if target.contains("/fields?") => {
+            assert!(target.ends_with(FIELDS), "{target}");
+            Some(COLUMNS.to_owned())
+        }
+        None => None,
+    };
+    all.into_iter().filter_map(query).collect()
 }
+
+/// What `asked_rows` has for the read of the columns.
+const COLUMNS: &str = "the columns of the list";
 
 #[tokio::test]
 async fn three_pages_without_a_filter_are_read_to_the_end() {
@@ -442,6 +454,7 @@ async fn a_window_that_the_threshold_refuses_is_halved_and_then_given_up() {
     assert_eq!(asked_columns(&harness).await, 1);
     let mut expected = vec![format!("$top=500&$filter={SENT}"), NEWEST.to_owned()];
     expected.extend(sizes.map(|to| window("500", 1, to)));
+    expected.push(COLUMNS.to_owned());
     assert_eq!(asked_rows(&harness).await, expected);
     assert!(harness.clock.sleeps().is_empty());
 
@@ -487,7 +500,7 @@ async fn a_window_that_the_threshold_refuses_is_halved_and_then_given_up() {
             reason.contains("give the column Status an index in the settings of the list, or"),
             "{reason}"
         );
-        assert_eq!(asked_rows(&harness).await.len(), 7);
+        assert_eq!(asked_rows(&harness).await.len(), 8);
         assert_eq!(asked_columns(&harness).await, 1);
     }
 }
@@ -576,6 +589,8 @@ async fn a_refused_window_is_never_asked_for_again() {
                 .iter()
                 .map(|(from, to)| window("500", *from, *to)),
         );
+        // The columns are asked for last, and once.
+        expected.push(COLUMNS.to_owned());
         assert_eq!(asked, expected);
         assert!(harness.clock.sleeps().is_empty());
     }
@@ -587,7 +602,7 @@ async fn a_refused_window_is_never_asked_for_again() {
     let run = harness.run(&args).await.expect(1);
     let message = run.json()["error"]["message"].to_string();
     assert!(message.contains("even within 300 IDs"), "{message}");
-    assert_eq!(asked_rows(&harness).await.len(), 3);
+    assert_eq!(asked_rows(&harness).await.len(), 4);
 }
 
 /// When the newest row cannot be read, the threshold error is the answer.
@@ -1098,18 +1113,159 @@ async fn a_window_of_a_column_that_is_refused_at_its_smallest_ends_the_read() {
         "{message}"
     );
     assert!(!message.contains("give"), "{message}");
-    assert_eq!(asked_rows(&harness).await.len(), 7);
+    assert_eq!(asked_rows(&harness).await.len(), 8);
 
-    // A range that is one whole number already has no smaller window.
-    let harness = refused_with_an_index("Amount%20ge%207%20and%20Amount%20lt%208", &kinds).await;
-    let args = [ROWS, &["--filter", "Amount ge 7 and Amount lt 8", "--json"]].concat();
+    // A range with no cut in it, an empty one and one that is the wrong way
+    // round are not read in windows: nothing is known but that SharePoint
+    // refused, and that is what is said.
+    for (typed, sent) in [
+        (
+            "Amount ge 7 and Amount lt 8",
+            "Amount%20ge%207%20and%20Amount%20lt%208",
+        ),
+        (
+            "Amount gt 5 and Amount lt 4",
+            "Amount%20gt%205%20and%20Amount%20lt%204",
+        ),
+        (
+            "Amount ge 5 and Amount lt 5",
+            "Amount%20ge%205%20and%20Amount%20lt%205",
+        ),
+    ] {
+        let harness = refused_with_an_index(sent, &kinds).await;
+        let args = [ROWS, &["--filter", typed, "--json"]].concat();
+        let run = harness.run(&args).await.expect(1);
+        let message = run.json()["error"]["message"].to_string();
+        assert!(
+            message.contains("has an index, and SharePoint refused the filter all the same"),
+            "{message}"
+        );
+        assert!(
+            message.contains("most likely the filter matches"),
+            "{message}"
+        );
+        assert_eq!(asked_rows(&harness).await, observed(sent), "{typed}");
+    }
+}
+
+/// A number with more digits than a double holds is not cut at: as a
+/// double, 0.99999999999999999 is 1, and a window `Amount ge 1` would give a
+/// row with exactly 1, which `gt` that number may leave out.
+#[tokio::test]
+async fn a_number_that_a_double_does_not_hold_is_not_read_in_windows() {
+    const TYPED: &str = "Amount gt 0.99999999999999999 and Amount lt 3";
+    const SENT: &str = "Amount%20gt%200.99999999999999999%20and%20Amount%20lt%203";
+    let harness = refused_with_an_index(SENT, &[("Amount", "Number", Some(true))]).await;
+    let args = [ROWS, &["--filter", TYPED, "--json"]].concat();
     let run = harness.run(&args).await.expect(1);
     let message = run.json()["error"]["message"].to_string();
     assert!(
-        message.contains("cannot be read in smaller windows"),
+        message.contains("the column Amount has an index"),
         "{message}"
     );
-    assert_eq!(asked_rows(&harness).await.len(), 6);
+    assert!(message.contains("of dates or numbers"), "{message}");
+    // No window of Amount was asked for: nothing is mounted for one.
+    assert_eq!(asked_rows(&harness).await, observed(SENT));
+}
+
+/// In windows of a column a row is told from the rows of other windows by
+/// its id. A row whose id is not a number that a row can have is not
+/// printed, and ends the read with a reason: the same row from two windows
+/// must not be printed twice and called a read that ended well.
+#[tokio::test]
+async fn a_row_without_a_usable_id_ends_a_read_in_windows_of_a_column() {
+    let kinds = [("Modified", "DateTime", Some(true))];
+    for odd in [json!("42"), json!(2_147_483_648_u64), json!(0), Value::Null] {
+        for jsonl in [false, true] {
+            let harness = refused_with_an_index(SINCE_SENT, &kinds).await;
+            let past = target(&span(START, Some(PRESENT)));
+            harness.on(TENANT, &past, threshold()).await;
+            // Both halves send the same row with that id.
+            let rows = json!({"value": [{"Id": 7, "Title": "row 7"}, {"Id": odd, "Title": "odd"}]});
+            let first = target(&span(START, Some(MIDDLE)));
+            harness.json(TENANT, &first, rows.clone()).await;
+            let second = target(&span(MIDDLE, Some(PRESENT)));
+            harness.json(TENANT, &second, rows.clone()).await;
+            let format = if jsonl { "--jsonl" } else { "--json" };
+            let args = [ROWS, &["--filter", SINCE, format]].concat();
+            let run = harness.run(&args).await.expect(4);
+            let (rows, last) = if jsonl {
+                let mut lines = lines(&run);
+                let last = lines.pop().unwrap();
+                (lines, last)
+            } else {
+                let whole = run.json();
+                (whole["results"].as_array().unwrap().clone(), whole)
+            };
+            assert_eq!(ids(&rows), [7], "{odd}");
+            assert_eq!(last["count"], 1);
+            let outcome = &last["outcome"];
+            assert_eq!(outcome["complete"], false, "{odd}");
+            let reason = outcome["reasons"][0].as_str().unwrap();
+            assert!(
+                reason.contains("whose ID is not a number that a row can have"),
+                "{reason}"
+            );
+            assert!(reason.contains("were not all read"), "{reason}");
+            let note = outcome["note"].as_str().unwrap();
+            assert!(!note.contains("Every window"), "{note}");
+            // The window after it is not asked for.
+            let mut asked = observed(SINCE_SENT);
+            asked.extend([span(START, Some(PRESENT)), span(START, Some(MIDDLE))]);
+            assert_eq!(asked_rows(&harness).await, asked);
+        }
+    }
+}
+
+/// The most windows that one read asks for. With rows read, the rest is a
+/// reason and exit 4; with none, the refusal is the answer, as at the
+/// smallest window.
+#[tokio::test]
+async fn a_read_in_windows_of_a_column_ends_at_the_most_windows() {
+    use ms_spo_cli::surface::spans::{most_windows, set_most_windows, MOST_WINDOWS};
+    assert_eq!((most_windows(), MOST_WINDOWS), (20_000, 20_000));
+    let kinds = [("Modified", "DateTime", Some(true))];
+    let args = [ROWS, &["--filter", SINCE, "--json"]].concat();
+
+    // Two windows are allowed. The first is refused and the second answers.
+    set_most_windows(2);
+    let harness = refused_with_an_index(SINCE_SENT, &kinds).await;
+    let past = target(&span(START, Some(PRESENT)));
+    harness.on(TENANT, &past, threshold()).await;
+    let first = target(&span(START, Some(MIDDLE)));
+    harness.json(TENANT, &first, page(&[40], None)).await;
+    let run = harness.run(&args).await.expect(4);
+    assert_eq!(run.json()["count"], 1);
+    let reason = run.json()["outcome"]["reasons"][0].to_string();
+    assert!(
+        reason.contains("2 windows were asked for, which is the most"),
+        "{reason}"
+    );
+    assert!(
+        reason.contains("a Modified from 2020-07-04T04:30:00Z on were not all read"),
+        "{reason}"
+    );
+    let mut asked = observed(SINCE_SENT);
+    asked.extend([span(START, Some(PRESENT)), span(START, Some(MIDDLE))]);
+    assert_eq!(asked_rows(&harness).await, asked);
+
+    // One window is allowed, and it is refused: no row, and an error.
+    set_most_windows(1);
+    let harness = refused_with_an_index(SINCE_SENT, &kinds).await;
+    harness.on(TENANT, &past, threshold()).await;
+    let run = harness.run(&args).await.expect(1);
+    let error = &run.json()["error"];
+    assert_eq!(error["code"], "ListViewThreshold");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("1 windows were asked for, which is the most"),
+        "{message}"
+    );
+    assert!(message.contains("no row was read"), "{message}");
+    let mut asked = observed(SINCE_SENT);
+    asked.push(span(START, Some(PRESENT)));
+    assert_eq!(asked_rows(&harness).await, asked);
+    set_most_windows(MOST_WINDOWS);
 }
 
 /// A filter that is not one range on one column is not read in windows of a

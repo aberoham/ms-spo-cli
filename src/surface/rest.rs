@@ -16,7 +16,7 @@ use crate::model::wire::{says_something, text};
 use crate::odata::{ODataExpr, ODataField};
 use crate::path::{Place, ServerRelativePath};
 use crate::routes::{GroupRef, ListRef, ReadPost, ReadRoute, Securable, Security};
-use crate::surface::spans::{self, Indexes, Window, MOST_WINDOWS};
+use crate::surface::spans::{self, most_windows, Indexes, Window};
 
 /// `answer`, unless it holds nothing.
 fn filled(answer: Value, what: &str) -> Result<Value> {
@@ -1199,6 +1199,7 @@ impl Reading<'_> {
             let mut query = query.clone();
             query.insert(0, ("$top", &top));
             let mut outside = None;
+            let mut nameless = None;
             let mut sink = |rows: Vec<Value>| -> Result<()> {
                 let mut page = Vec::with_capacity(rows.len());
                 for row in rows {
@@ -1212,13 +1213,20 @@ impl Reading<'_> {
                         outside = Some(id);
                         break;
                     }
+                    let known = id.filter(|id| (1..=HIGHEST_ID).contains(id));
+                    if stream.seen.is_some() && known.is_none() {
+                        // In windows of a column, a row is told from the
+                        // rows of other windows by its id alone. Without
+                        // one it is not sent on, and the read ends.
+                        nameless = Some(row.get("Id").cloned());
+                        break;
+                    }
                     if id.is_some() && id == stream.previous {
                         // The same row again. Told without a list of every
                         // id: only the one before is kept.
                         stream.repeated += 1;
                         continue;
                     }
-                    let known = id.filter(|id| *id <= HIGHEST_ID);
                     // In windows of a column, a row of an earlier window is
                     // told by its id.
                     let again = match (stream.seen.as_mut(), known) {
@@ -1247,9 +1255,9 @@ impl Reading<'_> {
                     page.push(row);
                 }
                 (stream.sink)(page)?;
-                match outside {
-                    Some(_) => Err(SpoError::message("a row outside its window")),
-                    None => Ok(()),
+                match (&outside, &nameless) {
+                    (None, None) => Ok(()),
+                    _ => Err(SpoError::message("a row outside its window")),
                 }
             };
             let read = self
@@ -1263,6 +1271,17 @@ impl Reading<'_> {
                     &mut *log,
                 )
                 .await;
+            if let Some(id) = nameless {
+                let shown = id.map_or_else(|| "none".to_owned(), |id| id.to_string());
+                return Ok(Listing {
+                    stopped: Some(format!(
+                        "SharePoint sent a row whose ID is not a number that a row can have \
+                         ({shown}), so it could not be told whether the row came in another \
+                         window too; the row was left out"
+                    )),
+                    ..Listing::default()
+                });
+            }
             if let Some(id) = outside {
                 let shown = id.map_or_else(|| "without an ID".to_owned(), |id| format!("{id}"));
                 return Ok(Listing {
@@ -1457,12 +1476,13 @@ async fn in_windows(
                     let _ = writeln!(
                         log,
                         "SharePoint refused the filter within {span} IDs too. The column {} has \
-                         an index, so the filter matches more rows than the list view threshold \
-                         allows. Reading it in windows of {0}: the range of the filter in \
-                         halves, each halved again when SharePoint refuses it, down to {}, and \
-                         at most {MOST_WINDOWS} windows.",
+                         an index, so most likely the filter matches more rows than the list \
+                         view threshold allows. Reading it in windows of {0}: the range of the \
+                         filter in halves, each halved again when SharePoint refuses it, down \
+                         to {}, and at most {} windows.",
                         window.column(),
-                        window.smallest()
+                        window.smallest(),
+                        most_windows()
                     );
                     return in_windows_of_column(asked, window, stream, error, log).await;
                 }
@@ -1577,7 +1597,8 @@ impl Asked<'_> {
             if column.is_some_and(|column| column.indexed == Some(true)) {
                 advice.push_str(
                     ". spo reads in windows of a column only when the filter is one comparison \
-                     with ge, gt, lt or le, or two of them joined by 'and', on one column",
+                     with ge, gt, lt or le, or two of them joined by 'and', on one column of \
+                     dates or numbers",
                 );
             }
         }
@@ -1616,13 +1637,14 @@ async fn in_windows_of_column(
         "narrow the filter on {column} to a range that matches fewer rows, or read the list \
          without --filter"
     );
+    // `Window::of` gives no window without a cut in it.
     let Some((below, above)) = whole.halves() else {
         return Err(refusal.context(format!(
-            "the column {column} has an index, and the range of the filter is {smallest} \
-             already, so it cannot be read in smaller windows of {column}; more rows than the \
-             list view threshold allows have a value there. Read the list without --filter"
+            "the column {column} has an index, and the range of the filter cannot be read in \
+             smaller windows of {column}; read the list without --filter"
         )));
     };
+    let most = most_windows();
     stream.seen = Some(Seen::default());
     // The lowest window is on top.
     let mut left = vec![above, below];
@@ -1640,9 +1662,17 @@ async fn in_windows_of_column(
             listing.limited = true;
             break;
         }
-        if windows == MOST_WINDOWS {
-            let why = format!("{MOST_WINDOWS} windows were asked for, which is the most; {narrow}");
-            listing.stopped = Some(not_read(&window, &why));
+        if windows == most {
+            let why = format!("{most} windows were asked for, which is the most");
+            if stream.count == 0 {
+                // As at the smallest window: nothing was read, so the
+                // refusal is the answer.
+                return Err(refusal.context(format!(
+                    "the column {column} has an index, and the rows could not be read in \
+                     windows of {column} either: {why}, and no row was read; {narrow}"
+                )));
+            }
+            listing.stopped = Some(not_read(&window, &format!("{why}; {narrow}")));
             break;
         }
         windows += 1;
@@ -1663,7 +1693,8 @@ async fn in_windows_of_column(
                 }
                 let why = format!(
                     "SharePoint refused the filter even within {smallest} of {column} ({}), so \
-                     more rows than the list view threshold allows have a value there",
+                     most likely more rows than the list view threshold allows have a value \
+                     there",
                     window.filter()
                 );
                 if stream.count == 0 {

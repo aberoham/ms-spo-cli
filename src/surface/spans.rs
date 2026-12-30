@@ -24,6 +24,23 @@ use crate::odata::{Border, Range, Scalar, FIRST_MOMENT, LARGEST_NUMBER, LAST_MOM
 /// answers.
 pub const MOST_WINDOWS: usize = 20_000;
 
+thread_local! {
+    static MOST: std::cell::Cell<usize> = const { std::cell::Cell::new(MOST_WINDOWS) };
+}
+
+/// `MOST_WINDOWS`, unless a test set another number for its thread.
+pub fn most_windows() -> usize {
+    MOST.with(std::cell::Cell::get)
+}
+
+/// For a test of the ceiling, which cannot answer 20,000 requests: the
+/// most windows of the reads that this thread makes from now on. Nothing
+/// that a person can set reaches it.
+#[doc(hidden)]
+pub fn set_most_windows(most: usize) {
+    MOST.with(|cell| cell.set(most));
+}
+
 const YEAR: i64 = 365 * 24 * 60 * 60;
 
 /// One window: its borders, and the cuts that can still be made in it.
@@ -82,6 +99,13 @@ impl Window {
             Scalar::Number { floor, .. } if border.inclusive => floor,
             Scalar::Number { ceil, .. } => ceil - 1,
         });
+        // A range with no cut in it is empty, or one second or one whole
+        // number already: there is nothing to read it in.
+        if let (Some(low), Some(high)) = (low, high) {
+            if low > high {
+                return None;
+            }
+        }
         let now = now.as_second();
         let reach = match (low, high, value) {
             (Some(_), Some(_), _) | (None, None, _) => None,
@@ -246,8 +270,7 @@ impl Indexes {
     /// advised only for a column that is not known to have one.
     pub fn advice(&self) -> String {
         const SHOWN: &str = "'spo list fields' shows it under INDEXED";
-        const NARROW: &str = "more rows than the list view threshold allows, and a range of IDs \
-                              before it does not change that. Narrow the filter";
+        const NARROW: &str = "more rows than the list view threshold allows. Narrow the filter";
         const WHOLE: &str = "that matches fewer rows, or read the list without --filter";
         let list = |names: &[String]| names.join(", ");
         match (
@@ -257,12 +280,14 @@ impl Indexes {
         ) {
             ([], [], []) => "filter on an indexed column or on ID".to_owned(),
             ([one], [], []) => format!(
-                "the column {one} has an index, so the filter matches {NARROW} on {one} to a \
-                 range {WHOLE}"
+                "the column {one} has an index, and SharePoint refused the filter all the same, \
+                 also within a range of IDs; most likely the filter matches {NARROW} on {one} \
+                 to a range {WHOLE}"
             ),
             (with, [], []) => format!(
-                "the columns that the filter looks at ({}) all have an index, so the filter \
-                 probably matches {NARROW} to one {WHOLE}",
+                "the columns that the filter looks at ({}) all have an index, and SharePoint \
+                 refused the filter all the same, also within a range of IDs; most likely the \
+                 filter matches {NARROW} to one {WHOLE}",
                 list(with)
             ),
             ([], [], [one]) => format!(
@@ -462,15 +487,20 @@ mod tests {
         for indexed in [Some(false), None] {
             assert_eq!(Window::of(&range, &column("DateTime", indexed), now), None);
         }
-        // A range that holds nothing has no cut.
-        assert_eq!(
-            window("C ge 5 and C lt 5", "Number").unwrap().halves(),
-            None
-        );
-        assert_eq!(
-            window("C gt 5 and C lt 4", "Number").unwrap().halves(),
-            None
-        );
+        // A range that holds nothing, or that has no cut in it, is no
+        // window at all.
+        for empty in [
+            "C ge 5 and C lt 5",
+            "C gt 5 and C lt 4",
+            "C ge 2.5 and C le 2.3",
+            "C ge 7 and C lt 8",
+            "C gt 2.2 and C lt 2.7",
+        ] {
+            assert_eq!(window(empty, "Number"), None, "{empty}");
+        }
+        let second = "C ge datetime'2026-01-01T00:00:00Z' and C lt datetime'2026-01-01T00:00:01Z'";
+        assert_eq!(window(second, "DateTime"), None);
+        assert!(window("C ge 7 and C le 8", "Number").is_some());
     }
 
     #[test]
