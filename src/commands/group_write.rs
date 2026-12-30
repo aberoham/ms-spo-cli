@@ -1341,28 +1341,27 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
             // What SharePoint says it added has to be whom the plan named,
             // whatever is read afterwards.
             if add {
-                if let Some(why) = says_otherwise(wanted, [&said], "in SharePoint's answer") {
+                // What the answer leaves out is taken from the plan, so that
+                // all it does say is compared: with the plan, and with what
+                // the group then shows. Somebody new to the site gets their
+                // number with this answer, and the plan had none.
+                let added = Member {
+                    id: said.id.or(wanted.id),
+                    login: said.login.clone().or_else(|| wanted.login.clone()),
+                    principal_type: said.principal_type.or(wanted.principal_type),
+                    ..wanted.clone()
+                };
+                if let Some(why) = says_otherwise(wanted, [&added], "in SharePoint's answer") {
                     return Check::Different(format!(
                         "{sent}, but {why}: that is not plainly whom the plan named. Look at \
                          the group with 'spo group members'"
                     ));
                 }
-                // Somebody new to the site gets their number with this
-                // answer, so the plan had none to compare: the group has to
-                // show the same one.
-                if said.id.is_some() {
-                    // The login name is the planned one, also when the answer
-                    // gives a number alone.
-                    let added = Member {
-                        id: said.id,
-                        ..wanted.clone()
-                    };
-                    if let Some(why) = says_otherwise(&added, members, "in the group") {
-                        return Check::Different(format!(
-                            "{sent} and named whom it added, but {why}. Look at the group with \
-                             'spo group members'"
-                        ));
-                    }
+                if let Some(why) = says_otherwise(&added, members, "in the group") {
+                    return Check::Different(format!(
+                        "{sent} and named whom it added, but {why}. Look at the group with \
+                         'spo group members'"
+                    ));
                 }
             }
             true

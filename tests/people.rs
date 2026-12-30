@@ -544,6 +544,28 @@ async fn the_number_in_the_answer_has_to_be_the_one_in_the_group() {
         );
         assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
     }
+    // A number alone that the group confirms is enough; a number with another
+    // kind is not, although the group shows the user under it.
+    for (said, check) in [
+        (json!({ "Id": 31 }), "verified"),
+        (json!({ "Id": 31, "PrincipalType": 4 }), "different"),
+    ] {
+        let harness = ready().await;
+        harness.on(TENANT, &by_login(typed), list(&[])).await;
+        harness.on(TENANT, &by_email(typed), list(&[])).await;
+        let found = entry(alex, "Alex Wilber", "", true, &[]);
+        search(&harness, typed, in_text(&found)).await;
+        harness.first(TENANT, &members(), 2, list(&[])).await;
+        let there = person(31, "Alex Wilber", alex, "");
+        harness.on(TENANT, &members(), list(&[there])).await;
+        let body = json!({ "LoginName": alex });
+        harness
+            .on_write(TENANT, &write(), &body, json_response(201, said))
+            .await;
+        let exit = if check == "verified" { 0 } else { 4 };
+        let value = harness.run(&add(typed)).await.expect(exit).json();
+        assert_eq!(value["results"]["check"], check);
+    }
 }
 
 /// Every answer of the search that does not name one user stops the command.
