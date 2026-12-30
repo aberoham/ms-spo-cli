@@ -59,14 +59,17 @@ From the first use of 0.1.0-rc.22 at work. Everything worked; this is what read 
 - **`admin site set` sets what a site offers when people share.** `--default-link-type none|people|organization|anyone`
   and `--default-link-permission none|view|edit` choose the link that the sharing window has selected, where `none`
   follows the tenant. `--default-link-existing-access on|off` puts a link for people who have access already first.
-  `--company-wide-links enabled|disabled` says whether links for everybody in the organisation can be made in the
-  site. They go the way of the other options: one request, approved with the address of the site or the digest. The
+  `--company-wide-links enabled|disabled` says whether the site forbids links for everybody in the organisation. They go the way of the other options: one request, approved with the address of the site or the digest. The
   plan shows each setting with the value that the site has and the new one, as SharePoint's number with Microsoft's name for it, and says what
   the change means for people on the site and what is not known, such as whether links for the organisation that
   exist go on working. Afterwards each setting is compared with what SharePoint reports: one that is still as before
   is `different`, exit 4. With `--json`, `sharingDefaults` in `results.result.before` and `.after` has them. The newer settings
-  `DefaultShareLinkScope` and `DefaultShareLinkRole` are shown and not set. Not tried on a tenant yet: that
-  SharePoint takes these values in this request, and shows them at once, is an Assumption.
+  `DefaultShareLinkScope` and `DefaultShareLinkRole` are shown and not set. A setting that
+  SharePoint does not report afterwards is `unverified`. A change from 0 (Unknown) for links for the organisation
+  cannot be undone, and the plan says so. The digest covers all of the site's settings for sharing links and its
+  `sharing`, so a plan is refused when one of them changed after it was made. For an app, on a tenant made for
+  tests, SharePoint took the settings together and showed them at once; what the sharing window then offers has
+  not been looked at.
 
 ## v0.1.0-rc.23 - 2026-12-30
 

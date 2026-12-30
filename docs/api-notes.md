@@ -220,8 +220,8 @@ to leave out the metadata it otherwise adds to every object (Docs).
 
 `admin site set` changes four of them with the same `PATCH SPO.Tenant/sites('{id}')` as the rest, and reads them
 back from `GetSitePropertiesByUrl`, which has them without being asked (Observed). A plan and a result name each as
-`admin site get --json` does in `sharingDefaults`, and show the number with Microsoft's name for it in brackets. **None of the four has been
-changed by `spo` on a tenant yet (Q30).**
+`admin site get --json` does in `sharingDefaults`, and show the number with Microsoft's name for it in brackets. All four were
+changed by `spo` on a tenant made for tests, as an app, on 30 December 2026 (Observed, Q30).
 
 | Option | Property | Values, and where each is from |
 |---|---|---|
@@ -230,12 +230,28 @@ changed by `spo` on a tenant yet (Q30).**
 | `--default-link-existing-access` | `DefaultLinkToExistingAccess` | `on` true, `off` false. Docs: when true, "the DefaultSharingLinkType will be overriden and the default sharing link will be a People with Existing Access link (which does not modify permissions)". `false` was seen (Observed) |
 | `--company-wide-links` | `DisableCompanyWideSharingLinks` | `disabled` 1, `enabled` 2; a site can also have 0, which `spo` shows as `0 (Unknown)`. Names: `-DisableCompanyWideSharingLinks Disabled`, `NotDisabled`, and `Unknown`, "not settable" (Docs). Numbers: PnP Core's documentation of `CompanyWideSharingLinksPolicy` has Unknown 0 ("internally used"), Disabled 1, NotDisabled 2 (Community). 0 and 2 were seen on sites (Observed). What 0 means for the people of a site is not known |
 
-- Assumption: the `PATCH` takes these numbers and the flag in JSON, as it takes the number for `SharingCapability`
-  (Observed for that one), and all of them in one request, with or without other properties. A refusal is shown
-  with SharePoint's code, and nothing is then said to have changed.
-- Assumption: the answer of `GetSitePropertiesByUrl` has the new value at once. A storage limit can come late or
-  never. So a value that is still the old one is `different`, exit 4, and the run says to give the command again
-  later: it sends nothing once the site is as asked.
+- Observed, as an app with full control: the `PATCH` took the numbers and the flag in JSON, two properties in one
+  request and all four in one request, and answered 204. The type went from 0 to 2 with the permission from 0 to 1;
+  the link to existing access from false to true with `DisableCompanyWideSharingLinks` from 2 to 1; and all four
+  back to 0, 0, false and 2. Not tried: one of them beside `SharingCapability`, the lock or a storage limit, and a
+  person's sign-in. A refusal is shown with SharePoint's code, and nothing is then said to have changed.
+- Observed, the same runs: the answer of `GetSitePropertiesByUrl` had every new value at once, and each run was
+  `verified`. That it always does is an Assumption: a storage limit can come late or never. So a value that is
+  still the old one is `different`, exit 4, and the run says to look with `admin site get` before the command is
+  given again: it sends nothing once the site is as asked. A setting that was sent and that the answer afterwards
+  leaves out, has as `null` or has in a form that cannot be read is `unverified`, exit 4: that is not known, and is
+  not called different.
+- Observed, the same runs: `DefaultShareLinkScope` (-1), `DefaultShareLinkRole` (0) and `DefaultMainLinkScope` (1)
+  did not move when the four were changed.
+- Not seen: what the numbers mean in the sharing window. That 2 for the type offers a link for the organisation
+  there, and so on, is still Docs for the names and Community for the numbers.
+- A site that has 0 for `DisableCompanyWideSharingLinks` cannot be given 0 again (Docs: Unknown is "not settable").
+  Whether 0 means the same for the people of a site as 2 is not known, so the plan offers no command to undo a
+  change from 0, and says so. PnP Core says of NotDisabled that links "may be enabled in some of the webs", so
+  `enabled` is said to stop the site forbidding them, and not to promise that people can make them (Community).
+- The digest of a plan that changes one of the four covers what the site has for all seven properties above and
+  for `SharingCapability`, changed or not, because the warnings of the plan rest on them. The last read before the
+  request compares the same: if somebody changed one of them meanwhile, nothing is sent.
 - Not set by `spo`, because Microsoft gives their names and no source gives their numbers: `DefaultShareLinkScope`
   (`Anyone`, `Organization`, `SpecificPeople`, `Uninitialized`), which Microsoft says replaces
   `DefaultSharingLinkType`; `DefaultShareLinkRole` (`None`, `View`, `Edit`, `Review`, `RestrictedView`), which
@@ -945,6 +961,7 @@ sources before you plan a live test.
 | Whether the list of users and groups is over the list-view threshold for a filter on `Title` | `link made` reads it like `item list` reads any list: the refused request is not sent again, and the rows are read in windows of ID | `readInWindows` in `--json`, the note, and a line on stderr |
 | Where the item of a link is: a file, a folder, or neither in this web | `link made --with-paths` asks for a file with the id, and on 404 for a folder. 404 from both is `not found or hidden`; anything else is `not read`, with a reason and exit code 4 | `pathState` and `type` of each link in `--json` |
 | Whether SharePoint takes a setting for sharing links in the same request as others, and whether it shows the new value at once (both Assumptions, Q30) | Sends what was asked for in one request, once. A refusal is an error with SharePoint's code. A value that is read back as before is `different`, exit 4, with the advice to give the command again later | `results.check` and `results.result.after.sharingDefaults` in `--json`, which has each setting as SharePoint sent it, beside `before`; the table of a run without `--json` has those that were asked about, the number with Microsoft's name in brackets; `--verbose` shows the request and the status |
+| Whether SharePoint takes a setting for sharing links in the same request as others, and whether it shows the new value at once (both Observed for an app, for the four together and in pairs; an Assumption for a person and beside the other options, Q30) | Sends what was asked for in one request, once. A refusal is an error with SharePoint's code. A value that is read back as before is `different`, exit 4, with the advice to look before the command is given again; one that is not read back at all is `unverified` | `results.check` and `results.result.after.sharingDefaults` in `--json`, which has each setting as SharePoint sent it, beside `before`; the table of a run without `--json` has those that were asked about, the number with Microsoft's name in brackets; `--verbose` shows the request and the status |
 
 ## Recording a live session
 
@@ -982,4 +999,4 @@ trace. `cargo test --test fixture_lint` catches many mistakes and not all.
 | Q27 Are people, lookups, links and several choices written, read back and emptied as described above? | In a list made for tests, with such columns: `spo item create` and `item set`, with `--verbose --json` | Yes, in one list (Observed). Two people in one column, and one and two rows of another list, were written, read back and emptied as well (Observed) |
 | Q28 Do the commands that change sites and the tenant work for a person with the role SharePoint Administrator, as they do for an app? Does a site that is locked take a new role for an app? | On a site made for tests: `spo admin site create`, `admin site admin add --me`, `admin site set`, `admin site delete` and `admin deleted-site restore`, with `--verbose --json` | Yes, for a Global Administrator, with the same answers as for an app (Observed). Being one did not open somebody else's site: 403, until `--me`, and again after `admin site admin remove --me`. `admin app-grant` worked on a site that they administer, without `Sites.FullControl.All` in the token, and was 403 on the other. A site that is read-only took a new role for an app and gave it up. Somebody with the role SharePoint Administrator and no other got the same exit code at every one of the 51 steps (Observed). For `app-grant` Microsoft asks for a role in the tenant and membership of the site (Docs) |
 | Q29 What do SharePoint and Graph answer when the one thing that was removed is asked for: a member that the group no longer has, a principal with no role left, an entry of a site that is no administrator any more, and a permission of a site that was deleted? Does Graph answer a person? | On the site made for tests, with `--verbose --json`: `spo group member remove`, `access revoke` of an only role and of one role of two, `admin site admin remove` with and without `--gone` and with `--me`, and `admin app-grant remove`, as an app and as a person | As an app (Observed, 30 December 2026): 404 with `ResourceNotFoundException` for the member and for a number that the site has for nobody, 404 with `System.ArgumentException` for the principal, 200 with `IsSiteAdmin: false` for the former administrator, and 404 `itemNotFound` from Graph. Every removal was `verified`, exit 0, and ten steps of six scenarios are recorded with the question. As a person who is a tenant administrator (Observed, 30 December 2026, five recorded steps): the same 404 with `ResourceNotFoundException` for the member, a guest included; the former administrator still at the site with `IsSiteAdmin: false`; and 404 `itemNotFound` from Graph for the permission, so Graph does answer a person there. All `verified`. For a site that the administrator may not open, the site refuses the question with 403 `-2147024891, System.UnauthorizedAccessException`, and the result is `unverified`, exit 4. Open: `access revoke` and `admin site admin remove --gone` as a person |
-| Q30 Does `PATCH SPO.Tenant/sites('{id}')` take `DefaultSharingLinkType`, `DefaultLinkPermission`, `DefaultLinkToExistingAccess` and `DisableCompanyWideSharingLinks`, alone and together, with the numbers above? Does the site show the new value at once? Does the sharing window then offer what was set, and what does it offer when `DefaultShareLinkScope` says something else? Can a site that had 0 for `DisableCompanyWideSharingLinks` get it back? | On a site made for tests: each option of `spo admin site set` alone with `--json --verbose`, then all four together, then back; `spo admin site get --json` in between; and the sharing window of a file in the site | Not tried yet |
+| Q30 Does `PATCH SPO.Tenant/sites('{id}')` take `DefaultSharingLinkType`, `DefaultLinkPermission`, `DefaultLinkToExistingAccess` and `DisableCompanyWideSharingLinks`, alone and together, with the numbers above? Does the site show the new value at once? Does the sharing window then offer what was set, and what does it offer when `DefaultShareLinkScope` says something else? Can a site that had 0 for `DisableCompanyWideSharingLinks` get it back? | On a site made for tests: each option of `spo admin site set` alone with `--json --verbose`, then all four together, then back; `spo admin site get --json` in between; and the sharing window of a file in the site | In part (Observed, as an app with full control, 30 December 2026). Yes for the request: type 0 to 2 with permission 0 to 1 in one `PATCH`, existing access false to true with `DisableCompanyWideSharingLinks` 2 to 1 in one, and all four back to 0, 0, false and 2 in one. Each was accepted, read back at once and `verified`. `DefaultShareLinkScope` -1, `DefaultShareLinkRole` 0 and `DefaultMainLinkScope` 1 stayed as they were throughout. Open: what the sharing window then offers, so what the numbers mean; a site that had 0 for `DisableCompanyWideSharingLinks`; a person's sign-in; and one of the four beside another option |

@@ -339,12 +339,12 @@ changed, and the plan has the command that gives the old values back.
 Four options are about sharing links. --default-link-type, \
 --default-link-permission and --default-link-existing-access choose what \
 people are offered first when they share; 'none' follows the tenant. They can \
-still choose another kind of link. --company-wide-links says whether links \
-for everybody in the organisation can be made at all. The plan shows each \
+still choose another kind of link. --company-wide-links says whether the \
+site forbids links for everybody in the organisation. The plan shows each \
 as the number that SharePoint has, with Microsoft's name for it. SharePoint has newer \
 settings beside the first two, which this command does not change, and the \
-plan shows them. Whether SharePoint shows a new value at once is not known: \
-if it still shows the old one, the command exits 4 and says so.
+plan shows them. If SharePoint still shows \
+the old value afterwards, or none, the command exits 4 and says so.
 
 It is felt by everybody who uses the site. So you type the address of the \
 site to approve it, and --yes works only together with --expect-digest and \

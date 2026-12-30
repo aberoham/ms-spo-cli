@@ -1377,7 +1377,7 @@ That this is the date and the maker of the link is Derived. The route and its fi
 control; who else may read the list is not known (`docs/api-notes.md`, "When a sharing link was made, and by whom").
 Also built, and never promised: `admin site set` sets four of a site's settings for sharing links, with
 `--default-link-type`, `--default-link-permission`, `--default-link-existing-access` and `--company-wide-links`
-(an Assumption until tried on a tenant, Q30 in `docs/api-notes.md`).
+(Observed for an app, Q30 in `docs/api-notes.md`).
 
 | Promised | Where | Instead | Recommendation |
 |---|---|---|---|

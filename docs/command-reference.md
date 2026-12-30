@@ -1465,7 +1465,7 @@ With --gone it needs:
 
 Change who outside the organisation can be given access to a site, close it to changes or to everybody, or limit its storage. Only what you name is changed, and the plan has the command that gives the old values back.
 
-Four options are about sharing links. --default-link-type, --default-link-permission and --default-link-existing-access choose what people are offered first when they share; 'none' follows the tenant. They can still choose another kind of link. --company-wide-links says whether links for everybody in the organisation can be made at all. The plan shows each as the number that SharePoint has, with Microsoft's name for it. SharePoint has newer settings beside the first two, which this command does not change, and the plan shows them. Whether SharePoint shows a new value at once is not known: if it still shows the old one, the command exits 4 and says so.
+Four options are about sharing links. --default-link-type, --default-link-permission and --default-link-existing-access choose what people are offered first when they share; 'none' follows the tenant. They can still choose another kind of link. --company-wide-links says whether the site forbids links for everybody in the organisation. The plan shows each as the number that SharePoint has, with Microsoft's name for it. SharePoint has newer settings beside the first two, which this command does not change, and the plan shows them. If SharePoint still shows the old value afterwards, or none, the command exits 4 and says so.
 
 It is felt by everybody who uses the site. So you type the address of the site to approve it, and --yes works only together with --expect-digest and the digest of the plan.
 
@@ -1481,7 +1481,7 @@ A site cannot share more than the tenant allows. SharePoint takes no notice of a
 | `--default-link-type <KIND>` | The kind of link that is offered first when somebody shares |
 | `--default-link-permission <PERMISSION>` | What a link that is offered first allows |
 | `--default-link-existing-access <ON|OFF>` | Offer first a link for people who have access already, which gives nobody access |
-| `--company-wide-links <ENABLED|DISABLED>` | Whether links for everybody in the organisation can be made in the site |
+| `--company-wide-links <ENABLED|DISABLED>` | Whether the site forbids links for everybody in the organisation |
 
 ```text
 Examples:
