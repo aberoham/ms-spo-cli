@@ -1004,7 +1004,7 @@
   "stdout": {
    "error": {
     "code": "CommandFailed",
-    "message": "nothing was sent, because 1 of the 2 sites in the file cannot be changed. Take them out of the file, or correct them. /sites/no-such-site: SharePoint knows no site with this address",
+    "message": "nothing was sent, because 1 of the 2 sites in the file cannot be changed. Take them out of the file, or correct them. https://contoso.sharepoint.com/sites/no-such-site: SharePoint knows no site with this address",
     "status": 0
    }
   },
@@ -1242,7 +1242,7 @@
       "It sends one request for each site, and stops at the first that SharePoint does not clearly accept. The same command then does the rest",
       "https://contoso.sharepoint.com/sites/spo-live-links-1: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
       "https://contoso.sharepoint.com/sites/spo-live-links-2: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
-      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes only the sites that this run changed"
+      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes the sites that this run changed, or may have changed, and no others"
      ],
      "host": "contoso-admin.sharepoint.com",
      "method": "PATCH",
@@ -1627,7 +1627,7 @@
       "It sends one request for each site, and stops at the first that SharePoint does not clearly accept. The same command then does the rest",
       "https://contoso.sharepoint.com/sites/spo-live-links-1: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
       "https://contoso.sharepoint.com/sites/spo-live-links-2: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
-      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes only the sites that this run changed"
+      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes the sites that this run changed, or may have changed, and no others"
      ],
      "host": "contoso-admin.sharepoint.com",
      "method": "PATCH",
@@ -2019,7 +2019,7 @@
       "It sends one request for each site, and stops at the first that SharePoint does not clearly accept. The same command then does the rest",
       "https://contoso.sharepoint.com/sites/spo-live-links-1: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
       "https://contoso.sharepoint.com/sites/spo-live-links-2: disableCompanyWideSharingLinks 2 (NotDisabled) -> 1 (Disabled)",
-      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes only the sites that this run changed"
+      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links enabled. It changes the sites that this run changed, or may have changed, and no others"
      ],
      "host": "contoso-admin.sharepoint.com",
      "method": "PATCH",
@@ -3462,7 +3462,7 @@
       "It sends one request for each site, and stops at the first that SharePoint does not clearly accept. The same command then does the rest",
       "https://contoso.sharepoint.com/sites/spo-live-links-1: disableCompanyWideSharingLinks 1 (Disabled) -> 2 (NotDisabled)",
       "https://contoso.sharepoint.com/sites/spo-live-links-2: disableCompanyWideSharingLinks 1 (Disabled) -> 2 (NotDisabled)",
-      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links disabled. It changes only the sites that this run changed"
+      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links disabled. It changes the sites that this run changed, or may have changed, and no others"
      ],
      "host": "contoso-admin.sharepoint.com",
      "method": "PATCH",
@@ -3854,7 +3854,7 @@
       "It sends one request for each site, and stops at the first that SharePoint does not clearly accept. The same command then does the rest",
       "https://contoso.sharepoint.com/sites/spo-live-links-1: disableCompanyWideSharingLinks 1 (Disabled) -> 2 (NotDisabled)",
       "https://contoso.sharepoint.com/sites/spo-live-links-2: disableCompanyWideSharingLinks 1 (Disabled) -> 2 (NotDisabled)",
-      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links disabled. It changes only the sites that this run changed"
+      "To undo it: keep what this command prints with --json, and run spo admin site set-listed <that file> --company-wide-links disabled. It changes the sites that this run changed, or may have changed, and no others"
      ],
      "host": "contoso-admin.sharepoint.com",
      "method": "PATCH",

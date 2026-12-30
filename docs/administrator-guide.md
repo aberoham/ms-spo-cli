@@ -122,9 +122,9 @@ spo admin site set-listed sites.txt --company-wide-links disabled --yes --expect
 
 The plan names every site with the value that it has. Sites that are so already are left out. If the file names a site that does not exist or is not active, nothing is sent, and the message names every such site. It takes four requests for each site, so 200 sites take some minutes.
 
-It stops at the first site that SharePoint does not clearly accept, with exit code `4`. The report says which sites were changed. Run the same command again for the rest: it leaves out the sites that are done.
+It stops at the first site that SharePoint does not clearly accept, with exit code `4`, or `1` if SharePoint refused the very first one and nothing was changed. The report says which sites were changed. Run the same command again for the rest: it leaves out the sites that are done.
 
-**Keep `done.json`.** It is the way back, and has only the sites that the run changed:
+**Keep `done.json`.** It is the way back, and changes only the sites that the run changed, or may have changed if an answer was not clear:
 
 ```sh
 spo admin site set-listed done.json --company-wide-links enabled --dry-run

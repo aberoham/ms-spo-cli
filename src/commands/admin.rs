@@ -383,7 +383,7 @@ says which sites were changed.
 
 To undo it, run it with --json and keep what it prints. Give it that file \
 with the other value, and it changes back the sites that the first run \
-changed, and no others. Links that people had may not work again. A site \
+changed, or may have changed if an answer was not clear, and no others. Links that people had may not work again. A site \
 that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
 
 You type 'disable' or 'enable' and the number of sites to approve it, such as \

@@ -57,7 +57,9 @@ list --json', or what this command printed with --json"
 /// A site as the file names it. The id is there if the file has it: an
 /// address can pass to another site.
 struct Named {
-    name: String,
+    /// Which it is in the file. What was typed is never repeated: an address
+    /// can carry more than a place.
+    number: usize,
     typed: Typed,
     id: Option<Uuid>,
 }
@@ -98,15 +100,17 @@ impl Listed {
         let mut seen = HashSet::new();
         let mut sites = Vec::new();
         for (number, (name, id)) in named.into_iter().enumerate() {
-            // Not the text itself: it can be a sharing link, or hold a
-            // password.
             let typed = Typed::parse("SITE", &name)
                 .and_then(|typed| typed.site("SITE"))
                 .map_err(|error| {
                     SpoError::message(format!("site {} in the file: {error}", number + 1))
                 })?;
             if seen.insert((name.trim_end_matches('/').to_lowercase(), id)) {
-                sites.push(Named { name, typed, id });
+                sites.push(Named {
+                    number: number + 1,
+                    typed,
+                    id,
+                });
             }
         }
         if sites.is_empty() {
@@ -139,7 +143,11 @@ impl Listed {
         let mut left_out: Vec<(String, &'static str)> = Vec::new();
         let mut problems: Vec<String> = Vec::new();
         let mut ids = HashSet::new();
-        for Named { name, typed, id } in &self.sites {
+        for Named { number, typed, id } in &self.sites {
+            let name = match (super::site::place(session, typed), session.hosts()) {
+                (Ok(place), Ok(hosts)) => place.address(hosts),
+                _ => format!("site {number} in the file"),
+            };
             let one = match One::find(env, session, typed).await {
                 Ok(one) => one,
                 Err(error) if error.is_no_site() => {
@@ -229,7 +237,8 @@ impl Listed {
         }));
         effects.push(format!(
             "To undo it: keep what this command prints with --json, and run spo {} <that file> \
-             --company-wide-links {}. It changes only the sites that this run changed",
+             --company-wide-links {}. It changes the sites that this run changed, or may have \
+             changed, and no others",
             NEED.command,
             if forbid { "enabled" } else { "disabled" }
         ));

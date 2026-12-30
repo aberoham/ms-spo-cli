@@ -1513,7 +1513,7 @@ The file has the address or path of a site on each line; a line that begins with
 
 The plan names every site with the value that it has, and what this means for links that exist. Sites that are so already are left out. If the file names a site that cannot be changed, nothing is sent. Every site is read again before the first request and after the last. There is one request for each site, and it stops at the first that SharePoint does not clearly accept: the report says which sites were changed.
 
-To undo it, run it with --json and keep what it prints. Give it that file with the other value, and it changes back the sites that the first run changed, and no others. Links that people had may not work again. A site that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
+To undo it, run it with --json and keep what it prints. Give it that file with the other value, and it changes back the sites that the first run changed, or may have changed if an answer was not clear, and no others. Links that people had may not work again. A site that had 0 (Unknown) gets 2 (NotDisabled), because 0 cannot be set.
 
 You type 'disable' or 'enable' and the number of sites to approve it, such as 'disable 12', and --yes works only together with --expect-digest and the digest of the plan.
 

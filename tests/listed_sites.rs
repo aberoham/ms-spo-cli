@@ -305,7 +305,8 @@ async fn nothing_is_sent_when_a_site_cannot_be_changed_or_none_needs_it() {
     let gone = with("g", 1, &json!({"Status": "Recycled"}));
     has(&harness, "g", vec![gone]).await;
     let elsewhere = TENANT.replace("contoso", "fabrikam");
-    let all = format!("/sites/a\n/sites/b\n/sites/c\n/sites/d\nhttps://{elsewhere}/sites/x\n");
+    let b = address("b");
+    let all = format!("/sites/a\n{b}?p=made-up-secret\n/sites/c\n/sites/d\nhttps://{elsewhere}/sites/x?p=made-up-secret\n");
     let args = |file: &str, options: [&str; 2]| {
         [
             "admin",
@@ -331,13 +332,15 @@ async fn nothing_is_sent_when_a_site_cannot_be_changed_or_none_needs_it() {
     assert!(said.contains("4 of the 5 sites"), "{said}");
     for part in [
         "/sites/b: SharePoint knows no site with this address",
-        "fabrikam",
+        "site 5 in the file: ",
         "did not say what the site has",
         "not active",
     ] {
         assert!(said.contains(part), "{part}\n{said}");
     }
     assert!(!said.contains(&address("a")), "{said}");
+    // What was typed can hold more than the place, and is not repeated.
+    assert!(!said.contains("made-up-secret"), "{said}");
     // Also one that has the value already.
     let error = message("/sites/a\n/sites/g\n", DISABLE).await;
     assert!(error["message"].to_string().contains("not active"));
