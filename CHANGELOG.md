@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## v0.1.0-rc.21 - 2026-12-30
+
 - `group member add` and `access grant` take a guest whom SharePoint's search for people finds: 0.1.0-rc.20 refused
   them as "not a user", because the search calls a guest `GUEST_USER`. An older guest, whose login name holds
-  `urn:spo:guest#` and their address, is found by their own address as well.
+  `urn:spo:guest#` and their address, is found by their own address as well. The plan says that it is a guest when the search says so, too.
 - A refusal of `group member add` for an address that nobody was found by no longer says "nothing was sent" twice.
 - The recordings of `groups` and `guest` hold the lookup of an address now, recorded as a person: a guest named by their
   own address is found, added to a group and verified.
