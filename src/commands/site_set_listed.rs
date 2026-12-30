@@ -100,18 +100,21 @@ impl Listed {
         let mut seen = HashSet::new();
         let mut sites = Vec::new();
         for (number, (name, id)) in named.into_iter().enumerate() {
-            // The path of a sharing link. No site has a colon in its own.
-            if name.trim_start_matches("https://").contains(':') {
-                return Err(SpoError::message(format!(
-                    "site {} in the file is no address or path of a site; a sharing link is none",
-                    number + 1
-                )));
-            }
             let typed = Typed::parse("SITE", &name)
                 .and_then(|typed| typed.site("SITE"))
                 .map_err(|error| {
                     SpoError::message(format!("site {} in the file: {error}", number + 1))
                 })?;
+            // The path of a sharing link, once decoded. No site has a colon in
+            // its own.
+            let is_site = matches!(&typed.what, crate::path::Named::Path(path)
+                if !path.as_str().contains(':'));
+            if !is_site {
+                return Err(SpoError::message(format!(
+                    "site {} in the file is no address or path of a site; a sharing link is none",
+                    number + 1
+                )));
+            }
             if seen.insert((name.trim_end_matches('/').to_lowercase(), id)) {
                 sites.push(Named {
                     number: number + 1,
@@ -599,6 +602,7 @@ mod tests {
             "https://contoso.sharepoint.com/:x:/s/a/made-up-share-token",
             "/:x:/s/a/made-up-share-token",
             "/sites/a:made-up-token",
+            "https://contoso.sharepoint.com/sites/a%3Amade-up-token",
         ] {
             let error = read(&format!("/sites/a\n{secret}")).err().unwrap();
             let error = error.to_string();
