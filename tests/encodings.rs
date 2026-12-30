@@ -14,8 +14,7 @@ mod support;
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::method;
-use wiremock::{Mock, Request, ResponseTemplate};
+use wiremock::ResponseTemplate;
 
 const SITE: &str = "/sites/finance";
 const ID: &str = "00000000-0000-4000-8000-000000000021";
@@ -60,8 +59,15 @@ fn function(name: &str) -> String {
     format!("/_api/SPO.Tenant/{name}")
 }
 
-/// Lets a run send a `POST` to `target` with this body, text or JSON, and
-/// answers in turn. The last answer is given for good.
+fn carried(body: &Value) -> Sent {
+    match body.as_str() {
+        Some(text) => Sent::Text(text.to_owned()),
+        None => Sent::Json(body.clone()),
+    }
+}
+
+/// Answers a read that is a `POST` to `target` with this body, text or
+/// JSON, in turn. The last answer is given for good.
 async fn answers(
     harness: &Harness,
     host: &str,
@@ -70,35 +76,15 @@ async fn answers(
     all: Vec<ResponseTemplate>,
 ) {
     harness
-        .writes
-        .lock()
-        .unwrap()
-        .push((host.to_owned(), target.to_owned()));
-    let last = all.len() - 1;
-    for (number, answer) in all.into_iter().enumerate() {
-        let wanted = match body {
-            Value::String(text) => text.clone().into_bytes(),
-            other => serde_json::to_vec(other).unwrap(),
-        };
-        let json = !body.is_string();
-        let mock = Mock::given(method("POST"))
-            .and(Exactly(target.to_owned()))
-            .and(move |sent: &Request| {
-                if json {
-                    let sent: Option<Value> = serde_json::from_slice(&sent.body).ok();
-                    sent == serde_json::from_slice(&wanted).ok()
-                } else {
-                    sent.body == wanted
-                }
-            })
-            .respond_with(answer);
-        let server = harness.server(host);
-        if number == last {
-            mock.mount(server).await;
-        } else {
-            mock.up_to_n_times(1).mount(server).await;
-        }
-    }
+        .reads_in_turn("POST", host, target, &carried(body), all)
+        .await;
+}
+
+/// Lets a run send this write once, and answers it.
+async fn change(harness: &Harness, target: &str, body: &Value, answer: ResponseTemplate) {
+    harness
+        .writes_in_turn("POST", ADMIN, target, &carried(body), vec![answer])
+        .await;
 }
 
 /// The bodies of the requests to the older client protocol, in order.
@@ -181,7 +167,7 @@ async fn r25_a_login_name_with_the_signs_of_xml_is_sent_as_text() {
     mount_admins(&harness, &[before, before, &[ALEX_LOGIN, login]]).await;
     let body = set_site_admin(as_xml);
     let done = client(&Value::Null, &json!({"IsNull": false}));
-    answers(&harness, ADMIN, XML, &body.clone().into(), vec![done]).await;
+    change(&harness, XML, &body.clone().into(), done).await;
     let args = [
         "admin", "site", "admin", "add", SITE, login, "--yes", "--json",
     ];
@@ -419,7 +405,7 @@ async fn r26_an_error_inside_http_200_is_never_a_write_that_worked() {
             mount_admins(&harness, &[before, before, after]).await;
             let body: Value = set_site_admin(sam).into();
             let answer = refusal(code, kind, message);
-            answers(&harness, ADMIN, XML, &body, vec![answer]).await;
+            change(&harness, XML, &body, answer).await;
             let run = harness.run(&add).await.expect(exit).json();
             let admins = function("GetSiteAdministrators");
             let order = posts(&harness).await;
@@ -467,7 +453,7 @@ async fn r26_an_error_inside_http_200_is_never_a_write_that_worked() {
             let harness = Harness::signed_in(Access::Admin).await;
             answers(&harness, ADMIN, XML, &state, vec![none(), none(), after]).await;
             let answer = refusal(code, kind, message);
-            answers(&harness, ADMIN, XML, &job, vec![answer]).await;
+            change(&harness, XML, &job, answer).await;
             let run = harness.run(&start).await.expect(exit).json();
             let sent = sent_as_xml(&harness).await;
             let (asks, starts) = (state.as_str().unwrap(), job.as_str().unwrap());

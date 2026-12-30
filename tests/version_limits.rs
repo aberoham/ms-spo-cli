@@ -6,8 +6,7 @@ mod support;
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{body_json, method};
-use wiremock::{Mock, ResponseTemplate};
+use wiremock::ResponseTemplate;
 
 const SITE: &str = "/sites/finance";
 const ID: &str = "00000000-0000-4000-8000-000000000071";
@@ -16,25 +15,21 @@ fn address() -> String {
     format!("https://{TENANT}{SITE}")
 }
 
+/// What the administration is asked or told with `function`. Its names say
+/// which: what starts with `Get` reads, and is answered in turn, the last
+/// answer for good. Anything else is a write, which may be sent as often as
+/// there are answers.
 async fn answers(harness: &Harness, function: &str, body: &Value, all: Vec<ResponseTemplate>) {
     let target = format!("/_api/SPO.Tenant/{function}");
-    harness
-        .writes
-        .lock()
-        .unwrap()
-        .push((ADMIN.to_owned(), target.clone()));
-    let last = all.len() - 1;
-    for (number, answer) in all.into_iter().enumerate() {
-        let mock = Mock::given(method("POST"))
-            .and(Exactly(target.clone()))
-            .and(body_json(body))
-            .respond_with(answer);
-        let server = harness.server(ADMIN);
-        if number == last {
-            mock.mount(server).await;
-        } else {
-            mock.up_to_n_times(1).mount(server).await;
-        }
+    let body = Sent::Json(body.clone());
+    if function.starts_with("Get") {
+        harness
+            .reads_in_turn("POST", ADMIN, &target, &body, all)
+            .await;
+    } else {
+        harness
+            .writes_in_turn("POST", ADMIN, &target, &body, all)
+            .await;
     }
 }
 

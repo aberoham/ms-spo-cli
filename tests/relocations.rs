@@ -877,6 +877,12 @@ async fn a_folder_that_was_moved_or_replaced_after_the_plan_gets_nothing() {
                 .first(GRAPH, &at("2027"), 1, ok(new_folder("NEW", "2027")))
                 .await;
             harness.on(GRAPH, &at("2027"), now).await;
+            // What a folder that Graph does not find is looked for with.
+            let web =
+                "/_api/SP.Web.GetWebUrlFromPageUrl(@v)?@v=%27https%3A%2F%2Fcontoso.sharepoint.com\
+                       %2Fsites%2Ffinance%2FDocs%2F2027%27";
+            let gone = sharepoint_error(404, "-2147024894, System.IO.FileNotFoundException");
+            harness.on(TENANT, web, gone).await;
             harness
                 .on(GRAPH, &child("D1", "NEW", "b.pdf"), absent())
                 .await;

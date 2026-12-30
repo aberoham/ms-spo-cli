@@ -7,8 +7,7 @@ use ms_spo_cli::routes::{version_report_job, ReadPost};
 use ms_spo_cli::token::Access;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{body_string, method};
-use wiremock::{Mock, ResponseTemplate};
+use wiremock::ResponseTemplate;
 
 const XML: &str = "/_vti_bin/client.svc/ProcessQuery";
 const FILE: &str = "/sites/finance/Shared Documents/versions.csv";
@@ -35,30 +34,17 @@ async fn states(harness: &Harness, all: Vec<ResponseTemplate>) {
 }
 
 async fn mount(harness: &Harness, body: &str, all: Vec<ResponseTemplate>) {
-    harness
-        .writes
-        .lock()
-        .unwrap()
-        .push((ADMIN.to_owned(), XML.to_owned()));
-    let last = all.len() - 1;
-    for (number, answer) in all.into_iter().enumerate() {
-        let mock = Mock::given(method("POST"))
-            .and(Exactly(XML.to_owned()))
-            .and(body_string(body))
-            .respond_with(answer);
-        let server = harness.server(ADMIN);
-        if number == last {
-            mock.mount(server).await;
-        } else {
-            mock.up_to_n_times(1).mount(server).await;
-        }
-    }
+    let body = Sent::Text(body.to_owned());
+    harness.reads_in_turn("POST", ADMIN, XML, &body, all).await;
 }
 
 async fn start(harness: &Harness, answer: ResponseTemplate) {
     let (site, file) = addresses();
     let body = version_report_job(&site, &file).unwrap();
-    mount(harness, body.as_str().unwrap(), vec![answer]).await;
+    let body = Sent::Text(body.as_str().unwrap().to_owned());
+    harness
+        .writes_in_turn("POST", ADMIN, XML, &body, vec![answer])
+        .await;
 }
 
 const NONE: &str = r#"{"status":"no_report_found"}"#;

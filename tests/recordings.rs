@@ -45,11 +45,18 @@ async fn mount(harness: &Harness, number: usize, exchange: &Value, log: &Log) {
     let text = |name: &str| exchange[name].as_str().unwrap().to_owned();
     let (verb, host, target) = (text("method"), text("host"), text("target"));
     if verb != "GET" && host != IDENTITY {
-        harness
-            .writes
-            .lock()
-            .unwrap()
-            .push((host.clone(), target.clone()));
+        // Each exchange is answered once, a read too, and with the body
+        // that was recorded. Only the bytes of a file are not compared here:
+        // the mock below does that.
+        let body = match &exchange["request"]["json"] {
+            Value::Null => match String::from_utf8(bytes(&exchange["request"])) {
+                Ok(text) if text.is_empty() => Sent::Nothing,
+                Ok(text) => Sent::Text(text),
+                Err(_) => Sent::Anything,
+            },
+            json => Sent::Json(json.clone()),
+        };
+        harness.expect_write(&host, &verb, &target, body, 1);
     }
     let status = u16::try_from(exchange["status"].as_u64().unwrap()).unwrap();
     let mut answer = ResponseTemplate::new(status);

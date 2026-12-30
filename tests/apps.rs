@@ -9,7 +9,7 @@ use std::time::Duration;
 use base64::Engine;
 use serde_json::{json, Value};
 use support::*;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::method;
 use wiremock::Mock;
 
 const APP: &str = "app-00000000-0000-4000-8000-000000000001";
@@ -52,7 +52,7 @@ async fn mount_tokens(harness: &Harness, roles: &[&str]) {
         (ADMIN, "admin"),
     ] {
         Mock::given(method("POST"))
-            .and(path(token_path("token")))
+            .and(Exactly(token_path("token")))
             .and(Form::new(&[
                 ("grant_type", "client_credentials"),
                 ("client_id", CLIENT_ID),
@@ -164,7 +164,7 @@ async fn an_app_signs_in_with_its_certificate_and_renews_without_a_person() {
 async fn a_certificate_that_is_not_accepted_stores_nothing() {
     let harness = Harness::new().await;
     Mock::given(method("POST"))
-        .and(path(token_path("token")))
+        .and(Exactly(token_path("token")))
         .respond_with(json_response(
             401,
             json!({"error": "invalid_client", "error_codes": [700_027],

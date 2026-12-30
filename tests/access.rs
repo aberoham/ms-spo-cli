@@ -149,6 +149,16 @@ async fn ready() -> Harness {
     harness
 }
 
+/// What is asked before somebody loses access, about who else has it: nobody
+/// is in the owners' group, and Alex administers the site.
+async fn nobody_else(harness: &Harness) {
+    let nobody = json!({"Id": 5, "Users": []});
+    harness.on(TENANT, &members_target(5), all(&[nobody])).await;
+    let alex = json!({"Id": 1, "Title": "Alex Wilber", "PrincipalType": 1, "IsSiteAdmin": true,
+                      "LoginName": format!("i:0#.f|membership|{ALEX}")});
+    harness.on(TENANT, &admins_target(), all(&[alex])).await;
+}
+
 fn args<'a>(verb: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
     [&["access", verb, FILE, "--yes", "--json"], rest].concat()
 }
@@ -220,6 +230,7 @@ async fn a_role_is_given_and_taken_away_once() {
             (ResponseTemplate::new(503), true, before, 4, "unverified"),
         ] {
             let harness = ready().await;
+            nobody_else(&harness).await;
             states(&harness, &file(), (true, before), (own_after, after)).await;
             allow(&harness, request, answer).await;
             let value = harness.run(&args(verb, TO_SAM)).await.expect(exit).json();
@@ -528,6 +539,7 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
     let site = [owners(), given(13, everyone, 4, &[READ])];
     let harness = Harness::signed_in(Access::Write).await;
     above(&harness).await;
+    nobody_else(&harness).await;
     states(&harness, &library(), (true, &mine), (false, &site)).await;
     states(&harness, API, (true, &site), (true, &site)).await;
     let target = format!("{}{RESTORE}", library());
@@ -549,6 +561,7 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
     }
 
     let harness = ready().await;
+    nobody_else(&harness).await;
     states(
         &harness,
         &file(),
@@ -582,6 +595,7 @@ async fn a_library_follows_the_site_and_warnings_are_given() {
 async fn taking_access_away_says_what_keeps_it() {
     let harness = Harness::signed_in(Access::Write).await;
     above(&harness).await;
+    nobody_else(&harness).await;
     let held = [owners(), sam(&[READ])];
     states(&harness, &library(), (true, &held), (true, &held)).await;
     let args = [
@@ -601,6 +615,7 @@ async fn taking_access_away_says_what_keeps_it() {
     );
     // A file has nothing below it.
     let harness = ready().await;
+    nobody_else(&harness).await;
     states(&harness, &file(), (true, &held), (true, &held)).await;
     let args = [&args[..2], &[FILE], &args[3..]].concat();
     let value = harness.run(&args).await.expect(0).json();
@@ -986,9 +1001,17 @@ async fn taking_a_role_away_says_who_keeps_access() {
         let held = [vec![owners(), sam(&[READ])], more].concat();
         states(&harness, &file(), (true, &held), (true, &held)).await;
         harness.on(TENANT, &admins_target(), all(&admins)).await;
+        let one = format!("{API}/sitegroups(5)/users?$select={}", Member::SELECT);
         if let Some(members) = members {
+            // Asked again on its own when the first answer is not clear.
+            harness.on(TENANT, &one, all(&members)).await;
             let group = json!({"Id": 5, "Users": members});
             harness.on(TENANT, &members_target(5), all(&[group])).await;
+        } else {
+            // Neither way of asking who is in the group is allowed.
+            let no = || sharepoint_error(403, "-2147024891, System.UnauthorizedAccessException");
+            harness.on(TENANT, &members_target(5), no()).await;
+            harness.on(TENANT, &one, no()).await;
         }
         let run = harness
             .run(&[&["access", "revoke", FILE, "--dry-run", "--json"], TO_SAM].concat())
