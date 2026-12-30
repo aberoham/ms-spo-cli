@@ -59,6 +59,12 @@ def _token(host):
     return got["access_token"]
 
 
+def graph_roles():
+    """What the app's token for Graph holds, as `spo` reads it from the same token."""
+    body = _token("graph.microsoft.com").split(".")[1]
+    return " ".join(json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))["roles"])
+
+
 def call(method, url, body=None, **headers):
     """Sends one request and gives (status, body). `url` may be a path on the tenant's host."""
     if url.startswith("/"):

@@ -250,7 +250,7 @@ from the list is not proof of no access.
 | `access show <target>` (who can reach this, and how) | read | R | 2 |
 | `access mine <target>` (my effective permissions) | read | R | 1 |
 | `access broken <site>` (where inheritance is broken) | read | R | 2 |
-| `access outside <site>` (what is open to guests, or to anyone with a link) | read | R, G | 2 |
+| `access outside <site>` (what is open to guests, or to anyone with a link; `--include-organization` for everybody inside as well) | read | R, G | 2 |
 | `access people <site>` (who gets in through a group of the directory) | read | R, G | 2 |
 | `site admins <site>` | read | R | 2 |
 | `group list <site>`, `group members <site> <group>` | read | R | 2 |
@@ -1002,6 +1002,11 @@ as `$filter`. Two are kept only in a form that holds nobody's text: `$count` as 
   `spo access people <site>` when such a group is among what is shown. Graph does
   not return `inheritedFrom` for SharePoint (Docs), so this uses REST. It has sent an empty one, which
   names no folder (Observed).
+- `access outside --include-organization` cannot tell from the name of a link's group whether a link of the kind `Flexible` is
+  for the whole organisation (Observed). It asks Graph for the permissions of each item that has one, by the item's address:
+  one request for an item, and none for an item whose links are all known from another one. What Graph does not tell about is
+  in `linksNotChecked` and is a reason for exit 4. Without the option nothing is asked, `linksNotChecked` is `null`, and
+  Graph stays optional for the command.
 - `site admins` shows the owners of a connected Microsoft 365 group as one entry, and does not list
   the people in it; its note points to `spo access people <site>` for a group of the directory.
 - **Who is in a group of the directory** is read through Graph by `access people`, by `access outside` (for

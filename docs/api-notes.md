@@ -14,6 +14,7 @@ labels are those of [the specification](SPEC.md).
 | One site | Graph `GET /sites/{host}:{path}` | Observed |
 | Libraries | Graph `GET /sites/{id}/drives` | Docs |
 | A file, folder or library by its address | Graph `GET /shares/{id}/driveItem` | Observed for a file and a library |
+| What is given on an item, its links among it, by its address | Graph `GET /shares/{id}/driveItem/permissions` | Observed for a file, as an app: 200, with the links that `/drives/{id}/items/{id}/permissions` gives |
 | A file by its path | Graph `GET /drives/{id}/root:/{path}` | Docs |
 | What a folder holds under a name | Graph `GET /drives/{id}/items/{id}:/{name}` | Observed: 200, and 404 for a free name |
 | Create a folder | Graph `POST /drives/{id}/items/{id}/children` | Observed: 201, with `fail` in the body, and the folder can be read at once |
@@ -611,12 +612,30 @@ Microsoft documents the addresses, the properties and the numbers of `PrincipalT
     send a request that the recordings do not hold. So the output says that the setting was not read, and
     `everyone.guestsIncluded` is `null`. The answer for a tenant is `spo admin settings get --all`.
 - A link's group is named `SharingLinks.<id of the item>.<kind>.<id of the link>`. The kinds seen are `AnonymousView`,
-  `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`, which is for named people, or for those
-  who have access already. Its members are those it was made for, a guest included (Observed). Assumption: also those who have used it.
+  `AnonymousEdit`, `OrganizationView`, `OrganizationEdit` and `Flexible`. Most of the last kind are for named people, or for those
+  who have access already, but **the kind does not tell** (next entry). Its members are those it was made for, a guest included (Observed). Assumption: also those who have used it.
   The group stays when the file is deleted. A link for anyone then opens nothing, and works again once the file is restored
   (Observed).
+- **`Flexible` does not say who can use the link.** Graph's `createLink` with the type `blocksDownload` made a link of this kind
+  for each of the scopes `organization` and `anonymous`, and Graph lists them with that scope (Observed on a tenant made for
+  tests, 30 December 2026). On a site at work there were links of this kind that Graph lists with the scope `organization` and
+  the types `view`, `edit` and `review` (Observed). How those came about is not known. That somebody widened a link that was for
+  named people is one explanation (Derived); one try to widen a link with SharePoint's `ShareLink` was answered with 200 and
+  changed nothing. If links can be widened, `link made` tells who made the link and when, and not who widened it (Derived).
+- The id of the link in the group's name is the `id` that Graph gives the permission (Observed). `access outside
+  --include-organization` uses that: it asks Graph for the permissions of each item with a `Flexible` link and matches them by
+  id. A file in a shared folder that got permissions of its own as a copy keeps the group of the folder's link, and Graph lists
+  the link for the file too, with the same id (Observed). `linksNotSeenInUse` leaves out links of this kind, because without an
+  item there is nothing to ask about.
+- `access outside / --include-organization` found such a link that way, beside one for a guest, which it did not count as one
+  for the organisation (Observed, as an app with full control on the tenant made for tests, 30 December 2026; recorded in
+  `tests/recordings/outside.json`).
+- Not tried yet: what Graph answers here for a person who may read the item and not manage it, for a library that is not a drive,
+  and for a row of a list. An item that it does not answer for is named, with exit code 4. Graph is not asked about the rest after
+  a failure that is not about one item, or when it refuses the first five.
 - Beside the group, a link for anyone has an entry of its own among the roles of the file: a security group `SLinkClaim.…` with
-  the login `c:0u.c|tenant|a.<id of the link>` (Observed). `access outside` leaves it out.
+  the login `c:0u.c|tenant|a.<id of the link>` (Observed). `access outside` leaves it out, unless the
+  kind in the group's name does not say that the link is for anyone.
 - The login of a guest account holds `#ext#` (Observed). `urn:spo:guest#` and `live.com#` are older forms (Community).
 - `…/items?$expand=RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings` gives who has which role on many rows in
   one request, and `Id eq 1 or Id eq 2 …` picks them (Observed). `access outside` asks for 50 at a time.

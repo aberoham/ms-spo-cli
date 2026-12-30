@@ -11,7 +11,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
-from tenant import HOST, NAME, SETTINGS, call
+from tenant import HOST, NAME, SETTINGS, call, graph_roles
 
 SITE, OTHER = "/sites/spo-live", "/sites/spo-live-2"
 DOCS, OTHER_DOCS = f"{SITE}/Shared Documents", f"{OTHER}/Shared Documents"
@@ -497,6 +497,8 @@ def guest(spo):
 def outside(spo):
     """What people outside can open, on the first site of the tenant, which lets anyone in."""
     spo.account = SETTINGS["app"]
+    # Whether `spo` looks inside groups of the directory depends on it.
+    spo.graph_scope = graph_roles()
     here, pat = "/Shared Documents/spo-live-outside", SETTINGS["guest"]
     gone(here, "")
     follow("")
@@ -510,6 +512,11 @@ def outside(spo):
     spo("link", "create", f"{here}/company.txt", "--scope", "organization", "--yes")
     spo("link", "create", f"{here}/deleted.txt", "--scope", "anyone", "--yes")
     spo("file", "delete", f"{here}/deleted.txt", "--yes")
+    # A link for the organisation whose kind does not say so. `spo` cannot make one.
+    spo("file", "upload", "{tmp}/a.txt", f"{here}/wide.docx", "--yes", files={"a.txt": "text\n"})
+    wide = ok(call("GET", f"https://graph.microsoft.com/v1.0/sites/{HOST}/drive/root:{quote(here.removeprefix('/Shared Documents'))}/wide.docx"))
+    ok(call("POST", f"https://graph.microsoft.com/v1.0/drives/{wide['parentReference']['driveId']}/items/{wide['id']}/createLink",
+            {"type": "blocksDownload", "scope": "organization"}))
     spo("access", "outside", "/")
     spo("access", "outside", "/", "--include-organization")
     gone(here, "")

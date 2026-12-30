@@ -3536,6 +3536,7 @@
      }
     ],
     "guests": [],
+    "linksNotChecked": null,
     "linksNotSeenInUse": [],
     "site": "https://contoso.sharepoint.com"
    }
@@ -6350,6 +6351,7 @@
      }
     ],
     "guests": [],
+    "linksNotChecked": null,
     "linksNotSeenInUse": [],
     "site": "https://contoso.sharepoint.com"
    }

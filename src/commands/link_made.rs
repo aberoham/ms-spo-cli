@@ -35,6 +35,10 @@ use crate::surface::rest;
 /// control of the site.
 pub const NEED: Need = super::list::need("link made");
 
+/// Of a link of the kind `Flexible`: most are for the people they name, and
+/// some for the whole organisation or for anyone (Observed).
+const UNTOLD: &str = "the people it names, or more: its kind does not tell";
+
 /// What `doctor` says of a sign-in that can read the site and does not have
 /// full control of it.
 pub const WHO_HAS_READ_IT: &str = "an administrator of a site, an app with full control and, on one \
@@ -60,7 +64,10 @@ link shows here too.
 
 The list belongs to the site collection: for a subsite, the links of the \
 whole site collection are shown. KIND is the kind as the name has it, and FOR \
-says who can use such a link. A name that is not in the form above is shown \
+says who can use such a link. The kind Flexible does not tell: most of those \
+links are for the people they name, and some for the whole organisation or for \
+anyone. 'spo link list' asks Microsoft Graph about one item, and 'spo access \
+outside --include-organization' about each that has such a link. A name that is not in the form above is shown \
 as it came, and the command exits 4.
 
 The rows are read in one request for each 500, and nothing counts them, so \
@@ -217,6 +224,9 @@ impl Made {
     fn audience(&self) -> Option<(&'static str, &'static str)> {
         const NAMED: &str = "the people it names";
         let name = self.name.as_ref()?;
+        if name.is_flexible() {
+            return Some((UNTOLD, UNTOLD));
+        }
         Some(name.audience().map_or((NAMED, NAMED), |audience| {
             (audience.as_str(), audience.shown())
         }))
@@ -585,10 +595,7 @@ mod tests {
             Some("a link, for whom is not known")
         );
         let named = read(format!("SharingLinks.{item}.Flexible.{link}"));
-        assert_eq!(
-            named.audience().map(|(short, _)| short),
-            Some("the people it names")
-        );
+        assert_eq!(named.audience().map(|(short, _)| short), Some(UNTOLD));
         for title in [
             "SharingLinks.our own group".to_owned(),
             format!("SharingLinks.{item}.Flexible.{link}.more"),

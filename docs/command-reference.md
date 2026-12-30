@@ -901,7 +901,7 @@ SharePoint keeps a group for each sharing link, named SharingLinks.<item id>.<ki
 
 A link that was revoked has no row, so links that were made and revoked are not here. The row of a link that expired, or whose file was deleted, can still be there. A SharePoint group that somebody named like the group of a link shows here too.
 
-The list belongs to the site collection: for a subsite, the links of the whole site collection are shown. KIND is the kind as the name has it, and FOR says who can use such a link. A name that is not in the form above is shown as it came, and the command exits 4.
+The list belongs to the site collection: for a subsite, the links of the whole site collection are shown. KIND is the kind as the name has it, and FOR says who can use such a link. The kind Flexible does not tell: most of those links are for the people they name, and some for the whole organisation or for anyone. 'spo link list' asks Microsoft Graph about one item, and 'spo access outside --include-organization' about each that has such a link. A name that is not in the form above is shown as it came, and the command exits 4.
 
 The rows are read in one request for each 500, and nothing counts them, so the command cannot say that none is missing. If the list is over SharePoint's list view threshold, spo does not ask again in the same way: it reads the list in windows of ID and says so.
 
@@ -1103,7 +1103,7 @@ Needs:
 
 Show what of a site is open to people outside the organisation, and how: the site itself, its lists and libraries, folders, files and rows. It shows guests, links that open for anyone, and roles given to everyone. Whether guests count as everyone is a setting of the tenant (ShowEveryoneClaim), which this command does not read; it shows such a role and says so. What a guest may open through a group or through a library shows there, and not again for each file in it.
 
-With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests.
+With --include-organization it also shows what is open to the whole organisation: such links, and roles given to everyone except guests. The name that SharePoint gives a link tells its audience only for some kinds. For a link of the kind Flexible, which can be for named people or for everybody in the organisation, the command asks Microsoft Graph: one request for each item that has one. An item that Graph does not answer for is named, and the command exits 4.
 
 SharePoint does not show who is in a security group or a Microsoft 365 group, such as that of a team, and a guest can be in one. When the sign-in holds GroupMember.ReadBasic.All for Microsoft Graph, the command asks Graph who is in each such group that has access, the groups inside it included, and shows the guests among them; 'spo access people' lists everybody. Without that permission, and for a group that Graph does not show whole, the command names the group under 'Groups not looked into' and says why. Above the table, it counts for each guest the places listed, not what is below them. It shows what was given: a link may have expired, and the settings of the site or the tenant may forbid sharing by now. 'spo link made' shows when the links of the site were made and by whom, as far as the site tells.
 
@@ -1123,6 +1123,7 @@ Examples:
 
 Needs:
   access level   read
+  Graph          Files.Read.All, optional, for links whose kind does not tell who can use them, with --include-organization
   Graph          GroupMember.ReadBasic.All, optional, for the people inside a group of the directory
   SharePoint     AllSites.FullControl
   and permission on the site or file itself

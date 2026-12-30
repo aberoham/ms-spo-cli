@@ -180,6 +180,11 @@ pub enum ReadRoute {
     ItemByAddress {
         address: String,
     },
+    /// What is given on an item, its links among it, by the item's own
+    /// address: one request, and nothing of the item or its site first.
+    PermissionsByAddress {
+        address: String,
+    },
     ItemByPath {
         drive: String,
         parts: Vec<String>,
@@ -359,6 +364,7 @@ impl ReadRoute {
             | Self::SiteByPath(_)
             | Self::SiteDrives { .. }
             | Self::ItemByAddress { .. }
+            | Self::PermissionsByAddress { .. }
             | Self::ItemByPath { .. }
             | Self::Item { .. }
             | Self::ChildByName { .. }
@@ -427,6 +433,9 @@ impl ReadRoute {
             Self::ItemByAddress { address } => {
                 // `u!` and base64url: nothing in it needs encoding.
                 format!("v1.0/shares/{}/driveItem", share_id(address))
+            }
+            Self::PermissionsByAddress { address } => {
+                format!("v1.0/shares/{}/driveItem/permissions", share_id(address))
             }
             Self::ItemByPath { drive, parts } => {
                 let parts: Vec<String> = parts.iter().map(|part| encode(part)).collect();

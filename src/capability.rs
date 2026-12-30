@@ -239,6 +239,14 @@ impl Need {
                 optional: false,
             });
         }
+        if self.command == commands::outside::OUTSIDE.command {
+            needs.push(TargetNeed {
+                target: commands::outside::FLEXIBLE_LINKS,
+                resource: Resource::Graph,
+                sufficient: GRAPH_FILES,
+                optional: true,
+            });
+        }
         if self.looks_into_directory_groups() {
             needs.push(TargetNeed {
                 target: IN_A_DIRECTORY_GROUP,

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`access outside --include-organization` finds links for the whole organisation whose kind does not say so.** SharePoint calls
+  a link `Flexible` when it is for named people, but some links for everybody in the organisation have that name too, and the
+  command left those out without a word. It now asks Microsoft Graph about each item with such a link: one request for an item.
+  A link that Graph does not tell about is in the new `linksNotChecked` of `--json`, with the reason, and the command ends with
+  exit code 4. `linksNotChecked` is `null` without the option, because then nobody asked. This needs `Files.Read.All` or more
+  for Graph, which every access level of `spo` asks for; `spo doctor` and `--help` name it as optional.
+- **Changed wording, also in `--json`: a `Flexible` link is no longer said to be for named people alone.** `audience` of
+  `link made` was "the people it names" and is "the people it names, or more: its kind does not tell". The `type` of such a link
+  in `access show` was "link for specific people" and is "link for specific people, or for more".
 - **`admin site admin remove --me` ends `verified`, exit code 0, when the site shuts you out afterwards.** It worked before too,
   and ended `unverified`, because a site does not answer an account that may not open it. The site is now asked about you just
   before the request as well. If it called you an administrator then and afterwards refuses you with the code for "no access",

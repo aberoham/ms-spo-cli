@@ -226,6 +226,18 @@ pub async fn permissions(
     transport.list(&route, &[], None, log).await
 }
 
+/// The same by the address of the item, in one request.
+pub async fn permissions_by_address(
+    transport: &Transport,
+    address: &str,
+    log: Log<'_>,
+) -> Result<Listing> {
+    let route = ReadRoute::PermissionsByAddress {
+        address: address.into(),
+    };
+    transport.list(&route, &[], None, log).await
+}
+
 /// The apps that have a role on a site.
 pub async fn app_grants(transport: &Transport, site: &str, log: Log<'_>) -> Result<Listing> {
     let route = ReadRoute::AppGrants { site: site.into() };

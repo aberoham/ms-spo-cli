@@ -360,6 +360,11 @@ pub fn is_link(member: &Member) -> bool {
             .is_some_and(|title| title.starts_with("SharingLinks."))
 }
 
+/// The kind of link that does not tell who can use it. Most are for named
+/// people, and some for the whole organisation or for anyone (Observed).
+/// Microsoft Graph says which.
+const FLEXIBLE: &str = "Flexible";
+
 /// Who can use the link that a group stands for, from the part of its name
 /// that says so (Community). The members of the group are only those who have
 /// used it, or whom it was made for.
@@ -369,7 +374,9 @@ fn link_audience(title: &str) -> &'static str {
         "link for anyone"
     } else if matches!(kind, "OrganizationView" | "OrganizationEdit") {
         "link for the organisation"
-    } else if matches!(kind, "Flexible" | "Direct" | "DirectView" | "DirectEdit") {
+    } else if kind == FLEXIBLE {
+        "link for specific people, or for more"
+    } else if matches!(kind, "Direct" | "DirectView" | "DirectEdit") {
         "link for specific people"
     } else {
         "link, audience unknown"
@@ -410,8 +417,14 @@ impl LinkName {
         sound.then_some(name)
     }
 
+    /// Whether the kind leaves open who can use the link.
+    pub fn is_flexible(&self) -> bool {
+        self.kind == FLEXIBLE
+    }
+
     /// Who can use a link of this kind, in the words of `Audience`. `None`
-    /// for one that is for the people it names.
+    /// for one that is for the people it names, and for one whose kind does
+    /// not tell (`is_flexible`).
     pub fn audience(&self) -> Option<Audience> {
         // The group is named like its link, and only that is asked here.
         let group = Member {
@@ -497,7 +510,7 @@ pub fn stands_for_a_link(member: &Member) -> bool {
 }
 
 /// `None` for one of the organisation's own people, for a link for named
-/// people, and for a group whose members would have to be asked for.
+/// people or of a kind that does not tell for whom, and for a group whose members would have to be asked for.
 pub fn audience(member: &Member) -> Option<Audience> {
     match kind(member) {
         "link for anyone" => return Some(Audience::Anyone),
@@ -825,7 +838,8 @@ mod tests {
         for (kind, wanted) in [
             ("AnonymousView", "link for anyone"),
             ("OrganizationEdit", "link for the organisation"),
-            ("Flexible", "link for specific people"),
+            ("Flexible", "link for specific people, or for more"),
+            ("DirectView", "link for specific people"),
             ("New", "link, audience unknown"),
         ] {
             let member = Member {
