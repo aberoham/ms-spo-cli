@@ -81,6 +81,11 @@ impl Quiet {
                 let state = self.state();
                 state.allowed.saturating_sub(state.silent)
             };
+            if left.is_zero() {
+                // The last request ended just as this fell due.
+                self.speak(log);
+                continue;
+            }
             tokio::select! {
                 biased;
                 done = &mut work => {
@@ -88,12 +93,16 @@ impl Quiet {
                     return done;
                 }
                 () = tokio::time::sleep(left) => {
-                    // The work matters more than this.
-                    let _ = writeln!(log, "{}", self.note());
-                    self.spoke();
+                    self.speak(log);
                 }
             }
         }
+    }
+
+    fn speak(&self, log: &mut (dyn Write + Send)) {
+        // The work matters more than this.
+        let _ = writeln!(log, "{}", self.note());
+        self.spoke();
     }
 
     fn note(&self) -> String {
@@ -138,6 +147,17 @@ mod tests {
         let said = String::from_utf8(log).unwrap();
         assert_eq!(said.lines().count(), 1, "{said}");
         assert!(said.starts_with("note: still working, "), "{said}");
+    }
+
+    #[tokio::test]
+    async fn a_note_that_fell_due_as_a_request_ended_is_not_lost() {
+        let quiet = Quiet::new(MOMENT, Duration::from_secs(60));
+        quiet.state().silent = MOMENT;
+        let mut log = Vec::new();
+        for _ in 0..2 {
+            quiet.watch(std::future::ready(()), &mut log).await;
+        }
+        assert_eq!(String::from_utf8(log).unwrap().lines().count(), 1);
     }
 
     #[tokio::test]

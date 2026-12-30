@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.1.0-rc.18 - 2026-12-29
+## v0.1.0-rc.19 - 2026-12-29
+
+`v0.1.0-rc.18` was tagged and never released: a test of the note for slow commands failed on Windows.
 
 - The plans of `link revoke` and `access revoke` say for each person who loses a way in whether another one is left there: a role
   of their own, a SharePoint group, another link, or being an administrator of the site. Where that cannot be seen, such as in a security group,
