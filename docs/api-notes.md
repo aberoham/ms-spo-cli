@@ -484,7 +484,13 @@ By `spo` itself, as an app (Observed, 29 December 2026, in `tests/recordings`):
   person's token too, 200 and the same unresolved form for an address that the run took nobody to have
   (`groups.json` step 5) and for a guest's own address (`guest.json` step 3). That guest was found among the
   people of the site by their email, with the login name in a guest's form, added to a group and verified.
-- Not yet seen: a hit of the search for a person's token, a person without rights on the site, an app for selected
+- On another tenant, by `spo` 0.1.0-rc.20 as a person, in dry runs (Observed, 30 December 2026): the search does
+  find ordinary guests whom the site knows, by their own address, gives their login name with `#ext#`, and calls
+  them `GUEST_USER`; 0.1.0-rc.20 refused that as "not a user". `GUEST_USER` is taken as a user now. In which of
+  `EntityType` and `EntityData.PrincipalType` it stands was not written down (Assumption: either is taken). An
+  older guest there has the login name `…|urn%3aspo%3aguest#` and then their own address; that form counts as a
+  login name that holds the address, and as a guest's, too.
+- Not yet seen: a hit of the search for a member with a person's token, a person without rights on the site, an app for selected
   sites that asks the search, and how a group looks in the search.
 
 What `spo` makes of it:

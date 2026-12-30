@@ -108,6 +108,18 @@ fn entry(login: &str, name: &str, email: &str, resolved: bool, others: &[Value])
            "ProviderDisplayName": "Tenant"})
 }
 
+/// A guest as the search names one that it finds: `GUEST_USER`, as the type
+/// of the entry or as the `PrincipalType` in its data.
+fn as_guest(in_data: bool) -> Value {
+    let mut found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
+    if in_data {
+        found["EntityData"]["PrincipalType"] = "GUEST_USER".into();
+    } else {
+        found["EntityType"] = "GUEST_USER".into();
+    }
+    found
+}
+
 /// What the search answered for an address that it knew nobody by, a guest's
 /// own address among them (Observed, as an app): not resolved, the typed text
 /// as `Key`, and the same entry once more as the only one of
@@ -324,8 +336,12 @@ async fn a_guest_whom_the_site_knows_is_found_by_their_own_address() {
             "Pat.Guest@Fabrikam.example",
             nobody("Pat.Guest@Fabrikam.example"),
         ),
-        // Whether the search finds another guest is not known.
         (PAT_MAIL, entry(PAT, "Pat Guest", "", true, &[])),
+        // On another tenant the search found guests and called them
+        // `GUEST_USER` (Observed there, as a person; in which of the two
+        // places is an Assumption, so both are taken).
+        (PAT_MAIL, as_guest(false)),
+        (PAT_MAIL, as_guest(true)),
     ] {
         let harness = ready().await;
         harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
@@ -565,6 +581,36 @@ async fn the_number_in_the_answer_has_to_be_the_one_in_the_group() {
         let exit = if check == "verified" { 0 } else { 4 };
         let value = harness.run(&add(typed)).await.expect(exit).json();
         assert_eq!(value["results"]["check"], check);
+    }
+}
+
+/// An older guest has their own address in the login name after
+/// `urn:spo:guest#` (Observed on another tenant): that says whose it is, as
+/// the form with `#ext#` does.
+#[tokio::test]
+async fn an_older_guest_is_found_by_their_own_address_too() {
+    for start in ["urn%3aspo%3aguest#", "urn:spo:guest#"] {
+        let login = format!("i:0#.f|membership|{start}{PAT_MAIL}");
+        let old = person(13, "Pat Guest", &login, PAT_MAIL);
+        let harness = ready().await;
+        harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+        harness
+            .on(TENANT, &by_email(PAT_MAIL), list(&[old.clone()]))
+            .await;
+        search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
+        allow(&harness, &login, old).await;
+        let value = harness.run(&add(PAT_MAIL)).await.expect(0).json();
+        assert_eq!(value["results"]["check"], "verified");
+        assert_eq!(
+            value["results"]["plan"]["body"],
+            json!({ "LoginName": login })
+        );
+        let (effects, earlier) = plan_of(&value);
+        assert!(effects.contains("This is a guest"), "{effects}");
+        assert!(
+            earlier.contains("the login name holds the address as a guest's does"),
+            "{earlier}"
+        );
     }
 }
 

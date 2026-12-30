@@ -150,9 +150,15 @@ const TYPED: &str = "the login name is as typed; nobody was looked up by an addr
 const NOT_SAID: &str = "; what kind of principal this is was not said";
 const EMAIL_UNASKED: &str = "the site could not be asked by email";
 
-/// Whether a login name is that of a guest (Observed: it holds `#ext#`).
+/// The start of the name in an older guest's login name, before their own
+/// address (Observed on one tenant, in this escaped form).
+const OLD_GUEST: [&str; 2] = ["urn%3aspo%3aguest#", "urn:spo:guest#"];
+
+/// Whether a login name is that of a guest (Observed: it holds `#ext#`, or
+/// for an older guest `urn:spo:guest#`).
 pub fn is_guest(login: &str) -> bool {
-    login.to_lowercase().contains("#ext#")
+    let login = login.to_lowercase();
+    login.contains("#ext#") || OLD_GUEST.iter().any(|start| login.contains(start))
 }
 
 /// Several people or groups, for an error: each with its login name.
@@ -191,7 +197,8 @@ fn site_kind(member: &Member) -> Kind {
 
 /// What the search for people says an entry is. For a member it gave
 /// `EntityType` `User`, and no `PrincipalType` in `EntityData` (Observed, as
-/// an app). Anything else that is said in either place is taken as "not a
+/// an app); for a guest whom it finds it says `GUEST_USER` (Observed on
+/// another tenant, as a person). Anything else that is said in either place is taken as "not a
 /// user".
 fn search_kind(value: &Value) -> Kind {
     let said = [
@@ -206,6 +213,8 @@ fn search_kind(value: &Value) -> Kind {
             Value::Null => {}
             Value::String(text) if text.trim().is_empty() => {}
             Value::String(text) if text.trim().eq_ignore_ascii_case("user") => any = true,
+            // A guest is a user: the search calls them this (Observed).
+            Value::String(text) if text.trim().eq_ignore_ascii_case("GUEST_USER") => any = true,
             Value::String(text) => return Err(text.trim().to_owned()),
             other => return Err(other.to_string()),
         }
@@ -214,11 +223,16 @@ fn search_kind(value: &Value) -> Kind {
 }
 
 /// Whether a login name is the one that a guest with this address gets: the
-/// address with `_` for `@`, then `#ext#@` (Observed for one guest).
+/// address with `_` for `@`, then `#ext#@` (Observed), or for an older guest
+/// `urn:spo:guest#` and then the address itself (Observed).
 fn is_guest_form(login: &str, typed: &str) -> bool {
     let login = login.to_lowercase();
+    let typed = typed.to_lowercase();
     let name = login.rsplit('|').next().unwrap_or_default();
-    name.starts_with(&format!("{}#ext#@", typed.to_lowercase().replace('@', "_")))
+    name.starts_with(&format!("{}#ext#@", typed.replace('@', "_")))
+        || OLD_GUEST
+            .iter()
+            .any(|start| name.strip_prefix(start) == Some(typed.as_str()))
 }
 
 /// Whether what was found has the address that was typed: as its email, as
