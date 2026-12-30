@@ -10,7 +10,9 @@ use uuid::Uuid;
 use super::access::{kind_at, kind_name, permissions};
 use super::file::{Target, TargetArgs};
 use super::group::find;
-use super::group_write::{is_guest, known, named, own_ending, refuse, stand_in, Who};
+use super::group_write::{
+    is_guest, known, named, own_ending, refuse, says_otherwise, stand_in, Who,
+};
 use super::other_ways::{self, Loser};
 use super::{cell, Session};
 use crate::capability::{Need, SHAREPOINT_ADMIN};
@@ -512,30 +514,16 @@ fn no_link(member: &Member) -> Result<()> {
 struct Goal {
     own: bool,
     pairs: BTreeSet<Pair>,
-    /// Whom a role is given to: the number that is sent, and the login name
-    /// that the plan showed for it.
-    whom: Option<(u32, String)>,
+    /// Whom a role is given to, as the plan showed them: the number that is
+    /// sent, the login name and the kind.
+    whom: Option<Member>,
 }
 
-/// Why the one with this number in what was read is not plainly the one with
-/// this login name, if so. The number is what is sent, and the login name is
-/// what the plan shows: they have to be one principal.
-fn another(found: &Found, id: u32, login: &str) -> Option<String> {
-    found
-        .given
-        .iter()
-        .filter(|one| one.member.id == Some(id))
-        .find_map(|one| match &one.member.login {
-            Some(there) if there.to_lowercase() == login.to_lowercase() => None,
-            Some(there) => Some(format!(
-                "the one with the number {id} there has the login name {}, and not {}",
-                sanitize(there),
-                sanitize(login)
-            )),
-            None => Some(format!(
-                "SharePoint did not give the login name of the one with the number {id} there"
-            )),
-        })
+/// Whether what is given on the target says that the number, the login name
+/// or the kind of whom a plan names is somebody else's. Limited Access is
+/// looked at like any other role: it is given to a principal too.
+fn another(found: &Found, whom: &Member) -> Option<String> {
+    says_otherwise(whom, found.given.iter().map(|one| &one.member), "there")
 }
 
 impl Goal {
@@ -552,10 +540,8 @@ impl Goal {
             );
         }
         // The role is theirs only if the number is still theirs.
-        if let Some((id, login)) = &self.whom {
-            if let Some(why) = another(found, *id, login) {
-                return Some(why);
-            }
+        if let Some(why) = self.whom.as_ref().and_then(|whom| another(found, whom)) {
+            return Some(why);
         }
         let pairs = found.pairs();
         if pairs == self.pairs {
@@ -630,13 +616,13 @@ impl Ready {
                 let (Some(id), Some(role_id)) = (member.id, role.id) else {
                     return refuse("SharePoint did not give the id of the person or role");
                 };
-                let Some(login) = member.login.clone() else {
+                if member.login.is_none() {
                     return refuse("SharePoint did not give the login name of the person");
-                };
+                }
                 // What is given there already is read with the member that
                 // it is given to. If that number is somebody else's there,
                 // it is not known whom the role would go to.
-                if let Some(why) = another(found, id, &login) {
+                if let Some(why) = another(found, &member) {
                     return refuse(&format!(
                         "{why}, which is what the site gave for {}; it is not plain whom that \
                          number stands for",
@@ -688,7 +674,7 @@ impl Ready {
                         Goal {
                             own: true,
                             pairs,
-                            whom: Some((id, login)),
+                            whom: Some(member.clone()),
                         }
                     },
                     basis,
@@ -967,6 +953,7 @@ impl Ready {
             },
         )?;
         let look = async |env: &mut Env| {
+            let mut torn = None;
             let read = async {
                 let now = found.again(env, session).await?;
                 let above = match &above {
@@ -975,7 +962,12 @@ impl Ready {
                 };
                 let basis = match &self.change {
                     Change::Grant(who, wanted) => {
-                        recipient(env, session, &now.web, who, wanted).await?.2
+                        let (whom, _, basis, _) =
+                            recipient(env, session, &now.web, who, wanted).await?;
+                        // All that is given there now, Limited Access too,
+                        // which is no part of what an approval is about.
+                        torn = another(&now, &whom);
+                        basis
                     }
                     _ => Value::Null,
                 };
@@ -987,6 +979,11 @@ impl Ready {
                     "nothing was sent, because the permissions could not all be read again",
                 )
             })?;
+            if let Some(why) = torn {
+                return refuse(&format!(
+                    "{why}; it is not plain whom that stands for. Run the command again"
+                ));
+            }
             if read == version {
                 return Ok(());
             }

@@ -232,6 +232,73 @@ fn has_address(found: &Member, typed: &str) -> bool {
     same_text(&found.email, &typed) || name == typed || is_guest_form(&login, &typed)
 }
 
+/// The one decision about whom a plan names: whether anything in what was
+/// read says that its number, its login name or its kind belong to somebody
+/// else. `None` if nothing does, or else what does. It runs on every list of
+/// principals that a command reads for somebody it looked up: the people of a
+/// site, the members of a group and whoever was given something, when the
+/// plan is made, before the write and afterwards. `place` says where the
+/// list is from, such as "in the group".
+///
+/// A site gives each of its principals one number and knows each login name
+/// once (Derived), so these do not go together: the planned number under
+/// another login name, the planned login name under another number, and the
+/// same number and login name as another kind of principal.
+pub fn says_otherwise<'a>(
+    planned: &Member,
+    read: impl IntoIterator<Item = &'a Member>,
+    place: &str,
+) -> Option<String> {
+    let login = planned.login.as_deref().unwrap_or_default();
+    for one in read {
+        let same_id = planned.id.is_some() && one.id == planned.id;
+        let same_login = !login.is_empty() && same_text(&one.login, login);
+        match (same_id, same_login) {
+            (false, false) => {}
+            (true, false) => {
+                return Some(match &one.login {
+                    Some(there) => format!(
+                        "the one with the number {} {place} has the login name {}, and not {}",
+                        cell(&planned.id),
+                        sanitize(there),
+                        sanitize(login)
+                    ),
+                    None => format!(
+                        "SharePoint did not give the login name of the one with the number {} \
+                         {place}",
+                        cell(&planned.id)
+                    ),
+                })
+            }
+            // Nobody has a number before the site knows them.
+            (false, true) if planned.id.is_some() => {
+                return Some(format!(
+                    "the one with the login name {} {place} has the number {}, and not {}",
+                    sanitize(login),
+                    cell(&one.id),
+                    cell(&planned.id)
+                ))
+            }
+            _ => {
+                if let (Some(planned_kind), Some(kind)) =
+                    (planned.principal_type, one.principal_type)
+                {
+                    if planned_kind != kind {
+                        return Some(format!(
+                            "{} is said to be of the kind \"{}\" {place}, and of the kind \
+                             \"{}\" where they were looked up",
+                            sanitize(&named(one)),
+                            one.kind(),
+                            planned.kind()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 /// One of the people of a site, if every part that is used has the form
 /// that was seen: a number as `Id`, a text as `LoginName`, a number as
 /// `PrincipalType` or none, and a text or nothing as `Email`.
@@ -301,7 +368,11 @@ enum Searched {
 async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Result<Searched> {
     let asked = rest::find_person(&session.transport, web, &who.typed, &mut env.stderr).await;
     let answer = match asked {
-        Ok(rest::PersonSearch::Entry { entry, correlation }) => (entry, correlation),
+        Ok(rest::PersonSearch::Entry {
+            entry,
+            beside,
+            correlation,
+        }) => (entry, beside, correlation),
         Ok(rest::PersonSearch::UnknownForm { correlation }) => return unknown_form(&correlation),
         // The question was not taken, or this account may not ask it. Only
         // the status is kept: an id of the answer is new every time.
@@ -310,7 +381,7 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
         }
         Err(error) => return Err(error),
     };
-    let (answer, correlation) = answer;
+    let (answer, beside, correlation) = answer;
     let key = |value: &Value| {
         let key = value.get("Key").and_then(Value::as_str).unwrap_or_default();
         key.trim().to_owned()
@@ -321,28 +392,33 @@ async fn search(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Res
     // How "nobody" comes (Observed): not resolved, with the typed text as
     // its key, once and then once more among the matches.
     let echoes = |value: &Value| !resolved(value) && same(&key(value), &who.typed);
-    let beside: Vec<&Value> = answer
-        .get("MultipleMatches")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .collect();
+    // Every entry below the answer, at any depth: a login name anywhere in
+    // there is somebody.
+    let beside: Vec<&Value> = beside.iter().collect();
     if resolved(&answer) {
         // Resolved to something that is no login name: not a form that was seen.
         if !names(&answer) {
             return unknown_form(&correlation);
         }
-        // The entry itself among its matches is not another one.
-        let others: Vec<&Value> = beside
+        // The entry itself among its matches is not another one. What it is
+        // said to be there counts all the same, before it is left out: the
+        // same login name as a group is not a user.
+        let (twins, others): (Vec<&Value>, Vec<&Value>) = beside
             .into_iter()
-            .filter(|other| !same(&key(other), &key(&answer)))
-            .collect();
+            .partition(|other| same(&key(other), &key(&answer)));
         if !others.iter().all(|other| names(other)) {
             return unknown_form(&correlation);
         }
+        let mut kind = search_kind(&answer);
+        for twin in twins {
+            kind = match (kind, search_kind(twin)) {
+                (Err(what), _) | (_, Err(what)) => Err(what),
+                (Ok(said), Ok(too)) => Ok(said || too),
+            };
+        }
         let one = entry(&answer);
         return Ok(if others.is_empty() {
-            Searched::One(one, search_kind(&answer))
+            Searched::One(one, kind)
         } else {
             // "Resolved" beside other matches is not one answer.
             let others = others.into_iter().map(entry);
@@ -448,11 +524,23 @@ async fn resolve(env: &mut Env, session: &Session, web: &Place, who: &Who) -> Re
                 let rows = site_rows(&listing.items, |member| {
                     same_text(&member.email, &who.typed)
                 })?;
+                // A row that came before is left out only if it is the same
+                // in everything that says who it is. The same number or
+                // login name with anything else beside it is looked at first.
                 for member in rows {
-                    let new = !by_email
-                        .iter()
-                        .any(|known| known.id == member.id && known.login == member.login);
-                    if new {
+                    if let Some(first) = by_email.first() {
+                        if let Some(why) = says_otherwise(first, [&member], "in a second answer") {
+                            return refuse(&format!(
+                                "the site does not say clearly whose email that address is: {why}"
+                            ));
+                        }
+                    }
+                    let twin = |known: &Member| {
+                        known.id == member.id
+                            && same_text(&known.login, member.login.as_deref().unwrap_or_default())
+                            && known.principal_type == member.principal_type
+                    };
+                    if !by_email.iter().any(twin) {
                         by_email.push(member);
                     }
                 }
@@ -947,6 +1035,12 @@ impl Ready {
             let person = newcomer(env, session, &place, &self.who)
                 .await
                 .map_err(|error| error.context("nothing was sent"))?;
+            if let Some(why) = says_otherwise(&person.member, &before, "in the group") {
+                return refuse(&format!(
+                    "{why}, which is what was found for {}; it is not plain who that is",
+                    sanitize(&named(&person.member))
+                ));
+            }
             if let Some(member) = before.iter().find(|member| is_same(member, &person.member)) {
                 return already(member);
             }
@@ -1099,6 +1193,13 @@ impl Ready {
                     );
                 }
             }
+            // The members as they are now may not say that the number, the
+            // login name or the kind is somebody else's.
+            if let Some(why) = says_otherwise(&wanted, &members, "in the group") {
+                return refuse(&format!(
+                    "{why}; it is not plain who that is. Run the command again"
+                ));
+            }
             let there = match pick(&members, &self.who)? {
                 None if self.add => members.iter().find(|member| is_same(member, &wanted)),
                 there => there,
@@ -1183,11 +1284,8 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
     let there = members.iter().any(|member| is_same(member, wanted));
     // A removal names the id, so it has to be gone as well, and an id and a
     // login name that are both there have to be one member's.
-    let torn = members.iter().any(|member| {
-        let id = wanted.id.is_some() && member.id == wanted.id;
-        id != is_same(member, wanted)
-    });
-    if !add && torn {
+    let torn = says_otherwise(wanted, members, "in the group");
+    if !add && torn.is_some() {
         return Check::Unverified(format!(
             "{sent}, but the id and the login name of the member no longer belong together. Look at \
              the group with 'spo group members'"
@@ -1211,16 +1309,10 @@ fn compare(answer: &WriteAnswer, after: &Result<Vec<Member>>, wanted: &Member, a
     };
     // The login name that was added has to be the person whom the plan
     // named: the site gives each of its people one number.
-    let other = members
-        .iter()
-        .find(|member| is_same(member, wanted))
-        .filter(|member| add && wanted.id.is_some() && member.id != wanted.id);
-    if let Some(member) = other {
+    if let Some(why) = torn {
         let text = format!(
-            "{sent}, but the member with that login name has the number {} on the site, and the \
-             plan was for the one with {}. Look at the group with 'spo group members'",
-            cell(&member.id),
-            cell(&wanted.id)
+            "{sent}, but {why}: that is not plainly whom the plan named. Look at the group with \
+             'spo group members'"
         );
         return if accepted {
             Check::Different(text)

@@ -1424,6 +1424,51 @@ async fn a_role_goes_only_to_the_one_whose_number_and_login_name_agree() {
         assert!(message.contains(says), "{says}: {message}");
         assert!(posts(&harness).await.is_empty());
     }
+    // The other way round, and the kind: the planned login name under
+    // another number, or the same two as a group. Each of these is refused
+    // when the plan is made, and when all is read again before the write,
+    // where only Limited Access shows it: that is no part of an approval.
+    for (there, says) in [
+        (
+            given(13, other, 1, &[LIMITED]),
+            "the one with the number 13 there has the login name",
+        ),
+        (
+            given(14, PAT, 1, &[LIMITED]),
+            "there has the number 14, and not 13",
+        ),
+        (
+            given(13, PAT, 4, &[LIMITED]),
+            "is said to be of the kind \"security group\" there, and of the kind \"user\" \
+             where they were looked up",
+        ),
+    ] {
+        for at_planning in [true, false] {
+            let harness = Harness::signed_in(Access::Write).await;
+            found(&harness, FILE, &file()).await;
+            harness.on(TENANT, &roles_target(), site_roles("1")).await;
+            let known = site_people("LoginName", PAT);
+            harness.on(TENANT, &known, all(&[pat()])).await;
+            harness.on(TENANT, &standing(&file()), own(true)).await;
+            let target = assignments(&file());
+            if !at_planning {
+                harness.first(TENANT, &target, 1, all(&[owners()])).await;
+            }
+            let now = [owners(), there.clone()];
+            harness.on(TENANT, &target, all(&now)).await;
+            let error = harness.run(&args("grant", to_pat)).await.expect(1).json();
+            let message = error["error"]["message"].as_str().unwrap();
+            assert!(message.contains("nothing was sent"), "{message}");
+            assert!(message.contains(says), "{says}: {message}");
+            assert!(message.contains("it is not plain whom"), "{message}");
+            assert_eq!(
+                message.contains("Run the command again"),
+                !at_planning,
+                "{message}"
+            );
+            assert!(posts(&harness).await.is_empty());
+        }
+    }
     // After: the role is with that number, and the login name has to be the
     // planned one too. In other letters it is the same.
     let mut renamed = given(13, PAT, 1, &[READ]);
@@ -1436,6 +1481,12 @@ async fn a_role_goes_only_to_the_one_whose_number_and_login_name_agree() {
             4,
             "different",
             "the one with the number 13 there has the login name",
+        ),
+        (
+            given(13, PAT, 4, &[READ]),
+            4,
+            "different",
+            "is said to be of the kind",
         ),
         (
             {

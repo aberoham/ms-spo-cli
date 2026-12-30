@@ -464,6 +464,19 @@ What `spo` makes of it:
   address as their email is then not looked for.
 - One rule holds for every answer that is used to choose a person: all of it has to be readable, and any sign of a
   principal other than the one chosen sends nothing.
+- One function, `says_otherwise` in `commands/group_write.rs`, decides whether a list of principals contradicts whom
+  a plan names: the planned number under another login name, the planned login name under another number, or the
+  same number and login name as another kind (`PrincipalType`). It runs on the members of the group
+  (`group member add` and `remove`), on everything that is given on the target, Limited Access included
+  (`access grant`), and on the rows of the site's two answers by email; when the plan is made, when all is read again
+  before the write, and after the write, where it makes the check `different` (Derived: a site gives each principal
+  one number and knows each login name once; no such mismatch has been seen).
+- `MultipleMatches` is followed down: the matches of a match count like the matches of the answer, to four levels
+  and a hundred entries in all. Every entry down there is read as strictly as the answer itself, a login name
+  anywhere in there is somebody, and an answer that goes deeper or has more is an unknown form (Assumption that
+  matches can hold matches: the one nesting that was seen is the "nobody" entry once more, one level down).
+- The same login name once more among the matches of a resolved entry is not another match, and what it is said to
+  be there counts all the same: if any of them is not a user, nothing is sent.
 - The search is always asked after step 2. Its answer is read as one of four things, and as nothing else:
   - **one**: `IsResolved` true, `Key` a login name (it holds `|`), and no other entry in `MultipleMatches` (Observed
     for a member);

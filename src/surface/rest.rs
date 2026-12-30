@@ -516,9 +516,14 @@ pub async fn site_users_by_email(
 
 /// What SharePoint's search for people answered.
 pub enum PersonSearch {
-    /// One entry, which says whether it stands for one principal, and the
-    /// correlation id of the answer, for an error about what it says.
-    Entry { entry: Value, correlation: String },
+    /// One entry, which says whether it stands for one principal; every
+    /// entry below it, at any depth; and the correlation id of the answer,
+    /// for an error about what it says.
+    Entry {
+        entry: Value,
+        beside: Vec<Value>,
+        correlation: String,
+    },
     /// A form that this tool does not know: the search was not really asked.
     UnknownForm { correlation: String },
 }
@@ -552,33 +557,53 @@ pub async fn find_person(
         entry if entry.get("IsResolved").is_some() => Some(entry.clone()),
         _ => None,
     });
-    // Every part that is used has to be there in the form that was seen: a
-    // part in another form is not a part that is missing, and one entry that
-    // cannot be read makes the whole answer one that is not understood.
-    let absent_or = |entry: &Value, name: &str, fits: fn(&Value) -> bool| {
-        entry
-            .get(name)
-            .is_none_or(|part| part.is_null() || fits(part))
-    };
-    let names = |entry: &Value| {
-        entry.get("IsResolved").is_some_and(Value::is_boolean)
-            && entry.get("Key").is_some_and(Value::is_string)
-            && absent_or(entry, "EntityData", Value::is_object)
-    };
-    let readable = |entry: &Value| {
-        names(entry)
-            && absent_or(entry, "MultipleMatches", Value::is_array)
-            && entry
-                .get("MultipleMatches")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .all(names)
-    };
-    Ok(match inner {
-        Some(entry) if readable(&entry) => PersonSearch::Entry { entry, correlation },
+    Ok(match inner.as_ref().map(matches_of) {
+        Some(Some(beside)) => PersonSearch::Entry {
+            entry: inner.unwrap_or_default(),
+            beside,
+            correlation,
+        },
         _ => PersonSearch::UnknownForm { correlation },
     })
+}
+
+/// How deep the matches of an entry are followed, and how many are read in
+/// all. An answer with more is not understood: it is not read in part.
+const MATCH_LEVELS: usize = 4;
+const MOST_MATCHES: usize = 100;
+
+/// Every entry below one entry of the search for people: its matches, theirs,
+/// and so on. `None` if any part that is used, at any depth, has another form
+/// than was seen, or if there is more than is followed. A part in another
+/// form is not a part that is missing, and one entry that cannot be read
+/// makes the whole answer one that is not understood.
+fn matches_of(entry: &Value) -> Option<Vec<Value>> {
+    fn walk(entry: &Value, level: usize, all: &mut Vec<Value>) -> Option<()> {
+        let absent_or = |name: &str, fits: fn(&Value) -> bool| {
+            entry
+                .get(name)
+                .is_none_or(|part| part.is_null() || fits(part))
+        };
+        let fits = entry.get("IsResolved").is_some_and(Value::is_boolean)
+            && entry.get("Key").is_some_and(Value::is_string)
+            && absent_or("EntityData", Value::is_object)
+            && absent_or("MultipleMatches", Value::is_array);
+        if !fits {
+            return None;
+        }
+        let below = entry.get("MultipleMatches").and_then(Value::as_array);
+        for other in below.into_iter().flatten() {
+            if level == MATCH_LEVELS || all.len() == MOST_MATCHES {
+                return None;
+            }
+            all.push(other.clone());
+            walk(other, level + 1, all)?;
+        }
+        Some(())
+    }
+    let mut all = Vec::new();
+    walk(entry, 0, &mut all)?;
+    Some(all)
 }
 
 pub async fn groups(transport: &Transport, web: &Place, log: Log<'_>) -> Result<Listing> {

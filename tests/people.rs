@@ -123,6 +123,20 @@ fn nobody(text: &str) -> Value {
     entry
 }
 
+/// `inner` as a match of a match of `top`, and so on: `levels` below it. Each
+/// entry on the way down is `top` once more.
+fn deep(top: Value, levels: usize, inner: Value) -> Value {
+    let mut below = inner;
+    for _ in 1..levels {
+        let mut step = top.clone();
+        step["MultipleMatches"] = json!([below]);
+        below = step;
+    }
+    let mut all = top;
+    all["MultipleMatches"] = json!([below]);
+    all
+}
+
 /// The same for what the search says is something else, in its two places.
 /// How it names a group has not been seen: these names are made up.
 fn entry_of(login: &str, name: &str, email: &str, kind: &str, in_data: &str) -> Value {
@@ -580,6 +594,40 @@ async fn nobody_is_added_unless_the_address_stands_for_one_person() {
             entry(PAT_MAIL, "", "", false, &named[1..]),
             vec!["did not settle on anybody", "names \"Pat G.\" (i:0#.f|"],
         ),
+        // A login name below a match of a match is somebody too, however
+        // deep: "nobody" on top does not hide it.
+        (
+            deep(nobody(PAT_MAIL), 3, entry(other, "Pat G.", "", true, &[])),
+            { vec!["did not settle on anybody", "names \"Pat G.\" (i:0#.f|"] },
+        ),
+        (
+            deep(
+                entry(PAT, "Pat Guest", PAT_MAIL, true, &[]),
+                4,
+                entry(other, "Pat G.", "", false, &[]),
+            ),
+            vec!["knows several by that address", "\"Pat G.\" (i:0#.f|"],
+        ),
+        // The same login name once more among the matches is not another
+        // one, and what it is said to be there counts: here a group.
+        (
+            entry(
+                PAT,
+                "Pat Guest",
+                PAT_MAIL,
+                true,
+                &[entry_of(PAT, "Pat Guest", PAT_MAIL, "SecGroup", "")],
+            ),
+            vec!["is not a user but: SecGroup", "\"Pat Guest\" (i:0#.f|"],
+        ),
+        (
+            deep(
+                entry(PAT, "Pat Guest", PAT_MAIL, true, &[]),
+                2,
+                entry_of(PAT, "Pat Guest", PAT_MAIL, "User", "SecurityGroup"),
+            ),
+            vec!["is not a user but: SecurityGroup"],
+        ),
         // Not resolved, and neither the typed text nor a login name comes
         // back: not the form in which "nobody" was seen.
         (
@@ -704,6 +752,14 @@ async fn an_answer_in_an_unknown_form_sends_nothing() {
             json!([{"Key": PAT, "IsResolved": true, "EntityData": 5}]),
         ),
         with("Key", Value::Null),
+        // Below a match, as far down as it is followed.
+        in_text(&deep(found(), 4, json!({"Key": PAT}))),
+        in_text(&deep(found(), 3, json!({"Key": 5, "IsResolved": true}))),
+        // Further down than is followed, and more than are read: not read
+        // in part.
+        in_text(&deep(found(), 5, found())),
+        in_text(&deep(nobody(PAT_MAIL), 5, nobody(PAT_MAIL))),
+        with("MultipleMatches", Value::Array(vec![found(); 101])),
         with("Key", 5.into()),
         with("EntityData", "User".into()),
     ] {
@@ -1176,8 +1232,10 @@ async fn somebody_else_under_that_login_name_is_not_verified() {
         let value = harness.run(&add(PAT_MAIL)).await.expect(4).json();
         assert_eq!(value["results"]["check"], check);
         let reason = value["outcome"]["reasons"].to_string();
-        assert!(reason.contains("has the number 99 on the site"), "{reason}");
-        assert!(reason.contains("the one with 13"), "{reason}");
+        assert!(
+            reason.contains("in the group has the number 99, and not 13"),
+            "{reason}"
+        );
         assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
     }
 }
@@ -1224,4 +1282,106 @@ async fn whoever_is_in_the_group_already_is_not_added_again() {
         "{text}"
     );
     assert!(!posts(&harness).await.contains(&write()));
+}
+
+/// Matches are followed as far down as four levels, and a hundred are read:
+/// that much is still an answer.
+#[tokio::test]
+async fn matches_are_read_at_every_depth_that_is_followed() {
+    let found = entry(PAT, "Pat Guest", PAT_MAIL, true, &[]);
+    let mut many = found.clone();
+    many["MultipleMatches"] = Value::Array(vec![found.clone(); 100]);
+    for answer in [deep(found.clone(), 4, found.clone()), many] {
+        let harness = ready().await;
+        site(&harness, PAT_MAIL, &[]).await;
+        search(&harness, PAT_MAIL, in_text(&answer)).await;
+        allow(&harness, PAT, pat()).await;
+        let value = harness.run(&add(PAT_MAIL)).await.expect(0).json();
+        assert_eq!(value["results"]["check"], "verified");
+        assert_eq!(posts(&harness).await, [SEARCH, SEARCH, &write()]);
+    }
+}
+
+/// Whoever is in the group may not have the number of the person who was
+/// found under another login name, their login name under another number, or
+/// both as another kind of principal: when the plan is made, and when the
+/// group is read again before the write. No write is mounted.
+#[tokio::test]
+async fn nothing_in_the_group_may_say_that_it_is_somebody_else() {
+    let other = "i:0#.f|membership|somebody@contoso.example";
+    let mut group = person(13, "Pat Guest", PAT, "");
+    group["PrincipalType"] = 4.into();
+    let cases = [
+        (
+            person(13, "Somebody", other, "somebody@contoso.example"),
+            "the one with the number 13 in the group has the login name \
+             i:0#.f|membership|somebody@contoso.example, and not i:0#.f|membership|pat.guest_",
+        ),
+        (
+            person(99, "Pat Guest", PAT, ""),
+            "in the group has the number 99, and not 13",
+        ),
+        (
+            group,
+            "is said to be of the kind \"security group\" in the group, and of the kind \
+             \"user\" where they were looked up",
+        ),
+    ];
+    for (member, says) in &cases {
+        for at_planning in [true, false] {
+            let harness = ready().await;
+            if !at_planning {
+                harness.first(TENANT, &members(), 1, list(&[])).await;
+            }
+            let there = list(std::slice::from_ref(member));
+            harness.on(TENANT, &members(), there).await;
+            site(&harness, PAT_MAIL, &[pat()]).await;
+            search(&harness, PAT_MAIL, in_text(&nobody(PAT_MAIL))).await;
+            let error = harness.run(&add(PAT_MAIL)).await.expect(1).json();
+            // Not "is in the group already": that is not known.
+            assert_eq!(error["error"]["code"], "CommandFailed", "{error}");
+            let message = message(&error);
+            assert!(message.contains("nothing was sent"), "{message}");
+            assert!(message.contains(says), "{says}: {message}");
+            assert!(message.contains("it is not plain who that is"), "{message}");
+            let searches = if at_planning { 1 } else { 2 };
+            assert_eq!(posts(&harness).await, vec![SEARCH; searches]);
+        }
+    }
+}
+
+/// The site is asked for an email in two spellings. A row of the second
+/// answer is left out as the same one only if its kind is the same too.
+#[tokio::test]
+async fn the_same_row_as_another_kind_is_not_left_out() {
+    let typed = "Pat.Guest@Fabrikam.example";
+    let mut group = pat();
+    group["PrincipalType"] = 4.into();
+    let renumbered = person(99, "Pat Guest", PAT, PAT_MAIL);
+    for (second, says) in [
+        (
+            group,
+            "is said to be of the kind \"security group\" in a second answer",
+        ),
+        (
+            renumbered,
+            "in a second answer has the number 99, and not 13",
+        ),
+    ] {
+        let harness = ready().await;
+        harness.on(TENANT, &members(), list(&[])).await;
+        harness.on(TENANT, &by_login(PAT_MAIL), list(&[])).await;
+        harness.on(TENANT, &by_email(typed), list(&[pat()])).await;
+        harness
+            .on(TENANT, &by_email(PAT_MAIL), list(&[second]))
+            .await;
+        let error = harness.run(&add(typed)).await.expect(1).json();
+        let message = message(&error);
+        assert!(
+            message.contains("the site does not say clearly whose email that address is"),
+            "{message}"
+        );
+        assert!(message.contains(says), "{says}: {message}");
+        assert!(posts(&harness).await.is_empty());
+    }
 }
