@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.0-rc.24 - 2026-12-30
+
 - **`spo link made <site>` shows when each sharing link of a site was made, and by whom,** as far as the site tells. SharePoint
   keeps a group for each sharing link, and the site's list of users and groups has a row for each group, with a date and an
   author. The command reads those rows: the item's id, the kind of link and who can use it, the link's id, `created` and
